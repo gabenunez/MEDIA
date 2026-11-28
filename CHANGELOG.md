@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.349 — 2026-11-28
+
+### TV
+
+- Android TV stays signed in without a fixed expiry. Reopen the app after updating to keep an existing valid session. If it already expired, sign in once more.
+- Signing out on the TV or changing the server password revokes the saved session. Regular browser sessions still expire after 30 days.
+
 ## 0.1.348 — 2026-11-28
 
 ### TV
