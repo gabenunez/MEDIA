@@ -409,8 +409,6 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .tv-ui [data-tv-home-shelf] {
     --tv-shelf-inset: clamp(0.65rem, 1vw, 1.4rem);
-    display: grid;
-    grid-template-columns: clamp(9.25rem, 12vw, 17rem) minmax(0, 1fr);
     margin-inline: var(--tv-page-gutter);
     margin-bottom: clamp(0.85rem, 1.7vh, 1.5rem);
     border: 1px solid hsl(var(--border));
@@ -419,25 +417,19 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     scroll-margin-block: 0.6rem;
   }
 
-  /* The cards lead the label into view; a heading never occupies its own row. */
   .tv-ui [data-tv-home-shelf] > .tv-section-heading {
-    align-items: center;
     margin: 0;
-    padding: var(--tv-shelf-inset);
-    border-inline-end: 1px solid hsl(var(--border));
-    border-start-start-radius: inherit;
-    border-end-start-radius: inherit;
-    background: hsl(var(--primary) / 0.055);
+    padding: var(--tv-shelf-inset) var(--tv-shelf-inset) 0;
   }
 
-  .tv-ui [data-tv-home-shelf] .tv-section-heading-label {
-    flex-direction: column;
-    gap: 0.55em;
+  /* Keep the heading's space so it can appear without moving the cards. */
+  .tv-ui [data-tv-home-shelf]:not([data-tv-shelf-title-visible]) > .tv-section-heading {
+    opacity: 0;
   }
 
   .tv-ui [data-tv-home-shelf] > .tv-scroll-row[data-tv-scroll-row] {
     min-width: 0;
-    padding: var(--tv-shelf-inset);
+    padding: clamp(0.45rem, 0.6vw, 0.8rem) var(--tv-shelf-inset) var(--tv-shelf-inset);
     scroll-padding-inline: var(--tv-shelf-inset);
   }
 

@@ -9,6 +9,7 @@ import { TvSeeAllTile } from "@/components/tv/tv-see-all-tile";
 
 const tvScrollRowClassName =
   "tv-scroll-row scrollbar-hide flex overflow-x-auto";
+const SHELF_PREVIEW_HEIGHT_PX = 64;
 
 interface TvRowProps {
   title: string;
@@ -37,6 +38,7 @@ export function TvRow({
   prefetchItems,
 }: TvRowProps) {
   const headingId = useId();
+  const shelfRef = useRef<HTMLElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const prefetchRowPosters = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
@@ -45,6 +47,30 @@ export function TvRow({
     },
     [prefetchItems],
   );
+
+  useEffect(() => {
+    const shelf = shelfRef.current;
+    const row = rowRef.current;
+    if (!homeShelf || !shelf || !row) return;
+
+    const main = shelf.closest("main");
+    const attribute = "data-tv-shelf-title-visible";
+    if (!main || typeof IntersectionObserver !== "function") {
+      shelf.setAttribute(attribute, "");
+      return () => shelf.removeAttribute(attribute);
+    }
+
+    // Observe the row instead of an individual card so scrolling sideways
+    // never affects the heading. Require some art below it before revealing it.
+    const observer = new IntersectionObserver(([entry]) => {
+      shelf.toggleAttribute(attribute, entry?.isIntersecting === true);
+    }, { root: main, rootMargin: `0px 0px -${SHELF_PREVIEW_HEIGHT_PX}px 0px` });
+    observer.observe(row);
+    return () => {
+      observer.disconnect();
+      shelf.removeAttribute(attribute);
+    };
+  }, [homeShelf]);
 
   useEffect(() => {
     if (!prefetchItems?.length) return;
@@ -72,6 +98,7 @@ export function TvRow({
 
   return (
     <section
+      ref={shelfRef}
       className={cn("tv-row-section", className)}
       aria-labelledby={headingId}
       data-tv-home-shelf={homeShelf ? "" : undefined}
