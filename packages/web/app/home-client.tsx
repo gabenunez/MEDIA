@@ -11,6 +11,7 @@ import {
   Layers,
   Play,
   Loader2,
+  Sparkles,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { routes } from "@/lib/routes";
@@ -249,7 +250,6 @@ function HomeDesktopClient({ initialData = null }: { initialData?: HomeData | nu
           <HomeSectionHeading
             title="Continue Watching"
             icon={<History className="h-full w-full" />}
-            accent="accent"
             href={continueWatching.length > 0 ? routes.continueWatching() : undefined}
           />
           {!loaded ? (
@@ -278,6 +278,7 @@ function HomeDesktopClient({ initialData = null }: { initialData?: HomeData | nu
       <section className="mb-12 min-h-[13.5rem] sm:min-h-[15rem]">
         <HomeSectionHeading
           title="Recently Added"
+          icon={<Sparkles className="h-full w-full" />}
           href={recentlyAdded.length > 0 ? routes.recentlyAdded() : undefined}
         />
         {!loaded ? (
@@ -287,21 +288,22 @@ function HomeDesktopClient({ initialData = null }: { initialData?: HomeData | nu
         )}
       </section>
 
-      <section className="mx-auto mb-10 min-h-[5.5rem] max-w-7xl px-4 sm:px-6">
+      <section className="mx-auto mb-10 min-h-[5.5rem] max-w-7xl">
         <HomeSectionHeading
           title="Library Decks"
+          icon={<Layers className="h-full w-full" />}
           href={
             decks.length > 0 || libraries.length > 0 ? routes.browse() : undefined
           }
         />
         {!loaded ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3">
             {Array.from({ length: 2 }).map((_, index) => (
               <Skeleton key={index} className="h-[5.5rem] rounded-md" />
             ))}
           </div>
         ) : decks.length > 0 || libraries.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3">
             <Link
               href={routes.favorites()}
               className="group relative overflow-hidden rounded-md border border-border/80 bg-card/85 p-5 transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-card"

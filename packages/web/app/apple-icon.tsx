@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { MEDIA_BANG_COLOR } from "@/lib/media-brand";
 
 export const size = { width: 180, height: 180 };
 export const contentType = "image/png";
@@ -20,7 +21,7 @@ export default function AppleIcon() {
           letterSpacing: "-0.06em",
         }}
       >
-        M!
+        <span>M</span><span style={{ color: MEDIA_BANG_COLOR }}>!</span>
       </div>
     ),
     size,

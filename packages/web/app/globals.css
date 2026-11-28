@@ -264,27 +264,11 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
       linear-gradient(180deg, hsl(var(--background) / 0.45), transparent 35%);
   }
 
-  .tv-ui .tv-home-spotlight-masthead {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    color: hsl(var(--muted-foreground));
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
   .tv-ui .tv-home-spotlight-wordmark {
     color: hsl(var(--foreground));
     font-size: clamp(1.15rem, 1.5vw, 2.6rem);
     font-weight: 850;
     letter-spacing: -0.06em;
-  }
-
-  .tv-ui .tv-home-spotlight-wordmark span,
-  .tv-ui .tv-home-spotlight-eyebrow {
-    color: hsl(var(--primary));
   }
 
   .tv-ui .tv-home-spotlight-copy {
@@ -298,6 +282,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     align-items: center;
     gap: 0.55em;
     margin-bottom: 0.5rem;
+    color: hsl(var(--primary));
     font-size: clamp(0.75rem, 0.85vw, 1.6rem);
     font-weight: 700;
     letter-spacing: 0.12em;
@@ -393,10 +378,32 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     margin-bottom: clamp(1rem, 2.4vh, 3rem);
   }
 
-  .tv-ui .tv-home-fresh-row > h2 {
-    margin-bottom: 0.45rem;
+  .home-section-heading,
+  .tv-ui .tv-home-page .tv-row-title {
     color: hsl(var(--foreground));
+    letter-spacing: -0.02em;
+  }
+
+  .home-section-heading::before,
+  .tv-ui .tv-home-page .tv-row-title::before {
+    content: "";
+    flex: none;
+    width: 0.8em;
+    height: 2px;
+    border-radius: 999px;
+    background: hsl(var(--primary));
+  }
+
+  .tv-ui .tv-home-page .tv-row-title {
+    gap: 0.45em;
+    margin-bottom: 0.45rem;
     font-size: clamp(1.125rem, 1.5vw, 2.5rem);
+  }
+
+  .tv-ui .tv-home-page .tv-row-title-icon {
+    width: 1em;
+    height: 1em;
+    color: hsl(var(--muted-foreground));
   }
 
   .tv-ui .tv-scroll-row {
@@ -1131,11 +1138,10 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     display: inline-block;
     margin-left: -0.04em;
     vertical-align: top;
-    color: hsl(var(--accent));
     -webkit-text-fill-color: currentColor;
     text-shadow:
-      0 0 24px hsl(var(--accent) / 0.55),
-      0 0 48px hsl(var(--accent) / 0.2);
+      0 0 24px color-mix(in srgb, currentColor 55%, transparent),
+      0 0 48px color-mix(in srgb, currentColor 20%, transparent);
     animation: home-bang-pop 4s ease-in-out infinite;
   }
 
@@ -2172,31 +2178,16 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     transform: none !important;
   }
 
+  /* An enabled setting can tint its icon; reserve the button border and fill for focus. */
   .tv-ui [data-tv-watch-controls] [data-tv-item].watch-control-btn[data-tv-selected]:not([data-tv-focused]) {
-    background-color: var(--tv-selected-bg) !important;
-    color: #fff !important;
-    border: var(--tv-selected-border) !important;
+    color: hsl(var(--primary)) !important;
   }
 
-  .tv-ui [data-tv-watch-controls] [data-tv-item].watch-control-btn[data-tv-selected][data-tv-focused] {
-    background-color: hsl(var(--primary) / 0.4) !important;
-    color: #fff !important;
-    border: var(--tv-focus-border) !important;
-  }
-
-  /* Play/pause — primary CTA, same language as the scrubber playhead */
+  /* Keep Play/Pause easy to find by size while using the same focus as its neighbors. */
   .tv-ui [data-tv-watch-controls] [data-tv-item].watch-control-btn.watch-control-btn--play {
     height: var(--tv-watch-play-size) !important;
     width: var(--tv-watch-play-size) !important;
     min-width: var(--tv-watch-play-size) !important;
-    border-color: hsl(var(--primary) / 0.55) !important;
-    background-color: var(--tv-selected-bg) !important;
-  }
-
-  .tv-ui [data-tv-watch-controls] [data-tv-item].watch-control-btn.watch-control-btn--play[data-tv-focused] {
-    border-color: hsl(var(--primary-foreground) / 0.85) !important;
-    background-color: hsl(var(--primary)) !important;
-    color: hsl(var(--primary-foreground)) !important;
   }
 
   .tv-ui [data-tv-watch-controls] [data-tv-item].watch-control-btn:disabled {

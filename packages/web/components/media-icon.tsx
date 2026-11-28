@@ -1,3 +1,4 @@
+import { MEDIA_BANG_COLOR } from "@/lib/media-brand";
 import { cn } from "@/lib/utils";
 
 const markProps = {
@@ -6,6 +7,10 @@ const markProps = {
   fontWeight: 900 as const,
   fontFamily: "system-ui, sans-serif",
 };
+
+export function MediaBang({ className }: { className?: string }) {
+  return <span className={className} style={{ color: MEDIA_BANG_COLOR }}>!</span>;
+}
 
 export function MediaIcon({
   className,
@@ -37,7 +42,7 @@ export function MediaIcon({
             {...markProps}
             fontSize={15}
           >
-            M!
+            M<tspan fill={MEDIA_BANG_COLOR}>!</tspan>
           </text>
         </svg>
       );
@@ -69,6 +74,7 @@ export function MediaIcon({
               textAnchor="middle"
               dominantBaseline="central"
               {...markProps}
+              fill={MEDIA_BANG_COLOR}
             >
               !
             </text>
@@ -91,7 +97,7 @@ export function MediaIcon({
         M
       </text>
       <g className="origin-[20.5px_19.5px] transition-transform duration-200 ease-out motion-reduce:transition-none md:group-hover:-translate-y-1">
-        <text x="20.5" y="19.5" textAnchor="middle" {...markProps}>
+        <text x="20.5" y="19.5" textAnchor="middle" {...markProps} fill={MEDIA_BANG_COLOR}>
           !
         </text>
       </g>

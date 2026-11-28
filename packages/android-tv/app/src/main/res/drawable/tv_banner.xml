@@ -61,7 +61,7 @@
             android:pathData="M153,0 L162,0 L162,34 L153,34 Z" />
         <!-- ! dot -->
         <path
-            android:fillColor="@color/media_primary"
+            android:fillColor="@color/media_hero_accent"
             android:pathData="M157.5,42 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
     </group>
 </vector>

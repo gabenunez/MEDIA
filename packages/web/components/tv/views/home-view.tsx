@@ -6,7 +6,7 @@ import { useAuth } from "@/components/auth-gate";
 import { routes } from "@/lib/routes";
 import { TvHomeSpotlight } from "@/components/tv/tv-home-spotlight";
 import { TvPoster } from "@/components/tv/tv-poster";
-import { TvRow, tvScrollRowClassName } from "@/components/tv/tv-row";
+import { TvRow } from "@/components/tv/tv-row";
 import { TvBrowseCard } from "@/components/tv/tv-see-all-tile";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { focusFirstHomeVideoItem, focusPrimaryContentItem } from "@/lib/tv-focus";
@@ -96,12 +96,13 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
     decks.length > 0;
 
   return (
-    <div>
+    <div className="tv-home-page">
       {spotlight && <TvHomeSpotlight featured={spotlight} />}
 
       {freshTitles.length > 0 && (
         <TvRow
           title="Fresh from your library"
+          icon={<Sparkles className="h-full w-full" />}
           className="tv-home-fresh-row"
           seeAllHref={routes.recentlyAdded()}
           seeAllLabel="Recently Added"
@@ -169,81 +170,73 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
           libraries.length > 0 ||
           continueWatching.length > 0 ||
           recentlyAdded.length > 0) && (
-        <section className="tv-row-section">
-          <h2>Browse</h2>
-          <div
-            data-tv-row=""
-            data-tv-content-row=""
-            data-tv-scroll-row=""
-            className={tvScrollRowClassName}
-          >
-            {continueWatching.length > 0 && (
-              <TvBrowseCard
-                href={routes.continueWatching()}
-                title="Continue Watching"
-                detail={`${continueWatching.length} in progress`}
-                icon={
-                  <div className="flex h-8 w-8 items-center justify-center rounded-md bg-accent/15 text-accent">
-                    <Play className="h-4 w-4 fill-current" />
-                  </div>
-                }
-              />
-            )}
-            {recentlyAdded.length > 0 && (
-              <TvBrowseCard
-                href={routes.recentlyAdded()}
-                title="Recently Added"
-                detail={`${recentlyAdded.length} new titles`}
-                icon={
-                  <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <Sparkles className="h-4 w-4" />
-                  </div>
-                }
-              />
-            )}
+        <TvRow title="Browse" icon={<Layers className="h-full w-full" />}>
+          {continueWatching.length > 0 && (
             <TvBrowseCard
-              href={routes.favorites()}
-              title="Favorites"
-              detail={`${favorites.length} saved`}
+              href={routes.continueWatching()}
+              title="Continue Watching"
+              detail={`${continueWatching.length} in progress`}
               icon={
-                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
-                  <Heart className="h-4 w-4" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-accent/15 text-accent">
+                  <Play className="h-4 w-4 fill-current" />
                 </div>
               }
             />
+          )}
+          {recentlyAdded.length > 0 && (
             <TvBrowseCard
-              href={routes.browse()}
-              title="All collections"
-              detail="Libraries & decks"
+              href={routes.recentlyAdded()}
+              title="Recently Added"
+              detail={`${recentlyAdded.length} new titles`}
               icon={
                 <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
-                  <Layers className="h-4 w-4" />
+                  <Sparkles className="h-4 w-4" />
                 </div>
               }
             />
-            {decks.map((deck) => (
-              <TvBrowseCard
-                key={`deck-${deck.id}`}
-                href={routes.deck(deck.id)}
-                title={deck.name}
-                detail={`${deck.itemCount ?? 0} titles`}
-              />
-            ))}
-            {libraries.map((lib) => (
-              <TvBrowseCard
-                key={`library-${lib.id}`}
-                href={routes.library(lib.id)}
-                title={lib.name}
-                detail={`${lib.itemCount ?? 0} titles`}
-                icon={
-                  <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <LibraryIcon type={lib.type} />
-                  </div>
-                }
-              />
-            ))}
-          </div>
-        </section>
+          )}
+          <TvBrowseCard
+            href={routes.favorites()}
+            title="Favorites"
+            detail={`${favorites.length} saved`}
+            icon={
+              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <Heart className="h-4 w-4" />
+              </div>
+            }
+          />
+          <TvBrowseCard
+            href={routes.browse()}
+            title="All collections"
+            detail="Libraries & decks"
+            icon={
+              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <Layers className="h-4 w-4" />
+              </div>
+            }
+          />
+          {decks.map((deck) => (
+            <TvBrowseCard
+              key={`deck-${deck.id}`}
+              href={routes.deck(deck.id)}
+              title={deck.name}
+              detail={`${deck.itemCount ?? 0} titles`}
+            />
+          ))}
+          {libraries.map((lib) => (
+            <TvBrowseCard
+              key={`library-${lib.id}`}
+              href={routes.library(lib.id)}
+              title={lib.name}
+              detail={`${lib.itemCount ?? 0} titles`}
+              icon={
+                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+                  <LibraryIcon type={lib.type} />
+                </div>
+              }
+            />
+          ))}
+        </TvRow>
       )}
 
       {!hasContent && (

@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { Loader2 } from "lucide-react";
-import { MediaIcon } from "@/components/media-icon";
+import { MediaBang, MediaIcon } from "@/components/media-icon";
 import { api } from "@/lib/api";
 import { invalidateApiCache } from "@/lib/api-cache";
 import { resolvePostLoginHref } from "@/lib/auth-html-gate";
@@ -228,7 +228,7 @@ function LoginGate({
         <div className="mb-6 flex items-center gap-3">
           <MediaIcon className="h-12 w-12" />
           <div>
-            <h1 className="text-2xl font-bold">MEDIA!</h1>
+            <h1 className="text-2xl font-bold">MEDIA<MediaBang /></h1>
             <p className="text-sm text-muted-foreground">
               Enter your password to continue
             </p>

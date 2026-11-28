@@ -3,6 +3,7 @@
   --bg: #0a0a0b;
   --surface: #141416;
   --text: #f5f5f5;
+  --brand-bang: #d9ff5c;
   --muted: #a1a1aa;
   --primary: #e5a00d;
   --on-primary: #1a1200;
@@ -36,7 +37,11 @@ main {
 .logo {
   font-size: 2rem;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--text);
+}
+
+.logo span {
+  color: var(--brand-bang);
 }
 
 .subtitle,

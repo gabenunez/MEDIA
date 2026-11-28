@@ -1,4 +1,5 @@
 import { History, Info, Play, Sparkles } from "lucide-react";
+import { MediaBang } from "@/components/media-icon";
 import { MediaImage } from "@/components/media-image";
 import { TvFocusLink } from "@/components/tv/tv-focus-link";
 import type { TvHomeSpotlightData } from "@/lib/tv-home-spotlight";
@@ -27,11 +28,8 @@ export function TvHomeSpotlight({ featured }: { featured: TvHomeSpotlightData })
           </div>
         )}
       </div>
-      <header className="tv-home-spotlight-masthead">
-        <span className="tv-home-spotlight-wordmark">
-          MEDIA<span>!</span>
-        </span>
-        <span>Home</span>
+      <header className="tv-home-spotlight-wordmark">
+        MEDIA<MediaBang />
       </header>
       <div className="tv-home-spotlight-copy">
         <p className="tv-home-spotlight-eyebrow">
