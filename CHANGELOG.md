@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.352 — 2026-11-28
+
+### TV
+
+- Home puts **Fresh from your library** first after a new addition, or **Continue Watching** first after playback. Finished titles count as playback, and the spotlight stays at the top.
+- The spotlight, shelf headings, and cards share the same left edge. Tighter spacing shows more artwork when Home opens.
+
 ## 0.1.351 — 2026-11-28
 
 ### TV
