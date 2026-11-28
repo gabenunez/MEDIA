@@ -111,7 +111,6 @@ describe("resolveInitialStreamQuality", () => {
     expect(resolveInitialStreamQuality(makeStreamInfo())).toEqual({
       quality: "original",
       error: null,
-      fpsAutoApplied: false,
     });
   });
 
@@ -123,7 +122,6 @@ describe("resolveInitialStreamQuality", () => {
     ).toEqual({
       quality: "1080p",
       error: null,
-      fpsAutoApplied: false,
     });
   });
 
@@ -135,7 +133,6 @@ describe("resolveInitialStreamQuality", () => {
     ).toEqual({
       quality: "original",
       error: null,
-      fpsAutoApplied: false,
     });
   });
 
@@ -147,7 +144,6 @@ describe("resolveInitialStreamQuality", () => {
     ).toEqual({
       quality: "original",
       error: expect.stringMatching(/transcoding/i),
-      fpsAutoApplied: false,
     });
   });
 
@@ -167,7 +163,7 @@ describe("resolveInitialStreamQuality", () => {
         transcodingEnabled: true,
       }),
     );
-    expect(result).toEqual({ quality: "original", error: null, fpsAutoApplied: false });
+    expect(result).toEqual({ quality: "original", error: null });
   });
 
   it("keeps high-fps titles on original until the user picks a quality", () => {
@@ -185,18 +181,17 @@ describe("resolveInitialStreamQuality", () => {
     const item = { itemType: "movie", itemId: 42 };
 
     expect(
-      resolveWatchSessionQuality(highFps, item, { nativeTv: true }),
+      resolveWatchSessionQuality(highFps, item),
     ).toEqual({
       quality: "original",
       error: null,
-      locked: false,
     });
+    writeStoredItemPlaybackQuality(item.itemType, item.itemId, "720p");
     expect(
-      resolveWatchSessionQuality(highFps, item, { nativeTv: true }),
+      resolveWatchSessionQuality(highFps, item),
     ).toEqual({
-      quality: "original",
+      quality: "720p",
       error: null,
-      locked: false,
     });
   });
 
@@ -212,14 +207,12 @@ describe("resolveInitialStreamQuality", () => {
     ).toEqual({
       quality: "original",
       error: null,
-      locked: false,
     });
     expect(
       resolveWatchSessionQuality(info, { itemType: "movie", itemId: 8 }),
     ).toEqual({
       quality: "720p",
       error: null,
-      locked: true,
     });
   });
 });
@@ -400,51 +393,6 @@ describe("resolvePlaybackStream with native TV player", () => {
     ).toEqual({
       usingHls: false,
       audioCompatNotice: null,
-    });
-  });
-
-  it("keeps original on the first high-fps play instead of auto-transcoding", () => {
-    const highFps = makeStreamInfo({
-      fileName: "sports.mkv",
-      mimeType: "video/x-matroska",
-      videoCodec: "h264",
-      audioCodec: "ac3",
-      height: 1080,
-      width: 1920,
-      fps: 59.94,
-      transcodingEnabled: true,
-    });
-    expect(
-      resolveInitialStreamQuality(highFps, {
-        allowFpsQualityAuto: true,
-        nativeTv: true,
-      }),
-    ).toEqual({
-      quality: "original",
-      error: null,
-      fpsAutoApplied: false,
-    });
-    expect(
-      resolveInitialStreamQuality(highFps, {
-        preferredQuality: "original",
-        allowFpsQualityAuto: true,
-        nativeTv: true,
-      }),
-    ).toEqual({
-      quality: "original",
-      error: null,
-      fpsAutoApplied: false,
-    });
-    expect(
-      resolveInitialStreamQuality(highFps, {
-        preferredQuality: "original",
-        allowFpsQualityAuto: false,
-        nativeTv: true,
-      }),
-    ).toEqual({
-      quality: "original",
-      error: null,
-      fpsAutoApplied: false,
     });
   });
 

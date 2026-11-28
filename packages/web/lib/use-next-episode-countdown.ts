@@ -8,13 +8,12 @@ import {
   formatEpisodeLabel,
   NEXT_EPISODE_COUNTDOWN_SECONDS,
   remainingInNextEpisodeWindow,
-  resolveInitialStreamQuality,
   resolvePlaybackStream,
+  resolveWatchSessionQuality,
   type NextEpisodeInfo,
   type PlaybackMediaDetail,
 } from "@/lib/playback-utils";
 import { preloadNextEpisodeArtwork } from "@/lib/prefetch-artwork";
-import { readStoredItemPlaybackQuality } from "@/lib/quality-selection-storage";
 
 export interface NextEpisodeCountdownState extends NextEpisodeInfo {
   secondsLeft: number;
@@ -67,13 +66,9 @@ export function useNextEpisodeCountdown(options: {
     void api
       .getStreamInfo(next.episode.id, "episode")
       .then((info) => {
-        const itemQuality = readStoredItemPlaybackQuality(
-          "episode",
-          next.episode.id,
-        );
-        const initial = resolveInitialStreamQuality(info, {
-          preferredQuality: itemQuality,
-          allowFpsQualityAuto: false,
+        const initial = resolveWatchSessionQuality(info, {
+          itemType: "episode",
+          itemId: next.episode.id,
         });
         const playback = resolvePlaybackStream(initial.quality, info);
         const relativeUrl = api.streamUrl(

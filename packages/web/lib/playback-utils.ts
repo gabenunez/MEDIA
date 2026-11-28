@@ -13,7 +13,6 @@ import {
   resolveNativeTvPlaybackMode,
   resolveOriginalPlaybackMode,
 } from "@media-app/shared";
-import { resolveFirstPlayFpsQuality } from "@/lib/playback-fps";
 import { readStoredItemPlaybackQuality } from "@/lib/quality-selection-storage";
 
 export const PROGRESS_SAVE_MS = 10_000;
@@ -559,77 +558,36 @@ export function resolveInitialStreamQuality(
   streamInfo: StreamInfo,
   options?: {
     preferredQuality?: StreamQuality | null;
-    allowFpsQualityAuto?: boolean;
-    nativeTv?: boolean;
   },
 ): {
   quality: StreamQuality;
   error: string | null;
-  fpsAutoApplied: boolean;
 } {
   const preferred = options?.preferredQuality;
-  let candidate: StreamQuality =
+  const quality: StreamQuality =
     preferred &&
     streamInfo.availableQualities.includes(preferred) &&
     (preferred === "original" || streamInfo.transcodingEnabled)
       ? preferred
       : "original";
 
-  const nativeTv = options?.nativeTv ?? nativeTvPlayerAvailable();
-  const directPlayMode = nativeTv
-    ? resolveNativeTvPlaybackMode({
-        audioCodec: streamInfo.audioCodec,
-        videoCodec: streamInfo.videoCodec,
-        transcodingEnabled: streamInfo.transcodingEnabled,
-        dolbyVision: streamInfo.dynamicRange?.dolbyVision ?? false,
-      }) === "direct"
-    : effectiveOriginalPlaybackMode(streamInfo) === "direct";
-  const fpsAutoQuality = resolveFirstPlayFpsQuality({
-    allowFpsQualityAuto: options?.allowFpsQualityAuto === true,
-    fps: streamInfo.fps,
-    nativeTv,
-    transcodingEnabled: streamInfo.transcodingEnabled,
-    directPlayMode,
-    availableQualities: streamInfo.availableQualities,
-    sourceHeight: streamInfo.height,
-    sourceWidth: streamInfo.width,
-  });
-  const fpsAutoApplied = fpsAutoQuality != null;
-  if (fpsAutoQuality) {
-    candidate = fpsAutoQuality;
-  }
-
-  const playback = resolvePlaybackStream(candidate, streamInfo);
+  const playback = resolvePlaybackStream(quality, streamInfo);
 
   if (playback.audioCompatNotice && !streamInfo.transcodingEnabled) {
-    return { quality: "original", error: playback.audioCompatNotice, fpsAutoApplied: false };
+    return { quality: "original", error: playback.audioCompatNotice };
   }
 
-  return { quality: candidate, error: null, fpsAutoApplied };
+  return { quality, error: null };
 }
 
 /** This file's saved quality, or original. Another file's choice is not reused. */
 export function resolveWatchSessionQuality(
   streamInfo: StreamInfo,
   item: { itemType: string; itemId: number },
-  options?: { nativeTv?: boolean },
-): {
-  quality: StreamQuality;
-  error: string | null;
-  locked: boolean;
-} {
-  const itemQuality = readStoredItemPlaybackQuality(item.itemType, item.itemId);
-  const alreadyLocked = itemQuality != null;
-  const initial = resolveInitialStreamQuality(streamInfo, {
-    preferredQuality: itemQuality,
-    allowFpsQualityAuto: !alreadyLocked,
-    nativeTv: options?.nativeTv,
+): ReturnType<typeof resolveInitialStreamQuality> {
+  return resolveInitialStreamQuality(streamInfo, {
+    preferredQuality: readStoredItemPlaybackQuality(item.itemType, item.itemId),
   });
-  return {
-    quality: initial.quality,
-    error: initial.error,
-    locked: alreadyLocked || initial.fpsAutoApplied,
-  };
 }
 
 export interface TvEpisodeSummary {

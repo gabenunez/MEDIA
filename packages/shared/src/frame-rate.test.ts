@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  isHighSourceFrameRate,
   parseFfprobeFrameRate,
   resolveVideoFrameRate,
 } from "./frame-rate.js";
@@ -18,10 +17,5 @@ describe("frame rate helpers", () => {
         r_frame_rate: "60/1",
       }),
     ).toBe(24);
-  });
-
-  it("flags high source frame rates for diagnostics", () => {
-    expect(isHighSourceFrameRate(59.94)).toBe(true);
-    expect(isHighSourceFrameRate(24)).toBe(false);
   });
 });

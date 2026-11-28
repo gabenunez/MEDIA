@@ -35,19 +35,9 @@ import {
   resolvePlaybackStream,
   posterPathForWatchItem,
   shouldFailThroughContinuousMidBuffer,
-  NATIVE_SEEK_STALL_SUPPRESS_MS,
   NEXT_EPISODE_COUNTDOWN_SECONDS,
   type PlaybackMediaDetail,
 } from "@/lib/playback-utils";
-import {
-  markPlaybackFpsPaused,
-  measurePlaybackFps,
-  playbackFpsSampleSpanMs,
-  recordPlaybackFpsSample,
-  resolveEqualTranscodeQuality,
-  shouldEscalateLowPlaybackFps,
-  formatLowFpsQualitySwitchNotice,
-} from "@/lib/playback-fps";
 import { destroyHlsInstance, loadHls, catchUpHlsPlayback, recoverHlsPlaybackAtPlaylistEnd, startWebPlayback, attachQualityHandoffPoller } from "@/lib/playback-engine";
 import { notifyWebPlaybackSourceReady, peekPreparedSubtitleVtt, prepareWebSubtitleVtt } from "@/lib/web-subtitle-attach";
 import { usePlaybackVisibility } from "@/lib/use-playback-visibility";
@@ -58,7 +48,6 @@ import { resolveWebSubtitlePlaybackSeconds } from "@/lib/subtitle-timeline";
 import { WebSubtitleCueOverlay } from "@/components/web-subtitle-cue-overlay";
 import { SubtitleSyncControls, useSubtitleSync } from "@/components/subtitle-sync-controls";
 import { SubtitleLoadNotice } from "@/components/subtitle-load-notice";
-import { PlaybackQualityNotice } from "@/components/playback-quality-notice";
 import {
   formatSubtitleLabel,
   isOnlineSubtitleSource,
@@ -294,7 +283,6 @@ export function TvWatchView() {
   const activeSubtitleRef = useRef<number | null>(null);
   const streamInfoRef = useRef<StreamInfo | null>(null);
   const titleRef = useRef("");
-  const playbackStreamRef = useRef<ReturnType<typeof resolvePlaybackStream> | null>(null);
   const playbackFatalHandledRef = useRef(-1);
   const spuriousRecoveryStateRef = useRef<SpuriousRecoveryState>({
     attempts: 0,
@@ -360,10 +348,6 @@ export function TvWatchView() {
   const [streamGeneration, setStreamGeneration] = useState(0);
   const [forceRemux, setForceRemux] = useState(false);
   const nativeRemuxFallbackRef = useRef(false);
-  const nativeLowFpsEscalatedRef = useRef(false);
-  const fpsQualityLockedRef = useRef(false);
-  const playbackFpsStateRef = useRef({ samples: [] as Array<{ atMs: number; positionSeconds: number }> });
-  const qualityRef = useRef<StreamQuality>("original");
   const [availableQualities, setAvailableQualities] = useState<StreamQuality[]>([
     "original",
     "480p",
@@ -405,8 +389,6 @@ export function TvWatchView() {
   }, []);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [fpsQualityNotice, setFpsQualityNotice] = useState<string | null>(null);
-  const fpsQualityNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [title, setTitle] = useState("");
   const [posterPath, setPosterPath] = useState<string | null>(null);
   const [boundWatchItemKey, setBoundWatchItemKey] = useState(
@@ -433,26 +415,6 @@ export function TvWatchView() {
 
   useEffect(() => {
     setVideoDisplayMode(loadVideoDisplayMode());
-  }, []);
-
-  const showFpsQualityNotice = useCallback((message: string) => {
-    if (fpsQualityNoticeTimerRef.current) {
-      clearTimeout(fpsQualityNoticeTimerRef.current);
-      fpsQualityNoticeTimerRef.current = null;
-    }
-    setFpsQualityNotice(message);
-    fpsQualityNoticeTimerRef.current = setTimeout(() => {
-      fpsQualityNoticeTimerRef.current = null;
-      setFpsQualityNotice(null);
-    }, 6_000);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (fpsQualityNoticeTimerRef.current) {
-        clearTimeout(fpsQualityNoticeTimerRef.current);
-      }
-    };
   }, []);
 
   const cycleVideoDisplayModeSetting = useCallback(() => {
@@ -482,10 +444,8 @@ export function TvWatchView() {
   if (!qualityHandoffInFlightRef.current) {
     usingHlsRef.current = usingHlsPlayback;
   }
-  playbackStreamRef.current = playbackStream;
   titleRef.current = title;
   streamInfoRef.current = streamInfo;
-  qualityRef.current = quality;
 
   const watchItemKey = `${type}:${fileId}`;
   if (boundWatchItemKey !== watchItemKey) {
@@ -683,38 +643,6 @@ export function TvWatchView() {
     }
     resumeNativePlayback();
   }, [restartNativeHlsAtCurrentPosition]);
-
-  /** Native onError + web mid-buffer watchdog share this ladder. */
-  const escalateToEqualResolutionTranscode = useCallback(() => {
-    const info = streamInfoRef.current;
-    if (!info || nativeLowFpsEscalatedRef.current || fpsQualityLockedRef.current) {
-      return;
-    }
-    const next = resolveEqualTranscodeQuality(
-      info.availableQualities,
-      info.height,
-      info.width,
-    );
-    if (!next) return;
-    nativeLowFpsEscalatedRef.current = true;
-    fpsQualityLockedRef.current = true;
-    // Session-only — do not persist automatic stutter fallbacks as the title default.
-    showFpsQualityNotice(
-      formatLowFpsQualitySwitchNotice(next, info.height, info.width),
-    );
-    captureStreamRestartPosition();
-    nativeRemuxFallbackRef.current = false;
-    qualityHandoffRef.current = playbackHasBegunRef.current;
-    qualityHandoffInFlightRef.current = qualityHandoffRef.current;
-    setForceRemux(false);
-    setQuality(next);
-    setStreamGeneration((generation) => generation + 1);
-    playbackFpsStateRef.current = { samples: [] };
-    setError(null);
-  }, [captureStreamRestartPosition, showFpsQualityNotice]);
-
-  const escalateToEqualResolutionTranscodeRef = useRef(escalateToEqualResolutionTranscode);
-  escalateToEqualResolutionTranscodeRef.current = escalateToEqualResolutionTranscode;
 
   const failThroughNativePlayback = useCallback(() => {
     const session = nativePlaySessionRef.current;
@@ -973,17 +901,9 @@ export function TvWatchView() {
         });
       }
       nativeRemuxFallbackRef.current = false;
-      nativeLowFpsEscalatedRef.current = true;
-      fpsQualityLockedRef.current = true;
-      playbackFpsStateRef.current = { samples: [] };
       setForceRemux(false);
       closeMenus();
       setError(null);
-      setFpsQualityNotice(null);
-      if (fpsQualityNoticeTimerRef.current) {
-        clearTimeout(fpsQualityNoticeTimerRef.current);
-        fpsQualityNoticeTimerRef.current = null;
-      }
       revealControls(true);
     },
     [closeMenus, fileId, revealControls, type, usesNativePlayer, currentTime, requestStreamRestartAt],
@@ -1267,45 +1187,6 @@ export function TvWatchView() {
             raiseNativeWebOverlay();
           }
         }
-        if (!state.isPlaying && !state.isBuffering) {
-          playbackFpsStateRef.current = markPlaybackFpsPaused(
-            playbackFpsStateRef.current,
-          );
-        }
-        if (state.isPlaying && !state.isBuffering && playbackHasBegunRef.current) {
-          const nowMs = Date.now();
-          playbackFpsStateRef.current = recordPlaybackFpsSample(
-            playbackFpsStateRef.current,
-            nowMs,
-            state.currentTime,
-          );
-          const measuredFps = measurePlaybackFps(playbackFpsStateRef.current, nowMs);
-          const elapsedMs = playbackFpsSampleSpanMs(playbackFpsStateRef.current, nowMs);
-          if (
-            shouldEscalateLowPlaybackFps({
-              measuredFps,
-              elapsedMs,
-              sampleCount: playbackFpsStateRef.current.samples.length,
-              quality: qualityRef.current,
-              usingHls: usingHlsRef.current,
-              hlsQuality: playbackStreamRef.current?.hlsQuality,
-              transcodingEnabled: streamInfoRef.current?.transcodingEnabled ?? false,
-              alreadyEscalated:
-                nativeLowFpsEscalatedRef.current || fpsQualityLockedRef.current,
-              isPlaying: state.isPlaying,
-              isBuffering: state.isBuffering,
-              playbackHasBegun: playbackHasBegunRef.current,
-              msSinceUserSeek:
-                lastNativeUserSeekAtRef.current == null
-                  ? null
-                  : nowMs - lastNativeUserSeekAtRef.current,
-              seekSuppressMs: NATIVE_SEEK_STALL_SUPPRESS_MS,
-            })
-          ) {
-            escalateToEqualResolutionTranscodeRef.current();
-            return;
-          }
-        }
         if (
           state.ready &&
           activeSubtitleRef.current != null &&
@@ -1414,14 +1295,6 @@ export function TvWatchView() {
     setBufferedRanges([]);
     setForceRemux(false);
     nativeRemuxFallbackRef.current = false;
-    nativeLowFpsEscalatedRef.current = false;
-    fpsQualityLockedRef.current = false;
-    playbackFpsStateRef.current = { samples: [] };
-    setFpsQualityNotice(null);
-    if (fpsQualityNoticeTimerRef.current) {
-      clearTimeout(fpsQualityNoticeTimerRef.current);
-      fpsQualityNoticeTimerRef.current = null;
-    }
     nativeHlsRecoveryAttemptsRef.current = 0;
     midRebufferTimestampsRef.current = [];
     nativeMidBufferStartedAtRef.current = null;
@@ -1542,10 +1415,7 @@ export function TvWatchView() {
         const session = resolveWatchSessionQuality(
           info,
           { itemType, itemId: fileId },
-          { nativeTv: usesNativePlayer },
         );
-        fpsQualityLockedRef.current = session.locked;
-        nativeLowFpsEscalatedRef.current = session.locked;
         setQuality(session.quality);
         if (session.error) {
           setError(session.error);
@@ -1580,7 +1450,7 @@ export function TvWatchView() {
     return () => {
       cancelled = true;
     };
-  }, [fileId, type, castStartSeconds, fromStart, usesNativePlayer]);
+  }, [fileId, type, castStartSeconds, fromStart]);
 
   useEffect(() => {
     if (!fileId || Number.isNaN(fileId) || !mediaId) return;
@@ -3072,13 +2942,6 @@ export function TvWatchView() {
             className="absolute bottom-28 left-1/2 z-30 w-[min(28rem,calc(100%-3rem))] -translate-x-1/2"
           />
         )}
-        {fpsQualityNotice && (
-          <PlaybackQualityNotice
-            message={fpsQualityNotice}
-            className="absolute left-1/2 top-[max(1.25rem,env(safe-area-inset-top,0px))] z-30 w-[min(32rem,calc(100%-3rem))] -translate-x-1/2"
-          />
-        )}
-
         {showLoadingOverlay && (
           <div
             role="status"

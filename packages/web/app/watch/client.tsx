@@ -82,16 +82,6 @@ import { DesktopSubtitleAppearancePanel } from "@/components/subtitle-style-sett
 import { WebSubtitleCueOverlay } from "@/components/web-subtitle-cue-overlay";
 import { SubtitleSyncControls, useSubtitleSync } from "@/components/subtitle-sync-controls";
 import { SubtitleLoadNotice } from "@/components/subtitle-load-notice";
-import { PlaybackQualityNotice } from "@/components/playback-quality-notice";
-import {
-  formatLowFpsQualitySwitchNotice,
-  markPlaybackFpsPaused,
-  measurePlaybackFps,
-  playbackFpsSampleSpanMs,
-  recordPlaybackFpsSample,
-  resolveEqualTranscodeQuality,
-  shouldEscalateLowPlaybackFps,
-} from "@/lib/playback-fps";
 import { persistPlaybackQuality } from "@/lib/quality-selection-storage";
 import { useSubtitleTracks } from "@/lib/use-subtitle-tracks";
 import { resolveWebSubtitlePlaybackSeconds } from "@/lib/subtitle-timeline";
@@ -176,25 +166,13 @@ function WatchDesktopClient() {
   );
   const playbackCompletedRef = useRef(false);
   const seekToAbsoluteRef = useRef<(seconds: number) => void>(() => {});
-  const playbackStreamRef = useRef<ReturnType<typeof resolvePlaybackStream> | null>(null);
   const spuriousRecoveryStateRef = useRef<SpuriousRecoveryState>({
     attempts: 0,
     lastEndedAtMs: 0,
     anchorSeconds: 0,
   });
   const volumeBeforeMuteRef = useRef(1);
-  const streamInfoRef = useRef<StreamInfo | null>(null);
-  const qualityRef = useRef<StreamQuality>("original");
-  const isPlayingRef = useRef(false);
   const playbackHasBegunRef = useRef(false);
-  const fpsQualityLockedRef = useRef(false);
-  const lowFpsEscalatedRef = useRef(false);
-  const playbackFpsStateRef = useRef({
-    samples: [] as Array<{ atMs: number; positionSeconds: number }>,
-  });
-  const lastUserSeekAtRef = useRef<number | null>(null);
-  const fpsQualityNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const escalateToEqualResolutionTranscodeRef = useRef<() => void>(() => {});
 
   const [quality, setQuality] = useState<StreamQuality>("original");
   const [hlsStartOffset, setHlsStartOffset] = useState(0);
@@ -248,7 +226,6 @@ function WatchDesktopClient() {
   const [volumeMenuOpen, setVolumeMenuOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [playbackHasBegun, setPlaybackHasBegun] = useState(false);
-  const [fpsQualityNotice, setFpsQualityNotice] = useState<string | null>(null);
   const [streamInfo, setStreamInfo] = useState<StreamInfo | null>(null);
   const [initialResumeSeconds, setInitialResumeSeconds] = useState<number | null>(null);
   const [videoDisplayMode, setVideoDisplayMode] = useState<VideoDisplayMode>("fit");
@@ -276,10 +253,6 @@ function WatchDesktopClient() {
   if (!qualityHandoffInFlightRef.current) {
     usingHlsRef.current = usingHlsPlayback;
   }
-  playbackStreamRef.current = playbackStream;
-  qualityRef.current = quality;
-  streamInfoRef.current = streamInfo;
-  isPlayingRef.current = isPlaying;
   playbackHasBegunRef.current = playbackHasBegun;
 
   const watchItemKey = `${type}:${fileId}`;
@@ -298,7 +271,6 @@ function WatchDesktopClient() {
     setOfflineObjectUrl(null);
     setOfflineReady(false);
     playbackHasBegunRef.current = false;
-    streamInfoRef.current = null;
   }
 
   const getSubtitlePlaybackSeconds = useCallback(() => {
@@ -546,26 +518,6 @@ function WatchDesktopClient() {
     });
   }, []);
 
-  const showFpsQualityNotice = useCallback((message: string) => {
-    if (fpsQualityNoticeTimerRef.current) {
-      clearTimeout(fpsQualityNoticeTimerRef.current);
-      fpsQualityNoticeTimerRef.current = null;
-    }
-    setFpsQualityNotice(message);
-    fpsQualityNoticeTimerRef.current = setTimeout(() => {
-      fpsQualityNoticeTimerRef.current = null;
-      setFpsQualityNotice(null);
-    }, 6_000);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (fpsQualityNoticeTimerRef.current) {
-        clearTimeout(fpsQualityNoticeTimerRef.current);
-      }
-    };
-  }, []);
-
   const changeQuality = useCallback(
     (nextQuality: StreamQuality) => {
       const video = videoRef.current;
@@ -588,54 +540,12 @@ function WatchDesktopClient() {
           itemId: fileId,
         });
       }
-      fpsQualityLockedRef.current = true;
-      lowFpsEscalatedRef.current = true;
-      playbackFpsStateRef.current = { samples: [] };
       setQualityMenuOpen(false);
       setError(null);
-      setFpsQualityNotice(null);
-      if (fpsQualityNoticeTimerRef.current) {
-        clearTimeout(fpsQualityNoticeTimerRef.current);
-        fpsQualityNoticeTimerRef.current = null;
-      }
       revealControls(true);
     },
     [fileId, revealControls, type, requestStreamRestartAt],
   );
-
-  const escalateToEqualResolutionTranscode = useCallback(() => {
-    const info = streamInfoRef.current;
-    if (!info || lowFpsEscalatedRef.current || fpsQualityLockedRef.current) return;
-    const next = resolveEqualTranscodeQuality(
-      info.availableQualities,
-      info.height,
-      info.width,
-    );
-    if (!next) return;
-    lowFpsEscalatedRef.current = true;
-    fpsQualityLockedRef.current = true;
-    // Session-only — do not persist automatic stutter fallbacks as the title default.
-    const video = videoRef.current;
-    if (video) {
-      const absoluteTime = getPlaybackRestartSeconds({
-        usingHls: usingHlsRef.current,
-        hlsStartOffset: hlsStartOffsetRef.current,
-        relativeSeconds: video.currentTime,
-        stableAbsoluteSeconds: lastStableAbsoluteSecondsRef.current,
-      });
-      lastStableAbsoluteSecondsRef.current = absoluteTime;
-      requestStreamRestartAt(absoluteTime);
-    }
-    qualityHandoffRef.current = playbackHasBegunRef.current;
-    qualityHandoffInFlightRef.current = qualityHandoffRef.current;
-    setQuality(next);
-    playbackFpsStateRef.current = { samples: [] };
-    setError(null);
-    showFpsQualityNotice(
-      formatLowFpsQualitySwitchNotice(next, info.height, info.width),
-    );
-  }, [requestStreamRestartAt, showFpsQualityNotice]);
-  escalateToEqualResolutionTranscodeRef.current = escalateToEqualResolutionTranscode;
 
   useEffect(() => {
     setStreamGeneration(0);
@@ -650,15 +560,6 @@ function WatchDesktopClient() {
     lastStableAbsoluteSecondsRef.current = 0;
     hlsStartOffsetRef.current = 0;
     setHlsStartOffset(0);
-    fpsQualityLockedRef.current = false;
-    lowFpsEscalatedRef.current = false;
-    playbackFpsStateRef.current = { samples: [] };
-    lastUserSeekAtRef.current = null;
-    setFpsQualityNotice(null);
-    if (fpsQualityNoticeTimerRef.current) {
-      clearTimeout(fpsQualityNoticeTimerRef.current);
-      fpsQualityNoticeTimerRef.current = null;
-    }
   }, [fileId, type]);
 
   useEffect(() => {
@@ -733,8 +634,6 @@ function WatchDesktopClient() {
           itemType: type === "movie" ? "movie" : "episode",
           itemId: fileId,
         });
-        fpsQualityLockedRef.current = session.locked;
-        lowFpsEscalatedRef.current = session.locked;
         setQuality(session.quality);
         setError(session.error);
 
@@ -1176,9 +1075,6 @@ function WatchDesktopClient() {
         if (videoRef.current?.getAttribute("data-buffer-gate") === "1") {
           return;
         }
-        playbackFpsStateRef.current = markPlaybackFpsPaused(
-          playbackFpsStateRef.current,
-        );
         setIsPlaying(false);
         revealControls(false);
       },
@@ -1251,42 +1147,6 @@ function WatchDesktopClient() {
               : duration
             : 0);
         syncPlaybackProgress(absoluteTime, durationSeconds);
-        if (
-          isPlayingRef.current &&
-          !playbackBufferingRef.current &&
-          playbackHasBegunRef.current
-        ) {
-          const nowMs = Date.now();
-          playbackFpsStateRef.current = recordPlaybackFpsSample(
-            playbackFpsStateRef.current,
-            nowMs,
-            seconds,
-          );
-          const measuredFps = measurePlaybackFps(playbackFpsStateRef.current, nowMs);
-          const elapsedMs = playbackFpsSampleSpanMs(playbackFpsStateRef.current, nowMs);
-          if (
-            shouldEscalateLowPlaybackFps({
-              measuredFps,
-              elapsedMs,
-              sampleCount: playbackFpsStateRef.current.samples.length,
-              quality: qualityRef.current,
-              usingHls: usingHlsPlayback,
-              hlsQuality: playbackStreamRef.current?.hlsQuality,
-              transcodingEnabled: streamInfoRef.current?.transcodingEnabled ?? false,
-              alreadyEscalated:
-                lowFpsEscalatedRef.current || fpsQualityLockedRef.current,
-              isPlaying: isPlayingRef.current,
-              isBuffering: playbackBufferingRef.current,
-              playbackHasBegun: playbackHasBegunRef.current,
-              msSinceUserSeek:
-                lastUserSeekAtRef.current == null
-                  ? null
-                  : nowMs - lastUserSeekAtRef.current,
-            })
-          ) {
-            escalateToEqualResolutionTranscodeRef.current();
-          }
-        }
         if (!playbackBufferingRef.current) {
           lastStableAbsoluteSecondsRef.current = nextStableAbsoluteSeconds(
             lastStableAbsoluteSecondsRef.current,
@@ -1446,8 +1306,6 @@ function WatchDesktopClient() {
       setBufferedRanges([]);
       setOptimisticAbsoluteSeconds(clamped);
       lastStableAbsoluteSecondsRef.current = clamped;
-      lastUserSeekAtRef.current = Date.now();
-      playbackFpsStateRef.current = { samples: [] };
 
       if (!usingHlsPlayback) {
         video.currentTime = clamped;
@@ -1726,13 +1584,6 @@ function WatchDesktopClient() {
           message={subtitleError}
           onDismiss={clearSubtitleError}
           className="absolute bottom-28 left-1/2 z-30 w-[min(24rem,calc(100%-2rem))] -translate-x-1/2"
-        />
-      )}
-
-      {fpsQualityNotice && (
-        <PlaybackQualityNotice
-          message={fpsQualityNotice}
-          className="absolute left-1/2 top-[max(1.25rem,env(safe-area-inset-top,0px))] z-30 w-[min(32rem,calc(100%-2rem))] -translate-x-1/2"
         />
       )}
 
