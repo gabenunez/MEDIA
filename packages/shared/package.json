@@ -1,6 +1,6 @@
 {
   "name": "@media-app/shared",
-  "version": "0.1.349",
+  "version": "0.1.350",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",

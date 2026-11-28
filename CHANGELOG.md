@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.350 — 2026-11-28
+
+### TV
+
+- Home shelf headings sit beside their cards, so artwork comes into view before the heading. The shorter spotlight shows more of the first shelf on launch, and moving down with the remote brings the whole shelf into view.
+- Page and section headings use a consistent style across the TV catalog. The MEDIA! wordmark matches the teal and lime green sidebar logo.
+
 ## 0.1.349 — 2026-11-28
 
 ### TV
