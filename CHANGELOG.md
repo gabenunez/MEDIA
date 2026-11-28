@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.348 — 2026-11-28
+
+### TV
+
+- Play/Pause highlights only when the remote is focused on it. The Subtitles icon still shows when captions are on, without looking focused.
+- The Now Showing wordmark reads **MEDIA!** on its own.
+
+### UI
+
+- Homepage section headings on web and TV use consistent colors, icons, and spacing.
+- The exclamation point in MEDIA! matches the Android TV launcher's lime green across wordmarks and icons. The native pairing screen and launcher banner changes require a new Android TV build.
+
 ## 0.1.347 — 2026-11-28
 
 ### TV
