@@ -263,6 +263,18 @@ export interface HomePlayTarget {
   mediaId: number;
 }
 
+export interface HomeData {
+  continueWatching: ContinueWatchingItem[];
+  recentlyAdded: MediaItem[];
+  favorites: MediaItem[];
+  libraries: Library[];
+  decks: LibraryDeck[];
+  tmdbConfigured: boolean;
+  recentPlay: HomePlayTarget | null;
+  /** Older servers and cached home responses may omit this. */
+  tvShelfPriority?: "recentlyAdded" | "continueWatching";
+}
+
 export interface ContinueWatchingItem {
   id: number;
   itemType: "movie" | "episode";
@@ -423,16 +435,7 @@ export const api = {
   getHome: () =>
     cachedFetch(
       "home",
-      () =>
-        fetchApi<{
-          continueWatching: ContinueWatchingItem[];
-          recentlyAdded: MediaItem[];
-          favorites: MediaItem[];
-          libraries: Library[];
-          decks: LibraryDeck[];
-          tmdbConfigured: boolean;
-          recentPlay: HomePlayTarget | null;
-        }>("/api/home"),
+      () => fetchApi<HomeData>("/api/home"),
       30_000,
       { waitForFresh: true },
     ),

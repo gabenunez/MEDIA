@@ -22,6 +22,7 @@ import {
   removeFavorite,
 } from "../services/favorites.js";
 import {
+  getTvHomeShelfPriority,
   listContinueWatching,
   listRecentlyAdded,
 } from "../services/home-rows.js";
@@ -466,6 +467,7 @@ export async function apiRoutes(
       decks,
       tmdbConfigured: metadata.isConfigured(),
       recentPlay,
+      tvShelfPriority: getTvHomeShelfPriority(db),
     };
   });
 

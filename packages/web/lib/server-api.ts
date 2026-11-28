@@ -1,8 +1,6 @@
 import type {
   ContinueWatchingItem,
-  HomePlayTarget,
-  Library,
-  LibraryDeck,
+  HomeData,
   MediaItem,
 } from "@/lib/api";
 import { cacheLife, cacheTag } from "next/cache";
@@ -22,15 +20,7 @@ export type PaginatedPageData<T> = {
   totalPages: number;
 };
 
-export type HomeData = {
-  continueWatching: ContinueWatchingItem[];
-  recentlyAdded: MediaItem[];
-  favorites: MediaItem[];
-  libraries: Library[];
-  decks: LibraryDeck[];
-  tmdbConfigured: boolean;
-  recentPlay: HomePlayTarget | null;
-};
+export type { HomeData } from "@/lib/api";
 
 class UpstreamStatus extends Error {
   readonly status: number;

@@ -246,14 +246,21 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     letter-spacing: normal;
   }
 
+  .tv-ui .tv-home-page {
+    --tv-home-shelf-inset: clamp(0.625rem, 1vw, 1.25rem);
+    --tv-home-shelf-gap: clamp(0.75rem, 1.55vh, 1.5rem);
+  }
+
   .tv-ui .tv-home-spotlight {
     position: relative;
     isolation: isolate;
     display: flex;
     flex-direction: column;
-    min-height: clamp(18rem, 48vh, 68rem);
+    min-height: clamp(17rem, 44vh, 64rem);
     margin-top: -0.55rem;
-    padding: clamp(1rem, 2.5vh, 3rem) var(--tv-page-gutter) clamp(1.5rem, 4vh, 5rem);
+    padding-block: clamp(1rem, 2.5vh, 3rem) clamp(0.85rem, 2.55vh, 3rem);
+    /* Match the shelf heading and first card, including the shelf's border. */
+    padding-inline: calc(var(--tv-page-gutter) + var(--tv-home-shelf-inset) + 1px);
   }
 
   .tv-ui .tv-home-spotlight-art {
@@ -407,10 +414,9 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     flex-shrink: 0;
   }
 
-  .tv-ui [data-tv-home-shelf] {
-    --tv-shelf-inset: clamp(0.65rem, 1vw, 1.4rem);
+  .tv-ui .tv-home-page > [data-tv-home-shelf] {
     margin-inline: var(--tv-page-gutter);
-    margin-bottom: clamp(0.85rem, 1.7vh, 1.5rem);
+    margin-bottom: var(--tv-home-shelf-gap);
     border: 1px solid hsl(var(--border));
     border-radius: 0.85rem;
     background: hsl(var(--card));
@@ -419,7 +425,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .tv-ui [data-tv-home-shelf] > .tv-section-heading {
     margin: 0;
-    padding: var(--tv-shelf-inset) var(--tv-shelf-inset) 0;
+    padding: var(--tv-home-shelf-inset) var(--tv-home-shelf-inset) 0;
   }
 
   /* Keep the heading's space so it can appear without moving the cards. */
@@ -429,8 +435,9 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .tv-ui [data-tv-home-shelf] > .tv-scroll-row[data-tv-scroll-row] {
     min-width: 0;
-    padding: clamp(0.45rem, 0.6vw, 0.8rem) var(--tv-shelf-inset) var(--tv-shelf-inset);
-    scroll-padding-inline: var(--tv-shelf-inset);
+    gap: clamp(0.625rem, 0.8vw, 1.25rem);
+    padding: calc(var(--tv-home-shelf-inset) / 2) var(--tv-home-shelf-inset) var(--tv-home-shelf-inset);
+    scroll-padding-inline: var(--tv-home-shelf-inset);
   }
 
   .tv-ui [data-tv-home-shelf]:focus-within {

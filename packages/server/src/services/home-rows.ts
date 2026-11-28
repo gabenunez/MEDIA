@@ -1,5 +1,5 @@
 import { isWatchCompleted } from "@media-app/shared";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, inArray, or, sql } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/index.js";
 import {
   mediaItems,
@@ -14,6 +14,7 @@ import { TILE_COLUMNS, type TileMediaItem } from "./media-list.js";
 const ID_CHUNK = 400;
 /** Recent progress rows read at a time when the caller only needs one page. */
 const PROGRESS_BATCH = 48;
+const RECENTLY_ADDED_AT_MS = sql<number>`coalesce(${mediaItems.recentlyAddedAt}, ${mediaItems.createdAt} * 1000)`;
 
 export interface ContinueWatchingEntry {
   id: number;
@@ -378,7 +379,7 @@ export async function listRecentlyAdded(
   const itemsQuery = db.query.mediaItems.findMany({
     columns: TILE_COLUMNS,
     orderBy: [
-      desc(sql`coalesce(${mediaItems.recentlyAddedAt}, ${mediaItems.createdAt} * 1000)`),
+      desc(RECENTLY_ADDED_AT_MS),
       desc(mediaItems.id),
     ],
     limit,
@@ -409,4 +410,30 @@ export async function listRecentlyAdded(
     total,
     totalPages: Math.max(1, Math.ceil(total / limit)),
   };
+}
+
+/** Compare the same additions shown in Fresh with the last recorded playback. */
+export function getTvHomeShelfPriority(db: DatabaseInstance) {
+  const latestAddition = db.select({ at: RECENTLY_ADDED_AT_MS })
+    .from(mediaItems)
+    .orderBy(desc(RECENTLY_ADDED_AT_MS))
+    .limit(1).get();
+
+  // A finished title still counts. Ignore resets and records for removed files.
+  const latestPlayback = db.select({ at: watchProgress.updatedAt })
+    .from(watchProgress)
+    .where(and(gt(watchProgress.positionMs, 0), or(
+      and(eq(watchProgress.itemType, "movie"), exists(
+        db.select({ id: movieFiles.id }).from(movieFiles).where(eq(movieFiles.id, watchProgress.itemId)),
+      )),
+      and(eq(watchProgress.itemType, "episode"), exists(
+        db.select({ id: tvEpisodes.id }).from(tvEpisodes).where(eq(tvEpisodes.id, watchProgress.itemId)),
+      )),
+    )))
+    .orderBy(desc(watchProgress.updatedAt))
+    .limit(1).get();
+
+  return latestPlayback && (!latestAddition || latestPlayback.at.getTime() > latestAddition.at)
+    ? "continueWatching"
+    : "recentlyAdded";
 }

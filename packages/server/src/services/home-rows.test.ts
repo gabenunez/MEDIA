@@ -1,7 +1,9 @@
 import { creditTailMs } from "@media-app/shared";
-import { describe, expect, it, vi, type Mock } from "vitest";
-import type { DatabaseInstance } from "../db/index.js";
-import { listContinueWatching } from "./home-rows.js";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { runMigrations, type DatabaseInstance } from "../db/index.js";
+import { libraries, mediaItems, movieFiles, tvEpisodes, tvSeasons, watchProgress } from "../db/schema.js";
+import { getTvHomeShelfPriority, listContinueWatching, listRecentlyAdded } from "./home-rows.js";
 
 function boundId(where: unknown): number | undefined {
   const chunks = (where as { queryChunks?: unknown[] } | null)?.queryChunks ?? [];
@@ -323,5 +325,58 @@ describe("listContinueWatching", () => {
     expect(db.query.watchProgress.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ limit: expect.any(Number) }),
     );
+  });
+});
+
+describe("TV Home shelf priority", () => {
+  const importedAt = new Date("2026-11-25T20:00:00.000Z");
+  const playedAt = new Date("2026-11-26T20:00:00.000Z");
+  const laterImport = new Date("2026-11-27T20:00:00.123Z");
+  let db: DatabaseInstance;
+  let closeDb: () => void;
+
+  beforeEach(() => {
+    const fixture = runMigrations(":memory:", fileURLToPath(new URL("../../drizzle", import.meta.url)));
+    db = fixture.db;
+    closeDb = () => fixture.sqlite.close();
+    db.insert(libraries).values({ id: 1, name: "Movies", path: "/movies", type: "movies" }).run();
+    db.insert(mediaItems).values({ id: 2, libraryId: 1, type: "movie", title: "First movie", createdAt: importedAt }).run();
+    db.insert(movieFiles).values({ id: 3, mediaItemId: 2, filePath: "/movies/first.mkv" }).run();
+  });
+
+  afterEach(() => closeDb());
+
+  it("switches after playback and switches back after a new addition", async () => {
+    expect(getTvHomeShelfPriority(db)).toBe("recentlyAdded");
+
+    db.insert(watchProgress).values({ itemType: "movie", itemId: 3, positionMs: 120_000, updatedAt: playedAt }).run();
+    expect(getTvHomeShelfPriority(db)).toBe("continueWatching");
+
+    db.insert(mediaItems).values({ id: 4, libraryId: 1, type: "movie", title: "New movie", createdAt: laterImport }).run();
+    expect(getTvHomeShelfPriority(db)).toBe("recentlyAdded");
+    expect((await listRecentlyAdded(db)).items[0]?.title).toBe("New movie");
+  });
+
+  it("counts the latest finished episode even if it has no Continue Watching card", async () => {
+    db.insert(mediaItems).values({ id: 4, libraryId: 1, type: "tv", title: "Finished show", createdAt: importedAt }).run();
+    db.insert(tvSeasons).values({ id: 5, mediaItemId: 4, seasonNumber: 1 }).run();
+    db.insert(tvEpisodes).values({ id: 6, seasonId: 5, episodeNumber: 1, filePath: "/tv/episode.mkv" }).run();
+    db.insert(watchProgress).values({
+      itemType: "episode", itemId: 6, positionMs: 2_400_000, durationMs: 2_400_000, updatedAt: playedAt,
+    }).run();
+
+    expect((await listContinueWatching(db)).items).toEqual([]);
+    expect(getTvHomeShelfPriority(db)).toBe("continueWatching");
+  });
+
+  it("uses the same recent timestamp as the library and ignores resets and removed files", () => {
+    db.update(mediaItems).set({ recentlyAddedAt: playedAt }).run();
+    db.insert(watchProgress).values([
+      { itemType: "movie", itemId: 3, positionMs: 120_000, updatedAt: importedAt },
+      { itemType: "movie", itemId: 3, positionMs: 0, updatedAt: laterImport },
+      { itemType: "episode", itemId: 999, positionMs: 120_000, updatedAt: laterImport },
+    ]).run();
+
+    expect(getTvHomeShelfPriority(db)).toBe("recentlyAdded");
   });
 });

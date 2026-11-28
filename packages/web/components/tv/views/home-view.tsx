@@ -96,62 +96,61 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
     libraries.length > 0 ||
     decks.length > 0;
 
+  const freshShelf = freshTitles.length > 0 ? (
+    <TvRow
+      key="fresh"
+      title="Fresh from your library"
+      icon={<Sparkles />}
+      homeShelf
+      seeAllHref={routes.recentlyAdded()}
+      seeAllLabel="Recently Added"
+      seeAllLayout="landscape"
+    >
+      {freshTitles.map((item, index) => (
+        <TvPoster key={item.id} item={item} layout="landscape" priority={index < 3} />
+      ))}
+    </TvRow>
+  ) : null;
+  const continueShelf = moreToContinue.length > 0 ? (
+    <TvRow
+      key="continue"
+      title="Continue Watching"
+      icon={<History />}
+      homeShelf
+      seeAllHref={routes.continueWatching()}
+      seeAllLabel="Continue Watching"
+      prefetchItems={moreToContinue.map((item) => ({
+        id: item.mediaId,
+        posterPath: item.posterPath,
+        backdropPath: item.backdropPath,
+      }))}
+    >
+      {moreToContinue.map((item) => (
+        <TvPoster
+          key={item.id}
+          item={{
+            id: item.mediaId,
+            libraryId: 0,
+            title: item.title,
+            type: item.itemType === "movie" ? "movie" : "tv",
+            posterPath: item.posterPath,
+            backdropPath: item.backdropPath,
+          }}
+          href={routes.watch(item.itemType, item.itemId, item.mediaId)}
+          progress={item.percent}
+          subtitle={item.subtitle}
+        />
+      ))}
+    </TvRow>
+  ) : null;
+
   return (
     <div className="tv-home-page">
       {spotlight && <TvHomeSpotlight featured={spotlight} />}
 
-      {freshTitles.length > 0 && (
-        <TvRow
-          title="Fresh from your library"
-          icon={<Sparkles />}
-          homeShelf
-          seeAllHref={routes.recentlyAdded()}
-          seeAllLabel="Recently Added"
-          seeAllDetail="Full list"
-          seeAllLayout="landscape"
-        >
-          {freshTitles.map((item, index) => (
-            <TvPoster key={item.id} item={item} layout="landscape" priority={index < 3} />
-          ))}
-        </TvRow>
-      )}
-
-      {moreToContinue.length > 0 && (
-        <TvRow
-          title="Continue Watching"
-          icon={<History />}
-          homeShelf
-          seeAllHref={routes.continueWatching()}
-          seeAllLabel="Continue Watching"
-          seeAllDetail="All in progress"
-          prefetchItems={moreToContinue.map((item) => ({
-            id: item.mediaId,
-            posterPath: item.posterPath,
-            backdropPath: item.backdropPath,
-          }))}
-        >
-          {moreToContinue.map((item) => (
-            <TvPoster
-              key={item.id}
-              item={{
-                id: item.mediaId,
-                libraryId: 0,
-                title: item.title,
-                type: item.itemType === "movie" ? "movie" : "tv",
-                posterPath: item.posterPath,
-                backdropPath: item.backdropPath,
-              }}
-                href={
-                  item.itemType === "movie"
-                    ? routes.watch("movie", item.itemId, item.mediaId)
-                    : routes.watch("episode", item.itemId, item.mediaId)
-                }
-              progress={item.percent}
-              subtitle={item.subtitle}
-            />
-          ))}
-        </TvRow>
-      )}
+      {data?.tvShelfPriority === "continueWatching"
+        ? [continueShelf, freshShelf]
+        : [freshShelf, continueShelf]}
 
       {favoriteTitles.length > 0 && (
         <TvRow
@@ -160,7 +159,6 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
           homeShelf
           seeAllHref={routes.favorites()}
           seeAllLabel="Favorites"
-          seeAllDetail="Full list"
           prefetchItems={favoriteTitles}
         >
           {favoriteTitles.map((item) => (
