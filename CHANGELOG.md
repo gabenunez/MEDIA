@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.346 — 2026-11-28
+
+### UI
+
+- Long movie titles scroll back and forth when you hover over a poster on web or TV, or focus it with a keyboard or TV remote. Titles that fit stay still.
+
+### Playback
+
+- Web and TV no longer switch to a transcode based on detected frame rate. Saved quality choices and TV-specific playback fallbacks still apply.
+
 ## 0.1.345 — 2026-11-25
 
 ### Fix
