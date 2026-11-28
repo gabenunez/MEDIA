@@ -122,7 +122,7 @@ object ServerConnector {
             val connection = openPost("$serverUrl/api/auth/login")
             try {
                 OutputStreamWriter(connection.outputStream).use { writer ->
-                    writer.write(JSONObject().put("password", password).toString())
+                    writer.write(JSONObject().put("password", password).put("rememberTv", true).toString())
                 }
 
                 val code = connection.responseCode

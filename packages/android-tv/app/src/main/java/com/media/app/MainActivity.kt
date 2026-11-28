@@ -73,8 +73,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        serverUrl = intent.getStringExtra(EXTRA_SERVER_URL)
-            ?: ServerPreferences.getServerUrl(this)
+        // This activity accepts system search and watch intents. Only the
+        // server saved during setup should receive the remembered credentials.
+        serverUrl = ServerPreferences.getServerUrl(this)
             ?: run {
                 startActivity(Intent(this, SetupActivity::class.java))
                 finish()
@@ -320,8 +321,7 @@ class MainActivity : AppCompatActivity() {
         CookieManager.getInstance().setAcceptCookie(true)
         val token = AuthSession.resolveSessionToken(this, serverUrl) ?: return
         val cookieManager = CookieManager.getInstance()
-        cookieManager.setCookie(serverUrl, "media_session=$token")
-        cookieManager.setCookie(serverUrl, "reel_session=$token")
+        AuthSession.webViewCookies(serverUrl, token).forEach { cookieManager.setCookie(serverUrl, it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             cookieManager.flush()
         }
@@ -330,8 +330,10 @@ class MainActivity : AppCompatActivity() {
     private fun clearSessionCookie() {
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
-        cookieManager.setCookie(serverUrl, "media_session=; Max-Age=0")
-        cookieManager.setCookie(serverUrl, "reel_session=; Max-Age=0")
+        for (name in listOf("media_session", "reel_session")) {
+            cookieManager.setCookie(serverUrl, "$name=; Max-Age=0")
+            cookieManager.setCookie(serverUrl, "$name=; Path=/; Max-Age=0")
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             cookieManager.flush()
         }
@@ -339,7 +341,7 @@ class MainActivity : AppCompatActivity() {
 
     fun performLogout() {
         pauseAllPlayback()
-        val sessionToken = SessionPreferences.getSessionToken(this)
+        val sessionToken = AuthSession.resolveSessionToken(this, serverUrl)
         val url = serverUrl
         executor.execute {
             ServerConnector.logout(url, sessionToken)
@@ -496,6 +498,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        // Capture a cookie upgraded by the web page before the app goes idle.
+        if (::webView.isInitialized) AuthSession.resolveSessionToken(this, serverUrl)
         pendingSearchConfirmKeys.clear()
         cancelPendingHorizontalKeys()
         pauseAllPlayback()
@@ -512,8 +516,8 @@ class MainActivity : AppCompatActivity() {
         cancelSplashWatch()
         tvCastPoller?.shutdown()
         executor.shutdownNow()
-        nativePlayer.release()
-        webView.destroy()
+        if (::nativePlayer.isInitialized) nativePlayer.release()
+        if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
 
@@ -810,7 +814,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        const val EXTRA_SERVER_URL = "server_url"
         private const val USER_AGENT_TOKEN = "MediaAndroidTV"
         private const val SPLASH_POLL_MS = 300L
         private const val SPLASH_FADE_MS = 250L

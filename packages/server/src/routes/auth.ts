@@ -31,7 +31,7 @@ export async function authRoutes(
     };
   });
 
-  app.post<{ Body: { password?: string } }>(
+  app.post<{ Body: { password?: string; rememberTv?: boolean } }>(
     "/api/auth/login",
     async (request, reply) => {
       if (!auth.isPasswordRequired()) {
@@ -59,14 +59,29 @@ export async function authRoutes(
 
       loginAttempts.recordSuccess(client);
 
-      const token = auth.createSessionToken();
-      reply.header("Set-Cookie", auth.allSessionCookies(token));
+      const rememberTv = request.body?.rememberTv === true;
+      const token = auth.createSessionToken(rememberTv);
+      reply.header("Cache-Control", "no-store");
+      reply.header("Set-Cookie", auth.allSessionCookies(token, rememberTv && request.protocol === "https"));
       // Native TV pairing reads this when HttpURLConnection drops Set-Cookie headers.
       return { success: true, token };
     },
   );
 
-  app.post("/api/auth/logout", async (_request, reply) => {
+  app.post("/api/auth/tv-session", async (request, reply) => {
+    if (!auth.isPasswordRequired()) return { success: true };
+    const current = auth.getSessionToken(request);
+    const token = current ? auth.rememberTvSession(current) : null;
+    if (!token) return reply.status(401).send({ error: "Authentication required" });
+
+    reply.header("Cache-Control", "no-store");
+    reply.header("Set-Cookie", auth.allSessionCookies(token, request.protocol === "https"));
+    return { success: true };
+  });
+
+  app.post("/api/auth/logout", async (request, reply) => {
+    const token = auth.getSessionToken(request);
+    if (token) auth.revokeSession(token);
     reply.header("Set-Cookie", auth.clearAllSessionCookies());
     return { success: true };
   });

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { FastifyRequest } from "fastify";
+import { and, eq, lte } from "drizzle-orm";
 import {
   LEGACY_SESSION_COOKIE,
   MEDIA_INTERNAL_HEADER,
@@ -9,9 +10,15 @@ import {
   mediaInternalTokenMatches,
 } from "@media-app/shared";
 import type { ConfigManager } from "../config.js";
+import type { DatabaseInstance } from "../db/index.js";
+import { tvSessions } from "../db/schema.js";
 
 export { SESSION_COOKIE };
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+// Chromium limits cookie lifetimes to 400 days. TV clients refresh the cookie
+// when they open the app; the server-side grant has no expiry.
+const TV_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
+const TV_SESSION_TOKEN = /^tv_[\w-]{43}$/;
 const CAST_TOKEN_TTL_MS = 4 * 60 * 60 * 1000;
 
 export interface CastTokenGrant {
@@ -46,7 +53,7 @@ export function verifyPassword(password: string, stored: string): boolean {
 export class AuthService {
   private sessionSecret: string;
 
-  constructor(private configManager: ConfigManager) {
+  constructor(private configManager: ConfigManager, private db: DatabaseInstance) {
     this.sessionSecret = this.loadSessionSecret();
   }
 
@@ -59,9 +66,20 @@ export class AuthService {
       return fs.readFileSync(secretPath, "utf-8").trim();
     }
 
+    return this.replaceSessionSecret();
+  }
+
+  private replaceSessionSecret(): string {
+    const dataDir = this.configManager.get().data_dir;
     const secret = crypto.randomBytes(32).toString("hex");
-    fs.mkdirSync(path.dirname(secretPath), { recursive: true });
-    fs.writeFileSync(secretPath, secret, { mode: 0o600 });
+    const temp = path.join(dataDir, `auth_secret.${crypto.randomBytes(8).toString("hex")}.tmp`);
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(temp, secret, { mode: 0o600, flag: "wx" });
+    try {
+      fs.renameSync(temp, path.join(dataDir, "auth_secret"));
+    } finally {
+      fs.rmSync(temp, { force: true });
+    }
     return secret;
   }
 
@@ -77,14 +95,29 @@ export class AuthService {
   }
 
   setPassword(password: string): void {
-    this.configManager.setPasswordHash(hashPassword(password));
+    const passwordHash = hashPassword(password);
+    this.revokeAllSessions();
+    this.configManager.setPasswordHash(passwordHash);
   }
 
   clearPassword(): void {
+    this.revokeAllSessions();
     this.configManager.clearPasswordHash();
   }
 
-  createSessionToken(): string {
+  private revokeAllSessions(): void {
+    this.sessionSecret = this.replaceSessionSecret();
+    this.db.delete(tvSessions).run();
+  }
+
+  createSessionToken(rememberTv = false): string {
+    if (rememberTv) {
+      this.pruneRevokedUpgrades();
+      const token = `tv_${crypto.randomBytes(32).toString("base64url")}`;
+      this.db.insert(tvSessions).values({ tokenHash: this.tvTokenHash(token) }).run();
+      return token;
+    }
+
     const payload = {
       exp: Date.now() + SESSION_TTL_MS,
       nonce: crypto.randomBytes(16).toString("hex"),
@@ -97,9 +130,9 @@ export class AuthService {
     return `${data}.${sig}`;
   }
 
-  verifySessionToken(token: string): boolean {
-    const [data, sig] = token.split(".");
-    if (!data || !sig) return false;
+  private webSessionExpiry(token: string): number | null {
+    const [data, sig, extra] = token.split(".");
+    if (!data || !sig || extra !== undefined) return null;
 
     const expected = crypto
       .createHmac("sha256", this.sessionSecret)
@@ -108,20 +141,94 @@ export class AuthService {
 
     try {
       if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
-        return false;
+        return null;
       }
     } catch {
-      return false;
+      return null;
     }
 
     try {
       const payload = JSON.parse(
         Buffer.from(data, "base64url").toString("utf-8"),
-      ) as { exp?: number };
-      return typeof payload.exp === "number" && payload.exp > Date.now();
+      ) as { exp?: number; nonce?: string };
+      // Cast tokens share the signing key but do not have a session nonce.
+      return payload && typeof payload.nonce === "string" &&
+        /^[0-9a-f]{32}$/.test(payload.nonce) && typeof payload.exp === "number" &&
+        Number.isFinite(payload.exp) && payload.exp > Date.now()
+        ? payload.exp
+        : null;
     } catch {
-      return false;
+      return null;
     }
+  }
+
+  private tvTokenHash(token: string): string {
+    return crypto.createHmac("sha256", this.sessionSecret)
+      .update("tv-session:\0")
+      .update(this.configManager.get().auth?.password_hash ?? "")
+      .update("\0")
+      .update(token)
+      .digest("hex");
+  }
+
+  private upgradedTvToken(token: string): string {
+    // Repeated upgrades of the same cookie converge on one revocable grant.
+    return `tv_${crypto.createHmac("sha256", this.sessionSecret)
+      .update("tv-session-upgrade:\0")
+      .update(token)
+      .digest("base64url")}`;
+  }
+
+  private getTvSession(token: string) {
+    return this.db.select().from(tvSessions)
+      .where(eq(tvSessions.tokenHash, this.tvTokenHash(token))).get();
+  }
+
+  private pruneRevokedUpgrades(): void {
+    this.db.delete(tvSessions)
+      .where(and(eq(tvSessions.revoked, true), lte(tvSessions.legacyExpiresAt, Date.now())))
+      .run();
+  }
+
+  verifySessionToken(token: string): boolean {
+    if (TV_SESSION_TOKEN.test(token)) return this.getTvSession(token)?.revoked === false;
+    return this.webSessionExpiry(token) !== null &&
+      this.getTvSession(this.upgradedTvToken(token))?.revoked !== true;
+  }
+
+  rememberTvSession(token: string): string | null {
+    if (TV_SESSION_TOKEN.test(token)) return this.verifySessionToken(token) ? token : null;
+    const legacyExpiresAt = this.webSessionExpiry(token);
+    if (legacyExpiresAt === null) return null;
+
+    this.pruneRevokedUpgrades();
+    const upgraded = this.upgradedTvToken(token);
+    this.db.insert(tvSessions).values({ tokenHash: this.tvTokenHash(upgraded), legacyExpiresAt })
+      .onConflictDoNothing().run();
+    return this.verifySessionToken(upgraded) ? upgraded : null;
+  }
+
+  revokeSession(token: string): void {
+    this.pruneRevokedUpgrades();
+    if (TV_SESSION_TOKEN.test(token)) {
+      const row = this.getTvSession(token);
+      if (!row) return;
+      if (row.legacyExpiresAt !== null && row.legacyExpiresAt > Date.now()) {
+        // Keep a tombstone until the original signed cookie expires so it
+        // cannot be exchanged for this grant again after sign-out.
+        this.db.update(tvSessions).set({ revoked: true })
+          .where(eq(tvSessions.tokenHash, row.tokenHash)).run();
+      } else {
+        this.db.delete(tvSessions).where(eq(tvSessions.tokenHash, row.tokenHash)).run();
+      }
+      return;
+    }
+
+    const legacyExpiresAt = this.webSessionExpiry(token);
+    if (legacyExpiresAt === null) return;
+    const tokenHash = this.tvTokenHash(this.upgradedTvToken(token));
+    this.db.insert(tvSessions).values({ tokenHash, legacyExpiresAt, revoked: true })
+      .onConflictDoUpdate({ target: tvSessions.tokenHash, set: { revoked: true } }).run();
   }
 
   getSessionToken(request: FastifyRequest): string | null {
@@ -131,7 +238,12 @@ export class AuthService {
     for (const part of cookieHeader.split(";")) {
       const [name, ...rest] = part.trim().split("=");
       if (name === SESSION_COOKIE || name === LEGACY_SESSION_COOKIE) {
-        return decodeURIComponent(rest.join("="));
+        try {
+          const token = decodeURIComponent(rest.join("="));
+          if (token) return token;
+        } catch {
+          // A malformed cookie cannot authorize the request.
+        }
       }
     }
 
@@ -148,10 +260,12 @@ export class AuthService {
     return this.allSessionCookies(token)[0]!;
   }
 
-  allSessionCookies(token: string): string[] {
-    const maxAge = Math.floor(SESSION_TTL_MS / 1000);
+  allSessionCookies(token: string, secure = false): string[] {
+    const maxAge = TV_SESSION_TOKEN.test(token)
+      ? TV_COOKIE_MAX_AGE_SECONDS
+      : Math.floor(SESSION_TTL_MS / 1000);
     const value = encodeURIComponent(token);
-    const attrs = `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+    const attrs = `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
     return [
       `${SESSION_COOKIE}=${value}; ${attrs}`,
       `${LEGACY_SESSION_COOKIE}=${value}; ${attrs}`,
@@ -282,6 +396,7 @@ export function isPublicPath(pathname: string, passwordRequired: boolean): boole
     pathname === "/api/health" ||
     pathname === "/api/auth/status" ||
     pathname === "/api/auth/login" ||
+    pathname === "/api/auth/logout" ||
     // Opaque hashed artwork files — required so Next `/_next/image` can fetch
     // without a browser session cookie (optimizer does not forward auth).
     pathname.startsWith("/api/images/")

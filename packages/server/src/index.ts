@@ -54,7 +54,7 @@ async function main() {
   const metadata = new MetadataService(configManager);
   const subtitles = new SubtitleService(db, config);
   const themes = new ThemeService(db, configManager, metadata);
-  const auth = new AuthService(configManager);
+  const auth = new AuthService(configManager, db);
 
   const app = Fastify({ logger: true, trustProxy: TRUSTED_PROXIES });
   const thumbnailBackfill = new ThumbnailBackfill(db, config.transcoding.cache_dir, {

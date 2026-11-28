@@ -38,8 +38,8 @@ class SetupActivity : AppCompatActivity() {
 
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
 
-        ServerPreferences.getServerUrl(this)?.let { savedUrl ->
-            startMainActivity(savedUrl)
+        if (ServerPreferences.getServerUrl(this) != null) {
+            startMainActivity()
             return
         }
 
@@ -245,7 +245,7 @@ class SetupActivity : AppCompatActivity() {
         }
 
         stopPairingServer()
-        startMainActivity(serverUrl)
+        startMainActivity()
     }
 
     private fun setManualConnecting(connecting: Boolean) {
@@ -260,11 +260,8 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
-    private fun startMainActivity(serverUrl: String) {
-        val intent = Intent(this, MainActivity::class.java).apply {
-            putExtra(MainActivity.EXTRA_SERVER_URL, serverUrl)
-        }
-        startActivity(intent)
+    private fun startMainActivity() {
+        startActivity(Intent(this, MainActivity::class.java))
         finish()
     }
 

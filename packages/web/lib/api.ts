@@ -391,10 +391,15 @@ export interface AuthStatus {
 
 export const api = {
   getAuthStatus: () => fetchApi<AuthStatus>("/api/auth/status"),
-  login: (password: string) =>
+  login: (password: string, rememberTv = false) =>
     fetchApi<{ success: boolean }>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ password }),
+      body: JSON.stringify(rememberTv ? { password, rememberTv } : { password }),
+    }),
+  rememberTvSession: () =>
+    fetchApi<{ success: boolean }>("/api/auth/tv-session", {
+      method: "POST",
+      body: JSON.stringify({}),
     }),
   logout: () =>
     fetchApi<{ success: boolean }>("/api/auth/logout", {

@@ -22,7 +22,7 @@ import {
   androidTvShellSupportsLogout,
   notifyAndroidLogout,
 } from "@/lib/android-bridge";
-import { isTvClient } from "@/lib/tv-mode-detect";
+import { isTvClient, isTvUserAgent } from "@/lib/tv-mode-detect";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import {
   focusFirstContentItem,
@@ -59,6 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cacheAuthStatus(status);
       setRequired(status.required);
       setAuthenticated(status.authenticated);
+      if (status.required && status.authenticated && isTvUserAgent(navigator.userAgent)) {
+        // Upgrade an existing TV login or renew the browser's cookie lifetime.
+        // Older servers may not support this endpoint.
+        void api.rememberTvSession().catch(() => {});
+      }
     } catch (err) {
       const cached = readCachedAuthStatus();
       if (cached) {
@@ -77,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const login = useCallback(async (password: string) => {
-    await api.login(password);
+    await api.login(password, isTvUserAgent(navigator.userAgent));
   }, []);
 
   const logout = useCallback(async () => {

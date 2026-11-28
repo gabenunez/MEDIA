@@ -203,6 +203,12 @@ export const watchProgress = sqliteTable(
   }),
 );
 
+export const tvSessions = sqliteTable("tv_sessions", {
+  tokenHash: text("token_hash").primaryKey().notNull(),
+  legacyExpiresAt: integer("legacy_expires_at"),
+  revoked: integer("revoked", { mode: "boolean" }).notNull().default(false),
+});
+
 export const favorites = sqliteTable(
   "favorites",
   {
