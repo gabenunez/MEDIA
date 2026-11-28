@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.351 — 2026-11-28
+
+### TV
+
+- Home shelf headings are back above their cards. A heading only appears when there’s artwork visible below it, and pressing Down brings the heading and cards into view together.
+
 ## 0.1.350 — 2026-11-28
 
 ### TV
