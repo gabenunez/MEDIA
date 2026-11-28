@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { History, Loader2, Search, X } from "lucide-react";
 import { TvFocusButton } from "@/components/tv/tv-focus-link";
-import { TvEmptyState, TvPageHeader, TvPageShell } from "@/components/tv/tv-page-header";
+import { TvEmptyState, TvPageHeader, TvPageShell, TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvGrid } from "@/components/tv/tv-row";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { setAndroidSearchKeyboardVisible } from "@/lib/android-bridge";
@@ -175,7 +175,7 @@ export function TvSearchView() {
 
       {!query && !editing && recents.length > 0 && (
         <section aria-labelledby="tv-search-recent-heading" className="max-w-3xl">
-          <h2 id="tv-search-recent-heading" className="mb-3 text-lg font-semibold">Recent searches</h2>
+          <TvSectionHeading id="tv-search-recent-heading">Recent searches</TvSectionHeading>
           {recents.map((recent) => (
             <div key={recent} data-tv-row="" data-tv-content-row="" className="mb-2">
               <TvFocusButton onClick={() => runSearch(recent)} className="flex min-h-12 w-full items-center gap-3 bg-card px-4 text-left text-base">
@@ -224,7 +224,7 @@ export function TvSearchView() {
           )}
           {results && results.length > 0 && (
             <>
-              <h2 className="mb-4 break-words text-lg font-semibold">Results for “{query}”</h2>
+              <TvSectionHeading>Results for “{query}”</TvSectionHeading>
               <TvGrid>
                 {results.map((item, index) => (
                   <TvPoster

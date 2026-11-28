@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type PointerEvent, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useId, useRef, type PointerEvent, type ReactNode, type Ref } from "react";
 import type { MediaItem } from "@/lib/api";
 import { prefetchCarouselPosters } from "@/lib/prefetch-artwork";
 import { cn } from "@/lib/utils";
+import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvSeeAllTile } from "@/components/tv/tv-see-all-tile";
 
 const tvScrollRowClassName =
@@ -14,9 +15,11 @@ interface TvRowProps {
   icon?: ReactNode;
   children: ReactNode;
   className?: string;
+  homeShelf?: boolean;
   seeAllHref?: string;
   seeAllLabel?: string;
   seeAllDetail?: string;
+  seeAllLayout?: "poster" | "landscape";
   /** Poster metadata aligned with row children (excluding the see-all tile). */
   prefetchItems?: ReadonlyArray<Pick<MediaItem, "id" | "posterPath" | "backdropPath">>;
 }
@@ -26,11 +29,14 @@ export function TvRow({
   icon,
   children,
   className,
+  homeShelf = false,
   seeAllHref,
   seeAllLabel = "See all",
   seeAllDetail,
+  seeAllLayout,
   prefetchItems,
 }: TvRowProps) {
+  const headingId = useId();
   const rowRef = useRef<HTMLDivElement>(null);
   const prefetchRowPosters = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
@@ -65,15 +71,12 @@ export function TvRow({
   }, [prefetchItems]);
 
   return (
-    <section className={cn("tv-row-section", className)}>
-      <h2 className="tv-row-title">
-        {icon ? (
-          <span className="tv-row-title-icon" aria-hidden>
-            {icon}
-          </span>
-        ) : null}
-        {title}
-      </h2>
+    <section
+      className={cn("tv-row-section", className)}
+      aria-labelledby={headingId}
+      data-tv-home-shelf={homeShelf ? "" : undefined}
+    >
+      <TvSectionHeading id={headingId} icon={icon}>{title}</TvSectionHeading>
       <div
         ref={rowRef}
         data-tv-row=""
@@ -88,6 +91,7 @@ export function TvRow({
             href={seeAllHref}
             label={seeAllLabel}
             detail={seeAllDetail}
+            layout={seeAllLayout}
           />
         ) : null}
       </div>

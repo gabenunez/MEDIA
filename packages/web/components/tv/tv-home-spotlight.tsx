@@ -28,10 +28,10 @@ export function TvHomeSpotlight({ featured }: { featured: TvHomeSpotlightData })
           </div>
         )}
       </div>
-      <header className="tv-home-spotlight-wordmark">
-        MEDIA<MediaBang />
-      </header>
       <div className="tv-home-spotlight-copy">
+        <p className="tv-home-spotlight-wordmark">
+          MEDIA<MediaBang />
+        </p>
         <p className="tv-home-spotlight-eyebrow">
           <EyeIcon aria-hidden="true" />
           {featured.heading}

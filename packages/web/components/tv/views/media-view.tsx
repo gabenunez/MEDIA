@@ -11,7 +11,7 @@ import { TvFavoriteButton } from "@/components/tv/tv-favorite-button";
 import { TvWatchedButton } from "@/components/tv/tv-watched-button";
 import { TvPlaybackOptions } from "@/components/tv/tv-playback-options";
 import { TvEpisodeActions } from "@/components/tv/tv-episode-actions";
-import { TvSectionLabel } from "@/components/tv/tv-page-header";
+import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow, tvScrollRowClassName } from "@/components/tv/tv-row";
 import { ThemeMusicProvider, ThemeMusicWaveform } from "@/components/theme-music-player";
@@ -362,7 +362,7 @@ function TvMediaViewContent({
       {media.type === "tv" && seasons.length > 0 && (
         <section>
           <div className="tv-media-gutter">
-            <TvSectionLabel>Seasons</TvSectionLabel>
+            <TvSectionHeading>Seasons</TvSectionHeading>
           </div>
           <div
             data-tv-row=""
@@ -384,17 +384,22 @@ function TvMediaViewContent({
           </div>
 
           <div className="tv-media-gutter">
-            <TvSectionLabel>
+            <TvSectionHeading
+              meta={episodes.length > 0 ? (
+                <>
+                  {episodes.length} total
+                  {watchedEpisodeCount > 0 ? (
+                    <span className="text-accent">
+                      {watchedEpisodeCount === episodes.length
+                        ? " · All watched"
+                        : ` · ${watchedEpisodeCount} watched`}
+                    </span>
+                  ) : null}
+                </>
+              ) : undefined}
+            >
               Episodes
-              {episodes.length > 0 ? ` · ${episodes.length}` : ""}
-              {episodes.length > 0 && watchedEpisodeCount > 0 ? (
-                <span className="ml-2 text-accent">
-                  {watchedEpisodeCount === episodes.length
-                    ? "All watched"
-                    : `${watchedEpisodeCount} watched`}
-                </span>
-              ) : null}
-            </TvSectionLabel>
+            </TvSectionHeading>
             <div
               data-tv-row=""
               data-tv-content-row=""

@@ -18,6 +18,7 @@
     --accent-foreground: 105 38% 8%;
     --border: 184 17% 20%;
     --ring: 174 84% 52%;
+    --media-brand-cyan: #2fffe5;
     --radius: 0.5rem;
     --subtitle-cue-size: 1.3em;
     --subtitle-cue-font: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -188,29 +189,61 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     margin-bottom: 0.75rem;
   }
 
-  .tv-ui .tv-row-section > h2 {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin-bottom: 0.1rem;
-    line-height: 1.15;
-    padding-inline: var(--tv-page-gutter);
-    font-size: 1rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: hsl(var(--muted-foreground));
+  .tv-ui .tv-page-title {
+    color: var(--media-brand-cyan);
+    font-size: clamp(2rem, 2.6vw, 3.75rem);
+    font-weight: 760;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
 
-  .tv-ui .tv-row-title-icon {
+  .tv-ui .tv-section-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25em 0.55em;
+    margin-bottom: 0.55rem;
+    color: var(--media-brand-cyan);
+    font-size: clamp(1.125rem, 1.4vw, 2.25rem);
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .tv-ui .tv-row-section > .tv-section-heading {
+    padding-inline: var(--tv-page-gutter);
+  }
+
+  .tv-ui .tv-section-heading-label {
     display: inline-flex;
-    width: 1.05rem;
-    height: 1.05rem;
+    min-width: 0;
+    align-items: baseline;
+    gap: 0.45em;
+  }
+
+  .tv-ui .tv-section-heading-icon {
+    display: inline-flex;
+    align-self: flex-start;
+    width: 1em;
+    height: 1em;
+    margin-top: 0.1em;
     flex-shrink: 0;
   }
 
-  .tv-ui .tv-row-title-icon svg {
+  .tv-ui .tv-section-heading-icon svg {
     width: 100%;
     height: 100%;
+  }
+
+  .tv-ui .tv-section-heading-meta {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.8em;
+    font-weight: 500;
+    letter-spacing: normal;
   }
 
   .tv-ui .tv-home-spotlight {
@@ -218,7 +251,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     isolation: isolate;
     display: flex;
     flex-direction: column;
-    min-height: clamp(20rem, 54vh, 74rem);
+    min-height: clamp(18rem, 48vh, 68rem);
     margin-top: -0.55rem;
     padding: clamp(1rem, 2.5vh, 3rem) var(--tv-page-gutter) clamp(1.5rem, 4vh, 5rem);
   }
@@ -265,7 +298,8 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   .tv-ui .tv-home-spotlight-wordmark {
-    color: hsl(var(--foreground));
+    margin-bottom: clamp(0.65rem, 1.4vh, 1.5rem);
+    color: var(--media-brand-cyan);
     font-size: clamp(1.15rem, 1.5vw, 2.6rem);
     font-weight: 850;
     letter-spacing: -0.06em;
@@ -273,8 +307,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .tv-ui .tv-home-spotlight-copy {
     width: min(100%, clamp(26rem, 55vw, 102rem));
-    margin-top: auto;
-    padding-top: 1.5rem;
+    margin-block-start: auto;
   }
 
   .tv-ui .tv-home-spotlight-eyebrow {
@@ -374,36 +407,68 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     flex-shrink: 0;
   }
 
-  .tv-ui .tv-home-fresh-row {
-    margin-bottom: clamp(1rem, 2.4vh, 3rem);
+  .tv-ui [data-tv-home-shelf] {
+    --tv-shelf-inset: clamp(0.65rem, 1vw, 1.4rem);
+    display: grid;
+    grid-template-columns: clamp(9.25rem, 12vw, 17rem) minmax(0, 1fr);
+    margin-inline: var(--tv-page-gutter);
+    margin-bottom: clamp(0.85rem, 1.7vh, 1.5rem);
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.85rem;
+    background: hsl(var(--card));
+    scroll-margin-block: 0.6rem;
   }
 
-  .home-section-heading,
-  .tv-ui .tv-home-page .tv-row-title {
+  /* The cards lead the label into view; a heading never occupies its own row. */
+  .tv-ui [data-tv-home-shelf] > .tv-section-heading {
+    align-items: center;
+    margin: 0;
+    padding: var(--tv-shelf-inset);
+    border-inline-end: 1px solid hsl(var(--border));
+    border-start-start-radius: inherit;
+    border-end-start-radius: inherit;
+    background: hsl(var(--primary) / 0.055);
+  }
+
+  .tv-ui [data-tv-home-shelf] .tv-section-heading-label {
+    flex-direction: column;
+    gap: 0.55em;
+  }
+
+  .tv-ui [data-tv-home-shelf] > .tv-scroll-row[data-tv-scroll-row] {
+    min-width: 0;
+    padding: var(--tv-shelf-inset);
+    scroll-padding-inline: var(--tv-shelf-inset);
+  }
+
+  .tv-ui [data-tv-home-shelf]:focus-within {
+    border-color: hsl(var(--primary) / 0.38);
+  }
+
+  .tv-ui .tv-home-browse-shelf .tv-scroll-row {
+    align-items: stretch;
+  }
+
+  .tv-ui .tv-home-browse-shelf .tv-focus-card {
+    display: flex;
+    min-height: 7.5rem;
+    flex-direction: column;
+    justify-content: flex-end;
+    background: hsl(var(--background));
+  }
+
+  .home-section-heading {
     color: hsl(var(--foreground));
     letter-spacing: -0.02em;
   }
 
-  .home-section-heading::before,
-  .tv-ui .tv-home-page .tv-row-title::before {
+  .home-section-heading::before {
     content: "";
     flex: none;
     width: 0.8em;
     height: 2px;
     border-radius: 999px;
     background: hsl(var(--primary));
-  }
-
-  .tv-ui .tv-home-page .tv-row-title {
-    gap: 0.45em;
-    margin-bottom: 0.45rem;
-    font-size: clamp(1.125rem, 1.5vw, 2.5rem);
-  }
-
-  .tv-ui .tv-home-page .tv-row-title-icon {
-    width: 1em;
-    height: 1em;
-    color: hsl(var(--muted-foreground));
   }
 
   .tv-ui .tv-scroll-row {
@@ -742,6 +807,11 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     border: var(--tv-focus-border-width) solid transparent;
   }
 
+  .tv-ui .tv-see-all-art {
+    border-color: hsl(var(--primary) / 0.35);
+    background: hsl(var(--primary) / 0.08);
+  }
+
   .tv-ui [data-tv-poster-layout="grid"] .tv-poster-art {
     height: auto;
     aspect-ratio: auto;
@@ -851,9 +921,11 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .tv-ui .tv-media-title {
     font-size: clamp(1.25rem, 2.5vw, 1.75rem);
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-weight: 760;
+    letter-spacing: -0.035em;
     line-height: 1.15;
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
 
   .tv-ui .tv-media-overview {

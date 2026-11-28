@@ -5,6 +5,7 @@ import { Heart, History, Layers, Loader2, Play, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth-gate";
 import { routes } from "@/lib/routes";
 import { TvHomeSpotlight } from "@/components/tv/tv-home-spotlight";
+import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow } from "@/components/tv/tv-row";
 import { TvBrowseCard } from "@/components/tv/tv-see-all-tile";
@@ -102,11 +103,12 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
       {freshTitles.length > 0 && (
         <TvRow
           title="Fresh from your library"
-          icon={<Sparkles className="h-full w-full" />}
-          className="tv-home-fresh-row"
+          icon={<Sparkles />}
+          homeShelf
           seeAllHref={routes.recentlyAdded()}
           seeAllLabel="Recently Added"
           seeAllDetail="Full list"
+          seeAllLayout="landscape"
         >
           {freshTitles.map((item, index) => (
             <TvPoster key={item.id} item={item} layout="landscape" priority={index < 3} />
@@ -117,7 +119,8 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
       {moreToContinue.length > 0 && (
         <TvRow
           title="Continue Watching"
-          icon={<History className="h-full w-full" />}
+          icon={<History />}
+          homeShelf
           seeAllHref={routes.continueWatching()}
           seeAllLabel="Continue Watching"
           seeAllDetail="All in progress"
@@ -153,10 +156,11 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
       {favoriteTitles.length > 0 && (
         <TvRow
           title="Favorites"
-          icon={<Heart className="h-full w-full fill-current" />}
+          icon={<Heart className="fill-current" />}
+          homeShelf
           seeAllHref={routes.favorites()}
           seeAllLabel="Favorites"
-          seeAllDetail={`${favorites.length}+ saved`}
+          seeAllDetail="Full list"
           prefetchItems={favoriteTitles}
         >
           {favoriteTitles.map((item) => (
@@ -170,7 +174,7 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
           libraries.length > 0 ||
           continueWatching.length > 0 ||
           recentlyAdded.length > 0) && (
-        <TvRow title="Browse" icon={<Layers className="h-full w-full" />}>
+        <TvRow title="Browse" icon={<Layers />} className="tv-home-browse-shelf" homeShelf>
           {continueWatching.length > 0 && (
             <TvBrowseCard
               href={routes.continueWatching()}
@@ -241,7 +245,7 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
 
       {!hasContent && (
         <div className="mx-auto max-w-xl px-8 py-20 text-center">
-          <h2 className="mb-2 text-2xl font-bold">No media yet</h2>
+          <TvSectionHeading className="justify-center">No media yet</TvSectionHeading>
           <p className="text-base text-muted-foreground">
             Add libraries on the desktop site, then come back here to browse.
           </p>

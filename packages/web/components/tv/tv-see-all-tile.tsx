@@ -10,20 +10,23 @@ interface TvSeeAllTileProps {
   label: string;
   detail?: string;
   className?: string;
+  layout?: "poster" | "landscape";
 }
 
-/** Poster-sized tile at the end of a row — opens a full list page (not a header link). */
-export function TvSeeAllTile({ href, label, detail, className }: TvSeeAllTileProps) {
+/** Match the shelf's card shape and keep the shortcut in the remote's row order. */
+export function TvSeeAllTile({ href, label, detail, className, layout = "poster" }: TvSeeAllTileProps) {
   return (
-    <div className={cn("tv-poster-tile shrink-0", className)}>
+    <div className={cn("tv-poster-tile shrink-0", className)} data-tv-poster-layout={layout}>
       <TvFocusLink
         href={href}
         variant="poster"
         aria-label={label}
-        className="group w-[var(--tv-poster-width,7rem)]"
+        className={layout === "landscape" ? "tv-landscape-link" : "w-[var(--tv-poster-width,7rem)]"}
       >
-        <div className="tv-poster-art relative flex aspect-[2/3] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/40 bg-primary/10">
-          <LayoutGrid className="h-8 w-8 text-primary" />
+        <div className="tv-poster-art tv-see-all-art relative overflow-hidden rounded-lg">
+          <div className="absolute inset-0 grid place-items-center" aria-hidden="true">
+            <LayoutGrid className="h-8 w-8 text-primary" />
+          </div>
         </div>
         <p className="tv-poster-title mt-2 line-clamp-2 font-semibold leading-snug">
           {label}

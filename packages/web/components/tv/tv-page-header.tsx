@@ -70,9 +70,7 @@ export function TvPageHeader({
 }: TvPageHeaderProps) {
   return (
     <header className={cn("mb-6", className)}>
-      <h1 className="tv-catalog-title text-2xl font-bold tracking-tight">
-        {title}
-      </h1>
+      <h1 className="tv-page-title">{title}</h1>
       {subtitle ? (
         <p className="mt-2 break-words text-base text-muted-foreground">{subtitle}</p>
       ) : null}
@@ -80,15 +78,22 @@ export function TvPageHeader({
   );
 }
 
-interface TvSectionLabelProps {
+interface TvSectionHeadingProps {
   children: ReactNode;
   className?: string;
+  icon?: ReactNode;
+  id?: string;
+  meta?: ReactNode;
 }
 
-export function TvSectionLabel({ children, className }: TvSectionLabelProps) {
+export function TvSectionHeading({ children, className, icon, id, meta }: TvSectionHeadingProps) {
   return (
-    <h2 className={cn("mb-2 px-0 text-sm font-semibold tracking-wide text-muted-foreground", className)}>
-      {children}
+    <h2 id={id} className={cn("tv-section-heading", className)}>
+      <span className="tv-section-heading-label">
+        {icon ? <span className="tv-section-heading-icon" aria-hidden>{icon}</span> : null}
+        <span className="min-w-0">{children}</span>
+      </span>
+      {meta ? <span className="tv-section-heading-meta">{meta}</span> : null}
     </h2>
   );
 }

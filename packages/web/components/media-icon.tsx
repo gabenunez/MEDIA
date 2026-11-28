@@ -2,7 +2,7 @@ import { MEDIA_BANG_COLOR } from "@/lib/media-brand";
 import { cn } from "@/lib/utils";
 
 const markProps = {
-  fill: "#2fffe5",
+  fill: "var(--media-brand-cyan, #2fffe5)",
   fontSize: 11.5,
   fontWeight: 900 as const,
   fontFamily: "system-ui, sans-serif",

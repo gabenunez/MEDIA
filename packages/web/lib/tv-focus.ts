@@ -33,13 +33,11 @@ function getMainRect(): DOMRect | null {
   return mainRectCache;
 }
 
-function isRowVisibleInMain(row: HTMLElement): boolean {
+function isRowVisibleInMain(row: HTMLElement, margin = 24): boolean {
   const mainRect = getMainRect();
   if (!mainRect) return true;
 
   const rowRect = row.getBoundingClientRect();
-  const margin = 24;
-
   return (
     rowRect.top >= mainRect.top - margin &&
     rowRect.bottom <= mainRect.bottom + margin
@@ -78,8 +76,11 @@ export function scrollItemIntoView(
   if (horizontalRow) {
     scrollHorizontalRowItemIntoView(el, horizontalRow);
 
-    if (!isRowVisibleInMain(horizontalRow)) {
-      horizontalRow.scrollIntoView({ behavior, block: "nearest", inline: "nearest" });
+    // On Home the title is part of the shelf; keep it in view with the cards.
+    const shelf = horizontalRow.closest<HTMLElement>("[data-tv-home-shelf]");
+    const verticalAnchor = shelf ?? horizontalRow;
+    if (!isRowVisibleInMain(verticalAnchor, shelf ? 0 : undefined)) {
+      verticalAnchor.scrollIntoView({ behavior, block: "nearest", inline: "nearest" });
     }
     return;
   }
