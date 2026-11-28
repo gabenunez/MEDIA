@@ -33,7 +33,7 @@ function createDb(overrides: {
   }>;
   episodes?: Map<number, { id: number; seasonId: number; episodeNumber: number; title: string; durationMs: number | null; stillPath: string | null }>;
   seasons?: Map<number, { id: number; mediaItemId: number; seasonNumber: number }>;
-  media?: Map<number, { id: number; title: string; posterPath: string | null; watchedAt?: Date | null }>;
+  media?: Map<number, { id: number; title: string; posterPath: string | null; backdropPath?: string; year?: number; watchedAt?: Date | null }>;
   movieFiles?: Map<number, { id: number; mediaItemId: number; durationMs: number | null }>;
   deletedIds?: number[];
 }) {
@@ -178,13 +178,14 @@ describe("listContinueWatching", () => {
       ]),
       media: new Map([
         [8, { id: 8, title: "Finished Feature", posterPath: null }],
-        [9, { id: 9, title: "Halfway Feature", posterPath: null }],
+        [9, { id: 9, title: "Halfway Feature", posterPath: null, backdropPath: "/backdrop.jpg", year: 2025 }],
       ]),
     });
 
     const result = await listContinueWatching(db as DatabaseInstance);
 
     expect(result.items.map((item) => item.title)).toEqual(["Halfway Feature"]);
+    expect(result.items[0]).toMatchObject({ backdropPath: "/backdrop.jpg", year: 2025 });
   });
 
   it("drops a series whose latest episode was left in the credits", async () => {
@@ -267,7 +268,7 @@ describe("listContinueWatching", () => {
       ]),
       seasons: new Map([[6, { id: 6, mediaItemId: 11, seasonNumber: 1 }]]),
       media: new Map([
-        [11, { id: 11, title: "The Show", posterPath: "/poster.jpg" }],
+        [11, { id: 11, title: "The Show", posterPath: "/poster.jpg", backdropPath: "/show-backdrop.jpg" }],
       ]),
     });
 
@@ -281,6 +282,7 @@ describe("listContinueWatching", () => {
       title: "The Show",
       subtitle: "S1E2 · Next",
       posterPath: "/still.jpg",
+      backdropPath: "/still.jpg",
       positionMs: 0,
     });
   });

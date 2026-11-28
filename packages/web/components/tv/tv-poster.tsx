@@ -23,8 +23,8 @@ interface TvPosterProps {
   subtitle?: string;
   /** Next.js priority decode — use for the first visible tiles only. */
   priority?: boolean;
-  /** Catalog grids use larger artwork than home rows. */
-  layout?: "row" | "grid";
+  /** Catalog grids use larger posters; the home spotlight shelf uses wide artwork. */
+  layout?: "row" | "grid" | "landscape";
   onOpen?: (mediaId: number) => void;
 }
 
@@ -39,7 +39,8 @@ export const TvPoster = memo(function TvPoster({
   onOpen,
 }: TvPosterProps) {
   const router = useRouter();
-  const imageUrl = tvImageUrl(item.posterPath);
+  const landscape = layout === "landscape";
+  const imageUrl = tvImageUrl(landscape ? item.backdropPath ?? item.posterPath : item.posterPath);
   const linkHref = href ?? routes.media(item.id);
   const onTv = isTvClient();
   const inGrid = layout === "grid";
@@ -85,7 +86,7 @@ export const TvPoster = memo(function TvPoster({
         className={cn(
           tvPosterLinkClassName,
           item.type === "movie" && "poster-title-link",
-          inGrid ? "min-w-0 w-full" : "w-[var(--tv-poster-width,7rem)]",
+          inGrid ? "min-w-0 w-full" : landscape ? "tv-landscape-link" : "w-[var(--tv-poster-width,7rem)]",
         )}
         aria-label={detail ? `${item.title}, ${detail}` : item.title}
         onMouseEnter={warmNavigation}
@@ -105,11 +106,13 @@ export const TvPoster = memo(function TvPoster({
               loading={loading}
               quality={TV_LIST_IMAGE_QUALITY}
               sizes={
-                inGrid
+                landscape
+                  ? "(min-width: 3570px) 58rem, (min-width: 740px) 26vw, 12rem"
+                  : inGrid
                   ? "(min-width: 1920px) 11rem, 9rem"
                   : "(min-width: 1920px) 7.5rem, 7rem"
               }
-              className="object-cover"
+              className={cn("object-cover", landscape && !item.backdropPath && "object-[center_30%]")}
             />
           ) : (
             <div className="signal-grid absolute inset-0 flex items-center justify-center text-primary/70" aria-hidden="true">

@@ -271,6 +271,8 @@ export interface ContinueWatchingItem {
   title: string;
   subtitle?: string;
   posterPath?: string | null;
+  backdropPath?: string | null;
+  year?: number | null;
   positionMs: number;
   durationMs?: number | null;
   percent: number;

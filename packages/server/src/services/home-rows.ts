@@ -23,6 +23,8 @@ export interface ContinueWatchingEntry {
   title: string;
   subtitle?: string;
   posterPath?: string | null;
+  backdropPath?: string | null;
+  year?: number | null;
   positionMs: number;
   durationMs: number;
   percent: number;
@@ -105,6 +107,8 @@ function buildEpisodeContinueEntry(
     title: media.title,
     subtitle: `S${season.seasonNumber}E${episode.episodeNumber} · ${episode.title}`,
     posterPath: episode.stillPath ?? media.posterPath,
+    backdropPath: episode.stillPath ?? media.backdropPath,
+    year: media.year,
     positionMs,
     durationMs,
     percent: Math.min(100, (positionMs / durationMs) * 100),
@@ -235,6 +239,8 @@ function resolveMovieFromLookup(
     mediaId: media.id,
     title: media.title,
     posterPath: media.posterPath,
+    backdropPath: media.backdropPath,
+    year: media.year,
     positionMs: progress.positionMs,
     durationMs: duration,
     percent: Math.min(100, (progress.positionMs / duration) * 100),

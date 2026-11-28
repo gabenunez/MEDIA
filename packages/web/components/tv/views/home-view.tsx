@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { Heart, History, Layers, Loader2, Play, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth-gate";
 import { routes } from "@/lib/routes";
+import { TvHomeSpotlight } from "@/components/tv/tv-home-spotlight";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow, tvScrollRowClassName } from "@/components/tv/tv-row";
 import { TvBrowseCard } from "@/components/tv/tv-see-all-tile";
@@ -14,6 +15,7 @@ import { LibraryIcon } from "@/components/navbar";
 import { preloadPosterList } from "@/lib/prefetch-artwork";
 import { useLiveHomeData } from "@/lib/use-live-home-data";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
+import { selectTvHomeSpotlight } from "@/lib/tv-home-spotlight";
 import type { HomeData } from "@/lib/server-api";
 
 export function TvHomeView({ initialData = null }: { initialData?: HomeData | null }) {
@@ -27,6 +29,11 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
   const favorites = data?.favorites ?? [];
   const libraries = data?.libraries ?? [];
   const decks = data?.decks ?? [];
+  const resume = continueWatching[0];
+  const spotlight = selectTvHomeSpotlight(resume, recentlyAdded[0], favorites[0]);
+  const freshTitles = recentlyAdded.filter((item) => item.id !== spotlight?.mediaId);
+  const moreToContinue = continueWatching.slice(1);
+  const favoriteTitles = resume || recentlyAdded.length ? favorites : favorites.slice(1);
 
   // Once auth unlocks, the Home rows or spinner can paint immediately even
   // on a full reload. Don't wait for the TV startup shell's fallback timer.
@@ -68,9 +75,7 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
     // race to password autoFocus, then unmount dumps focus onto the sidebar.
     if (!loaded || !unlocked) return;
     requestAnimationFrame(() => {
-      // Continue Watching is rendered first, so this selects the most
-      // recently played video when available. Otherwise it selects the first
-      // available poster before any browse/action cards.
+      // The spotlight action comes first so Select can resume in one press.
       if (!focusFirstHomeVideoItem()) focusPrimaryContentItem();
     });
   }, [loaded, unlocked]);
@@ -90,39 +95,47 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
     libraries.length > 0 ||
     decks.length > 0;
 
-  const firstRowKey = continueWatching.length
-    ? "continue"
-    : favorites.length
-      ? "favorites"
-      : recentlyAdded.length
-        ? "recent"
-        : null;
-
   return (
     <div>
-      {continueWatching.length > 0 && (
+      {spotlight && <TvHomeSpotlight featured={spotlight} />}
+
+      {freshTitles.length > 0 && (
+        <TvRow
+          title="Fresh from your library"
+          className="tv-home-fresh-row"
+          seeAllHref={routes.recentlyAdded()}
+          seeAllLabel="Recently Added"
+          seeAllDetail="Full list"
+        >
+          {freshTitles.map((item, index) => (
+            <TvPoster key={item.id} item={item} layout="landscape" priority={index < 3} />
+          ))}
+        </TvRow>
+      )}
+
+      {moreToContinue.length > 0 && (
         <TvRow
           title="Continue Watching"
           icon={<History className="h-full w-full" />}
           seeAllHref={routes.continueWatching()}
           seeAllLabel="Continue Watching"
           seeAllDetail="All in progress"
-          prefetchItems={continueWatching.map((item) => ({
+          prefetchItems={moreToContinue.map((item) => ({
             id: item.mediaId,
             posterPath: item.posterPath,
-            backdropPath: item.posterPath,
+            backdropPath: item.backdropPath,
           }))}
         >
-          {continueWatching.map((item, index) => (
+          {moreToContinue.map((item) => (
             <TvPoster
               key={item.id}
-              priority={firstRowKey === "continue" && index < 6}
               item={{
                 id: item.mediaId,
                 libraryId: 0,
                 title: item.title,
                 type: item.itemType === "movie" ? "movie" : "tv",
                 posterPath: item.posterPath,
+                backdropPath: item.backdropPath,
               }}
                 href={
                   item.itemType === "movie"
@@ -136,31 +149,17 @@ export function TvHomeView({ initialData = null }: { initialData?: HomeData | nu
         </TvRow>
       )}
 
-      {favorites.length > 0 && (
+      {favoriteTitles.length > 0 && (
         <TvRow
           title="Favorites"
           icon={<Heart className="h-full w-full fill-current" />}
           seeAllHref={routes.favorites()}
           seeAllLabel="Favorites"
           seeAllDetail={`${favorites.length}+ saved`}
-          prefetchItems={favorites}
+          prefetchItems={favoriteTitles}
         >
-          {favorites.map((item, index) => (
-            <TvPoster key={item.id} item={item} priority={firstRowKey === "favorites" && index < 6} />
-          ))}
-        </TvRow>
-      )}
-
-      {recentlyAdded.length > 0 && (
-        <TvRow
-          title="Recently Added"
-          seeAllHref={routes.recentlyAdded()}
-          seeAllLabel="Recently Added"
-          seeAllDetail="Full list"
-          prefetchItems={recentlyAdded}
-        >
-          {recentlyAdded.map((item, index) => (
-            <TvPoster key={item.id} item={item} priority={firstRowKey === "recent" && index < 6} />
+          {favoriteTitles.map((item) => (
+            <TvPoster key={item.id} item={item} />
           ))}
         </TvRow>
       )}
