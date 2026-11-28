@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.347 — 2026-11-28
+
+### TV
+
+- **Now Showing** puts your most recent unfinished movie or episode at the top of Home with its artwork, playback progress, and time left. Press Select to resume, or press Down to browse the new widescreen shelf of recent additions.
+- When nothing is in progress, Home spotlights a recent addition instead. The update works with the existing Android TV app.
+
 ## 0.1.346 — 2026-11-28
 
 ### UI
