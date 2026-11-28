@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback } from "react";
+import { memo, useCallback, type SyntheticEvent } from "react";
 import Link from "next/link";
 import { Clapperboard, Play, Tv } from "lucide-react";
 import { api, type MediaItem } from "@/lib/api";
@@ -8,6 +8,7 @@ import { routes } from "@/lib/routes";
 import { prefetchPosterNavigation, preloadImageUrl } from "@/lib/prefetch-artwork";
 import { cn } from "@/lib/utils";
 import { MediaImage } from "@/components/media-image";
+import { measurePosterTitleMarquee, PosterTitle } from "@/components/poster-title";
 
 interface PosterCardProps {
   item: MediaItem;
@@ -31,9 +32,10 @@ export const PosterCard = memo(function PosterCard({
   const targetHref = href ?? routes.media(item.id);
   const loadImmediately = priority;
 
-  const warmNavigation = useCallback(() => {
+  const warmNavigation = useCallback((event: SyntheticEvent<HTMLAnchorElement>) => {
+    if (showTitle && item.type === "movie") measurePosterTitleMarquee(event.currentTarget);
     prefetchPosterNavigation(item);
-  }, [item]);
+  }, [item, showTitle]);
 
   const warmPosterImage = useCallback(() => {
     preloadImageUrl(imageUrl);
@@ -43,7 +45,7 @@ export const PosterCard = memo(function PosterCard({
     <Link
       href={targetHref}
       prefetch
-      className={cn("group block", className)}
+      className={cn("group block", showTitle && item.type === "movie" && "poster-title-link", className)}
       aria-label={item.title}
       onMouseEnter={warmNavigation}
       onFocus={warmNavigation}
@@ -96,7 +98,11 @@ export const PosterCard = memo(function PosterCard({
 
       {showTitle && (
         <div className="mt-2 px-1">
-          <p className="truncate text-sm font-medium">{item.title}</p>
+          {item.type === "movie" ? (
+            <PosterTitle title={item.title} className="text-sm font-medium" />
+          ) : (
+            <p className="truncate text-sm font-medium">{item.title}</p>
+          )}
           {item.year && (
             <p className="font-mono text-[0.68rem] text-muted-foreground">
               {item.year}

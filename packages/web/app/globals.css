@@ -303,6 +303,38 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     scroll-margin-block: 2.5rem;
   }
 
+  .poster-title-marquee {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: nowrap;
+  }
+
+  .poster-title-marquee-text {
+    display: inline-block;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .poster-title-link:is(:hover, :focus-visible, .tv-poster-link:focus) .poster-title[data-title-overflow] > .poster-title-label {
+      /* Keep the wrapped TV label in flow while the single line moves. */
+      opacity: 0;
+    }
+
+    .poster-title-link:is(:hover, :focus-visible, .tv-poster-link:focus) .poster-title[data-title-overflow] > .poster-title-marquee {
+      visibility: visible;
+    }
+
+    .poster-title-link:is(:hover, :focus-visible, .tv-poster-link:focus) .poster-title[data-title-overflow] .poster-title-marquee-text {
+      animation: poster-title-bounce var(--poster-title-duration) ease-in-out infinite alternate;
+    }
+  }
+
+  @keyframes poster-title-bounce {
+    0%, 5% { transform: translateX(0); }
+    95%, 100% { transform: translateX(var(--poster-title-shift)); }
+  }
+
   /* Keep the final desktop card out from underneath the scroll arrow. */
   .scroll-row-content {
     padding-right: 5rem;

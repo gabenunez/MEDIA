@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
 import { TV_LIST_IMAGE_QUALITY, tvImageUrl } from "@/lib/tv-image";
 import { routes } from "@/lib/routes";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { Clapperboard, Tv } from "lucide-react";
 import { isTvClient } from "@/lib/tv-mode-detect";
 import { MediaImage } from "@/components/media-image";
+import { measurePosterTitleMarquee, PosterTitle } from "@/components/poster-title";
 import { measureTvMarqueeShift } from "@/lib/tv-marquee";
 
 interface TvPosterProps {
@@ -66,7 +67,8 @@ export const TvPoster = memo(function TvPoster({
     setMarqueeShiftPx(0);
   }, [subtitle]);
 
-  const warmNavigation = useCallback(() => {
+  const warmNavigation = useCallback((event: SyntheticEvent<HTMLAnchorElement>) => {
+    if (item.type === "movie") measurePosterTitleMarquee(event.currentTarget);
     prefetchPosterFocus(item, router, linkHref);
     if (!inGrid && subtitle) measureSubtitleMarquee();
   }, [inGrid, item, linkHref, measureSubtitleMarquee, router, subtitle]);
@@ -82,6 +84,7 @@ export const TvPoster = memo(function TvPoster({
         tabIndex={0}
         className={cn(
           tvPosterLinkClassName,
+          item.type === "movie" && "poster-title-link",
           inGrid ? "min-w-0 w-full" : "w-[var(--tv-poster-width,7rem)]",
         )}
         aria-label={detail ? `${item.title}, ${detail}` : item.title}
@@ -133,9 +136,17 @@ export const TvPoster = memo(function TvPoster({
             </div>
           )}
         </div>
-        <p className={cn("tv-poster-title text-muted-foreground", inGrid ? "tv-catalog-title" : "line-clamp-2 leading-snug")}>
-          {item.title}
-        </p>
+        {item.type === "movie" ? (
+          <PosterTitle
+            title={item.title}
+            className={cn("tv-poster-title text-muted-foreground", !inGrid && "leading-snug")}
+            wrap
+          />
+        ) : (
+          <p className={cn("tv-poster-title text-muted-foreground", inGrid ? "tv-catalog-title" : "line-clamp-2 leading-snug")}>
+            {item.title}
+          </p>
+        )}
         {inGrid && detail ? (
           <p className="tv-catalog-meta text-muted-foreground">{detail}</p>
         ) : subtitle ? (
