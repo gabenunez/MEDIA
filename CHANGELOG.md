@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.354 — 2026-11-28
+
+### TV
+
+- Home uses open rows with headings above the cards. The spotlight, headings, and cards share the same left edge, with a smaller gap above the first row.
+
 ## 0.1.353 — 2026-11-28
 
 ### TV
