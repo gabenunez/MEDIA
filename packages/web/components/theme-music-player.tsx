@@ -10,7 +10,7 @@ import {
 } from "react";
 import { api } from "@/lib/api";
 import { ensureAudioUnlocked, getSharedAudioContext } from "@/lib/audio-unlock";
-import { useThemeMusicSettings } from "@/components/theme-music-settings";
+import { isThemeMusicEnabled, useThemeMusicSettings } from "@/components/theme-music-settings";
 import { isTvClient } from "@/lib/tv-mode-detect";
 import { findWaveformPeaks, syntheticTrace, traceFromTimeDomain } from "@/lib/theme-waveform";
 
@@ -19,7 +19,7 @@ const FADE_MS = 1800;
 const MAX_PLAY_MS = 42_000;
 
 const themeBlobCache = new Map<number, Blob>();
-const themeBlobInflight = new Map<number, Promise<Blob>>();
+const themeBlobInflight = new Map<number, Promise<Blob | null>>();
 
 function fadeVolume(
   audio: HTMLAudioElement,
@@ -45,7 +45,7 @@ function fadeVolume(
   return () => cancelAnimationFrame(frame);
 }
 
-async function loadThemeBlob(mediaId: number, signal: AbortSignal): Promise<Blob> {
+async function loadThemeBlob(mediaId: number, signal: AbortSignal): Promise<Blob | null> {
   const cached = themeBlobCache.get(mediaId);
   if (cached) return cached;
 
@@ -57,6 +57,7 @@ async function loadThemeBlob(mediaId: number, signal: AbortSignal): Promise<Blob
       credentials: "include",
       signal,
     });
+    if (res.status === 204) return null;
     if (!res.ok) throw new Error("Theme unavailable");
 
     const blob = await res.blob();
@@ -75,6 +76,7 @@ async function loadThemeBlob(mediaId: number, signal: AbortSignal): Promise<Blob
 /** Warm theme audio on carousel hover/focus without creating playback state. */
 export function prefetchThemeMusic(mediaId: number): void {
   if (!Number.isFinite(mediaId)) return;
+  if (!isTvClient() && !isThemeMusicEnabled()) return;
   void loadThemeBlob(mediaId, new AbortController().signal).catch(() => {});
 }
 
@@ -271,7 +273,7 @@ export function ThemeMusicProvider({
 
     void loadThemeBlob(mediaId, abortController.signal)
       .then((blob) => {
-        if (!isActive()) return;
+        if (!isActive() || !blob) return;
 
         objectUrl = URL.createObjectURL(blob);
         audio = new Audio(objectUrl);

@@ -160,6 +160,27 @@ describe("prefetchCarouselPosters", () => {
   });
 });
 
+describe("prefetchPosterNavigation", () => {
+  it("warms audio only after media details confirm that a theme is available", async () => {
+    const fetch = vi.fn(async (url: string) => {
+      if (url.endsWith("/theme")) return new Response("audio");
+      return Response.json({ hasThemeMusic: url.endsWith("/304") });
+    });
+    vi.stubGlobal("fetch", fetch);
+
+    const { prefetchPosterNavigation } = await import("./prefetch-artwork.js");
+    prefetchPosterNavigation({ id: 303 });
+    prefetchPosterNavigation({ id: 304 });
+
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/media/303",
+      "/api/media/304",
+      "/api/media/304/theme",
+    ]);
+  });
+});
+
 describe("prefetchWatchExitTarget", () => {
   it("prefetches the destination route", async () => {
     const { prefetchWatchExitTarget } = await import("./prefetch-artwork.js");

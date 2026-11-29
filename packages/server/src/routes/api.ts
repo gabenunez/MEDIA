@@ -272,20 +272,21 @@ export async function apiRoutes(
       return reply.status(404).send({ error: "Not found" });
     }
 
-    // Serve the cached theme immediately when we have one.
-    if (item.themePath && fs.existsSync(item.themePath)) {
-      return reply
-        .type(themes.mimeTypeForPath(item.themePath))
-        .send(fs.createReadStream(item.themePath));
+    if (item.themePath) {
+      try {
+        const file = await fs.promises.open(item.themePath, "r");
+        return reply.type(themes.mimeTypeForPath(item.themePath)).send(file.createReadStream());
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+      }
     }
 
-    // Otherwise never block the request on remote fetching (fanart/ThemerrDB/
-    // yt-dlp can take seconds). Kick off a deduped, rate-guarded background
-    // sync and respond 404 fast; the next request serves it once downloaded.
+    // Theme music is optional. A cached detail page might still point here
+    // after a theme is removed; let background discovery run without a 404.
     if (themes.shouldAttemptSync(item)) {
       void themes.syncForMediaItem(item);
     }
-    return reply.status(404).send({ error: "No theme music available" });
+    return reply.header("Cache-Control", "no-store").status(204).send();
   });
 
   app.patch<{
@@ -326,11 +327,10 @@ export async function apiRoutes(
 
     if (!item) return reply.status(404).send({ error: "Not found" });
 
-    const themePath = themes.hasThemeMusic(item) ? item.themePath : null;
-    if (!themePath && themes.shouldAttemptSync(item)) {
+    const hasThemeMusic = themes.hasThemeMusic(item);
+    if (!hasThemeMusic && themes.shouldAttemptSync(item)) {
       void themes.syncForMediaItem(item);
     }
-    const hasThemeMusic = Boolean(themePath && fs.existsSync(themePath));
     const favoritePromise = isFavorite(db, id);
 
     if (item.type === "movie") {

@@ -77,8 +77,11 @@ function warmListPoster(item: PosterLike) {
 /** Heavy detail warm-up — media JSON, theme, hero backdrop. */
 export function prefetchPosterNavigation(item: PosterLike): void {
   if (!Number.isFinite(item.id)) return;
-  prefetchMediaPage(item.id);
-  prefetchThemeMusic(item.id);
+  // List tiles don't carry theme availability. Wait for the detail response
+  // we're already warming before requesting its optional audio.
+  void prefetchMediaPage(item.id).then((media) => {
+    if (media?.hasThemeMusic === true) prefetchThemeMusic(item.id);
+  });
   warmListPoster(item);
   // Media heroes use `sizes="100vw"`, so a 384px warm-up does not match the
   // eventual image request. Warm the desktop/TV hero-sized variant instead.
@@ -278,7 +281,7 @@ export function prefetchWatchExitTarget(
         ? parseInt(String(mediaId), 10)
         : NaN;
   if (Number.isNaN(id)) return;
-  prefetchMediaPage(id);
+  void prefetchMediaPage(id);
   const cached = peekCachedMediaArtwork(id);
   if (cached) {
     warmListPoster(cached);

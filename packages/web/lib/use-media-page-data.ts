@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { api, type MediaItem } from "@/lib/api";
 import { peekApiCache, seedApiCache } from "@/lib/api-cache";
 
-export function prefetchMediaPage(mediaId: number): void {
-  if (!Number.isFinite(mediaId)) return;
-  void api.getMedia(mediaId);
+export async function prefetchMediaPage(mediaId: number): Promise<Record<string, unknown> | undefined> {
+  if (!Number.isFinite(mediaId)) return undefined;
+  return api.getMedia(mediaId).catch(() => undefined);
 }
 
 function readCachedMedia(mediaId: number | null) {
