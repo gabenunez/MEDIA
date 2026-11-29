@@ -76,8 +76,8 @@ export function scrollItemIntoView(
   if (horizontalRow) {
     scrollHorizontalRowItemIntoView(el, horizontalRow);
 
-    // On Home the title is part of the shelf; keep it in view with the cards.
-    const shelf = horizontalRow.closest<HTMLElement>("[data-tv-home-shelf]");
+    // Keep shelf headings in view with their cards.
+    const shelf = horizontalRow.closest<HTMLElement>("[data-tv-shelf]");
     const verticalAnchor = shelf ?? horizontalRow;
     if (!isRowVisibleInMain(verticalAnchor, shelf ? 0 : undefined)) {
       verticalAnchor.scrollIntoView({ behavior, block: "nearest", inline: "nearest" });

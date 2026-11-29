@@ -51,7 +51,7 @@ export function TvRow({
   useEffect(() => {
     const shelf = shelfRef.current;
     const row = rowRef.current;
-    if (!homeShelf || !shelf || !row) return;
+    if (!shelf || !row) return;
 
     const main = shelf.closest("main");
     const attribute = "data-tv-shelf-title-visible";
@@ -70,7 +70,7 @@ export function TvRow({
       observer.disconnect();
       shelf.removeAttribute(attribute);
     };
-  }, [homeShelf]);
+  }, []);
 
   useEffect(() => {
     if (!prefetchItems?.length) return;
@@ -101,6 +101,7 @@ export function TvRow({
       ref={shelfRef}
       className={cn("tv-row-section", className)}
       aria-labelledby={headingId}
+      data-tv-shelf=""
       data-tv-home-shelf={homeShelf ? "" : undefined}
     >
       <TvSectionHeading id={headingId} icon={icon}>{title}</TvSectionHeading>

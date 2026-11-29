@@ -89,7 +89,7 @@ export function TvWatchMenuList({
   );
 }
 
-/** Compact popover anchored above a watch toolbar button (mirrors desktop dropdowns). */
+/** Compact popover anchored inside the TV transport row's viewport insets. */
 export function TvWatchPopover({
   children,
   className,
@@ -102,7 +102,7 @@ export function TvWatchPopover({
       data-tv-watch-menu=""
       data-tv-watch-popover=""
       className={cn(
-        "absolute bottom-full right-0 z-50 mb-2.5 max-h-[min(70vh,32rem)] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border-2 border-white/15 bg-[rgb(8_14_16)] p-1.5 shadow-xl",
+        "absolute bottom-full right-0 z-50 mb-2.5 max-w-full overflow-y-auto overscroll-contain rounded-xl border-2 border-white/15 bg-[rgb(8_14_16)] p-1.5 shadow-xl",
         className,
       )}
     >

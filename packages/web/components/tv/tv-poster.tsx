@@ -110,7 +110,7 @@ export const TvPoster = memo(function TvPoster({
                   ? "(min-width: 3570px) 58rem, (min-width: 740px) 26vw, 12rem"
                   : inGrid
                   ? "(min-width: 1920px) 11rem, 9rem"
-                  : "(min-width: 1920px) 7.5rem, 7rem"
+                  : "(min-width: 3200px) and (min-height: 1600px) 11rem, (min-width: 1920px) 7.5rem, 7rem"
               }
               className={cn("object-cover", landscape && !item.backdropPath && "object-[center_30%]")}
             />

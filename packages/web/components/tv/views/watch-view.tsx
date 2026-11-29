@@ -3082,8 +3082,9 @@ export function TvWatchView() {
         {controlsVisible && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-20">
             <div
+              data-tv-watch-top-chrome=""
               className={cn(
-                "pointer-events-auto px-5 pb-4 pt-5",
+                "pointer-events-auto pb-4 pt-5",
                 usesNativePlayer
                   ? "bg-transparent"
                   : "watch-chrome-top",
@@ -3182,7 +3183,7 @@ export function TvWatchView() {
                 data-tv-content-row=""
                 data-tv-watch-controls=""
                 data-tv-watch-transport-row=""
-                className="flex items-center justify-between"
+                className="relative flex flex-wrap items-center justify-between"
               >
                 <div className="flex items-center">
                   <TvFocusButton
@@ -3244,7 +3245,7 @@ export function TvWatchView() {
                   )}
                 </div>
 
-                <div className="flex shrink-0 items-center">
+                <div className="ml-auto flex shrink-0 items-center">
                   <VideoDisplayModeButton
                     variant="tv"
                     mode={videoDisplayMode}
@@ -3252,7 +3253,7 @@ export function TvWatchView() {
                     className={controlIconButtonClassName}
                   />
 
-                  <div className="relative">
+                  <div>
                     <TvFocusButton
                       variant="watch"
                       selected={activeSubtitle !== null}
@@ -3271,7 +3272,7 @@ export function TvWatchView() {
                       <TvWatchIcon icon="subtitles" />
                     </TvFocusButton>
                     {subtitleMenuOpen && (
-                      <TvWatchPopover className="w-[min(32rem,calc(100vw-2rem))]">
+                      <TvWatchPopover className="w-[32rem]">
                         {subtitleAppearanceOpen ? (
                           <TvSubtitleAppearancePanel nativePlayback={usesNativePlayer} />
                         ) : (
@@ -3352,7 +3353,7 @@ export function TvWatchView() {
                     )}
                   </div>
 
-                  <div className="relative">
+                  <div>
                     <TvFocusButton
                       variant="watch"
                       aria-label={`Quality: ${qualityLabel(quality, sourceHeight, sourceWidth)}`}
@@ -3374,7 +3375,7 @@ export function TvWatchView() {
                       </span>
                     </TvFocusButton>
                     {qualityMenuOpen && (
-                      <TvWatchPopover className="w-[min(20rem,calc(100vw-2rem))]">
+                      <TvWatchPopover className="w-[20rem]">
                         <TvWatchMenuList>
                           {availableQualities.map((option) => (
                             <TvFocusButton

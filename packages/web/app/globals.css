@@ -183,6 +183,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .tv-ui .tv-row-section {
     margin-bottom: var(--tv-section-gap);
+    scroll-margin-block: 0.6rem;
   }
 
   .tv-ui .tv-row-section:last-child {
@@ -420,7 +421,6 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     border: 1px solid hsl(var(--border));
     border-radius: 0.85rem;
     background: hsl(var(--card));
-    scroll-margin-block: 0.6rem;
   }
 
   .tv-ui [data-tv-home-shelf] > .tv-section-heading {
@@ -429,7 +429,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   /* Keep the heading's space so it can appear without moving the cards. */
-  .tv-ui [data-tv-home-shelf]:not([data-tv-shelf-title-visible]) > .tv-section-heading {
+  .tv-ui [data-tv-shelf]:not([data-tv-shelf-title-visible]) > .tv-section-heading {
     opacity: 0;
   }
 
@@ -893,8 +893,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     padding-bottom: 1.5rem;
   }
 
-  /* Hero header fills the top half of the screen regardless of content height,
-     so the backdrop reads as a cinematic header instead of hugging the title.
+  /* Give backdrop art half the screen so it reads as a cinematic header.
      The hero is absolute inset:0 inside this section, so the section's height
      (not the hero's) is what must grow — set it here and bottom-align content. */
   .tv-ui .tv-media-page > section:first-child {
@@ -902,6 +901,10 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     flex-direction: column;
     justify-content: flex-end;
     min-height: 50vh;
+  }
+
+  .tv-ui .tv-media-page > section[data-tv-media-no-backdrop] {
+    min-height: 0;
   }
 
   .tv-ui .tv-media-gutter {
@@ -2143,13 +2146,15 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     line-height: 1.4;
   }
 
-  .tv-ui [data-tv-watch-bottom-chrome] {
+  .tv-ui [data-tv-watch-player] {
     --tv-watch-button-size: 56px;
     --tv-watch-play-size: 64px;
     --tv-watch-icon-size: 32px;
     --tv-watch-label-size: 16px;
     --tv-watch-gap: 12px;
     --tv-watch-inset: 24px;
+    --tv-watch-bottom-inset: max(var(--tv-watch-gap), env(safe-area-inset-bottom, 0px));
+    --tv-watch-transport-height: var(--tv-watch-play-size);
     --tv-watch-scrub-size: 24px;
     --tv-watch-track-size: 6px;
     --tv-watch-playhead-size: 18px;
@@ -2158,7 +2163,15 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   /* A full UHD CSS viewport needs larger controls. A 1920px WebView at DPR 2
      already rasterizes these vectors at double density with the normal layout. */
   @media (min-width: 3200px) and (min-height: 1600px) {
-    .tv-ui [data-tv-watch-bottom-chrome] {
+    .tv-ui [data-tv-shelf] {
+      --tv-poster-width: clamp(9rem, 4.5vw, 11rem);
+    }
+
+    .tv-ui [data-tv-shelf] :is([data-tv-poster-layout="row"], [data-tv-poster-layout="poster"]) .tv-poster-title {
+      font-size: 1.1rem;
+    }
+
+    .tv-ui [data-tv-watch-player] {
       --tv-watch-button-size: 112px;
       --tv-watch-play-size: 128px;
       --tv-watch-icon-size: 64px;
@@ -2175,13 +2188,20 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   @media (max-width: 660px) {
-    .tv-ui [data-tv-watch-bottom-chrome] {
+    .tv-ui [data-tv-watch-player] {
       --tv-watch-button-size: 44px;
       --tv-watch-play-size: 52px;
       --tv-watch-icon-size: 28px;
       --tv-watch-label-size: 14px;
       --tv-watch-gap: 8px;
       --tv-watch-inset: 12px;
+    }
+  }
+
+  @media (max-width: 440px) {
+    .tv-ui [data-tv-watch-player] {
+      /* Leave room for menus even if the transport and settings wrap. */
+      --tv-watch-transport-height: calc(var(--tv-watch-play-size) + var(--tv-watch-button-size) + var(--tv-watch-gap));
     }
   }
 
@@ -2230,7 +2250,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     font-weight: 600;
   }
 
-  @media (max-width: 560px) {
+  @media (max-width: 860px) {
     .tv-ui [data-tv-watch-controls] [data-tv-item].watch-control-btn.watch-control-btn--label {
       width: var(--tv-watch-button-size) !important;
       padding-inline: 0 !important;
@@ -2340,6 +2360,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   .tv-ui [data-tv-watch-popover] {
+    max-height: min(70vh, 32rem, calc(100vh - var(--tv-watch-transport-height) - var(--tv-watch-bottom-inset) - 1.25rem));
     border: 2px solid rgb(255 255 255 / 0.16);
     background: rgb(8 14 16 / 0.96);
     border-radius: 0.75rem;
@@ -2559,14 +2580,17 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   /* TV watch — compact overlay chrome; video stays full-screen behind controls */
   .tv-ui [data-tv-watch-bottom-chrome] .watch-chrome-bottom {
-    padding: calc(var(--tv-watch-gap) * 3) var(--tv-watch-inset)
-      max(var(--tv-watch-gap), env(safe-area-inset-bottom, 0px));
+    padding: calc(var(--tv-watch-gap) * 3) var(--tv-watch-inset) var(--tv-watch-bottom-inset);
     background: linear-gradient(
       to top,
       rgb(0 0 0 / 0.92) 0%,
       rgb(0 0 0 / 0.5) 38%,
       transparent 100%
     );
+  }
+
+  .tv-ui [data-tv-watch-top-chrome] {
+    padding-inline: var(--tv-watch-inset);
   }
 
   .tv-ui [data-tv-watch-player] .watch-chrome-top {

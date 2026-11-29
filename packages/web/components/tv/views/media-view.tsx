@@ -198,7 +198,7 @@ function TvMediaViewContent({
     });
   }, [media.id, media.type, media.seasons]);
 
-  const backdropUrl = tvImageUrl(media.backdropPath ?? media.posterPath, { hd: true });
+  const backdropUrl = tvImageUrl(media.backdropPath, { hd: true });
   const posterUrl = tvImageUrl(media.posterPath, { hd: true });
   const seasons = media.seasons ?? [];
   const episodes = seasons[selectedSeason]?.episodes ?? [];
@@ -230,7 +230,10 @@ function TvMediaViewContent({
 
   const page = (
     <div className="tv-media-page">
-      <section className="relative mb-4 overflow-hidden">
+      <section
+        className="relative mb-4 overflow-hidden"
+        data-tv-media-no-backdrop={backdropUrl ? undefined : ""}
+      >
         <div className="tv-media-hero" aria-hidden="true">
           {backdropUrl ? (
             <MediaImage
