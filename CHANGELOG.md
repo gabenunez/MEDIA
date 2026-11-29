@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.353 — 2026-11-28
+
+### TV
+
+- Playback controls and the Subtitles and Quality menus fit on compact screens. The playback title and timeline now share the same left inset.
+- Title pages without backdrop artwork use a shorter header. Related shelf headings appear only when there’s artwork visible beneath them.
+- Portrait cards are larger on full 4K layouts.
+
 ## 0.1.352 — 2026-11-28
 
 ### TV
