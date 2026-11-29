@@ -1,6 +1,6 @@
 {
   "name": "@media-app/server",
-  "version": "0.1.354",
+  "version": "0.1.355",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",

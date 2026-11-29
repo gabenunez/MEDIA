@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.355 — 2026-11-28
+
+### Theme music
+
+- Hovering over or focusing a title only loads theme music when the title has a theme.
+- If a theme is no longer available, the title page stays silent without a 404.
+
 ## 0.1.354 — 2026-11-28
 
 ### TV
