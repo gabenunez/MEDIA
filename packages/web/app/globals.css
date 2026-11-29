@@ -248,8 +248,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   .tv-ui .tv-home-page {
-    --tv-home-shelf-inset: clamp(0.625rem, 1vw, 1.25rem);
-    --tv-home-shelf-gap: clamp(0.75rem, 1.55vh, 1.5rem);
+    --tv-home-shelf-gap: clamp(1rem, 2.25vh, 2rem);
   }
 
   .tv-ui .tv-home-spotlight {
@@ -257,11 +256,10 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     isolation: isolate;
     display: flex;
     flex-direction: column;
-    min-height: clamp(17rem, 44vh, 64rem);
+    min-height: clamp(16.5rem, 42.8vh, 62.5rem);
     margin-top: -0.55rem;
-    padding-block: clamp(1rem, 2.5vh, 3rem) clamp(0.85rem, 2.55vh, 3rem);
-    /* Match the shelf heading and first card, including the shelf's border. */
-    padding-inline: calc(var(--tv-page-gutter) + var(--tv-home-shelf-inset) + 1px);
+    padding-block: clamp(1rem, 2.5vh, 3rem) clamp(0.85rem, 1.8vh, 2rem);
+    padding-inline: var(--tv-page-gutter);
   }
 
   .tv-ui .tv-home-spotlight-art {
@@ -416,16 +414,11 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   .tv-ui .tv-home-page > [data-tv-home-shelf] {
-    margin-inline: var(--tv-page-gutter);
     margin-bottom: var(--tv-home-shelf-gap);
-    border: 1px solid hsl(var(--border));
-    border-radius: 0.85rem;
-    background: hsl(var(--card));
   }
 
   .tv-ui [data-tv-home-shelf] > .tv-section-heading {
     margin: 0;
-    padding: var(--tv-home-shelf-inset) var(--tv-home-shelf-inset) 0;
   }
 
   /* Keep the heading's space so it can appear without moving the cards. */
@@ -434,14 +427,8 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   .tv-ui [data-tv-home-shelf] > .tv-scroll-row[data-tv-scroll-row] {
-    min-width: 0;
     gap: clamp(0.625rem, 0.8vw, 1.25rem);
-    padding: calc(var(--tv-home-shelf-inset) / 2) var(--tv-home-shelf-inset) var(--tv-home-shelf-inset);
-    scroll-padding-inline: var(--tv-home-shelf-inset);
-  }
-
-  .tv-ui [data-tv-home-shelf]:focus-within {
-    border-color: hsl(var(--primary) / 0.38);
+    padding-block-start: clamp(0.35rem, 0.55vw, 0.6rem);
   }
 
   .tv-ui .tv-home-browse-shelf .tv-scroll-row {
@@ -453,7 +440,6 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     min-height: 7.5rem;
     flex-direction: column;
     justify-content: flex-end;
-    background: hsl(var(--background));
   }
 
   .home-section-heading {
