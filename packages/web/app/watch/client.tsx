@@ -250,12 +250,13 @@ function WatchDesktopClient() {
     [quality, streamInfo],
   );
   const usingHlsPlayback = playbackStream.usingHls;
-  if (!qualityHandoffInFlightRef.current) {
+  const watchItemKey = `${type}:${fileId}`;
+  if (boundWatchItemKey === watchItemKey && initialResumeSeconds !== null &&
+      !qualityHandoffInFlightRef.current) {
     usingHlsRef.current = usingHlsPlayback;
   }
   playbackHasBegunRef.current = playbackHasBegun;
 
-  const watchItemKey = `${type}:${fileId}`;
   if (boundWatchItemKey !== watchItemKey) {
     // Drop the previous episode before paint so its last frame cannot show
     // while the next item's stream info is still loading.
@@ -264,7 +265,6 @@ function WatchDesktopClient() {
     setChapterMenuOpen(false);
     setInitialResumeSeconds(null);
     setPlaybackHasBegun(false);
-    playbackCompletedRef.current = false;
     setPosterPath(posterPathForWatchItem(mediaDetail, type, fileId));
     setIsPlaying(false);
     setActiveVideoSlot("a");
@@ -448,7 +448,7 @@ function WatchDesktopClient() {
 
   const saveProgress = useCallback(async (completed = false) => {
     const video = videoRef.current;
-    if (!video || !fileId) return;
+    if (!video || !fileId || initialResumeSeconds === null) return;
 
     const durationMs = Math.floor(
       sourceDurationMs || (video.duration ? video.duration * 1000 : 0),
@@ -502,9 +502,13 @@ function WatchDesktopClient() {
         positionMs,
       );
     }
-  }, [fileId, type, usingHlsPlayback, sourceDurationMs, offlineObjectUrl, mediaId]);
+  }, [fileId, type, initialResumeSeconds, sourceDurationMs, offlineObjectUrl, mediaId]);
 
-  saveProgressRef.current = saveProgress;
+  useEffect(() => {
+    // The previous stream's cleanup runs before this effect. Until then its
+    // progress writer must still point at the outgoing file.
+    saveProgressRef.current = saveProgress;
+  }, [saveProgress]);
 
   const requestStreamRestartAt = useCallback((absoluteSeconds: number) => {
     pendingStreamStartRef.current = absoluteSeconds;
@@ -555,6 +559,7 @@ function WatchDesktopClient() {
     streamRestartTargetsRef.current.clear();
     setPlaybackHasBegun(false);
     playbackHasBegunRef.current = false;
+    playbackCompletedRef.current = false;
     qualityHandoffInFlightRef.current = false;
     setActiveVideoSlot("a");
     lastStableAbsoluteSecondsRef.current = 0;

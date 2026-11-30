@@ -441,13 +441,14 @@ export function TvWatchView() {
     [quality, streamInfo, forceRemux],
   );
   const usingHlsPlayback = playbackStream.usingHls;
-  if (!qualityHandoffInFlightRef.current) {
+  const watchItemKey = `${type}:${fileId}`;
+  if (boundWatchItemKey === watchItemKey && initialResumeSeconds !== null &&
+      !qualityHandoffInFlightRef.current) {
     usingHlsRef.current = usingHlsPlayback;
   }
   titleRef.current = title;
   streamInfoRef.current = streamInfo;
 
-  const watchItemKey = `${type}:${fileId}`;
   if (boundWatchItemKey !== watchItemKey) {
     // Drop the previous episode before paint. The stream effect would otherwise
     // start with the old stream info and the video element would keep its frame.
@@ -455,7 +456,6 @@ export function TvWatchView() {
     setStreamInfo(null);
     setInitialResumeSeconds(null);
     setPlaybackHasBegun(false);
-    playbackCompletedRef.current = false;
     setPosterPath(posterPathForWatchItem(mediaDetail, type, fileId));
     setIsPlaying(false);
     setActiveVideoSlot("a");
@@ -836,7 +836,7 @@ export function TvWatchView() {
   updateBufferedPositionRef.current = updateBufferedPosition;
 
   const saveProgress = useCallback(async (completed = false) => {
-    if (!fileId) return;
+    if (!fileId || initialResumeSeconds === null) return;
 
     const durationMs = Math.floor(
       sourceDurationMs || (duration ? duration * 1000 : 0),
@@ -873,9 +873,12 @@ export function TvWatchView() {
         },
       )
       .catch(() => {});
-  }, [fileId, type, usingHlsPlayback, currentTime, sourceDurationMs, duration, mediaId]);
+  }, [fileId, type, initialResumeSeconds, sourceDurationMs, duration, mediaId]);
 
-  saveProgressRef.current = saveProgress;
+  useEffect(() => {
+    // Keep the outgoing episode's writer until its stream cleanup has run.
+    saveProgressRef.current = saveProgress;
+  }, [saveProgress]);
 
   const changeQuality = useCallback(
     (nextQuality: StreamQuality) => {
@@ -1326,12 +1329,16 @@ export function TvWatchView() {
     pendingRevealFocusRef.current = "play";
     setPlaybackHasBegun(false);
     playbackHasBegunRef.current = false;
+    playbackCompletedRef.current = false;
     qualityHandoffInFlightRef.current = false;
     nativePlaybackEpochRef.current = 0;
     pendingStopOutgoingStreamRef.current = null;
     setActiveVideoSlot("a");
     document.documentElement.removeAttribute("data-native-video");
     lastStableAbsoluteSecondsRef.current = 0;
+    currentTimeRef.current = 0;
+    setCurrentTime(0);
+    setDuration(0);
     hlsStartOffsetRef.current = 0;
     setHlsStartOffset(0);
     if (usesNativePlayer) {

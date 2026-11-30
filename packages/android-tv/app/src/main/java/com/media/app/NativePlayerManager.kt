@@ -232,8 +232,7 @@ class NativePlayerManager(
                 }
             },
         )
-        exoPlayer.setMediaItem(buildMediaItem(payload))
-        exoPlayer.prepare()
+        preparePlaybackSource(exoPlayer, payload)
         exoPlayer.playWhenReady = true
 
         exoPlayer.addAnalyticsListener(
@@ -380,8 +379,7 @@ class NativePlayerManager(
                 .buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .build()
-        exoPlayer.setMediaItem(buildMediaItem(payload))
-        exoPlayer.prepare()
+        preparePlaybackSource(exoPlayer, payload)
         exoPlayer.addListener(
             object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -1048,6 +1046,18 @@ class NativePlayerManager(
             Log.w(TAG, "subtitle fetch failed: ${err.message}")
             null
         }
+    }
+
+    private fun preparePlaybackSource(exoPlayer: ExoPlayer, payload: PlaybackPayload) {
+        val mediaItem = buildMediaItem(payload)
+        if (payload.isHls) {
+            // A growing on-demand playlist looks live to ExoPlayer. Start at
+            // its first segment; any resume or seek offset is already in the URL.
+            exoPlayer.setMediaItem(mediaItem, 0L)
+        } else {
+            exoPlayer.setMediaItem(mediaItem)
+        }
+        exoPlayer.prepare()
     }
 
     private fun buildMediaItem(request: PlaybackPayload): MediaItem {
