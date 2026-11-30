@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.357 — 2026-11-30
+
+### Catalog
+
+- Web and TV share the same Home spotlight, rows, collection grids, and search results. Web title pages now use a more compact layout.
+- Web adds a skip link, visible keyboard focus, and shelf buttons with accessible labels. The quick search menu now links to the full results page. TV keeps its remote navigation.
+
 ## 0.1.356 — 2026-11-30
 
 ### Playback
