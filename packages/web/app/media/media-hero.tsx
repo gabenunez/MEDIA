@@ -63,7 +63,7 @@ export function MediaHero({ media }: { media: MediaDetail }) {
         <ThemeMusicWaveform className="absolute inset-x-0 bottom-0 h-40 w-full [mask-image:linear-gradient(to_top,black_20%,transparent)]" />
       )}
 
-      <div className="relative z-10 mx-auto max-w-7xl px-4 pb-7 pt-5 sm:px-6 sm:pb-9">
+      <div className="web-page-gutter relative z-10 pb-7 pt-5 sm:pb-9">
         <Button variant="ghost" size="sm" asChild className="mb-4">
           <Link href={routes.home()}>
             <ChevronLeft className="h-4 w-4" /> Back

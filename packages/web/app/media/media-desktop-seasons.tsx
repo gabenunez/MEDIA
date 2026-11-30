@@ -30,7 +30,7 @@ export function MediaDesktopSeasons({ media }: { media: MediaDetail }) {
   if (media.type !== "tv" || !media.seasons?.length) return null;
 
   return (
-    <section aria-labelledby={headingId} className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <section aria-labelledby={headingId} className="web-page-gutter py-6">
       <TvSectionHeading id={headingId}>Episodes</TvSectionHeading>
       <div role="group" aria-label="Seasons" className="mb-4 flex gap-2 overflow-x-auto p-1">
         {media.seasons.map((season, idx) => (

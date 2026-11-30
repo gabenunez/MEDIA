@@ -20,6 +20,7 @@
     --ring: 174 84% 52%;
     --media-brand-cyan: #2fffe5;
     --radius: 0.5rem;
+    --web-page-gutter: clamp(1rem, 2vw, 2rem);
     --subtitle-cue-size: 1.3em;
     --subtitle-cue-font: system-ui, -apple-system, "Segoe UI", sans-serif;
     --subtitle-cue-color: rgba(255, 255, 255, 1);
@@ -116,6 +117,10 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 }
 
 @layer utilities {
+  .web-page-gutter {
+    padding-inline: var(--web-page-gutter);
+  }
+
   .poster-shadow {
     box-shadow:
       0 18px 40px rgba(0, 0, 0, 0.42),
@@ -172,7 +177,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   .catalog-ui {
-    --tv-page-gutter: clamp(1rem, 2vw, 1.5rem);
+    --tv-page-gutter: var(--web-page-gutter);
     --tv-poster-width: clamp(7.5rem, 12vw, 10rem);
     --tv-grid-poster-min: clamp(7.5rem, 13vw, 10rem);
     --tv-browse-card-min: min(100%, 14rem);
@@ -541,11 +546,6 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   :is(.tv-ui, .catalog-ui) [data-tv-content-row] {
     scroll-margin-block: 2.5rem;
-  }
-
-  .catalog-ui :is(.tv-page, .tv-home-page, .related-catalog-row) {
-    max-width: 80rem;
-    margin-inline: auto;
   }
 
   .catalog-ui .tv-home-page {

@@ -39,7 +39,7 @@ export function HomeLoadingSkeleton() {
   return <RouteLoading>
     <div className="pb-16">
       <Skeleton className="mb-14 h-96 w-full" />
-      <div className="mx-auto max-w-7xl space-y-12 px-4 sm:px-6">
+      <div className="web-page-gutter space-y-12">
         <Skeleton className="h-8 w-48" />
         <div className="flex gap-4 overflow-hidden">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -53,9 +53,9 @@ export function HomeLoadingSkeleton() {
 
 export function PosterGridLoadingSkeleton() {
   return <RouteLoading>
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+    <div className="web-page-gutter py-10">
       <Skeleton className="mb-8 h-10 w-48" />
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+      <div data-tv-grid="" className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         {Array.from({ length: 12 }).map((_, i) => (
           <Skeleton key={i} className="aspect-[2/3] rounded-md" />
         ))}
@@ -66,9 +66,9 @@ export function PosterGridLoadingSkeleton() {
 
 export function BrowseLoadingSkeleton() {
   return <RouteLoading>
-    <div className="mx-auto max-w-7xl px-6 py-10">
+    <div className="web-page-gutter py-10">
       <Skeleton className="mb-8 h-10 w-40" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div data-tv-grid="" data-tv-browse-grid="" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-24 rounded-md" />
         ))}
@@ -180,7 +180,7 @@ export function MediaLoadingSkeleton() {
       </div>
       <div data-web-only className="min-h-[60vh] bg-background" role="status" aria-label="Loading">
         <Skeleton className="h-80 w-full" />
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+        <div className="web-page-gutter py-10">
           <Skeleton className="mb-4 h-10 w-64" />
           <Skeleton className="h-24 w-full max-w-2xl" />
         </div>
