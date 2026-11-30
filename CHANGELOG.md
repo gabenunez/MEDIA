@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.356 — 2026-11-30
+
+### Playback
+
+- On Android TV, videos still being prepared start at the requested point instead of jumping ahead. This fix requires the updated Android TV app.
+- When TV or web moves to the next episode, the outgoing episode's progress is saved to the correct episode.
+
 ## 0.1.355 — 2026-11-28
 
 ### Theme music
