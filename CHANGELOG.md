@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.358 — 2026-11-30
+
+### Web
+
+- The navigation, Home spotlight, shelves, and catalog grids now fill the browser window. A shared margin aligns the controls and title pages across desktop and mobile.
+
 ## 0.1.357 — 2026-11-30
 
 ### Catalog
