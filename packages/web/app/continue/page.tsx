@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { pageMetadataTitle } from "@/lib/document-title";
 import { PosterGridLoadingSkeleton } from "@/lib/route-loading";
-import { ContinueWatchingClient } from "./client";
+import { ContinueView } from "@/components/catalog/continue-view";
 
 export const metadata: Metadata = {
   title: pageMetadataTitle("Continue Watching"),
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function ContinueWatchingPage() {
   return (
     <Suspense fallback={<PosterGridLoadingSkeleton />}>
-      <ContinueWatchingClient initialPage={null} />
+      <ContinueView initialPage={null} />
     </Suspense>
   );
 }

@@ -1,7 +1,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { TvSearchView } from "./search-view";
+import { SearchView } from "./search-view";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -9,6 +9,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/use-tv-search-results", () => ({
   useTvSearchResults: () => ({ status: "idle", results: null, retry: () => {} }),
 }));
+vi.mock("@/lib/tv-mode", () => ({ useTvMode: () => true }));
 
 describe("TV search keyboard", () => {
   it("keeps the editor open for injected OK repeats and submits only through the form", async () => {
@@ -22,7 +23,7 @@ describe("TV search keyboard", () => {
     const root = createRoot(container);
 
     try {
-      await act(async () => root.render(createElement(TvSearchView)));
+      await act(async () => root.render(createElement(SearchView)));
       await act(async () => container.querySelector("button")?.click());
       const field = container.querySelector("input");
       expect(field).toBe(document.activeElement);

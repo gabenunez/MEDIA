@@ -2,8 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { HomeData } from "@/lib/api";
-import { TvHomeView } from "./home-view";
+import { HomeView } from "./home-view";
 
+const mode = vi.hoisted(() => ({ tv: true }));
+vi.mock("@/lib/tv-mode", () => ({ useTvMode: () => mode.tv }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/components/auth-gate", () => ({
   useAuth: () => ({ loading: false, required: false, authenticated: true }),
@@ -28,7 +30,7 @@ const home = {
 
 function renderHome(data: HomeData) {
   const container = document.createElement("div");
-  container.innerHTML = renderToStaticMarkup(createElement(TvHomeView, { initialData: data }));
+  container.innerHTML = renderToStaticMarkup(createElement(HomeView, { initialData: data }));
   return {
     shelves: Array.from(container.querySelectorAll("[data-tv-home-shelf] h2"), (title) => title.textContent),
     featured: container.querySelector("h1")?.textContent,
@@ -52,4 +54,18 @@ describe("TV Home shelf order", () => {
     expect(renderHome({ ...home, tvShelfPriority: "continueWatching", continueWatching: home.continueWatching.slice(0, 1) }).shelves)
       .toEqual(["Fresh from your library", "Favorites"]);
   });
+});
+
+it("uses the same spotlight on web and exposes shelf and setup links without scrolling", () => {
+  mode.tv = false;
+  try {
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(createElement(HomeView, { initialData: home }));
+    expect(container.querySelector("h1")?.textContent).toBe("In the spotlight");
+    expect(container.querySelector('a[aria-label="View all: Continue Watching"]')?.getAttribute("href")).toMatch(/^\/continue\/?$/);
+    expect(container.querySelector(".catalog-home-notices a")?.getAttribute("href")).toMatch(/^\/settings\/?$/);
+    expect([...container.querySelectorAll("a")].some((link) => /^\/browse\/?$/.test(link.getAttribute("href") ?? ""))).toBe(true);
+  } finally {
+    mode.tv = true;
+  }
 });

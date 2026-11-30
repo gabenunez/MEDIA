@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, type PointerEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import type { MediaItem } from "@/lib/api";
 import { prefetchCarouselPosters } from "@/lib/prefetch-artwork";
 import { cn } from "@/lib/utils";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvSeeAllTile } from "@/components/tv/tv-see-all-tile";
+import { useTvMode } from "@/lib/tv-mode";
 
 const tvScrollRowClassName =
   "tv-scroll-row scrollbar-hide flex overflow-x-auto";
@@ -38,17 +41,14 @@ export function TvRow({
   prefetchItems,
 }: TvRowProps) {
   const headingId = useId();
+  const rowId = useId();
+  const isTv = useTvMode();
   const shelfRef = useRef<HTMLElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
-  const prefetchRowPosters = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      if (!prefetchItems?.length) return;
-      prefetchCarouselPosters(event.currentTarget, prefetchItems);
-    },
-    [prefetchItems],
-  );
+  const [overflow, setOverflow] = useState({ before: false, after: false });
 
   useEffect(() => {
+    if (!isTv) return;
     const shelf = shelfRef.current;
     const row = rowRef.current;
     if (!shelf || !row) return;
@@ -70,31 +70,50 @@ export function TvRow({
       observer.disconnect();
       shelf.removeAttribute(attribute);
     };
-  }, []);
+  }, [isTv]);
 
   useEffect(() => {
-    if (!prefetchItems?.length) return;
     const row = rowRef.current;
     if (!row) return;
+    if (isTv && !prefetchItems?.length) return;
 
     let frame = 0;
-    const warm = () => {
+    const update = () => {
       frame = 0;
-      prefetchCarouselPosters(row, prefetchItems);
+      if (!isTv) {
+        const before = row.scrollLeft > 1;
+        const after = row.scrollWidth - row.clientWidth - row.scrollLeft > 1;
+        setOverflow((current) =>
+          current.before === before && current.after === after ? current : { before, after },
+        );
+      }
+      if (prefetchItems?.length) prefetchCarouselPosters(row, prefetchItems);
     };
-    const onScroll = () => {
+    const schedule = () => {
       if (frame) return;
-      frame = requestAnimationFrame(warm);
+      frame = requestAnimationFrame(update);
     };
 
-    const mount = requestAnimationFrame(warm);
-    row.addEventListener("scroll", onScroll, { passive: true });
+    schedule();
+    const resize = !isTv && typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
+    resize?.observe(row);
+    if (row.lastElementChild) resize?.observe(row.lastElementChild);
+    row.addEventListener("scroll", schedule, { passive: true });
     return () => {
-      cancelAnimationFrame(mount);
       if (frame) cancelAnimationFrame(frame);
-      row.removeEventListener("scroll", onScroll);
+      resize?.disconnect();
+      row.removeEventListener("scroll", schedule);
     };
-  }, [prefetchItems]);
+  }, [children, isTv, prefetchItems]);
+
+  function scrollShelf(direction: -1 | 1) {
+    const row = rowRef.current;
+    if (!row || !(direction < 0 ? overflow.before : overflow.after)) return;
+    row.scrollBy({
+      left: direction * row.clientWidth * 0.8,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }
 
   return (
     <section
@@ -105,16 +124,40 @@ export function TvRow({
       data-tv-home-shelf={homeShelf ? "" : undefined}
     >
       <TvSectionHeading id={headingId} icon={icon}>{title}</TvSectionHeading>
+      {!isTv && (seeAllHref || overflow.before || overflow.after) && (
+        <div className="catalog-shelf-controls">
+          {seeAllHref && (
+            <Link href={seeAllHref} aria-label={`View all: ${seeAllLabel}`} className="catalog-view-all">
+              View all
+            </Link>
+          )}
+          {(overflow.before || overflow.after) && (
+            <>
+              <button type="button" aria-label={`Scroll ${title} left`} aria-controls={rowId}
+                aria-disabled={!overflow.before} onClick={() => scrollShelf(-1)}>
+                <ChevronLeft aria-hidden="true" />
+              </button>
+              <button type="button" aria-label={`Scroll ${title} right`} aria-controls={rowId}
+                aria-disabled={!overflow.after} onClick={() => scrollShelf(1)}>
+                <ChevronRight aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <div
+        id={rowId}
         ref={rowRef}
         data-tv-row=""
         data-tv-content-row=""
         data-tv-scroll-row=""
-        className={tvScrollRowClassName}
-        onPointerEnter={prefetchItems?.length ? prefetchRowPosters : undefined}
+        className={cn("tv-scroll-row flex overflow-x-auto", isTv && "scrollbar-hide")}
+        onPointerEnter={prefetchItems?.length
+          ? (event) => prefetchCarouselPosters(event.currentTarget, prefetchItems)
+          : undefined}
       >
         {children}
-        {seeAllHref ? (
+        {isTv && seeAllHref ? (
           <TvSeeAllTile
             href={seeAllHref}
             label={seeAllLabel}

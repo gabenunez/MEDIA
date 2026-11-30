@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { pageMetadataTitle } from "@/lib/document-title";
 import { Suspense } from "react";
-import { SearchClient } from "./client";
+import { SearchView } from "@/components/catalog/search-view";
 import { SearchLoadingSkeleton } from "@/lib/route-loading";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function SearchPage() {
   return (
     <Suspense fallback={<SearchLoadingSkeleton />}>
-      <SearchClient />
+      <SearchView />
     </Suspense>
   );
 }

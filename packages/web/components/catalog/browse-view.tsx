@@ -15,12 +15,15 @@ import { LibraryIcon } from "@/components/navbar";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { focusFirstContentItem } from "@/lib/tv-focus";
 import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
+import { useTvMode } from "@/lib/tv-mode";
 
-export function TvBrowseView() {
+export function BrowseView() {
+  const isTv = useTvMode();
   const [libraries, setLibraries] = useState<Library[]>([]);
   const [decks, setDecks] = useState<LibraryDeck[]>([]);
   const [continueCount, setContinueCount] = useState(0);
   const [recentCount, setRecentCount] = useState(0);
+  const [favoritesCount, setFavoritesCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   useMarkTvBootReadyWhen(true);
@@ -28,26 +31,30 @@ export function TvBrowseView() {
   useDocumentTitle("Browse");
 
   useEffect(() => {
-    Promise.all([
+    let active = true;
+    void Promise.allSettled([
       api.getLibraries(),
       api.getDecks(),
       api.getContinueWatching(1),
       api.getRecentlyAdded(1),
+      isTv ? Promise.resolve(null) : api.getFavorites(1),
     ])
-      .then(([libs, deckList, continueData, recentData]) => {
-        setLibraries(libs);
-        setDecks(deckList);
-        setContinueCount(continueData.total ?? continueData.items.length);
-        setRecentCount(recentData.total ?? recentData.items.length);
-      })
-      .catch(console.warn)
-      .finally(() => setLoading(false));
-  }, []);
+      .then(([libs, deckList, ongoing, recent, favorites]) => {
+        if (!active) return;
+        if (libs.status === "fulfilled") setLibraries(libs.value);
+        if (deckList.status === "fulfilled") setDecks(deckList.value);
+        if (ongoing.status === "fulfilled") setContinueCount(ongoing.value.total ?? ongoing.value.items.length);
+        if (recent.status === "fulfilled") setRecentCount(recent.value.total ?? recent.value.items.length);
+        if (favorites.status === "fulfilled") setFavoritesCount(favorites.value?.total ?? null);
+        setLoading(false);
+      });
+    return () => { active = false; };
+  }, [isTv]);
 
   useEffect(() => {
-    if (loading) return;
+    if (!isTv || loading) return;
     focusFirstContentItem();
-  }, [loading]);
+  }, [isTv, loading]);
 
   if (loading) {
     return <TvPageLoading />;
@@ -61,6 +68,7 @@ export function TvBrowseView() {
     <TvPageShell>
       <TvPageHeader
         title="Browse"
+        backHref={routes.home()}
         subtitle={tvPageMeta([`${totalEntries} collections`])}
       />
 
@@ -101,7 +109,7 @@ export function TvBrowseView() {
           layout="grid"
           href={routes.favorites()}
           title="Favorites"
-          detail="Saved titles"
+          detail={favoritesCount === null ? "Saved titles" : `${favoritesCount} saved`}
           icon={
             <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Heart className="h-6 w-6" />
@@ -111,16 +119,16 @@ export function TvBrowseView() {
         {decks.map((deck) => (
           <TvBrowseCard
             layout="grid"
-            key={deck.id}
+            key={`deck-${deck.id}`}
             href={routes.deck(deck.id)}
             title={deck.name}
-            detail={`Deck · ${deck.itemCount ?? 0} titles`}
+            detail={[`Deck · ${deck.itemCount ?? 0} titles`, ...(!isTv ? deck.libraryNames : [])].join(" · ")}
           />
         ))}
         {libraries.map((lib) => (
           <TvBrowseCard
             layout="grid"
-            key={lib.id}
+            key={`library-${lib.id}`}
             href={routes.library(lib.id)}
             title={lib.name}
             detail={`${lib.type === "movies" ? "Movies" : "TV"} · ${lib.itemCount ?? 0} titles`}

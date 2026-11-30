@@ -47,6 +47,9 @@ export const TvPoster = memo(function TvPoster({
   const detail = subtitle ?? (inGrid
     ? [item.year, item.type === "movie" ? "Movie" : "TV"].filter(Boolean).join(" · ")
     : undefined);
+  const accessibleName = [item.title, detail, progress !== undefined && progress > 0
+    ? `${Math.min(100, Math.round(progress))}% watched`
+    : undefined].filter(Boolean).join(", ");
   // Android TV WebView often never loads lazy images inside horizontal rows/grids.
   // Keep eager decode on TV, but only mark the first few tiles as priority.
   const loading = onTv || priority ? ("eager" as const) : ("lazy" as const);
@@ -88,7 +91,7 @@ export const TvPoster = memo(function TvPoster({
           item.type === "movie" && "poster-title-link",
           inGrid ? "min-w-0 w-full" : landscape ? "tv-landscape-link" : "w-[var(--tv-poster-width,7rem)]",
         )}
-        aria-label={detail ? `${item.title}, ${detail}` : item.title}
+        aria-label={accessibleName}
         onMouseEnter={warmNavigation}
         onFocus={warmNavigation}
         onNavigate={onOpen ? () => onOpen(item.id) : undefined}
@@ -106,7 +109,11 @@ export const TvPoster = memo(function TvPoster({
               loading={loading}
               quality={TV_LIST_IMAGE_QUALITY}
               sizes={
-                landscape
+                !onTv
+                  ? landscape
+                    ? "(max-width: 704px) 11rem, (max-width: 1216px) 25vw, 19rem"
+                    : "(max-width: 640px) 42vw, 10rem"
+                  : landscape
                   ? "(min-width: 3570px) 58rem, (min-width: 740px) 26vw, 12rem"
                   : inGrid
                   ? "(min-width: 1920px) 11rem, 9rem"

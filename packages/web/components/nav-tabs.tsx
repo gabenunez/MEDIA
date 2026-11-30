@@ -36,6 +36,7 @@ export function NavTab({
   return (
     <Link
       href={href}
+      aria-label={label}
       aria-current={active ? "page" : undefined}
       title={label}
       onMouseEnter={() => prefetchCatalogHref(href)}
@@ -48,9 +49,13 @@ export function NavTab({
             ...(active ? { "data-tv-nav-active": "" as const } : {}),
           }
         : {})}
-      className={cn(navTabClassName(active, compact), tvItem && "tv-focus-nav", className)}
+      className={cn(
+        navTabClassName(active, compact),
+        tvItem ? "tv-focus-nav" : "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        className,
+      )}
     >
-      <Icon className="h-4 w-4 shrink-0" />
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
       {!compact && <span className="hidden sm:inline">{label}</span>}
     </Link>
   );

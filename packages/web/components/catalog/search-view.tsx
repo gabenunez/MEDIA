@@ -11,6 +11,7 @@ import { setAndroidSearchKeyboardVisible } from "@/lib/android-bridge";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { focusTvItem } from "@/lib/tv-focus";
+import { useTvMode } from "@/lib/tv-mode";
 import {
   clearTvSearchRecents,
   normalizeTvSearchQuery,
@@ -23,10 +24,11 @@ import {
 } from "@/lib/tv-search";
 import { useTvSearchResults } from "@/lib/use-tv-search-results";
 
-export function TvSearchView() {
+export function SearchView() {
   useDocumentTitle("Search");
+  const isTv = useTvMode();
   const query = normalizeTvSearchQuery(useSearchParams().get("q"));
-  const { status, results, retry } = useTvSearchResults(query);
+  const { status, results, retry } = useTvSearchResults(query, isTv);
   const [draft, setDraft] = useState<string | null>(null);
   const [recents, setRecents] = useState<string[]>([]);
   const editing = draft !== null;
@@ -40,31 +42,32 @@ export function TvSearchView() {
   }, [query]);
 
   useLayoutEffect(() => {
+    if (!isTv) return;
     // The auth gate has released this screen. Reveal it before focusing:
     // Chromium won't focus a control in the hidden TV startup shell.
     markTvBootContentReady();
     // Only an explicit search or return through history can move focus when
     // results arrive. A request finishing while browsing is never a focus cue.
     focusAfterSearch.current = query ? { resultId: readTvSearchResult() } : null;
-  }, [query]);
+  }, [isTv, query]);
 
   useLayoutEffect(() => {
-    if (!editing && searchButton.current) focusTvItem(searchButton.current);
-  }, [editing, query]);
+    if (isTv && !editing && searchButton.current) focusTvItem(searchButton.current);
+  }, [isTv, editing, query]);
 
   useLayoutEffect(() => {
-    if (!editing) return;
+    if (!isTv || !editing) return;
     const field = input.current;
     if (!field) return;
     field.focus({ preventScroll: true });
     field.setSelectionRange(field.value.length, field.value.length);
     setAndroidSearchKeyboardVisible(true);
     return () => setAndroidSearchKeyboardVisible(false);
-  }, [editing]);
+  }, [isTv, editing]);
 
   useLayoutEffect(() => {
     const intent = focusAfterSearch.current;
-    if (editing || status === "loading" || !intent) return;
+    if (!isTv || editing || status === "loading" || !intent) return;
     focusAfterSearch.current = null;
     if (status !== "ready") return;
 
@@ -76,10 +79,10 @@ export function TvSearchView() {
     );
     const target = restored ?? resultsArea.current?.querySelector<HTMLElement>("[data-tv-media-id]");
     if (target) focusTvItem(target);
-  }, [editing, query, results, status]);
+  }, [isTv, editing, query, results, status]);
 
   useEffect(() => {
-    if (!editing) return;
+    if (!isTv || !editing) return;
     const cancel = () => {
       setDraft(null);
       return true;
@@ -97,7 +100,7 @@ export function TvSearchView() {
       delete window.__mediaSearchHandleBack;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [editing]);
+  }, [isTv, editing]);
 
   function runSearch(value: string) {
     const next = normalizeTvSearchQuery(value);
@@ -105,7 +108,7 @@ export function TvSearchView() {
     if (next !== query) {
       setTvSearchQuery(next);
     } else if (next) {
-      focusAfterSearch.current = { resultId: null };
+      if (isTv) focusAfterSearch.current = { resultId: null };
       if (status === "error") retry();
     }
   }
@@ -115,17 +118,19 @@ export function TvSearchView() {
       <TvPageHeader title="Search" />
 
       <div className="mb-8 max-w-3xl">
-        {editing ? (
+        {editing || !isTv ? (
           <form
             data-tv-row=""
             data-tv-content-row=""
-            className="flex items-center gap-3"
+            role="search"
+            aria-label="Catalog"
+            className="flex flex-wrap items-center gap-2 sm:gap-3"
             onSubmit={(event) => {
               event.preventDefault();
               // Only the editor or its Search button can submit. A repeated
               // remote OK dispatched on window must not close the keyboard.
               const value = normalizeTvSearchQuery(input.current?.value);
-              if (value) runSearch(value);
+              if (!isTv || value) runSearch(value);
             }}
           >
             <input
@@ -135,19 +140,29 @@ export function TvSearchView() {
               enterKeyHint="search"
               autoComplete="off"
               maxLength={TV_SEARCH_QUERY_LIMIT}
-              value={draft ?? ""}
+              value={draft ?? query}
               data-tv-search-input=""
               onChange={(event) => setDraft(event.target.value)}
               aria-label="Movie or TV title"
               placeholder="Movie or TV title"
-              className="min-h-14 min-w-0 flex-1 rounded-xl border-2 border-primary bg-card px-4 text-lg outline-none"
+              className="min-h-14 min-w-0 flex-1 rounded-xl border-2 border-primary bg-card px-3 text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-4 sm:text-lg"
             />
             <TvFocusButton type="submit" className="min-h-14 bg-card px-5 text-lg">
               Search
             </TvFocusButton>
-            <TvFocusButton aria-label="Cancel editing" className="min-h-14 min-w-14 bg-card" onClick={() => setDraft(null)}>
-              <X className="mx-auto h-5 w-5" aria-hidden />
-            </TvFocusButton>
+            {isTv ? (
+              <TvFocusButton aria-label="Cancel editing" className="min-h-14 min-w-14 bg-card" onClick={() => setDraft(null)}>
+                <X className="mx-auto h-5 w-5" aria-hidden />
+              </TvFocusButton>
+            ) : (draft ?? query) && (
+              <TvFocusButton
+                aria-label="Clear search"
+                className="min-h-14 min-w-12"
+                onClick={() => { runSearch(""); input.current?.focus(); }}
+              >
+                <X className="mx-auto h-5 w-5" aria-hidden />
+              </TvFocusButton>
+            )}
           </form>
         ) : (
           <div data-tv-row="" data-tv-content-row="" className="flex gap-3">
@@ -168,7 +183,7 @@ export function TvSearchView() {
             )}
           </div>
         )}
-        {!query && !editing && (
+        {isTv && !query && !editing && (
           <p className="mt-3 text-base text-muted-foreground">Press OK to type, or use your remote’s mic if it supports voice search.</p>
         )}
       </div>
@@ -190,7 +205,8 @@ export function TvSearchView() {
               onClick={() => {
                 clearTvSearchRecents();
                 setRecents([]);
-                if (searchButton.current) focusTvItem(searchButton.current);
+                if (isTv && searchButton.current) focusTvItem(searchButton.current);
+                else input.current?.focus();
               }}
             >
               Clear recent searches
@@ -230,7 +246,7 @@ export function TvSearchView() {
                   <TvPoster
                     key={item.id}
                     item={item}
-                    onOpen={rememberTvSearchResult}
+                    onOpen={isTv ? rememberTvSearchResult : undefined}
                     layout="grid"
                     priority={index < 6}
                   />

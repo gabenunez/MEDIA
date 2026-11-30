@@ -13,6 +13,6 @@ describe("home page", () => {
     expect(source).toContain("cacheLife(catalogCacheLife)");
     expect(source).toContain("cacheTag(HOME_CATALOG_CACHE_TAG)");
     expect(source).toContain("return await CachedHome()");
-    expect(source).toContain("<HomeClient initialData={data} />");
+    expect(source).toContain("<HomeView initialData={data} />");
   });
 });

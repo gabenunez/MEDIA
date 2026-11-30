@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Calendar, CheckCircle2, ChevronLeft, Clock3, Layers3, Play, Star } from "lucide-react";
+import { CheckCircle2, ChevronLeft, Play } from "lucide-react";
 import { routes } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import { FavoriteButton } from "@/components/favorite-button";
@@ -36,6 +36,13 @@ export function MediaHero({ media }: { media: MediaDetail }) {
       ),
   );
   const needsMatch = Boolean(media.needsMatch) || !media.tmdbId;
+  const meta = [
+    media.type === "movie" ? "Movie" : "Series",
+    media.year,
+    media.rating ? `Rating ${media.rating.toFixed(1)}` : null,
+    media.type === "movie" && movieFile?.durationMs ? formatDuration(movieFile.durationMs) : null,
+    media.genres,
+  ].filter(Boolean).join(" · ");
 
   return (
     <section className="relative overflow-hidden border-b border-border/70">
@@ -56,23 +63,23 @@ export function MediaHero({ media }: { media: MediaDetail }) {
         <ThemeMusicWaveform className="absolute inset-x-0 bottom-0 h-40 w-full [mask-image:linear-gradient(to_top,black_20%,transparent)]" />
       )}
 
-      <div className="relative z-10 mx-auto max-w-7xl px-4 pb-10 pt-20 sm:px-6 sm:pt-28">
-        <Button variant="ghost" size="sm" asChild className="mb-8">
+      <div className="relative z-10 mx-auto max-w-7xl px-4 pb-7 pt-5 sm:px-6 sm:pb-9">
+        <Button variant="ghost" size="sm" asChild className="mb-4">
           <Link href={routes.home()}>
             <ChevronLeft className="h-4 w-4" /> Back
           </Link>
         </Button>
 
-        <div className="grid gap-7 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-end">
-          <div className="w-36 sm:w-48">
+        <div className="grid items-start gap-4 sm:grid-cols-[clamp(8rem,13vw,11rem)_minmax(0,1fr)] sm:gap-6">
+          <div className="w-24 sm:w-full">
             {posterUrl ? (
               <MediaImage
                 src={posterUrl}
-                alt={media.title}
+                alt=""
                 width={192}
                 height={288}
                 priority
-                sizes="192px"
+                sizes="(max-width: 639px) 96px, 176px"
                 className="w-full rounded-md border border-white/10 poster-shadow"
               />
             ) : (
@@ -81,46 +88,16 @@ export function MediaHero({ media }: { media: MediaDetail }) {
           </div>
 
           <div className="max-w-4xl">
-            <p className="mb-3 font-mono text-[0.68rem] uppercase text-primary">
-              {media.type === "movie" ? "Film file" : "Series stack"}
-            </p>
-            <h1 className="mb-4 text-4xl font-black sm:text-6xl">{media.title}</h1>
-
-            <div className="mb-5 flex flex-wrap items-center gap-2 text-sm">
-              {media.year && (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background/55 px-2.5 py-1 text-muted-foreground">
-                  <Calendar className="h-3.5 w-3.5 text-primary" />
-                  {media.year}
-                </span>
-              )}
-              {media.rating && (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background/55 px-2.5 py-1 text-muted-foreground">
-                  <Star className="h-3.5 w-3.5 fill-accent text-accent" />
-                  {media.rating.toFixed(1)}
-                </span>
-              )}
-              {media.type === "movie" && media.files?.[0]?.durationMs && (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background/55 px-2.5 py-1 text-muted-foreground">
-                  <Clock3 className="h-3.5 w-3.5 text-primary" />
-                  {formatDuration(media.files[0].durationMs)}
-                </span>
-              )}
-              {media.genres && (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background/55 px-2.5 py-1 text-muted-foreground">
-                  <Layers3 className="h-3.5 w-3.5 text-primary" />
-                  {media.genres}
-                </span>
-              )}
-              {watched && (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-accent/30 bg-accent/10 px-2.5 py-1 text-accent">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Watched
-                </span>
-              )}
-            </div>
+            <h1 className="tv-page-title mb-2">{media.title}</h1>
+            <p className="mb-3 text-sm text-muted-foreground">{meta}</p>
+            {watched && (
+              <p className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-accent">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Watched
+              </p>
+            )}
 
             {media.overview && (
-              <p className="mb-7 max-w-3xl text-base leading-7 text-muted-foreground">
+              <p className="mb-4 max-w-3xl text-base leading-relaxed text-muted-foreground">
                 {media.overview}
               </p>
             )}
@@ -174,7 +151,7 @@ export function MediaHero({ media }: { media: MediaDetail }) {
                   variant="ghost"
                   size="sm"
                   onClick={() => setFixMatchOpen(true)}
-                  className="h-auto px-0 text-xs text-muted-foreground/70 hover:bg-transparent hover:text-muted-foreground"
+                  className="min-h-8 px-0 text-sm text-muted-foreground hover:bg-transparent hover:text-muted-foreground"
                 >
                   Wrong match?
                 </Button>

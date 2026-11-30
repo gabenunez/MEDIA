@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { Check, Play } from "lucide-react";
 import { api } from "@/lib/api";
 import { routes } from "@/lib/routes";
-import { Button } from "@/components/ui/button";
+import { TvFocusButton } from "@/components/tv/tv-focus-link";
+import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { OfflineDownloadButton } from "@/components/offline-download-button";
 import { cn, formatDuration, getPlaybackButtonLabel, canResumePlayback } from "@/lib/utils";
 import { isWatchCompleted } from "@media-app/shared";
@@ -16,6 +17,7 @@ import type { MediaDetail } from "./types";
 
 export function MediaDesktopSeasons({ media }: { media: MediaDetail }) {
   const [selectedSeason, setSelectedSeason] = useState(0);
+  const headingId = useId();
 
   useEffect(() => {
     if (media.type === "tv" && media.seasons?.length) {
@@ -28,17 +30,20 @@ export function MediaDesktopSeasons({ media }: { media: MediaDetail }) {
   if (media.type !== "tv" || !media.seasons?.length) return null;
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <div className="scrollbar-hide mb-6 flex gap-2 overflow-x-auto">
+    <section aria-labelledby={headingId} className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <TvSectionHeading id={headingId}>Episodes</TvSectionHeading>
+      <div role="group" aria-label="Seasons" className="mb-4 flex gap-2 overflow-x-auto p-1">
         {media.seasons.map((season, idx) => (
-          <Button
+          <TvFocusButton
             key={season.id}
-            variant={selectedSeason === idx ? "default" : "outline"}
-            size="sm"
+            variant="chip"
+            selected={selectedSeason === idx}
+            aria-pressed={selectedSeason === idx}
+            className="min-h-10 whitespace-nowrap px-3 text-sm"
             onClick={() => setSelectedSeason(idx)}
           >
             {season.name ?? `Season ${season.seasonNumber}`}
-          </Button>
+          </TvFocusButton>
         ))}
       </div>
 
@@ -90,7 +95,7 @@ export function MediaDesktopSeasons({ media }: { media: MediaDetail }) {
               <Link
                 href={routes.watch("episode", ep.id, media.id)}
                 className="relative flex min-w-0 flex-1 items-center gap-4"
-                aria-label={episodeActionLabel}
+                aria-label={`${episodeActionLabel}: Episode ${ep.episodeNumber}, ${ep.title}`}
               >
                 <div className="relative flex h-16 w-28 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
                   {ep.stillPath ? (

@@ -107,9 +107,9 @@ function DesktopMediaDetail({
       <MediaHero media={media} />
       <MediaDesktopSeasons media={media} />
       {related.length > 0 && (
-        <section className="border-t border-border/70 pb-12 pt-10">
+        <div className="related-catalog-row">
           <MediaRow title={relatedTitle} items={related} />
-        </section>
+        </div>
       )}
     </>
   );

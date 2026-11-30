@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { pageMetadataTitle } from "@/lib/document-title";
 import { Suspense } from "react";
-import { BrowseClient } from "./client";
+import { BrowseView } from "@/components/catalog/browse-view";
 import { BrowseLoadingSkeleton } from "@/lib/route-loading";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function BrowsePage() {
   return (
     <Suspense fallback={<BrowseLoadingSkeleton />}>
-      <BrowseClient />
+      <BrowseView />
     </Suspense>
   );
 }

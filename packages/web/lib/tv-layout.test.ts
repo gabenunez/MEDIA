@@ -18,7 +18,7 @@ const webRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 describe("TV living-room catalog scale", () => {
   const css = readTvGlobalsCss(webRoot);
-  const tvUi = readCssCustomProps(extractCssBlock(css, ".tv-ui {"));
+  const tvUi = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));
 
   it("keeps catalog tokens at a breathing living-room scale", () => {
     expect(parseRem(tvUi["--tv-poster-width"])).toBe(TV_LIVING_ROOM_LAYOUT.posterWidthRem);
@@ -33,7 +33,7 @@ describe("TV living-room catalog scale", () => {
     expect(parseRem(tvUi["--tv-scroll-pad-bottom"])).toBe(
       TV_LIVING_ROOM_LAYOUT.scrollRowPadBottomRem,
     );
-    const scrollRow = extractCssBlock(css, ".tv-ui .tv-scroll-row {");
+    const scrollRow = extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-scroll-row {");
     expect(scrollRow).toMatch(/align-items:\s*flex-start/);
     expect(scrollRow).toMatch(
       /padding-block:\s*var\(--tv-scroll-pad-top\)\s+var\(--tv-scroll-pad-bottom\)/,
@@ -93,7 +93,7 @@ describe("TV living-room catalog scale", () => {
 
 describe("TV living-room series title page", () => {
   const css = readTvGlobalsCss(webRoot);
-  const tvUi = readCssCustomProps(extractCssBlock(css, ".tv-ui {"));
+  const tvUi = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));
   const mediaView = readFileSync(
     path.join(webRoot, "components/tv/views/media-view.tsx"),
     "utf8",

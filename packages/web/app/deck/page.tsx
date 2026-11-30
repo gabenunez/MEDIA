@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { pageMetadataTitle } from "@/lib/document-title";
 import { Suspense } from "react";
-import { LibraryClient } from "../library/client";
+import { LibraryView } from "@/components/catalog/library-view";
 import { PosterGridLoadingSkeleton } from "@/lib/route-loading";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function DeckPage() {
   return (
     <Suspense fallback={<PosterGridLoadingSkeleton />}>
-      <LibraryClient />
+      <LibraryView />
     </Suspense>
   );
 }

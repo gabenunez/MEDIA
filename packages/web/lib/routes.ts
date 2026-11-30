@@ -3,7 +3,7 @@ import type { WatchType } from "@media-app/shared";
 export const routes = {
   home: () => "/",
   login: () => "/login/",
-  search: () => "/search/",
+  search: (query?: string) => query ? `/search/?${new URLSearchParams({ q: query })}` : "/search/",
   library: (id: number) => `/library/${id}/`,
   deck: (id: number) => `/deck/${id}/`,
   media: (id: number) => `/media/${id}/`,

@@ -45,7 +45,8 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
     if (variant !== "bar") return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" &&
+          inputRef.current?.getClientRects().length) {
         event.preventDefault();
         openSearch();
       }
@@ -104,6 +105,7 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
               type="text"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              aria-label="Search movies and TV shows"
               placeholder="Search movies and TV shows..."
               className="h-10 w-full rounded-md border border-border bg-background/55 py-2 pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
@@ -162,6 +164,15 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
           </p>
         )}
       </div>
+      {query.trim() && (
+        <Link
+          href={routes.search(query.trim())}
+          onClick={close}
+          className="block border-t border-border px-4 py-3 text-sm font-semibold text-primary hover:bg-muted focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        >
+          View all search results
+        </Link>
+      )}
     </div>
   );
 
@@ -184,8 +195,7 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
             onChange={(event) => setQuery(event.target.value)}
             onFocus={() => setOpen(true)}
             placeholder="Search your library..."
-            aria-expanded={open}
-            aria-haspopup="listbox"
+            aria-label="Search your library"
             className="min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {query ? (
@@ -227,7 +237,6 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
           });
         }}
         aria-expanded={open}
-        aria-haspopup="dialog"
         aria-label="Search"
       >
         <Search className="h-4 w-4" />

@@ -6,14 +6,14 @@ type SearchResponse = { query: string; attempt: number } & (
   | { status: "error" }
 );
 
-export function useTvSearchResults(query: string) {
+export function useTvSearchResults(query: string, isTv = true) {
   const [response, setResponse] = useState<SearchResponse | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!query) return;
     let active = true;
-    void api.search(query, { mode: "tv" }).then(
+    void api.search(query, isTv ? { mode: "tv" } : undefined).then(
       ({ results }) => {
         if (active) setResponse({ query, attempt, status: "ready", items: results });
       },
@@ -22,7 +22,7 @@ export function useTvSearchResults(query: string) {
       },
     );
     return () => { active = false; };
-  }, [query, attempt]);
+  }, [query, attempt, isTv]);
 
   const current = response?.query === query && response.attempt === attempt ? response : null;
   return {

@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { cacheLife, cacheTag } from "next/cache";
 import { HOME_CATALOG_CACHE_TAG, WATCH_PROGRESS_CACHE_TAG } from "@media-app/shared";
 import { catalogCacheLife, skipCatalogPrerender } from "@/lib/catalog-cache";
-import { HomeClient } from "./home-client";
+import { HomeView } from "@/components/catalog/home-view";
 import { pageMetadataTitle } from "@/lib/document-title";
 import { fetchHome } from "@/lib/server-api";
 
@@ -16,13 +16,13 @@ export default async function HomePage() {
   // so that empty result is not baked into the static shell.
   if (skipCatalogPrerender()) {
     await connection();
-    return <HomeClient initialData={null} />;
+    return <HomeView initialData={null} />;
   }
   try {
     return await CachedHome();
   } catch {
     await connection();
-    return <HomeClient initialData={null} />;
+    return <HomeView initialData={null} />;
   }
 }
 
@@ -34,5 +34,5 @@ async function CachedHome() {
   const { data } = await fetchHome();
   // Throw so a down API is not stored for the cache lifetime.
   if (!data) throw new Error("home unavailable");
-  return <HomeClient initialData={data} />;
+  return <HomeView initialData={data} />;
 }
