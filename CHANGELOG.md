@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.359 — 2026-11-30
+
+### Playback
+
+- On desktop, a stream error no longer blocks clicks on Back, Details, and Quality. Recovery buttons in the error message remain clickable.
+
 ## 0.1.358 — 2026-11-30
 
 ### Web
