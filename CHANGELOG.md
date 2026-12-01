@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.360 — 2026-11-30
+
+### Playback
+
+- Desktop playback stays paused when you return to the tab or change stream quality.
+- Clicking or dragging the desktop timeline seeks once, even if you release outside the bar. Arrow keys seek when the timeline is focused, and seeking past the buffer preserves your paused state.
+
 ## 0.1.359 — 2026-11-30
 
 ### Playback
