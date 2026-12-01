@@ -1377,6 +1377,7 @@ function WatchDesktopClient() {
   const showBufferingBar =
     bufferingMidPlayback && playbackHasBegun && !error && !showInitialLoading;
   const hidePlaybackSubtitles =
+    Boolean(error) ||
     chapterMenuOpen ||
     qualityMenuOpen ||
     volumeMenuOpen ||
@@ -1617,9 +1618,12 @@ function WatchDesktopClient() {
       )}
 
       {error && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/80">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <p className="mb-1 text-red-400">{error}</p>
+        <div
+          data-watch-error=""
+          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/80 px-4"
+        >
+          <div className="pointer-events-auto flex flex-col items-center gap-3 text-center">
+            <p role="alert" className="mb-1 text-red-400">{error}</p>
             {error === HLS_STARTUP_TIMEOUT_MESSAGE && (
               <Button
                 onClick={() => requestStreamRestartAt(lastStableAbsoluteSecondsRef.current)}
@@ -1671,7 +1675,7 @@ function WatchDesktopClient() {
       <div
         className={cn(
           "watch-controls-overlay absolute inset-0 z-20 flex flex-col justify-between",
-          showControls && "watch-controls-visible",
+          (showControls || error) && "watch-controls-visible",
         )}
       >
         <div className="watch-chrome-top pointer-events-auto px-4 pb-12 pt-4 sm:px-6 sm:pt-5">

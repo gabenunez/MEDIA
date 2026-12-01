@@ -43,7 +43,8 @@ describe("web watch player stacking", () => {
     expect(css).toContain("z-index: 18");
     expect(css).toMatch(/\.watch-buffering-bar \{[\s\S]*?pointer-events: none/);
     expect(shell).toContain("watch-controls-overlay absolute inset-0 z-20");
-    expect(shell).toContain("absolute inset-0 z-30");
+    expect(shell).toMatch(/data-watch-error=""\s+className="pointer-events-none absolute inset-0 z-10/);
+    expect(shell).toMatch(/data-watch-error=""[\s\S]*?<div className="pointer-events-auto/);
     expect(client).toMatch(/watch-menu-panel[^"\n]*z-50/);
   });
 });
