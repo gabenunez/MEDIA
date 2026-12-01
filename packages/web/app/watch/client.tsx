@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useWatchRouteParams } from "@/lib/use-route-params";
 import { useIsClient } from "@/lib/use-browser-pathname";
@@ -142,6 +142,8 @@ function WatchDesktopClient() {
   const { type, fileId, mediaId, castStartSeconds, fromStart } = useWatchRouteParams();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const playbackRequestedRef = useRef(true);
+  const isPlaybackRequested = useCallback(() => playbackRequestedRef.current, []);
   const videoARef = useRef<HTMLVideoElement | null>(null);
   const stagingVideoRef = useRef<HTMLVideoElement | null>(null);
   const [activeVideoSlot, setActiveVideoSlot] = useState<"a" | "b">("a");
@@ -152,7 +154,7 @@ function WatchDesktopClient() {
   const pendingHlsOffsetRef = useRef(0);
   const usingHlsRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const timelineRef = useRef<HTMLDivElement>(null);
+  const scrubPointerIdRef = useRef<number | null>(null);
   const chaptersButtonRef = useRef<HTMLButtonElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const hlsStartOffsetRef = useRef(0);
@@ -370,6 +372,7 @@ function WatchDesktopClient() {
       clearTimeout(hideControlsTimer.current);
       hideControlsTimer.current = null;
     }
+    if (scrubPointerIdRef.current !== null) return;
     const video = videoRef.current;
     if (
       !shouldScheduleWatchChromeHide({
@@ -552,7 +555,12 @@ function WatchDesktopClient() {
   );
 
   useEffect(() => {
+    playbackRequestedRef.current = true;
     setStreamGeneration(0);
+    scrubPointerIdRef.current = null;
+    setScrubPreview(null);
+    setTimelineHoverPercent(null);
+    setOptimisticAbsoluteSeconds(null);
     scrubberBufferSeekTargetRef.current = null;
     setBufferedRanges([]);
     pendingStreamStartRef.current = null;
@@ -845,6 +853,7 @@ function WatchDesktopClient() {
             url,
             usingHls,
             startAt,
+            isPlaybackRequested,
             onFatalError,
             onBufferUpdate: () => {},
             onSourceReady: notifyWebPlaybackSourceReady,
@@ -861,7 +870,7 @@ function WatchDesktopClient() {
             incomingStartAt: startAt,
             onSwap: () => {
               if (cancelled) return;
-              const resumeIncoming = !outgoing.paused;
+              const resumeIncoming = isPlaybackRequested() && !outgoing.paused;
               incoming.muted = mutedRef.current;
               incoming.volume = mutedRef.current ? 0 : Math.max(volumeRef.current, 0.01);
               destroyHlsInstance(hlsRef.current);
@@ -980,6 +989,7 @@ function WatchDesktopClient() {
           url,
           usingHls,
           startAt,
+          isPlaybackRequested,
           onFatalError,
           onBufferUpdate: () => updateBufferedPositionRef.current(),
           onSeekComplete: (seconds) => setCurrentTime(seconds),
@@ -1008,7 +1018,7 @@ function WatchDesktopClient() {
       if (qualityHandoffRef.current) return;
       releaseVideo();
     };
-  }, [fileId, type, quality, streamGeneration, initialResumeSeconds, streamInfo, offlineObjectUrl, offlineReady]);
+  }, [fileId, type, quality, streamGeneration, initialResumeSeconds, streamInfo, offlineObjectUrl, offlineReady, isPlaybackRequested]);
 
   // Keep the buffer status bar in sync on a steady cadence. Buffer events
   // (`progress`, hls.js BUFFER_APPENDED) are sparse and browser-throttled, and
@@ -1103,6 +1113,7 @@ function WatchDesktopClient() {
             playlistRelativeSeconds: video.duration,
           })
         ) {
+          if (!isPlaybackRequested()) return;
           // Never lose the viewer's spot: pin to the later of live playhead
           // and last stable progress (guards against currentTime briefly 0).
           const absoluteResume = Math.max(
@@ -1182,6 +1193,8 @@ function WatchDesktopClient() {
       onSeekResolved: (actual) => {
         if (optimisticAbsoluteSeconds === null) return;
         if (Math.abs(actual - optimisticAbsoluteSeconds) < 1.5) {
+          const video = videoRef.current;
+          if (video) setCurrentTime(video.currentTime);
           setOptimisticAbsoluteSeconds(null);
         }
       },
@@ -1223,6 +1236,21 @@ function WatchDesktopClient() {
     };
   }, [fileId, type, title, posterPath, mediaId, usingHlsPlayback, hlsStartOffset]);
 
+  const setPlaybackRequested = useCallback((playing: boolean) => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    // Record intent before pause() queues its media event. Stream callbacks
+    // and tab visibility can otherwise restart the video before that event.
+    playbackRequestedRef.current = playing;
+    if (playing) {
+      if (video.paused) void video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
+    revealControls(playing);
+  }, [revealControls]);
+
   const handleCast = useCallback(async () => {
     const video = videoRef.current;
     const prepared = await api.prepareCast({
@@ -1239,7 +1267,7 @@ function WatchDesktopClient() {
         : 0,
     });
 
-    if (video) video.pause();
+    setPlaybackRequested(false);
 
     return {
       contentUrl: prepared.contentUrl,
@@ -1250,7 +1278,7 @@ function WatchDesktopClient() {
       subtitleLanguage: subtitles.find((s) => s.id === activeSubtitle)?.language,
       startTime: prepared.startTime,
     };
-  }, [fileId, type, activeSubtitle, title, posterPath, subtitles, usingHlsPlayback, hlsStartOffset]);
+  }, [fileId, type, activeSubtitle, title, posterPath, subtitles, usingHlsPlayback, hlsStartOffset, setPlaybackRequested]);
 
   const absoluteCurrentTime = getPlaybackAbsoluteSeconds({
     usingHls: usingHlsRef.current,
@@ -1350,7 +1378,7 @@ function WatchDesktopClient() {
       if (!usingHlsPlayback) return;
       const video = videoRef.current;
       if (!video) return;
-      catchUpHlsPlayback(video, hlsRef.current);
+      catchUpHlsPlayback(video, hlsRef.current, isPlaybackRequested());
     },
   });
 
@@ -1396,23 +1424,15 @@ function WatchDesktopClient() {
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (video.paused) {
-      video.play().catch(() => {});
-    } else {
-      video.pause();
-    }
-    revealControls(!video.paused);
-  }, [revealControls]);
+    setPlaybackRequested(video.paused);
+  }, [setPlaybackRequested]);
 
   useMediaSession({
     title,
     posterUrl,
     isPlaying,
-    onPlay: () => {
-      const video = videoRef.current;
-      if (video?.paused) void video.play().catch(() => {});
-    },
-    onPause: () => videoRef.current?.pause(),
+    onPlay: () => setPlaybackRequested(true),
+    onPause: () => setPlaybackRequested(false),
     onSeekBackward: () =>
       seekToAbsoluteRef.current(Math.max(0, absoluteCurrentTime - 10)),
     onSeekForward: () => seekToAbsoluteRef.current(absoluteCurrentTime + 10),
@@ -1479,42 +1499,48 @@ function WatchDesktopClient() {
     }
   };
 
-  const handleScrubChange = (value: number) => {
-    setOptimisticAbsoluteSeconds(null);
-    setScrubPreview(value);
-    revealControls(true);
-  };
-
-  const updateTimelineHover = useCallback(
-    (clientX: number) => {
-      const track = timelineRef.current;
-      if (!track || !totalDurationSeconds) return;
-
-      const rect = track.getBoundingClientRect();
-      if (rect.width <= 0) return;
-
-      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      setTimelineHoverPercent(ratio * 100);
-    },
-    [totalDurationSeconds],
-  );
-
-  const handleTimelinePointerMove = useCallback(
-    (clientX: number) => {
-      updateTimelineHover(clientX);
-      revealControls(true);
-    },
-    [updateTimelineHover, revealControls],
-  );
-
-  const clearTimelineHover = useCallback(() => {
-    setTimelineHoverPercent(null);
-  }, []);
-
   const handleScrubCommit = (value: number) => {
     setScrubPreview(null);
     setTimelineHoverPercent(null);
     seekToPercent(value);
+  };
+
+  const scrubPercentAtPointer = (event: PointerEvent<HTMLInputElement>) => {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    return width > 0 ? Math.max(0, Math.min(100, ((event.clientX - left) / width) * 100)) : 0;
+  };
+
+  const handleScrubPointerDown = (event: PointerEvent<HTMLInputElement>) => {
+    if (!totalDurationSeconds || event.button !== 0 || scrubPointerIdRef.current !== null) return;
+    // Own pointer gestures so a mouse or touch release can only seek once.
+    event.preventDefault();
+    scrubPointerIdRef.current = event.pointerId;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.focus({ preventScroll: true });
+    setScrubPreview(scrubPercentAtPointer(event));
+    revealControls(false);
+  };
+
+  const handleScrubPointerMove = (event: PointerEvent<HTMLInputElement>) => {
+    if (scrubPointerIdRef.current === event.pointerId) {
+      setScrubPreview(scrubPercentAtPointer(event));
+    } else if (scrubPointerIdRef.current === null && event.pointerType !== "touch") {
+      setTimelineHoverPercent(scrubPercentAtPointer(event));
+    }
+  };
+
+  const handleScrubPointerUp = (event: PointerEvent<HTMLInputElement>) => {
+    if (scrubPointerIdRef.current !== event.pointerId) return;
+    scrubPointerIdRef.current = null;
+    handleScrubCommit(scrubPercentAtPointer(event));
+  };
+
+  const handleScrubPointerCancel = (event: PointerEvent<HTMLInputElement>) => {
+    if (scrubPointerIdRef.current !== event.pointerId) return;
+    scrubPointerIdRef.current = null;
+    setScrubPreview(null);
+    setTimelineHoverPercent(null);
+    revealControls(true);
   };
 
   if (!fileId || Number.isNaN(fileId)) {
@@ -1769,12 +1795,7 @@ function WatchDesktopClient() {
               </button>
             )}
             <div className="group/watch-scrub relative mb-3.5 flex items-center gap-3.5 overflow-visible sm:mb-4">
-              <div
-                ref={timelineRef}
-                className="relative flex-1 overflow-visible"
-                onPointerMove={(e) => handleTimelinePointerMove(e.clientX)}
-                onPointerLeave={clearTimelineHover}
-              >
+              <div className="relative flex-1 overflow-visible">
                 {showTimelinePreview && timelinePreviewMs !== null && (
                   <SeekPreviewTooltip
                     percent={timelinePreviewPercent ?? 0}
@@ -1828,21 +1849,20 @@ function WatchDesktopClient() {
                   max={100}
                   step={0.1}
                   value={displayedProgress}
-                  onChange={(e) => handleScrubChange(parseFloat(e.target.value))}
-                  onPointerMove={(e) => handleTimelinePointerMove(e.clientX)}
-                  onPointerDown={(e) => handleTimelinePointerMove(e.clientX)}
-                  onPointerLeave={clearTimelineHover}
-                  onPointerUp={(e) =>
-                    handleScrubCommit(parseFloat((e.currentTarget as HTMLInputElement).value))
-                  }
-                  onMouseUp={(e) =>
-                    handleScrubCommit(parseFloat((e.currentTarget as HTMLInputElement).value))
-                  }
-                  onTouchEnd={(e) =>
-                    handleScrubCommit(parseFloat((e.currentTarget as HTMLInputElement).value))
-                  }
+                  disabled={!totalDurationSeconds}
+                  onChange={(e) => {
+                    // The native slider still handles keyboard and assistive input.
+                    if (scrubPointerIdRef.current === null) handleScrubCommit(e.currentTarget.valueAsNumber);
+                  }}
+                  onPointerDown={handleScrubPointerDown}
+                  onPointerMove={handleScrubPointerMove}
+                  onPointerLeave={() => setTimelineHoverPercent(null)}
+                  onPointerUp={handleScrubPointerUp}
+                  onPointerCancel={handleScrubPointerCancel}
+                  onLostPointerCapture={handleScrubPointerCancel}
                   aria-label="Progress"
-                  className="range-signal range-signal-overlay absolute inset-x-0 top-1/2 z-[3] w-full -translate-y-1/2 cursor-pointer appearance-none bg-transparent"
+                  aria-valuetext={formatDuration(displayedAbsoluteTime * 1000)}
+                  className="range-signal range-signal-overlay absolute inset-x-0 top-1/2 z-[3] w-full -translate-y-1/2 touch-none cursor-pointer appearance-none bg-transparent"
                 />
                 </div>
               </div>

@@ -1,5 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { observeWebPlaybackStartup } from "@/lib/playback-engine";
+import type Hls from "hls.js";
+import { catchUpHlsPlayback, observeWebPlaybackStartup } from "@/lib/playback-engine";
+
+describe("HLS foreground recovery", () => {
+  it("leaves a user-paused stream paused but can recover a browser pause", () => {
+    const video = document.createElement("video");
+    const play = vi.spyOn(video, "play").mockResolvedValue();
+    const hls = {} as Hls;
+
+    catchUpHlsPlayback(video, hls, false);
+    expect(play).not.toHaveBeenCalled();
+
+    catchUpHlsPlayback(video, hls, true);
+    expect(play).toHaveBeenCalledOnce();
+  });
+});
 
 describe("desktop stream startup", () => {
   const timeoutMs = 1_000;

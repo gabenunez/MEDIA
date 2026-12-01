@@ -1269,7 +1269,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .range-signal-overlay {
     top: 50%;
-    height: 0.75rem;
+    height: 1.5rem;
     transform: translateY(-50%);
   }
 

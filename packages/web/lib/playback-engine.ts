@@ -28,6 +28,8 @@ export interface WebPlaybackOptions {
   usingHls: boolean;
   startAt: number;
   tv?: boolean;
+  /** Whether automatic startup and recovery may play the element. */
+  isPlaybackRequested?: () => boolean;
   onFatalError: () => void;
   onBufferUpdate: () => void;
   onSeekComplete?: (seconds: number) => void;
@@ -155,8 +157,9 @@ export function recoverHlsPlaybackAtPlaylistEnd(
 export function catchUpHlsPlayback(
   video: HTMLVideoElement,
   hls: Hls | null,
+  playbackRequested = true,
 ): void {
-  if (!hls) {
+  if (!hls || !playbackRequested) {
     return;
   }
 
@@ -178,6 +181,7 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
     usingHls,
     startAt,
     tv,
+    isPlaybackRequested,
     onFatalError,
     onBufferUpdate,
     onSeekComplete,
@@ -199,6 +203,12 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
   let playlistHasEndList = false;
   let userWantsPlay = true;
   let playbackReadyNotified = false;
+
+  const playIfRequested = () => {
+    if (isPlaybackRequested?.() !== false) {
+      void video.play().catch(() => {});
+    }
+  };
 
   const notifyPlaybackReady = () => {
     if (playbackReadyNotified) return;
@@ -248,7 +258,7 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
     positionAtLastRecovery = video.currentTime;
     try {
       hls.recoverMediaError();
-      void video.play().catch(() => {});
+      playIfRequested();
       return true;
     } catch {
       return false;
@@ -292,7 +302,7 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
         lastPlaybackPosition = video.currentTime;
         lastPlaybackAdvanceMs = Date.now();
         onSourceReady?.();
-        video.play().catch(() => {});
+        playIfRequested();
       });
 
       const resumeAfterFragment = () => {
@@ -301,7 +311,7 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
         // A growing playlist can briefly exhaust the current buffer. Once the
         // next fragment lands, resume only if the viewer had been playing.
         if (userWantsPlay && video.paused && !video.ended) {
-          video.play().catch(() => {});
+          playIfRequested();
         }
       };
 
@@ -360,7 +370,7 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
       // Never seeks. Buffer underruns are handled by the media element/hls.js;
       // the watchdog only records a genuine wedge and performs soft recovery.
       stallWatchdog = setInterval(() => {
-        if (!hls) return;
+        if (!hls || isPlaybackRequested?.() === false) return;
         if (video.paused && !video.ended) return;
         if (video.seeking) return;
         if (video.ended) {
@@ -408,7 +418,7 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
         if (decision.action === "wait-grow") {
           // Keep the element trying to play; hls.js will append the next frag.
           if (userWantsPlay && video.paused && !video.ended) {
-            void video.play().catch(() => {});
+            playIfRequested();
           }
           lastPlaybackAdvanceMs = Date.now();
           return;
@@ -418,7 +428,7 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
           // Stuck-with-data: re-issue play() without seeking. A no-op play is
           // safe; seeking here historically skipped the viewer ahead.
           if (userWantsPlay) {
-            void video.play().catch(() => {});
+            playIfRequested();
           }
           lastPlaybackAdvanceMs = Date.now();
           return;
@@ -442,7 +452,7 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
       video.addEventListener("error", onVideoError);
       video.addEventListener("canplay", notifyPlaybackReady);
       onSourceReady?.();
-      video.play().catch(() => {});
+      playIfRequested();
     } else {
       onFatalError();
     }
@@ -452,6 +462,7 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
     video.addEventListener("canplay", notifyPlaybackReady);
     onSourceReady?.();
     stopDirectPlayback = startDirectPlaybackWithResume(video, startAt, {
+      isPlaybackRequested,
       onSeekComplete: (seconds) => {
         onSeekComplete?.(seconds);
         notifyPlaybackReady();

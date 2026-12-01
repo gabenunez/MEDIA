@@ -616,7 +616,10 @@ export interface PlaybackMediaDetail {
 export function startDirectPlaybackWithResume(
   video: HTMLVideoElement,
   startSeconds: number,
-  options?: { onSeekComplete?: (seconds: number) => void },
+  options?: {
+    onSeekComplete?: (seconds: number) => void;
+    isPlaybackRequested?: () => boolean;
+  },
 ): () => void {
   let onLoadedData: (() => void) | null = null;
   let onSeeked: (() => void) | null = null;
@@ -633,7 +636,9 @@ export function startDirectPlaybackWithResume(
   };
 
   const play = () => {
-    void video.play().catch(() => {});
+    if (options?.isPlaybackRequested?.() !== false) {
+      void video.play().catch(() => {});
+    }
   };
 
   const seekAndPlay = () => {
