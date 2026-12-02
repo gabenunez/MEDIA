@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.361 — 2026-12-02
+
+### Playback
+
+- The next episode starts at 0:00 when autoplay advances or you choose **Play Now**, even if the episode has a saved resume point. Opening an episode manually still resumes your progress.
+
 ## 0.1.360 — 2026-11-30
 
 ### Playback
