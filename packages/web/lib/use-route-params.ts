@@ -50,7 +50,7 @@ export function useWatchRouteParams(): {
   type: WatchType;
   fileId: number;
   mediaId: string | null;
-  castStartSeconds: number;
+  routeStartSeconds: number;
   fromStart: boolean;
 } {
   const pathname = useBrowserPathname();
@@ -63,7 +63,7 @@ export function useWatchRouteParams(): {
     type: route?.type ?? "movie",
     fileId: route?.fileId ?? Number.NaN,
     mediaId: searchParams.get("media"),
-    castStartSeconds: parseInt(searchParams.get("start") ?? "", 10),
+    routeStartSeconds: parseInt(searchParams.get("start") ?? "", 10),
     fromStart: searchParams.get("fromStart") === "1",
   };
 }

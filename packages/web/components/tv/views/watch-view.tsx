@@ -256,7 +256,7 @@ function TvWatchScrubTrack({
 export function TvWatchView() {
   const isClient = useIsClient();
   const router = useRouter();
-  const { type, fileId, mediaId, castStartSeconds, fromStart } = useWatchRouteParams();
+  const { type, fileId, mediaId, routeStartSeconds, fromStart } = useWatchRouteParams();
   const usesNativePlayer = nativeTvPlayerAvailable();
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -1434,7 +1434,7 @@ export function TvWatchView() {
         const durationMs = info.watchProgress?.durationMs ?? info.durationMs ?? 0;
         const resumeSeconds = resolveWatchInitialResumeSeconds({
           fromStart,
-          castStartSeconds,
+          routeStartSeconds,
           positionMs,
           durationMs,
         });
@@ -1457,7 +1457,7 @@ export function TvWatchView() {
     return () => {
       cancelled = true;
     };
-  }, [fileId, type, castStartSeconds, fromStart]);
+  }, [fileId, type, routeStartSeconds, fromStart]);
 
   useEffect(() => {
     if (!fileId || Number.isNaN(fileId) || !mediaId) return;

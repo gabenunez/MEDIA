@@ -14,9 +14,13 @@ export const routes = {
   downloads: () => "/downloads/",
   browse: () => "/browse/",
   settings: () => "/settings/",
-  watch: (type: WatchType, fileId: number, mediaId?: number) => {
+  watch: (type: WatchType, fileId: number, mediaId?: number, options?: { startSeconds: number }) => {
     const path = `/watch/${type}/${fileId}/`;
-    return mediaId ? `${path}?media=${mediaId}` : path;
+    const params = new URLSearchParams();
+    if (mediaId) params.set("media", String(mediaId));
+    if (options) params.set("start", String(options.startSeconds));
+    const query = params.toString();
+    return query ? `${path}?${query}` : path;
   },
   watchFromStart: (type: WatchType, fileId: number, mediaId?: number) => {
     const path = `/watch/${type}/${fileId}/`;

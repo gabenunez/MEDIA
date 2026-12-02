@@ -139,7 +139,7 @@ export function WatchClient() {
 function WatchDesktopClient() {
   const isClient = useIsClient();
   const router = useRouter();
-  const { type, fileId, mediaId, castStartSeconds, fromStart } = useWatchRouteParams();
+  const { type, fileId, mediaId, routeStartSeconds, fromStart } = useWatchRouteParams();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playbackRequestedRef = useRef(true);
@@ -655,7 +655,7 @@ function WatchDesktopClient() {
           info.watchProgress?.durationMs ?? info.durationMs ?? 0;
         const resumeSeconds = resolveWatchInitialResumeSeconds({
           fromStart,
-          castStartSeconds,
+          routeStartSeconds,
           positionMs,
           durationMs,
         });
@@ -684,7 +684,7 @@ function WatchDesktopClient() {
           setError(null);
           const resumeSeconds = resolveWatchInitialResumeSeconds({
             fromStart,
-            castStartSeconds,
+            routeStartSeconds,
             positionMs: local.positionMs ?? 0,
             durationMs: local.durationMs,
           });
@@ -697,7 +697,7 @@ function WatchDesktopClient() {
     return () => {
       cancelled = true;
     };
-  }, [fileId, type, castStartSeconds, fromStart]);
+  }, [fileId, type, routeStartSeconds, fromStart]);
 
   useEffect(() => {
     setVolume(loadStoredVolume());

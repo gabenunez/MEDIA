@@ -57,7 +57,7 @@ export function useNextEpisodeCountdown(options: {
 
       navigatingRef.current = true;
       clearCountdown();
-      onNavigate(routes.watch("episode", next.episode.id, parseInt(mediaId, 10)));
+      onNavigate(routes.watch("episode", next.episode.id, parseInt(mediaId, 10), { startSeconds: 0 }));
     },
     [clearCountdown, mediaId, onNavigate],
   );

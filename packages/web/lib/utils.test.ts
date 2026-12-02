@@ -48,7 +48,7 @@ describe("resolveWatchInitialResumeSeconds", () => {
     expect(
       resolveWatchInitialResumeSeconds({
         fromStart: true,
-        castStartSeconds: Number.NaN,
+        routeStartSeconds: Number.NaN,
         positionMs: 600_000,
         durationMs: 3_600_000,
       }),
@@ -59,7 +59,7 @@ describe("resolveWatchInitialResumeSeconds", () => {
     expect(
       resolveWatchInitialResumeSeconds({
         fromStart: false,
-        castStartSeconds: 120,
+        routeStartSeconds: 120,
         positionMs: 600_000,
         durationMs: 3_600_000,
       }),
@@ -70,7 +70,7 @@ describe("resolveWatchInitialResumeSeconds", () => {
     expect(
       resolveWatchInitialResumeSeconds({
         fromStart: false,
-        castStartSeconds: Number.NaN,
+        routeStartSeconds: Number.NaN,
         positionMs: 600_000,
         durationMs: 3_600_000,
       }),
@@ -81,7 +81,7 @@ describe("resolveWatchInitialResumeSeconds", () => {
     expect(
       resolveWatchInitialResumeSeconds({
         fromStart: true,
-        castStartSeconds: 120,
+        routeStartSeconds: 120,
         positionMs: 600_000,
         durationMs: 3_600_000,
       }),

@@ -33,7 +33,8 @@ function nativeWatchHarness(chapters?: MediaChapter[]) {
   const seekTo = vi.fn();
   const setWebOverlayAlpha = vi.fn();
   const raiseWebOverlay = vi.fn();
-  vi.stubGlobal("MediaAndroid", { play: vi.fn(), seekTo, setWebOverlayAlpha, raiseWebOverlay });
+  const play = vi.fn<(payload: string) => void>();
+  vi.stubGlobal("MediaAndroid", { play, seekTo, setWebOverlayAlpha, raiseWebOverlay });
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
   vi.spyOn(api, "getStreamInfo").mockResolvedValue({
     id: 42,
@@ -95,25 +96,34 @@ function nativeWatchHarness(chapters?: MediaChapter[]) {
     vi.unstubAllGlobals();
     vi.useRealTimers();
   };
-  return { container, press, remoteKey, report, advance, chrome, badge, hold, seekTo, setWebOverlayAlpha, raiseWebOverlay, mount, dispose };
+  return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setWebOverlayAlpha, raiseWebOverlay, mount, dispose };
 }
 
-it.each(["autoplay", "Play now"] as const)(
-  "keeps outgoing watch progress on the right episode during %s",
-  async (transition) => {
-    const { mount, dispose, report, advance, container } = nativeWatchHarness();
+it.each([
+  ["autoplay", "direct"],
+  ["autoplay", "HLS"],
+  ["Play now", "direct"],
+  ["Play now", "HLS"],
+] as const)(
+  "starts the next episode at zero and saves outgoing progress during %s (%s)",
+  async (transition, nextPlaybackMode) => {
+    const { mount, dispose, report, advance, container, play } = nativeWatchHarness();
     const replace = vi.mocked(useRouter().replace);
     const getStreamInfo = vi.mocked(api.getStreamInfo);
     const streamInfo = await getStreamInfo(42, "movie");
-    getStreamInfo.mockImplementation(async (id, type) => ({
-      ...streamInfo,
-      id,
-      type,
-      durationMs: id === 42 ? 600_000 : 900_000,
-      audioCodec: id === 42 ? "opus" : "aac",
-      transcodingEnabled: id === 42,
-      watchProgress: id === 42 ? { positionMs: 120_000, durationMs: 600_000 } : null,
-    }));
+    getStreamInfo.mockImplementation(async (id, type) => {
+      const durationMs = id === 42 ? 600_000 : 900_000;
+      const usingHls = id === 42 || nextPlaybackMode === "HLS";
+      return {
+        ...streamInfo,
+        id,
+        type,
+        durationMs,
+        audioCodec: usingHls ? "opus" : "aac",
+        transcodingEnabled: usingHls,
+        watchProgress: { positionMs: id === 42 ? 120_000 : 240_000, durationMs },
+      };
+    });
     vi.spyOn(api, "getMedia").mockResolvedValue({
       title: "Test show",
       seasons: [{ seasonNumber: 1, episodes: [
@@ -128,6 +138,8 @@ it.each(["autoplay", "Play now"] as const)(
     try {
       window.history.replaceState(null, "", "/watch/episode/42/?media=37");
       await mount();
+      const outgoing = JSON.parse(play.mock.lastCall?.[0] ?? "{}");
+      expect(new URL(outgoing.url).searchParams.get("start")).toBe("120");
       await report(473); // 120s HLS offset + 473s into the stream.
       await act(async () => {
         if (transition === "autoplay") {
@@ -139,7 +151,17 @@ it.each(["autoplay", "Play now"] as const)(
         }
       });
 
-      expect(replace).toHaveBeenCalledWith("/watch/episode/43/?media=37");
+      const incoming = JSON.parse(play.mock.lastCall?.[0] ?? "{}");
+      expect(incoming).toMatchObject({
+        fileId: 43,
+        itemType: "episode",
+        startSeconds: 0,
+        isHls: nextPlaybackMode === "HLS",
+      });
+      expect(new URL(incoming.url).searchParams.get("start")).toBe(
+        nextPlaybackMode === "HLS" ? "0" : null,
+      );
+      expect(replace).toHaveBeenCalledWith("/watch/episode/43/?media=37&start=0");
       expect(saveProgress).toHaveBeenLastCalledWith(
         {
           itemType: "episode", itemId: 42, durationMs: 600_000,

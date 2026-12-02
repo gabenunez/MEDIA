@@ -66,18 +66,18 @@ export const START_FROM_BEGINNING_LABEL = "Start from beginning";
 
 export function resolveWatchInitialResumeSeconds({
   fromStart,
-  castStartSeconds,
+  routeStartSeconds,
   positionMs,
   durationMs,
 }: {
   fromStart: boolean;
-  castStartSeconds: number;
+  routeStartSeconds: number;
   positionMs: number;
   durationMs: number;
 }): number {
   if (fromStart) return 0;
-  if (!Number.isNaN(castStartSeconds) && castStartSeconds > 0) {
-    return castStartSeconds;
+  if (Number.isFinite(routeStartSeconds) && routeStartSeconds >= 0) {
+    return routeStartSeconds;
   }
   if (canResumePlayback(positionMs, durationMs)) {
     return positionMs / 1000;
