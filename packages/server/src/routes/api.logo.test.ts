@@ -35,7 +35,7 @@ function holdLookup() {
   return { response, finish };
 }
 
-function logoFixture(color: number | ((x: number) => number), alpha = 255, padding = 0) {
+function logoFixture(color: number | [number, number, number] | ((x: number) => number), alpha = 255, padding = 0) {
   const width = 100 + 2 * padding;
   const height = 40 + 2 * padding;
   // Transparent pixels may carry arbitrary RGB; they should not affect contrast.
@@ -44,8 +44,9 @@ function logoFixture(color: number | ((x: number) => number), alpha = 255, paddi
     for (let x = 0; x < 100; x++) {
       if (x >= 24 && x < 38 || x >= 62 && x < 76) continue;
       const opacity = x === 99 && y === 39 ? 1 : alpha;
-      const shade = typeof color === "number" ? color : color(x);
-      pixels.set([shade, shade, shade, opacity], ((y + padding) * width + x + padding) * 4);
+      const ink = typeof color === "function" ? color(x) : color;
+      const rgb = typeof ink === "number" ? [ink, ink, ink] : ink;
+      pixels.set([...rgb, opacity], ((y + padding) * width + x + padding) * 4);
     }
   }
   return sharp(pixels, { raw: { width, height, channels: 4 } }).png().toBuffer();
@@ -327,6 +328,71 @@ describe("Fanart artwork", () => {
     ]);
   });
 
+  it("prefers a readable wide English logo by its visible shape and replaces taller cached artwork", async () => {
+    const cacheDir = path.join(config.data_dir, "cache", "logos");
+    await fs.mkdir(cacheDir, { recursive: true });
+    const cached = await sharp(png).resize(60, 80, { fit: "fill" }).png().toBuffer();
+    const trimmedPath = path.join(cacheDir, "v2-movie-36685-fr-trimmed.png");
+    await fs.writeFile(trimmedPath, cached);
+    const paddedTall = await sharp(cached).extend({
+      left: 160, right: 160, top: 0, bottom: 0, background: "transparent",
+    }).png().toBuffer();
+    const wide = await sharp(png).resize(150, 40, { fit: "fill" }).png().toBuffer();
+    const unreadable = await sharp({ create: { width: 200, height: 40, channels: 4, background: "white" } })
+      .png().toBuffer();
+
+    const metadataUrl = "https://webservice.fanart.tv/v3/movies/36685?api_key=test-key";
+    fetchMock.mockImplementation(async (input) => {
+      switch (String(input)) {
+        case metadataUrl: return Response.json({ hdmovielogo: [
+          { lang: "en", likes: "200", url: asset("padded-tall") },
+          { lang: "en", likes: "20", url: asset("opaque-wide") },
+          { lang: "en", likes: "2", url: asset("wide") },
+          { lang: "fr", likes: "300", url: asset("french") },
+        ] });
+        case asset("padded-tall"): return new Response(new Uint8Array(paddedTall));
+        case asset("opaque-wide"): return new Response(new Uint8Array(unreadable));
+        case asset("wide"): return new Response(new Uint8Array(wide));
+        default: throw new Error("Unexpected request");
+      }
+    });
+
+    expect((await app.inject("/api/media/1/logo")).rawPayload).toEqual(cached);
+    await scanner.scanLibrary(1);
+    expect(await fs.readFile(trimmedPath)).toEqual(wide);
+    expect((await app.inject("/api/media/1/logo")).statusCode).toBe(200);
+    await scanner.scanLibrary(1);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      metadataUrl, asset("padded-tall"), asset("opaque-wide"), asset("wide"),
+    ]);
+  });
+
+  it("softens a previously cached rim around blue lettering and preserves the original ink", async () => {
+    const cacheDir = path.join(config.data_dir, "cache", "logos");
+    await fs.mkdir(cacheDir, { recursive: true });
+    const blue: [number, number, number] = [0, 80, 160];
+    const cached = await logoFixture(blue);
+    const previous = await sharp(cached)
+      .extend({ left: 3, right: 3, top: 3, bottom: 3, background: "#f7f5ef" })
+      .png().toBuffer();
+    await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-readable-v3.png"), previous);
+    await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-trimmed.png"), cached);
+    const logoUrl = "/api/media/1/logo";
+    expect((await app.inject(logoUrl)).rawPayload).toEqual(previous);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(Response.json({})); // Missing playback background only.
+    await scanner.scanLibrary(1);
+    const updated = (await app.inject(logoUrl)).rawPayload;
+    expect(await logoPixel(updated, 15)).toEqual([...blue, 255]);
+    const rim = await logoPixel(updated, -1);
+    expect(rim.slice(0, 3)).toEqual([247, 245, 239]);
+    expect(rim[3]).toBeGreaterThan(155);
+    expect(rim[3]).toBeLessThan(195);
+    expect((await logoPixel(updated, -2))[3]).toBeLessThan(65);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("caches a textless movie background and serves it as the player preview, keeping poster metadata", async () => {
     const infoUrl = "/api/stream/1/info?type=movie";
     expect((await app.inject(infoUrl)).json()).toMatchObject({
@@ -374,6 +440,7 @@ describe("Fanart artwork", () => {
     fetchMock.mockImplementation(async (input) => {
       if (String(input) === asset("series-background")) return new Response(new Uint8Array(backdrop));
       if (String(input) === asset("series-legacy")) return new Response(new Uint8Array(png));
+      if (String(input) === asset("series-logo")) return new Response(new Uint8Array(padded));
       if (String(input) !== tvUrl) throw new Error("Unexpected request");
       return Response.json({
         hdtvlogo: [
@@ -397,7 +464,7 @@ describe("Fanart artwork", () => {
     const rim = await logoPixel(image.rawPayload, -1);
     expect(rim.slice(0, 3)).toEqual([247, 245, 239]);
     expect(rim[3]).toBeGreaterThan(100);
-    expect(rim[3]).toBeLessThan(255);
+    expect(rim[3]).toBeLessThan(155);
     expect((await app.inject("/api/stream/21/info?type=episode")).json().previewPath)
       .toBe("/api/images/pilot-still.jpg");
     expect((await app.inject("/api/stream/22/info?type=episode")).json()).toMatchObject({
@@ -406,7 +473,7 @@ describe("Fanart artwork", () => {
     });
     expect(getTvdbId).toHaveBeenCalledWith(733);
     expect(fetchMock.mock.calls.map(([url]) => String(url)).sort())
-      .toEqual([tvUrl, asset("series-legacy"), asset("series-background")].sort());
+      .toEqual([tvUrl, asset("series-legacy"), asset("series-logo"), asset("series-background")].sort());
   });
 
   it("serves previously trimmed TV logos before the next scan, without a network request", async () => {

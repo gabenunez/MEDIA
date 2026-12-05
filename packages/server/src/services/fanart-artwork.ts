@@ -13,6 +13,8 @@ const ASSET_HOSTS = new Set(["assets.fanart.tv", "fanart.tv", "www.fanart.tv"]);
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const MAX_LOGO_PIXELS = 4_000_000;
+const MAX_LOGO_CANDIDATES_PER_LANGUAGE = 4;
+const COMPACT_LOGO_RATIO = 1.5;
 const MAX_BACKDROP_BYTES = 12 * 1024 * 1024;
 const MAX_BACKDROP_PIXELS = 16_000_000;
 const NO_ARTWORK_RETRY_MS = 60 * 60 * 1000;
@@ -26,6 +28,8 @@ type Fanart = Partial<Record<
   FanartImage[]
 >>;
 type ArtworkItem = Pick<MediaItem, "type" | "tmdbId">;
+type LogoSource = { image: Buffer; aspectRatio: number };
+type PreparedLogo = LogoSource & { presentation: Buffer | null };
 type AssetOutcome = "cached" | "saved" | "unavailable" | "unreadable" | "deferred" | "failed";
 type AssetSync = { outcome: AssetOutcome; changed?: boolean };
 type MissOutcome = "unavailable" | "deferred";
@@ -36,8 +40,9 @@ export type ArtworkSyncResult = {
   backdrop: AssetOutcome;
 };
 
-function selectImage(groups: Array<FanartImage[] | undefined>, languages: string[]): URL | undefined {
+function* rankedImageGroups(groups: Array<FanartImage[] | undefined>, languages: string[]): Generator<URL[]> {
   const images = groups.flatMap((group) => Array.isArray(group) ? group : []);
+  const seen = new Set<string>();
   for (const preferred of new Set(languages)) {
     const candidates = images.filter((image) => {
       if (typeof image?.url !== "string") return false;
@@ -45,6 +50,7 @@ function selectImage(groups: Array<FanartImage[] | undefined>, languages: string
       return (lang === "00" ? "" : lang) === preferred;
     });
     candidates.sort((a, b) => (Number(b.likes) || 0) - (Number(a.likes) || 0));
+    const urls: URL[] = [];
     for (const candidate of candidates) {
       try {
         const url = new URL(candidate.url ?? "");
@@ -54,16 +60,23 @@ function selectImage(groups: Array<FanartImage[] | undefined>, languages: string
         ) continue;
         // Fanart v3 can return HTTP image links.
         url.protocol = "https:";
-        return url;
+        if (seen.has(url.href)) continue;
+        seen.add(url.href);
+        urls.push(url);
       } catch {
         // Ignore invalid image links.
       }
     }
+    if (urls.length) yield urls;
   }
 }
 
+function selectImage(groups: Array<FanartImage[] | undefined>, languages: string[]): URL | undefined {
+  for (const [url] of rankedImageGroups(groups, languages)) return url;
+}
+
 /** Crop only fully transparent edges so shadows and antialiasing stay intact. */
-async function trimLogo(image: Buffer): Promise<Buffer | null> {
+async function trimLogo(image: Buffer): Promise<LogoSource | null> {
   const { data, info: { width, height } } = await sharp(image, { limitInputPixels: MAX_LOGO_PIXELS })
     .toColourspace("srgb")
     .ensureAlpha()
@@ -86,12 +99,43 @@ async function trimLogo(image: Buffer): Promise<Buffer | null> {
   if (right < 0) return null;
   const cropWidth = right - left + 1;
   const cropHeight = bottom - top + 1;
-  if (cropWidth === width && cropHeight === height) return image;
+  return {
+    image: cropWidth === width && cropHeight === height ? image :
+      await sharp(data, { raw: { width, height, channels: 4 } })
+        .extract({ left, top, width: cropWidth, height: cropHeight }).png().toBuffer(),
+    aspectRatio: cropWidth / cropHeight,
+  };
+}
 
-  return sharp(data, { raw: { width, height, channels: 4 } })
-    .extract({ left, top, width: cropWidth, height: cropHeight })
-    .png()
-    .toBuffer();
+async function chooseLogo(
+  groups: Array<FanartImage[] | undefined>,
+  languages: string[],
+): Promise<PreparedLogo | undefined> {
+  let unreadable: PreparedLogo | undefined;
+  let failed = false;
+  for (const urls of rankedImageGroups(groups, languages)) {
+    let best: PreparedLogo | undefined;
+    // Fanart does not describe the visible bounds. Inspect only the most
+    // popular candidates per language to keep scan traffic bounded.
+    for (const url of urls.slice(0, MAX_LOGO_CANDIDATES_PER_LANGUAGE)) {
+      try {
+        const downloaded = await downloadImage(url, MAX_LOGO_BYTES);
+        if (!downloaded.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
+          throw new Error("Fanart logo is not a PNG");
+        }
+        const source = await trimLogo(downloaded);
+        if (!source || (best && source.aspectRatio <= best.aspectRatio)) continue;
+        const presentation = await prepareReadableLogo(source.image, MAX_LOGO_PIXELS);
+        if (presentation) best = { ...source, presentation };
+        else unreadable ??= { ...source, presentation: null };
+      } catch {
+        failed = true;
+      }
+    }
+    if (best) return best;
+  }
+  if (failed) throw new Error("Could not check Fanart clear logos");
+  return unreadable;
 }
 
 async function downloadImage(url: URL, maxBytes: number): Promise<Buffer> {
@@ -158,11 +202,11 @@ export class FanartArtworkService {
   }
 
   private presentationPath(cacheKey: string): string {
-    return path.join(this.cacheDir, `${cacheKey}-readable-v3.png`);
+    return path.join(this.cacheDir, `${cacheKey}-readable-v4.png`);
   }
 
   private legacyPresentationPaths(cacheKey: string): string[] {
-    return [2, 1].map((version) => path.join(this.cacheDir, `${cacheKey}-readable-v${version}.png`));
+    return [3, 2, 1].map((version) => path.join(this.cacheDir, `${cacheKey}-readable-v${version}.png`));
   }
 
   private backdropFilename(cacheKey: string): string {
@@ -286,34 +330,44 @@ export class FanartArtworkService {
   ): Promise<AssetSync> {
     const trimmedPath = this.trimmedPath(cacheKey);
     const cached = await fs.readFile(trimmedPath).catch(() => null);
-    let prepared = cached ? await prepareReadableLogo(cached, MAX_LOGO_PIXELS).catch(() => undefined) : undefined;
-    if (prepared === undefined) {
-      const original = await fs.readFile(path.join(this.cacheDir, `${cacheKey}.png`)).catch(() => null);
-      let image = original ? await trimLogo(original).catch(() => null) : null;
-      if (!image) {
-        const data = await getFanart();
-        if (!data) return { outcome: "unavailable" };
-        // Keep English first and HD as a tiebreaker within the same language.
-        const url = selectImage(
-          type === "movie" ? [data.hdmovielogo, data.movielogo] : [data.hdtvlogo, data.clearlogo],
-          ["en", language, ""],
-        );
-        if (!url) return { outcome: "unavailable" };
-        const downloaded = await downloadImage(url, MAX_LOGO_BYTES);
-        if (!downloaded.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
-          throw new Error("Fanart logo is not a PNG");
-        }
-        image = await trimLogo(downloaded);
-        if (!image) return { outcome: "unavailable" };
-      }
-      prepared = await prepareReadableLogo(image, MAX_LOGO_PIXELS);
-      await this.writeCacheFile(trimmedPath, image);
+    let source: LogoSource | null = null;
+    if (cached) {
+      source = await sharp(cached, { limitInputPixels: MAX_LOGO_PIXELS }).metadata()
+        .then(({ width, height }) => ({ image: cached, aspectRatio: width / height }), () => null);
     }
+    if (!source) {
+      const original = await fs.readFile(path.join(this.cacheDir, `${cacheKey}.png`)).catch(() => null);
+      source = original ? await trimLogo(original).catch(() => null) : null;
+    }
+    let selected: PreparedLogo | undefined;
+    if (source) {
+      const presentation = await prepareReadableLogo(source.image, MAX_LOGO_PIXELS).catch(() => undefined);
+      if (presentation !== undefined) selected = { ...source, presentation };
+    }
+    // Reconsider tall or compact artwork once when upgrading cached logos.
+    // Keep a readable cached logo if Fanart cannot offer a wider replacement.
+    if (!selected?.presentation || selected.aspectRatio < COMPACT_LOGO_RATIO) {
+      try {
+        const data = await getFanart();
+        if (data) {
+          const candidate = await chooseLogo(
+            type === "movie" ? [data.hdmovielogo, data.movielogo] : [data.hdtvlogo, data.clearlogo],
+            ["en", language, ""],
+          );
+          if (candidate && (!selected?.presentation ||
+            (candidate.presentation && candidate.aspectRatio > selected.aspectRatio))) selected = candidate;
+        }
+      } catch (err) {
+        if (!selected?.presentation) throw err;
+      }
+    }
+    if (!selected) return { outcome: "unavailable" };
+    if (selected.image !== cached) await this.writeCacheFile(trimmedPath, selected.image);
 
     const presentationPath = this.presentationPath(cacheKey);
-    if (prepared) await this.writeCacheFile(presentationPath, prepared);
+    if (selected.presentation) await this.writeCacheFile(presentationPath, selected.presentation);
     else await this.writeCacheFile(`${presentationPath}.rejected`, Buffer.alloc(0));
-    return { outcome: prepared ? "saved" : "unreadable", changed: true };
+    return { outcome: selected.presentation ? "saved" : "unreadable", changed: true };
   }
 
   private recentMiss(key: string): MissOutcome | undefined {

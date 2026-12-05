@@ -4,6 +4,7 @@ type Rgb = readonly [number, number, number];
 const DARK: Rgb = [11, 16, 23];
 const LIGHT: Rgb = [247, 245, 239];
 const MIN_CONTRAST = 4.5;
+const MIN_LARGE_LOGO_CONTRAST = 3;
 const MIN_READABLE_SHARE = 0.7;
 
 const linear = Array.from({ length: 256 }, (_, value) => {
@@ -34,6 +35,16 @@ function readableShare(data: Buffer, background: Rgb, minimumContrast: number): 
     }
   }
   return foreground >= (data.length / 4) * 0.045 ? readable / foreground : 0;
+}
+
+function lightRimOpacity(data: Buffer): number {
+  for (const opacity of [0.58, 0.68, 0.77, 0.85]) {
+    // Estimate the rim over a dark backdrop, with a margin for its feathered edge.
+    const blend = (channel: 0 | 1 | 2) =>
+      Math.round(DARK[channel] + (LIGHT[channel] - DARK[channel]) * opacity * 0.84);
+    if (readableShare(data, [blend(0), blend(1), blend(2)], MIN_LARGE_LOGO_CONTRAST) >= MIN_READABLE_SHARE) return opacity;
+  }
+  return 0.93;
 }
 
 async function haloLayer(
@@ -91,8 +102,8 @@ export async function prepareReadableLogo(image: Buffer, maxPixels: number): Pro
   if (Math.max(dark, light) < MIN_READABLE_SHARE) {
     // The large title uses a 3:1 contrast floor. Mixed light and dark inks
     // can still fail both backings, even when each ink is individually legible.
-    dark = readableShare(data, DARK, 3);
-    light = readableShare(data, LIGHT, 3);
+    dark = readableShare(data, DARK, MIN_LARGE_LOGO_CONTRAST);
+    light = readableShare(data, LIGHT, MIN_LARGE_LOGO_CONTRAST);
     if (Math.max(dark, light) < MIN_READABLE_SHARE) {
       needsOutline = solidPixels >= info.width * info.height * 0.045
         && Math.min(dark, light) >= 0.15
@@ -103,15 +114,15 @@ export async function prepareReadableLogo(image: Buffer, maxPixels: number): Pro
 
   const size = Math.min(width, height);
   const lightRim = !needsOutline && light > dark;
-  const spread = Math.min(6, Math.max(1, Math.round(size * 0.035)));
-  const blur = Math.min(9, Math.max(0.65, size * (lightRim ? 0.018 : 0.028)));
+  const spread = Math.min(6, Math.max(1, Math.round(size * (lightRim ? 0.016 : 0.035))));
+  const blur = Math.min(9, Math.max(0.65, size * (lightRim ? 0.010 : 0.028)));
   const pad = Math.ceil(spread + blur * 3);
   const alpha = await source.ensureAlpha().extractChannel("alpha").toColourspace("b-w").raw().toBuffer();
   const layers = [await haloLayer(alpha, width, height, pad, {
     color: lightRim ? LIGHT : DARK,
     spread,
     blur,
-    opacity: lightRim ? 0.93 : 0.76,
+    opacity: lightRim ? lightRimOpacity(data) : 0.76,
   })];
   if (needsOutline) {
     layers.push(await haloLayer(alpha, width, height, pad, {
