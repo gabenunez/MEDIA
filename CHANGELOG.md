@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.370 — 2026-12-05
+
+### Catalog
+
+- Library scans check Fanart.tv logo contrast at banner size and add a light or dark backing. If neither makes the artwork readable, the page shows the title as text.
+- System high-contrast mode shows text titles. Existing cached logos are checked on the next scan without downloading them again.
+
 ## 0.1.369 — 2026-12-05
 
 ### Catalog
