@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.368 — 2026-12-05
+
+### Catalog
+
+- Clear logos on Home and title pages fade in without shifting the layout. Fast logos appear without flashing the title text first.
+- Transparent margins around logos are cropped automatically, including for artwork already cached.
+
 ## 0.1.367 — 2026-12-05
 
 ### Catalog
