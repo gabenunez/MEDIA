@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.372 — 2026-12-05
+
+### Catalog
+
+- Fanart clear logos favor wider artwork after trimming transparent margins. English stays first, and popularity breaks ties between logos with the same proportions.
+- Bright outlines around dark lettering are thinner and use less brightness where the lettering stays readable. Library scans refresh cached outlines and check tall or compact logos for a wider option.
+
 ## 0.1.371 — 2026-12-05
 
 ### Catalog
