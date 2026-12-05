@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.373 — 2026-12-05
+
+### TV
+
+- Moving focus keeps the screen still when the next row fits. Offscreen rows snap into view, and moving up restores the previous view when the row fits there.
+- Collection and search grids show complete rows. Down reaches short final rows, and page controls stay alongside the last row when both fit.
+- Movie and show titles on cards stay on one line. Long titles scroll on focus, or show a static ellipsis with reduced motion.
+
 ## 0.1.372 — 2026-12-05
 
 ### Catalog
