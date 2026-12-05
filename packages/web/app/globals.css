@@ -1361,6 +1361,89 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
   }
 
+  .watch-startup-overlay[data-dimmed="true"] {
+    background: radial-gradient(
+      ellipse at center,
+      rgb(0 0 0 / 0.76),
+      rgb(0 0 0 / 0.32) 58%,
+      rgb(0 0 0 / 0.12)
+    );
+  }
+
+  .watch-startup-status {
+    display: grid;
+    justify-items: center;
+    gap: 0.4375em;
+    color: #fff;
+    font-size: var(--tv-watch-label-size, 1rem);
+    font-weight: 500;
+    line-height: 1.25;
+    text-align: center;
+    text-shadow: 0 1px 3px #000, 0 2px 8px #000;
+  }
+
+  .watch-startup-frame {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 3.875em;
+    height: 3.875em;
+    margin-bottom: 0.375em;
+    overflow: hidden;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.18);
+    box-shadow: 0 4px 20px rgb(0 0 0 / 0.45);
+  }
+
+  .watch-startup-frame::before,
+  .watch-startup-frame::after {
+    content: "";
+    position: absolute;
+    border-radius: inherit;
+  }
+
+  .watch-startup-frame::before {
+    inset: 0;
+    background: conic-gradient(
+      from 30deg,
+      transparent 55%,
+      hsl(var(--primary)) 98%,
+      transparent 100%
+    );
+    animation: watch-startup-orbit 1.8s linear infinite;
+  }
+
+  .watch-startup-frame::after {
+    inset: max(2px, 0.115em);
+    background: #171c1d;
+  }
+
+  .watch-startup-icon {
+    position: relative;
+    z-index: 1;
+    width: 1.375em;
+    height: 1.375em;
+    margin-left: 0.125em;
+    fill: currentColor;
+  }
+
+  .watch-startup-resolution {
+    color: rgb(255 255 255 / 0.8);
+    font-size: 0.75em;
+  }
+
+  @keyframes watch-startup-orbit {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .watch-startup-frame::before {
+      animation: none;
+    }
+  }
+
   .watch-skip-overlay--back {
     left: clamp(1.5rem, 8vw, 10rem);
     --watch-skip-slide: -0.5rem;

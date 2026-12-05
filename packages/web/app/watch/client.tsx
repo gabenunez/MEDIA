@@ -76,6 +76,7 @@ import { formatDynamicRangeChromeSuffix } from "@media-app/shared";
 import { Button } from "@/components/ui/button";
 import { CastButton } from "@/components/cast-button";
 import { PlaybackPosterBackdrop } from "@/components/playback-poster-backdrop";
+import { PlaybackStartupOverlay } from "@/components/playback-startup-overlay";
 import { TvCastButton, type TvCastPayload } from "@/components/tv-cast-button";
 import { SubtitleSearchDialog } from "@/components/subtitle-search-dialog";
 import { DesktopSubtitleAppearancePanel } from "@/components/subtitle-style-settings";
@@ -1411,16 +1412,6 @@ function WatchDesktopClient() {
     volumeMenuOpen ||
     subtitleSearchOpen ||
     detailsOpen;
-  const loadingMessage = isPreparing
-    ? "Preparing playback..."
-    : bufferingMidPlayback
-      ? "Buffering..."
-      : usingHlsPlayback && quality === "original"
-        ? "Preparing original stream..."
-        : usingHlsPlayback
-          ? `Starting ${(playbackStream.hlsQuality ?? quality).toUpperCase()} stream...`
-          : "Loading video...";
-
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -1620,12 +1611,11 @@ function WatchDesktopClient() {
       )}
 
       {showInitialLoading && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/50">
-          <div className="watch-status-chip text-sm" role="status">
-            <Loader2 className="h-4 w-4 animate-spin text-primary" />
-            {loadingMessage}
-          </div>
-        </div>
+        <PlaybackStartupOverlay
+          preparing={isPreparing}
+          buffering={bufferingMidPlayback}
+          hlsQuality={usingHlsPlayback ? (playbackStream.hlsQuality ?? quality) : undefined}
+        />
       )}
 
       {showBufferingBar && <div className="watch-buffering-bar" aria-hidden="true" />}

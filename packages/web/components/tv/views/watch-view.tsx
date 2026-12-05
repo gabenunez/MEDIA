@@ -62,6 +62,7 @@ import { SubtitleSearchDialog } from "@/components/subtitle-search-dialog";
 import { TvSubtitleAppearancePanel } from "@/components/subtitle-style-settings";
 import { NextEpisodeCountdownOverlay } from "@/components/next-episode-countdown";
 import { PlaybackPosterBackdrop } from "@/components/playback-poster-backdrop";
+import { PlaybackStartupOverlay } from "@/components/playback-startup-overlay";
 import { WatchSkipFeedbackBadge } from "@/components/watch-skip-feedback";
 import { TvWatchHoldScrub } from "@/components/tv/tv-watch-hold-scrub";
 import { TvWatchIcon } from "@/components/tv/tv-watch-icon";
@@ -2397,15 +2398,6 @@ export function TvWatchView() {
   const showMidPlaybackBuffering =
     bufferingMidPlayback && playbackHasBegun && !error && !countdown;
   const showBufferingBar = showMidPlaybackBuffering;
-  const loadingMessage = isPreparing
-    ? "Preparing playback..."
-    : bufferingMidPlayback
-      ? "Buffering..."
-      : usingHlsPlayback && quality === "original"
-        ? "Preparing original stream..."
-        : usingHlsPlayback
-          ? `Starting ${(playbackStream.hlsQuality ?? quality).toUpperCase()} stream...`
-          : "Loading video...";
   const controlsVisible = (showControls || panelOpen) && !blockingOverlayVisible;
   const showTransportControls = Boolean(
     streamInfo && initialResumeSeconds !== null && !error && !countdown,
@@ -2950,19 +2942,12 @@ export function TvWatchView() {
           />
         )}
         {showLoadingOverlay && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={cn(
-              "pointer-events-none absolute inset-0 z-10 flex items-center justify-center",
-              usesNativePlayer ? "bg-transparent" : "bg-black/40",
-            )}
-          >
-            <div className="watch-status-chip text-base">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              {loadingMessage}
-            </div>
-          </div>
+          <PlaybackStartupOverlay
+            preparing={isPreparing}
+            buffering={bufferingMidPlayback}
+            hlsQuality={usingHlsPlayback ? (playbackStream.hlsQuality ?? quality) : undefined}
+            transparentBackground={usesNativePlayer}
+          />
         )}
 
         {showBufferingBar && <div className="watch-buffering-bar" aria-hidden="true" />}
