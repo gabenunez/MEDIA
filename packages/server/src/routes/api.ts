@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import { eq, desc, sql, and, ne } from "drizzle-orm";
-import type { AppConfig } from "@media-app/shared";
+import { canResumePlayback, type AppConfig } from "@media-app/shared";
 import type { DatabaseInstance } from "../db/index.js";
 import type { ScannerService } from "../services/scanner.js";
 import type { MetadataService } from "../services/metadata.js";
@@ -92,8 +92,13 @@ export async function apiRoutes(
   themes: ThemeService,
   fanart: FanartArtworkService,
 ) {
-  const logoPathFor = async (item: { id: number; type: "movie" | "tv"; tmdbId: number | null }) =>
-    await fanart.hasCachedLogo(item) ? `/api/media/${item.id}/logo` : null;
+  const logoFor = async (item: { id: number; type: "movie" | "tv"; tmdbId: number | null }) => {
+    const cached = await fanart.cachedLogo(item);
+    return {
+      logoPath: cached ? `/api/media/${item.id}/logo` : null,
+      logoDataUrl: cached?.dataUrl ?? null,
+    };
+  };
 
   // Always public — used by start-prod / Docker healthchecks without a session.
   app.get("/api/health", async () => ({ ok: true }));
@@ -324,14 +329,15 @@ export async function apiRoutes(
     async (request, reply) => {
     const id = parseInt(request.params.id, 10);
     const slim = request.query.slim === "1" || request.query.slim === "true";
+    reply.header("Cache-Control", "private, no-store");
     const item = await db.query.mediaItems.findFirst({
       where: eq(mediaItems.id, id),
     });
 
     if (!item) return reply.status(404).send({ error: "Not found" });
 
-    const [logoPath, fanartBackdropPath] = await Promise.all([
-      logoPathFor(item),
+    const [logo, fanartBackdropPath] = await Promise.all([
+      logoFor(item),
       fanart.playbackBackdropPath(item),
     ]);
     const hasThemeMusic = themes.hasThemeMusic(item);
@@ -369,7 +375,7 @@ export async function apiRoutes(
         watchProgress: progress ?? null,
         isFavorite: favorite,
         hasThemeMusic,
-        logoPath,
+        ...logo,
         fanartBackdropPath,
       };
     }
@@ -379,7 +385,7 @@ export async function apiRoutes(
       favoritePromise,
     ]);
 
-    return { ...item, seasons: seasonsWithEpisodes, isFavorite: favorite, hasThemeMusic, logoPath, fanartBackdropPath };
+    return { ...item, seasons: seasonsWithEpisodes, isFavorite: favorite, hasThemeMusic, ...logo, fanartBackdropPath };
     },
   );
 
@@ -445,7 +451,8 @@ export async function apiRoutes(
     },
   );
 
-  app.get("/api/home", async () => {
+  app.get("/api/home", async (_request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
     const [
       { items: continueItems },
       { items: recent },
@@ -467,12 +474,14 @@ export async function apiRoutes(
           mediaId: latestContinue.mediaId,
         }
       : null;
-    const spotlightShow = fanart.configured && latestContinue?.itemType === "episode"
+    const spotlightShow = fanart.configured && latestContinue?.itemType === "episode" &&
+      !canResumePlayback(latestContinue.positionMs, latestContinue.durationMs)
       ? await db.query.mediaItems.findFirst({
           columns: { id: true, type: true, tmdbId: true },
           where: eq(mediaItems.id, latestContinue.mediaId),
         })
       : null;
+    const logo = spotlightShow ? await logoFor(spotlightShow) : null;
 
     return {
       continueWatching: continueItems,
@@ -482,7 +491,8 @@ export async function apiRoutes(
       decks,
       tmdbConfigured: metadata.isConfigured(),
       recentPlay,
-      nextEpisodeLogoPath: spotlightShow ? await logoPathFor(spotlightShow) : null,
+      nextEpisodeLogoPath: logo?.logoPath ?? null,
+      nextEpisodeLogoDataUrl: logo?.logoDataUrl ?? null,
       tvShelfPriority: getTvHomeShelfPriority(db),
     };
   });

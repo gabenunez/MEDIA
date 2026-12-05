@@ -23,6 +23,7 @@ export interface MediaDetail {
   posterPath?: string | null;
   backdropPath?: string | null;
   logoPath?: string | null;
+  logoDataUrl?: string | null;
   type: "movie" | "tv";
   genres?: string | null;
   rating?: number | null;

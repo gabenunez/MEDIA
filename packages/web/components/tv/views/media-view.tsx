@@ -287,6 +287,7 @@ function TvMediaViewContent({
                 key={`${media.id}:${media.tmdbId ?? ""}`}
                 title={media.title}
                 logoPath={media.logoPath}
+                logoDataUrl={media.logoDataUrl}
                 className="tv-media-title mb-2"
                 textClassName="line-clamp-2"
                 logoSlotClassName="[--title-logo-height:5rem] [--title-logo-width:20rem]"

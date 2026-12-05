@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 import { api, type MediaItem } from "@/lib/api";
 import { peekApiCache, seedApiCache } from "@/lib/api-cache";
+import { preloadTitleLogo } from "@/lib/title-logo";
 
 export async function prefetchMediaPage(mediaId: number): Promise<Record<string, unknown> | undefined> {
   if (!Number.isFinite(mediaId)) return undefined;
-  return api.getMedia(mediaId).catch(() => undefined);
+  const media = await api.getMedia(mediaId).catch(() => undefined);
+  if (media) preloadTitleLogo(media.logoPath, media.logoDataUrl);
+  return media;
 }
 
 function readCachedMedia(mediaId: number | null) {

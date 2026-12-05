@@ -1,4 +1,4 @@
-import { isWatchCompleted } from "@media-app/shared";
+import { canResumePlayback, isWatchCompleted } from "@media-app/shared";
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -18,18 +18,7 @@ export function formatDuration(ms?: number | null): string {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-const RESUME_MIN_PERCENT = 0.02;
-
-export function canResumePlayback(
-  positionMs?: number | null,
-  durationMs?: number | null,
-): boolean {
-  if (!positionMs || positionMs <= 0 || !durationMs || durationMs <= 0) {
-    return false;
-  }
-  if (isWatchCompleted(positionMs, durationMs)) return false;
-  return positionMs / durationMs > RESUME_MIN_PERCENT;
-}
+export { canResumePlayback };
 
 export function formatWatchLength(ms: number): string {
   const totalMinutes = Math.max(1, Math.round(ms / 60_000));

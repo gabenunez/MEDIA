@@ -251,14 +251,32 @@ describe("prefetchPosterFocus", () => {
       decks: [],
       tmdbConfigured: true,
       recentPlay: null,
+      nextEpisodeLogoPath: "/api/media/9/logo",
+      nextEpisodeLogoDataUrl: "data:image/webp;base64,UklGRg==",
     });
     const { prefetchCatalogHref } = await import("./prefetch-artwork.js");
     prefetchCatalogHref("/");
     await vi.waitFor(() => {
       expect(imageSrcs.some((src) => src.includes("home-hero-9"))).toBe(true);
       expect(imageSrcs.some((src) => src.includes("home-poster-9"))).toBe(true);
+      expect(imageSrcs).toContain("data:image/webp;base64,UklGRg==");
+      expect(imageSrcs).not.toContain("/api/media/9/logo");
     });
     getHome.mockRestore();
+  });
+
+  it("preloads the title logo when TV focus warms the detail payload", async () => {
+    vi.resetModules();
+    const { api: freshApi } = await import("./api");
+    const media = vi.spyOn(freshApi, "getMedia").mockResolvedValue({
+      logoPath: "/api/media/421/logo",
+      logoDataUrl: "data:image/webp;base64,UklGRjQ=",
+    });
+    const { prefetchPosterNavigation } = await import("./prefetch-artwork.js");
+    prefetchPosterNavigation({ id: 421 });
+    await vi.waitFor(() => expect(imageSrcs).toContain("data:image/webp;base64,UklGRjQ="));
+    expect(imageSrcs).not.toContain("/api/media/421/logo");
+    media.mockRestore();
   });
 
   it("TV posters pass the router so focus can prefetch the media page", () => {

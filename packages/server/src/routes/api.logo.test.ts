@@ -304,6 +304,33 @@ describe("Fanart artwork", () => {
     ]);
   });
 
+  it("adds a compact first-paint logo to existing scans without fetching the logo again", async () => {
+    const cacheDir = path.join(config.data_dir, "cache", "logos");
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-readable-v4.png"), png);
+    const mediaUrl = "/api/media/1";
+    expect((await app.inject(mediaUrl)).json()).toMatchObject({
+      logoPath: "/api/media/1/logo",
+      logoDataUrl: null,
+    });
+
+    fetchMock.mockResolvedValueOnce(Response.json({})); // Missing playback background only.
+    await scanner.scanLibrary(1);
+    const result = await app.inject(mediaUrl);
+    const { logoPath, logoDataUrl } = result.json();
+    expect(result.headers["cache-control"]).toBe("private, no-store");
+    expect(logoPath).toBe("/api/media/1/logo");
+    expect(logoDataUrl).toMatch(/^data:image\/webp;base64,/);
+    const compact = Buffer.from(logoDataUrl.split(",")[1], "base64");
+    expect(compact.length).toBeLessThanOrEqual(32 * 1024);
+    expect(await sharp(compact).metadata()).toMatchObject({ format: "webp", hasAlpha: true });
+    expect(revalidateCatalog).toHaveBeenCalledWith({ refreshArtworkPages: true });
+    await scanner.scanLibrary(1);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://webservice.fanart.tv/v3/movies/36685?api_key=test-key",
+    ]);
+  });
+
   it("upgrades an existing opaque presentation from the cached transparent logo on the next scan", async () => {
     const cacheDir = path.join(config.data_dir, "cache", "logos");
     await fs.mkdir(cacheDir, { recursive: true });
@@ -458,6 +485,8 @@ describe("Fanart artwork", () => {
     expect(home.continueWatching[0]).toMatchObject({ mediaId: 2, itemId: 22, positionMs: 0 });
     const detail = (await app.inject("/api/media/2?slim=1")).json();
     expect(home.nextEpisodeLogoPath).toBe(detail.logoPath);
+    expect(home.nextEpisodeLogoDataUrl).toMatch(/^data:image\/webp;base64,/);
+    expect(home.nextEpisodeLogoDataUrl).toBe(detail.logoDataUrl);
     const image = await app.inject(home.nextEpisodeLogoPath);
     expect(image.statusCode).toBe(200);
     expect((await logoPixel(image.rawPayload, 31))[3]).toBe(0);

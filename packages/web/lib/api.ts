@@ -274,6 +274,7 @@ export interface HomeData {
   tmdbConfigured: boolean;
   recentPlay: HomePlayTarget | null;
   nextEpisodeLogoPath?: string | null;
+  nextEpisodeLogoDataUrl?: string | null;
   /** Older servers and cached home responses may omit this. */
   tvShelfPriority?: "recentlyAdded" | "continueWatching";
 }

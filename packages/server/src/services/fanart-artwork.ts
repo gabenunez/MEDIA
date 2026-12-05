@@ -13,6 +13,7 @@ const ASSET_HOSTS = new Set(["assets.fanart.tv", "fanart.tv", "www.fanart.tv"]);
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const MAX_LOGO_PIXELS = 4_000_000;
+const MAX_INLINE_LOGO_BYTES = 32 * 1024;
 const MAX_LOGO_CANDIDATES_PER_LANGUAGE = 4;
 const COMPACT_LOGO_RATIO = 1.5;
 const MAX_BACKDROP_BYTES = 12 * 1024 * 1024;
@@ -209,6 +210,10 @@ export class FanartArtworkService {
     return [3, 2, 1].map((version) => path.join(this.cacheDir, `${cacheKey}-readable-v${version}.png`));
   }
 
+  private inlineLogoPath(presentationPath: string): string {
+    return `${presentationPath}.inline-v1.webp`;
+  }
+
   private backdropFilename(cacheKey: string): string {
     const hash = createHash("sha256").update(`fanart-playback-v1:${cacheKey}`).digest("hex");
     return `fanart-${hash}.jpg`;
@@ -238,8 +243,14 @@ export class FanartArtworkService {
     return hasTrimmed && !rejections.some(Boolean) ? trimmed : null;
   }
 
-  async hasCachedLogo(item: ArtworkItem): Promise<boolean> {
-    return Boolean(await this.cachedLogoFile(item));
+  async cachedLogo(item: ArtworkItem): Promise<{ dataUrl: string | null } | null> {
+    const file = await this.cachedLogoFile(item);
+    if (!file) return null;
+    const compact = await fs.readFile(this.inlineLogoPath(file)).catch(() => null);
+    return {
+      dataUrl: compact?.length && compact.length <= MAX_INLINE_LOGO_BYTES
+        ? `data:image/webp;base64,${compact.toString("base64")}` : null,
+    };
   }
 
   async readCachedLogo(item: ArtworkItem): Promise<Buffer | null> {
@@ -263,17 +274,18 @@ export class FanartArtworkService {
     const language = this.language;
     const cacheKey = this.cacheKey({ type, tmdbId }, language);
     const presentationPath = this.presentationPath(cacheKey);
+    const inlinePath = this.inlineLogoPath(presentationPath);
     const rejectedPath = `${presentationPath}.rejected`;
     const backdropPath = path.join(this.imagesDir, this.backdropFilename(cacheKey));
     const requestKey = `${cacheKey}-${createHash("sha256").update(apiKey).digest("hex")}`;
     // Older presentations can still be read until a scan softens their backing.
-    const [logoCached, logoRejected, backdropCached] = await Promise.all(
-      [presentationPath, rejectedPath, backdropPath]
+    const [logoCached, compactCached, logoRejected, backdropCached] = await Promise.all(
+      [presentationPath, inlinePath, rejectedPath, backdropPath]
         .map((file) => this.isCached(file)),
     );
     const logoKey = `${requestKey}:logo`;
     const backdropKey = `${requestKey}:backdrop`;
-    const existingLogo = logoCached ? "cached" :
+    const existingLogo = logoCached ? (compactCached ? "cached" : this.recentMiss(logoKey)) :
       logoRejected ? "unreadable" : this.recentMiss(logoKey);
     const existingBackdrop = backdropCached ? "cached" : this.recentMiss(backdropKey);
     if (existingLogo && existingBackdrop) {
@@ -289,7 +301,9 @@ export class FanartArtworkService {
       const [logo, backdrop]: [AssetSync, AssetSync] = await Promise.all([
         existingLogo
           ? { outcome: existingLogo }
-          : this.attempt(logoKey, () => this.syncLogo(cacheKey, type, language, getFanart)),
+          : this.attempt(logoKey, () => logoCached
+            ? this.syncInlineLogo(presentationPath)
+            : this.syncLogo(cacheKey, type, language, getFanart)),
         existingBackdrop ? { outcome: existingBackdrop } : this.attempt(backdropKey, async () => {
           const data = await getFanart();
           if (!data) return { outcome: "unavailable" };
@@ -365,9 +379,39 @@ export class FanartArtworkService {
     if (selected.image !== cached) await this.writeCacheFile(trimmedPath, selected.image);
 
     const presentationPath = this.presentationPath(cacheKey);
-    if (selected.presentation) await this.writeCacheFile(presentationPath, selected.presentation);
-    else await this.writeCacheFile(`${presentationPath}.rejected`, Buffer.alloc(0));
+    if (selected.presentation) {
+      await this.writeCacheFile(presentationPath, selected.presentation);
+      // The PNG remains usable even if its optional compact variant fails.
+      await this.writeInlineLogo(presentationPath, selected.presentation).catch(() => {});
+    } else {
+      await this.writeCacheFile(`${presentationPath}.rejected`, Buffer.alloc(0));
+    }
     return { outcome: selected.presentation ? "saved" : "unreadable", changed: true };
+  }
+
+  private async syncInlineLogo(presentationPath: string): Promise<AssetSync> {
+    const image = await fs.readFile(presentationPath);
+    return { outcome: "cached", changed: await this.writeInlineLogo(presentationPath, image) };
+  }
+
+  private async writeInlineLogo(presentationPath: string, image: Buffer): Promise<boolean> {
+    const source = sharp(image, { limitInputPixels: MAX_LOGO_PIXELS * 2 });
+    const destination = this.inlineLogoPath(presentationPath);
+    // Preparing this during scans keeps the first paint within one response
+    // without attaching large original PNGs to the catalog payload.
+    for (const width of [1024, 768, 512]) {
+      const compact = await source.clone()
+        .resize({ width, height: Math.round(width / 3), fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 84, alphaQuality: 95 })
+        .toBuffer();
+      if (compact.length <= MAX_INLINE_LOGO_BYTES) {
+        await this.writeCacheFile(destination, compact);
+        return true;
+      }
+    }
+    // Record that this logo needs the normal endpoint rather than re-encoding on every scan.
+    await this.writeCacheFile(destination, Buffer.alloc(0));
+    return false;
   }
 
   private recentMiss(key: string): MissOutcome | undefined {

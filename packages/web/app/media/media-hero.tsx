@@ -93,6 +93,7 @@ export function MediaHero({ media }: { media: MediaDetail }) {
               key={`${media.id}:${media.tmdbId ?? ""}`}
               title={media.title}
               logoPath={media.logoPath}
+              logoDataUrl={media.logoDataUrl}
               className="tv-page-title mb-2"
               logoSlotClassName="[--title-logo-height:clamp(4rem,10vw,7rem)] [--title-logo-width:24rem]"
             />

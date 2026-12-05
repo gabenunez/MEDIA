@@ -16,6 +16,7 @@ import { prefetchMediaPage } from "@/lib/use-media-page-data";
 import { prefetchThemeMusic } from "@/components/theme-music-player";
 import { TV_HERO_IMAGE_QUALITY, TV_LIST_IMAGE_QUALITY, tvImageUrl } from "@/lib/tv-image";
 import { isTvClient } from "@/lib/tv-mode-detect";
+import { preloadTitleLogo } from "@/lib/title-logo";
 
 const inflight = new Set<string>();
 const warmed = new Set<string>();
@@ -93,10 +94,13 @@ export function prefetchPosterNavigation(item: PosterLike): void {
 }
 
 function warmHomeArtwork(data: {
+  nextEpisodeLogoPath?: string | null;
+  nextEpisodeLogoDataUrl?: string | null;
   recentlyAdded: PosterLike[];
   favorites: PosterLike[];
   continueWatching: Array<{ mediaId: number; posterPath?: string | null }>;
 }): void {
+  preloadTitleLogo(data.nextEpisodeLogoPath, data.nextEpisodeLogoDataUrl);
   if (!isTvClient()) {
     const featured = data.recentlyAdded[0];
     preloadImageUrl(

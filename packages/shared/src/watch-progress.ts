@@ -1,4 +1,5 @@
 const MINUTE_MS = 60_000;
+const RESUME_MIN_PERCENT = 0.02;
 
 /**
  * Length of the ending credits a viewer usually skips.
@@ -29,4 +30,12 @@ export function isWatchCompleted(
   if (!Number.isFinite(positionMs) || !Number.isFinite(durationMs)) return false;
   if (durationMs < 30_000 || positionMs <= 0) return false;
   return positionMs >= durationMs - creditTailMs(durationMs);
+}
+
+export function canResumePlayback(
+  positionMs?: number | null,
+  durationMs?: number | null,
+): boolean {
+  if (!positionMs || positionMs <= 0 || !durationMs || durationMs <= 0) return false;
+  return !isWatchCompleted(positionMs, durationMs) && positionMs / durationMs > RESUME_MIN_PERCENT;
 }

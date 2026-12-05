@@ -39,3 +39,31 @@ it("changes a text heading to a logo only on the next visit, and keeps the slot 
     vi.unstubAllGlobals();
   }
 });
+
+it("uses the inline logo first, then falls back to the authenticated image and text", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(false);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const logoPath = "/api/media/2/logo";
+  const logoDataUrl = "data:image/webp;base64,UklGRg==";
+  try {
+    await act(() => root.render(createElement(MediaTitle, { title: "Example", logoPath, logoDataUrl })));
+    const slot = container.querySelector("[data-logo-state]")!;
+    const inline = slot.querySelector("img")!;
+    expect(inline.getAttribute("src")).toBe(logoDataUrl);
+    expect(inline.getAttribute("decoding")).toBe("sync");
+    await act(() => { inline.dispatchEvent(new Event("error")); });
+    const fallback = slot.querySelector("img")!;
+    expect(fallback.getAttribute("src")).toBe(logoPath);
+    await act(() => { fallback.dispatchEvent(new Event("error")); });
+    expect(slot.getAttribute("data-logo-state")).toBe("text");
+    expect(slot.textContent).toBe("Example");
+  } finally {
+    await act(() => root.unmount());
+    container.remove();
+    complete.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
