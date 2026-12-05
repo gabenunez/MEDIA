@@ -4,7 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AppConfig } from "@media-app/shared";
 import Fastify from "fastify";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { runMigrations } from "../db/index.js";
 import { libraries, mediaItems, tvEpisodes, tvSeasons, watchProgress } from "../db/schema.js";
 import type { MetadataService } from "../services/metadata.js";
@@ -12,18 +13,26 @@ import type { ScannerService } from "../services/scanner.js";
 import type { ThemeService } from "../services/themes.js";
 import { apiRoutes } from "./api.js";
 
-const png = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSMkAAAAASUVORK5CYII=",
-  "base64",
-);
 const asset = (name: string) => `https://assets.fanart.tv/fanart/${name}.png`;
 
 describe("clear title logos", () => {
   let app: ReturnType<typeof Fastify>;
   let cleanup: () => Promise<void>;
   let config: AppConfig;
+  let png: Buffer;
+  let padded: Buffer;
   const getTvdbId = vi.fn(async () => 9988);
   const fetchMock = vi.fn<typeof fetch>();
+
+  beforeAll(async () => {
+    png = await sharp({ create: { width: 2, height: 2, channels: 3, background: "#456" } }).png().toBuffer();
+    const pixels = Buffer.alloc(8 * 6 * 4);
+    // Hidden RGB in the padding should not affect the crop.
+    for (let i = 0; i < pixels.length; i += 4) pixels[i] = 255;
+    pixels.set([40, 80, 120, 1], (1 * 8 + 3) * 4);
+    pixels.set([0, 40, 90, 255], (2 * 8 + 5) * 4);
+    padded = await sharp(pixels, { raw: { width: 8, height: 6, channels: 4 } }).png().toBuffer();
+  });
 
   beforeEach(async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "media-logo-route-"));
@@ -79,18 +88,32 @@ describe("clear title logos", () => {
         hdmovielogo: [{ lang: "fr", likes: "99", url: asset("french-hd") }],
         movielogo: [{ lang: "en", likes: "2", url: asset("english").replace("https:", "http:") }],
       }))
-      .mockResolvedValueOnce(new Response(new Uint8Array(png)));
+      .mockResolvedValueOnce(new Response(new Uint8Array(padded)));
     const detail = (await app.inject("/api/media/1")).json();
     const first = await app.inject(detail.logoPath);
     const second = await app.inject(detail.logoPath);
     expect(first.statusCode).toBe(200);
     expect(first.headers["content-type"]).toBe("image/png");
-    expect(second.rawPayload).toEqual(png);
+    expect(await sharp(first.rawPayload).metadata()).toMatchObject({ width: 3, height: 2 });
+    expect(second.rawPayload).toEqual(first.rawPayload);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       "https://webservice.fanart.tv/v3/movies/36685?api_key=test-key",
       asset("english"),
     ]);
     expect(getTvdbId).not.toHaveBeenCalled();
+  });
+
+  it("trims cached padding without refetching or removing faint visible pixels", async () => {
+    const cacheDir = path.join(config.data_dir, "cache", "logos");
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr.png"), padded);
+
+    const response = await app.inject("/api/media/1/logo");
+    expect(response.statusCode).toBe(200);
+    const { data, info } = await sharp(response.rawPayload).raw().toBuffer({ resolveWithObject: true });
+    expect(info).toMatchObject({ width: 3, height: 2, channels: 4 });
+    expect([...data.filter((_, i) => i % 4 === 3)]).toEqual([1, 0, 0, 0, 0, 255]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("uses the most liked English series logo for the next episode, across resolutions", async () => {

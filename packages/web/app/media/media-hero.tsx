@@ -93,7 +93,7 @@ export function MediaHero({ media }: { media: MediaDetail }) {
               title={media.title}
               logoPath={media.logoPath}
               className="tv-page-title mb-2"
-              logoClassName="max-w-[min(100%,24rem)]"
+              logoSlotClassName="[--title-logo-height:clamp(4rem,10vw,7rem)] [--title-logo-width:24rem]"
             />
             <p className="mb-3 text-sm text-muted-foreground">{meta}</p>
             {watched && (

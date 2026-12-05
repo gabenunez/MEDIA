@@ -285,8 +285,9 @@ function TvMediaViewContent({
               <MediaTitle
                 title={media.title}
                 logoPath={media.logoPath}
-                className="tv-media-title mb-2 line-clamp-2"
-                logoClassName="max-h-20 max-w-[min(100%,20rem)]"
+                className="tv-media-title mb-2"
+                textClassName="line-clamp-2"
+                logoSlotClassName="[--title-logo-height:5rem] [--title-logo-width:20rem]"
               />
               {media.overview && (
                 <p className="tv-media-overview mb-3 line-clamp-2 max-w-3xl">

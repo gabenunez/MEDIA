@@ -41,7 +41,7 @@ export function TvHomeSpotlight({ featured }: { featured: TvHomeSpotlightData })
           id="tv-home-spotlight-title"
           title={featured.title}
           logoPath={featured.logoPath}
-          logoClassName="max-h-[clamp(5rem,13vh,12rem)] max-w-[min(100%,32rem)]"
+          logoSlotClassName="[--title-logo-height:clamp(5rem,13vh,12rem)] [--title-logo-width:32rem]"
         />
         {featured.subtitle && <p className="tv-home-spotlight-subtitle">{featured.subtitle}</p>}
         <p className="tv-home-spotlight-meta">

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { AppConfig } from "@media-app/shared";
+import sharp from "sharp";
 import type { MediaItem } from "../db/schema.js";
 import type { MetadataService } from "./metadata.js";
 
@@ -9,6 +10,7 @@ const FANART_API = "https://webservice.fanart.tv/v3";
 const ASSET_HOSTS = new Set(["assets.fanart.tv", "fanart.tv", "www.fanart.tv"]);
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+const MAX_LOGO_PIXELS = 4_000_000;
 const NO_LOGO_RETRY_MS = 60 * 60 * 1000;
 const ERROR_RETRY_MS = 60 * 1000;
 const REQUEST_TIMEOUT_MS = 5000;
@@ -48,7 +50,39 @@ function selectLogo(data: Fanart, type: LogoItem["type"], language: string): URL
   }
 }
 
-async function downloadLogo(url: URL): Promise<Buffer> {
+/** Crop only fully transparent edges so shadows and antialiasing stay intact. */
+async function trimLogo(image: Buffer): Promise<Buffer | null> {
+  const { data, info: { width, height } } = await sharp(image, { limitInputPixels: MAX_LOGO_PIXELS })
+    .toColourspace("srgb")
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  let left = width;
+  let top = height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] === 0) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = y;
+    }
+  }
+
+  if (right < 0) return null;
+  const cropWidth = right - left + 1;
+  const cropHeight = bottom - top + 1;
+  if (cropWidth === width && cropHeight === height) return image;
+
+  return sharp(data, { raw: { width, height, channels: 4 } })
+    .extract({ left, top, width: cropWidth, height: cropHeight })
+    .png()
+    .toBuffer();
+}
+
+async function downloadLogo(url: URL): Promise<Buffer | null> {
   const response = await fetch(url, {
     redirect: "error",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -76,7 +110,7 @@ async function downloadLogo(url: URL): Promise<Buffer> {
   if (!image.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
     throw new Error("Fanart logo is not a PNG");
   }
-  return image;
+  return trimLogo(image);
 }
 
 export class FanartLogoService {
@@ -107,7 +141,7 @@ export class FanartLogoService {
     const language = this.config.metadata.language?.toLowerCase().match(/^[a-z]{2,3}(?=-|$)/)?.[0] ?? "en";
     // Recheck logos cached before English and popularity took priority.
     const cacheKey = `v2-${type}-${tmdbId}-${language}`;
-    const cachePath = path.join(this.cacheDir, `${cacheKey}.png`);
+    const cachePath = path.join(this.cacheDir, `${cacheKey}-trimmed.png`);
     const cached = await fs.readFile(cachePath).catch(() => null);
     if (cached) return cached;
 
@@ -117,15 +151,18 @@ export class FanartLogoService {
     const pending = this.inFlight.get(requestKey);
     if (pending) return pending;
 
-    const task = this.fetchLogo(type, tmdbId, language, apiKey)
-      .then(async (image) => {
-        if (!image) {
-          this.rememberMiss(requestKey, NO_LOGO_RETRY_MS);
-          return null;
-        }
-        await this.cacheLogo(cachePath, image).catch(() => {});
-        return image;
-      })
+    const task = (async () => {
+      // Reuse artwork already chosen under the current ranking rules.
+      const original = await fs.readFile(path.join(this.cacheDir, `${cacheKey}.png`)).catch(() => null);
+      const trimmed = original ? await trimLogo(original).catch(() => null) : null;
+      const image = trimmed ?? await this.fetchLogo(type, tmdbId, language, apiKey);
+      if (!image) {
+        this.rememberMiss(requestKey, NO_LOGO_RETRY_MS);
+        return null;
+      }
+      await this.cacheLogo(cachePath, image).catch(() => {});
+      return image;
+    })()
       .catch(() => {
         this.rememberMiss(requestKey, ERROR_RETRY_MS);
         return null;

@@ -216,6 +216,40 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     overflow-wrap: anywhere;
   }
 
+  .media-title-artwork {
+    position: relative;
+    display: grid;
+    align-items: center;
+    min-height: var(--title-logo-height, 7rem);
+  }
+
+  .media-title-artwork > img {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(100%, var(--title-logo-width, 100%));
+    height: 100%;
+    object-fit: contain;
+    object-position: left center;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  .media-title-artwork > .media-title-text {
+    opacity: 0;
+  }
+
+  .media-title-artwork[data-logo-state="text"] > .media-title-text,
+  .media-title-artwork[data-logo-state="logo"] > img {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .media-title-artwork > img,
+    .media-title-artwork > .media-title-text {
+      transition: opacity 160ms ease-out;
+    }
+  }
+
   :is(.tv-ui, .catalog-ui) .tv-section-heading {
     display: flex;
     flex-wrap: wrap;
@@ -345,15 +379,18 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   :is(.tv-ui, .catalog-ui) .tv-home-spotlight-copy h1 {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    overflow: hidden;
     overflow-wrap: anywhere;
     font-size: clamp(2rem, 5vw, 9rem);
     font-weight: 760;
     line-height: 1.02;
     letter-spacing: -0.045em;
+  }
+
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-copy .media-title-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
   }
 
   :is(.tv-ui, .catalog-ui) .tv-home-spotlight-meta,
@@ -675,7 +712,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
       background: linear-gradient(0deg, hsl(var(--background)) 5%, hsl(var(--background) / 0.77) 58%, hsl(var(--background) / 0.35));
     }
 
-    .catalog-ui .tv-home-spotlight-copy h1 {
+    .catalog-ui .tv-home-spotlight-copy .media-title-text {
       -webkit-line-clamp: unset;
     }
   }

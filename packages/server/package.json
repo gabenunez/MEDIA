@@ -24,7 +24,8 @@
     "fastify": "^5.12.8",
     "js-yaml": "^4.3.2",
     "mime-types": "^2.1.35",
-    "p-queue": "^8.1.1"
+    "p-queue": "^8.1.1",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
