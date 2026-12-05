@@ -283,6 +283,7 @@ function TvMediaViewContent({
                 {metaLabel}
               </p>
               <MediaTitle
+                key={`${media.id}:${media.tmdbId ?? ""}`}
                 title={media.title}
                 logoPath={media.logoPath}
                 className="tv-media-title mb-2"

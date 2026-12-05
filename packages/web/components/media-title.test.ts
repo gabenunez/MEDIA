@@ -3,49 +3,39 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { MediaTitle } from "./media-title";
 
-it.each([false, true])("keeps one title slot while resolving the logo (slow: %s)", async (slow) => {
+it("changes a text heading to a logo only on the next visit, and keeps the slot on image failure", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.useFakeTimers();
   const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(false);
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
+  const title = "Example Show";
+  const logoPath = "/api/media/2/logo";
+  const render = (key: string, path: string | null) =>
+    act(() => root.render(createElement(MediaTitle, { key, title, logoPath: path })));
   try {
-    await act(() => root.render(createElement(MediaTitle, {
-      title: "Example Show",
-      logoPath: "/api/media/2/logo",
-    })));
+    await render("first-visit", null);
+    expect(container.querySelector("h1")?.textContent).toBe(title);
+    expect(container.querySelector("h1 img")).toBeNull();
+
+    await render("first-visit", logoPath);
+    expect(container.querySelector("h1 img")).toBeNull();
+
+    await render("next-visit", logoPath);
     const slot = container.querySelector<HTMLElement>("[data-logo-state]")!;
-    const text = container.querySelector("h1 .media-title-text")!;
     const img = container.querySelector<HTMLImageElement>("h1 img")!;
-    expect(text.textContent).toBe("Example Show");
-    expect(slot.dataset.logoState).toBe("waiting");
-
-    if (slow) {
-      await act(() => { vi.advanceTimersByTime(200); });
-      expect(slot.dataset.logoState).toBe("text");
-    }
-
-    Object.defineProperty(img, "naturalWidth", { value: 800 });
-    let finishDecode: () => void = () => {};
-    img.decode = () => new Promise<void>((resolve) => { finishDecode = resolve; });
-    await act(() => { img.dispatchEvent(new Event("load")); });
-    expect(slot.dataset.logoState).toBe(slow ? "text" : "waiting");
-
-    await act(() => { finishDecode(); });
-    await act(() => { vi.advanceTimersByTime(200); });
     expect(slot.dataset.logoState).toBe("logo");
-    expect(container.querySelector("[data-logo-state]")).toBe(slot);
-    expect(slot.textContent).toBe("Example Show");
+    expect(img.getAttribute("src")).toBe(logoPath);
+    expect(slot.textContent).toBe(title);
     expect(img.getAttribute("aria-hidden")).toBe("true");
 
     await act(() => { img.dispatchEvent(new Event("error")); });
     expect(slot.dataset.logoState).toBe("text");
+    expect(container.querySelector("[data-logo-state]")).toBe(slot);
   } finally {
     await act(() => root.unmount());
     container.remove();
     complete.mockRestore();
-    vi.useRealTimers();
     vi.unstubAllGlobals();
   }
 });

@@ -231,23 +231,14 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     object-fit: contain;
     object-position: left center;
     pointer-events: none;
-    opacity: 0;
   }
 
   .media-title-artwork > .media-title-text {
     opacity: 0;
   }
 
-  .media-title-artwork[data-logo-state="text"] > .media-title-text,
-  .media-title-artwork[data-logo-state="logo"] > img {
+  .media-title-artwork[data-logo-state="text"] > .media-title-text {
     opacity: 1;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .media-title-artwork > img,
-    .media-title-artwork > .media-title-text {
-      transition: opacity 160ms ease-out;
-    }
   }
 
   :is(.tv-ui, .catalog-ui) .tv-section-heading {

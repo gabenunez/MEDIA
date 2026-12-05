@@ -2,6 +2,7 @@ import {
   CATALOG_REVALIDATE_PATHS,
   DEFAULT_PORT,
   HOME_CATALOG_CACHE_TAG,
+  MEDIA_LOGO_CACHE_TAG,
   MEDIA_INTERNAL_HEADER,
   WATCH_PROGRESS_CACHE_TAG,
   mediaInternalRevalidateUrl,
@@ -37,6 +38,7 @@ async function postRevalidate(
   try {
     const res = await fetch(resolveMediaRevalidateUrl(), {
       method: "POST",
+      signal: AbortSignal.timeout(5000),
       headers: {
         "Content-Type": "application/json",
         [MEDIA_INTERNAL_HEADER]: token,
@@ -52,11 +54,12 @@ async function postRevalidate(
   }
 }
 
-export async function revalidateCatalog(): Promise<void> {
+export async function revalidateCatalog(options?: { refreshLogoPages?: boolean }): Promise<void> {
   await postRevalidate(
     {
       tag: HOME_CATALOG_CACHE_TAG,
       paths: [...CATALOG_REVALIDATE_PATHS],
+      ...(options?.refreshLogoPages && { tags: [MEDIA_LOGO_CACHE_TAG] }),
     },
     HOME_CATALOG_CACHE_TAG,
   );

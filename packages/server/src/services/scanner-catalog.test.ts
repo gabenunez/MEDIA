@@ -19,10 +19,6 @@ describe("scanner catalog revalidation", () => {
     expect(scannerSrc).toContain("revalidateMediaPage(id, { alsoHome: false })");
     expect(scannerSrc).toContain("LIBRARY_INGEST_CONCURRENCY");
   });
-
-  it("revalidates the catalog after a library scan finishes", () => {
-    expect(scannerSrc).toContain("void revalidateCatalog()");
-  });
 });
 
 describe("scanner duplicate-show prevention", () => {

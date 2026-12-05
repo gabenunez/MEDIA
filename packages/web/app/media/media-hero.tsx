@@ -90,6 +90,7 @@ export function MediaHero({ media }: { media: MediaDetail }) {
 
           <div className="max-w-4xl">
             <MediaTitle
+              key={`${media.id}:${media.tmdbId ?? ""}`}
               title={media.title}
               logoPath={media.logoPath}
               className="tv-page-title mb-2"

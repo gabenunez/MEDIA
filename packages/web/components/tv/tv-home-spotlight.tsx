@@ -38,6 +38,7 @@ export function TvHomeSpotlight({ featured }: { featured: TvHomeSpotlightData })
           {featured.heading}
         </p>
         <MediaTitle
+          key={`${featured.mediaId}:${featured.heading}`}
           id="tv-home-spotlight-title"
           title={featured.title}
           logoPath={featured.logoPath}

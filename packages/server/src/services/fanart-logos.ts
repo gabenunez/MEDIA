@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { AppConfig } from "@media-app/shared";
+import PQueue from "p-queue";
 import sharp from "sharp";
 import type { MediaItem } from "../db/schema.js";
 import type { MetadataService } from "./metadata.js";
@@ -115,8 +116,9 @@ async function downloadLogo(url: URL): Promise<Buffer | null> {
 
 export class FanartLogoService {
   private readonly cacheDir: string;
-  private readonly inFlight = new Map<string, Promise<Buffer | null>>();
+  private readonly inFlight = new Map<string, Promise<boolean>>();
   private readonly retryAfter = new Map<string, number>();
+  private readonly downloads = new PQueue({ concurrency: 4 });
 
   constructor(
     private readonly config: AppConfig,
@@ -134,38 +136,59 @@ export class FanartLogoService {
     return key === "YOUR_KEY_HERE" ? undefined : key;
   }
 
-  async getLogo({ type, tmdbId }: LogoItem): Promise<Buffer | null> {
-    const apiKey = this.apiKey;
-    if (!apiKey || !tmdbId) return null;
+  private get language(): string {
+    return this.config.metadata.language?.toLowerCase().match(/^[a-z]{2,3}(?=-|$)/)?.[0] ?? "en";
+  }
 
-    const language = this.config.metadata.language?.toLowerCase().match(/^[a-z]{2,3}(?=-|$)/)?.[0] ?? "en";
-    // Recheck logos cached before English and popularity took priority.
-    const cacheKey = `v2-${type}-${tmdbId}-${language}`;
-    const cachePath = path.join(this.cacheDir, `${cacheKey}-trimmed.png`);
-    const cached = await fs.readFile(cachePath).catch(() => null);
-    if (cached) return cached;
+  private cacheKey({ type, tmdbId }: LogoItem, language = this.language): string {
+    return `v2-${type}-${tmdbId}-${language}`;
+  }
+
+  private trimmedPath(cacheKey: string): string {
+    return path.join(this.cacheDir, `${cacheKey}-trimmed.png`);
+  }
+
+  async hasCachedLogo(item: LogoItem): Promise<boolean> {
+    if (!this.configured || !item.tmdbId) return false;
+    return fs.stat(this.trimmedPath(this.cacheKey(item))).then((stat) => stat.isFile(), () => false);
+  }
+
+  async readCachedLogo(item: LogoItem): Promise<Buffer | null> {
+    if (!this.configured || !item.tmdbId) return null;
+    return fs.readFile(this.trimmedPath(this.cacheKey(item))).catch(() => null);
+  }
+
+  /** Populate the disk cache during ingest. Returns true when a new logo is saved. */
+  async syncLogo({ type, tmdbId }: LogoItem): Promise<boolean> {
+    const apiKey = this.apiKey;
+    if (!apiKey || !tmdbId) return false;
+
+    const language = this.language;
+    const cacheKey = this.cacheKey({ type, tmdbId }, language);
+    const cachePath = this.trimmedPath(cacheKey);
+    if (await fs.stat(cachePath).then((stat) => stat.isFile(), () => false)) return false;
 
     // A newly configured key should retry even if the previous key failed.
     const requestKey = `${cacheKey}-${createHash("sha256").update(apiKey).digest("hex")}`;
-    if ((this.retryAfter.get(requestKey) ?? 0) > Date.now()) return null;
+    if ((this.retryAfter.get(requestKey) ?? 0) > Date.now()) return false;
     const pending = this.inFlight.get(requestKey);
     if (pending) return pending;
 
-    const task = (async () => {
+    const task = this.downloads.add(async () => {
       // Reuse artwork already chosen under the current ranking rules.
       const original = await fs.readFile(path.join(this.cacheDir, `${cacheKey}.png`)).catch(() => null);
       const trimmed = original ? await trimLogo(original).catch(() => null) : null;
       const image = trimmed ?? await this.fetchLogo(type, tmdbId, language, apiKey);
       if (!image) {
         this.rememberMiss(requestKey, NO_LOGO_RETRY_MS);
-        return null;
+        return false;
       }
-      await this.cacheLogo(cachePath, image).catch(() => {});
-      return image;
-    })()
-      .catch(() => {
+      await this.cacheLogo(cachePath, image);
+      return true;
+    })
+      .then((saved) => saved === true, () => {
         this.rememberMiss(requestKey, ERROR_RETRY_MS);
-        return null;
+        return false;
       })
       .finally(() => this.inFlight.delete(requestKey));
     this.inFlight.set(requestKey, task);
@@ -174,7 +197,7 @@ export class FanartLogoService {
 
   private rememberMiss(key: string, retryMs: number): void {
     this.retryAfter.delete(key);
-    if (this.retryAfter.size >= 256) {
+    if (this.retryAfter.size >= 4096) {
       const oldest = this.retryAfter.keys().next().value;
       if (oldest !== undefined) this.retryAfter.delete(oldest);
     }

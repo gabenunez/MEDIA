@@ -7,6 +7,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runMigrations } from "../db/index.js";
 import { libraries, mediaItems } from "../db/schema.js";
+import { FanartLogoService } from "../services/fanart-logos.js";
 import type { MetadataService } from "../services/metadata.js";
 import type { ScannerService } from "../services/scanner.js";
 import type { ThemeService } from "../services/themes.js";
@@ -33,11 +34,13 @@ describe("media theme audio", () => {
     ]).run();
 
     app = Fastify();
-    await apiRoutes(app, db, { data_dir: dir } as AppConfig, {} as ScannerService, {} as MetadataService, {
+    const config = { data_dir: dir } as AppConfig;
+    const metadata = {} as MetadataService;
+    await apiRoutes(app, db, config, {} as ScannerService, metadata, {
       mimeTypeForPath: () => "audio/mpeg",
       shouldAttemptSync: () => true,
       syncForMediaItem: syncTheme,
-    } as unknown as ThemeService);
+    } as unknown as ThemeService, new FanartLogoService(config, metadata));
   });
 
   afterEach(async () => {

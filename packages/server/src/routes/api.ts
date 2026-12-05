@@ -7,7 +7,7 @@ import type { DatabaseInstance } from "../db/index.js";
 import type { ScannerService } from "../services/scanner.js";
 import type { MetadataService } from "../services/metadata.js";
 import type { ThemeService } from "../services/themes.js";
-import { FanartLogoService } from "../services/fanart-logos.js";
+import type { FanartLogoService } from "../services/fanart-logos.js";
 import {
   listDecksWithCounts,
   getDeckItems,
@@ -91,9 +91,10 @@ export async function apiRoutes(
   scanner: ScannerService,
   metadata: MetadataService,
   themes: ThemeService,
+  logos: FanartLogoService,
 ) {
-  const logos = new FanartLogoService(config, metadata);
-  const logoPathFor = (mediaId: number) => logos.configured ? `/api/media/${mediaId}/logo` : null;
+  const logoPathFor = async (item: { id: number; type: "movie" | "tv"; tmdbId: number | null }) =>
+    await logos.hasCachedLogo(item) ? `/api/media/${item.id}/logo` : null;
 
   // Always public — used by start-prod / Docker healthchecks without a session.
   app.get("/api/health", async () => ({ ok: true }));
@@ -305,7 +306,7 @@ export async function apiRoutes(
     });
     if (!item) return reply.status(404).send({ error: "Not found" });
 
-    const image = await logos.getLogo(item);
+    const image = await logos.readCachedLogo(item);
     return image ? reply.type("image/png").send(image) : reply.status(204).send();
   });
 
@@ -347,7 +348,7 @@ export async function apiRoutes(
 
     if (!item) return reply.status(404).send({ error: "Not found" });
 
-    const logoPath = item.tmdbId ? logoPathFor(id) : null;
+    const logoPath = await logoPathFor(item);
     const hasThemeMusic = themes.hasThemeMusic(item);
     if (!hasThemeMusic && themes.shouldAttemptSync(item)) {
       void themes.syncForMediaItem(item);
@@ -480,6 +481,12 @@ export async function apiRoutes(
           mediaId: latestContinue.mediaId,
         }
       : null;
+    const spotlightShow = logos.configured && latestContinue?.itemType === "episode"
+      ? await db.query.mediaItems.findFirst({
+          columns: { id: true, type: true, tmdbId: true },
+          where: eq(mediaItems.id, latestContinue.mediaId),
+        })
+      : null;
 
     return {
       continueWatching: continueItems,
@@ -489,9 +496,7 @@ export async function apiRoutes(
       decks,
       tmdbConfigured: metadata.isConfigured(),
       recentPlay,
-      nextEpisodeLogoPath: latestContinue?.itemType === "episode"
-        ? logoPathFor(latestContinue.mediaId)
-        : null,
+      nextEpisodeLogoPath: spotlightShow ? await logoPathFor(spotlightShow) : null,
       tvShelfPriority: getTvHomeShelfPriority(db),
     };
   });

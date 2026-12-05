@@ -10,6 +10,7 @@ import { runMigrations } from "./db/index.js";
 import { MetadataService } from "./services/metadata.js";
 import { SubtitleService } from "./services/subtitles.js";
 import { ThemeService } from "./services/themes.js";
+import { FanartLogoService } from "./services/fanart-logos.js";
 import { ScannerService } from "./services/scanner.js";
 import { ThumbnailBackfill } from "./services/thumbnail-backfill.js";
 import { apiRoutes } from "./routes/api.js";
@@ -54,13 +55,14 @@ async function main() {
   const metadata = new MetadataService(configManager);
   const subtitles = new SubtitleService(db, config);
   const themes = new ThemeService(db, configManager, metadata);
+  const logos = new FanartLogoService(config, metadata);
   const auth = new AuthService(configManager, db);
 
   const app = Fastify({ logger: true, trustProxy: TRUSTED_PROXIES });
   const thumbnailBackfill = new ThumbnailBackfill(db, config.transcoding.cache_dir, {
     onError: (err) => app.log.error(err, "Thumbnail backfill failed"),
   });
-  const scanner = new ScannerService(db, configManager, metadata, subtitles, themes,
+  const scanner = new ScannerService(db, configManager, metadata, subtitles, themes, logos,
     () => thumbnailBackfill.refreshLibraryQueue());
 
   // Chromecast's default receiver requires ACAO: * and must not see
@@ -142,7 +144,7 @@ async function main() {
   });
 
   await authRoutes(app, auth, configManager);
-  await apiRoutes(app, db, config, scanner, metadata, themes);
+  await apiRoutes(app, db, config, scanner, metadata, themes, logos);
   await settingsRoutes(app, db, configManager, scanner, metadata, themes);
   await updateRoutes(app);
   await castRoutes(app, db, config, auth);

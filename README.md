@@ -72,7 +72,7 @@ MEDIA! connects to a few external services. All API keys are optional for playba
 | Integration | What it does | Setup |
 |-------------|--------------|-------|
 | **[TMDB](https://www.themoviedb.org/)** | Posters, descriptions, cast, and library matching | **Settings → API keys** — free key at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) |
-| **[fanart.tv](https://fanart.tv/)** | Clear movie and show logos, plus TV show theme music | **Settings → API keys** — free key at [fanart.tv/get-an-api-key](https://fanart.tv/get-an-api-key/) |
+| **[fanart.tv](https://fanart.tv/)** | Library scans download clear logos for new and existing movies and shows. Fanart.tv also provides TV show theme music. | **Settings → API keys** — free key at [fanart.tv/get-an-api-key](https://fanart.tv/get-an-api-key/) |
 | **[ThemerrDB](https://app.lizardbyte.dev/ThemerrDB)** | Movie theme music (and TV fallback when fanart.tv has none) | Automatic via yt-dlp — no key needed |
 | **[OpenSubtitles](https://www.opensubtitles.com/)** | Search and download subtitles during playback | **Settings → API keys** — free key at [opensubtitles.com/en/consumers](https://www.opensubtitles.com/en/consumers) |
 | **[Wyzie](https://docs.wyzie.io/)** | Extra subtitle sources (SubDL, Podnapisi, and more) during playback | **Settings → API keys** — free key at [store.wyzie.io/redeem](https://store.wyzie.io/redeem) |
