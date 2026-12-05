@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.364 — 2026-12-04
+
+### Playback
+
+- On web and TV, Play/Pause now matches the startup loader’s translucent teal finish, and the compact settings menus have a subtle teal rim.
+
 ## 0.1.363 — 2026-12-04
 
 ### Playback
