@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.369 — 2026-12-05
+
+### Catalog
+
+- Library scans download and trim Fanart.tv logos for new and existing movies and shows.
+- Home and detail pages use saved logos from the start. If a scan finishes while a page is open, its heading stays in place until the next visit.
+
 ## 0.1.368 — 2026-12-05
 
 ### Catalog
