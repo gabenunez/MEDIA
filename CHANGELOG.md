@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.362 — 2026-12-04
+
+### Playback
+
+- Web and TV now show a centered play icon with a teal ring while video starts. The stream resolution appears beneath the status when available, and the ring stays still when reduced motion is enabled.
+
 ## 0.1.361 — 2026-12-02
 
 ### Playback
