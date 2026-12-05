@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.367 — 2026-12-05
+
+### Catalog
+
+- Fanart.tv clear logos prefer English, then pick the most liked logo in that language. HD wins ties, and previously cached logos are checked again on the next visit.
+
 ## 0.1.366 — 2026-12-05
 
 ### Catalog
