@@ -69,11 +69,15 @@ describe("clear title logos", () => {
     await cleanup();
   });
 
-  it("serves a movie's clear logo and shares its cached image across requests", async () => {
+  it("prefers English over the configured locale and replaces the prior cached choice", async () => {
+    const cacheDir = path.join(config.data_dir, "cache", "logos");
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(path.join(cacheDir, "movie-36685-fr.png"), png);
+
     fetchMock
       .mockResolvedValueOnce(Response.json({
-        hdmovielogo: [{ lang: "en", likes: "99", url: asset("english-hd") }],
-        movielogo: [{ lang: "fr", likes: "2", url: asset("french").replace("https:", "http:") }],
+        hdmovielogo: [{ lang: "fr", likes: "99", url: asset("french-hd") }],
+        movielogo: [{ lang: "en", likes: "2", url: asset("english").replace("https:", "http:") }],
       }))
       .mockResolvedValueOnce(new Response(new Uint8Array(png)));
     const detail = (await app.inject("/api/media/1")).json();
@@ -84,12 +88,17 @@ describe("clear title logos", () => {
     expect(second.rawPayload).toEqual(png);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       "https://webservice.fanart.tv/v3/movies/36685?api_key=test-key",
-      asset("french"),
+      asset("english"),
     ]);
     expect(getTvdbId).not.toHaveBeenCalled();
   });
 
-  it("uses the series logo for the next episode and looks it up by TVDB ID", async () => {
+  it("uses the most liked English series logo for the next episode, across resolutions", async () => {
+    config.metadata.language = "en-US";
+    const cacheDir = path.join(config.data_dir, "cache", "logos");
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(path.join(cacheDir, "tv-733-en.png"), png);
+
     fetchMock
       .mockResolvedValueOnce(Response.json({
         hdtvlogo: [
@@ -107,7 +116,7 @@ describe("clear title logos", () => {
     expect(getTvdbId).toHaveBeenCalledWith(733);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       "https://webservice.fanart.tv/v3/tv/9988?api_key=test-key",
-      asset("series-logo"),
+      asset("series-legacy"),
     ]);
   });
 

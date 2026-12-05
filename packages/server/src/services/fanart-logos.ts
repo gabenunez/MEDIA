@@ -21,29 +21,28 @@ function selectLogo(data: Fanart, type: LogoItem["type"], language: string): URL
   const groups = type === "movie"
     ? [data.hdmovielogo, data.movielogo]
     : [data.hdtvlogo, data.clearlogo];
-  const preferredLanguages = new Set([language, "en", ""]);
+  // Fanart exposes likes, but no per-image download counts. Prefer HD on tied likes.
+  const logos = groups.flatMap((group) => Array.isArray(group) ? group : []);
+  const preferredLanguages = new Set(["en", language, ""]);
   for (const preferred of preferredLanguages) {
-    for (const logos of groups) {
-      if (!Array.isArray(logos)) continue;
-      const candidates = logos.filter((logo) => {
-        if (typeof logo?.url !== "string") return false;
-        const lang = typeof logo.lang === "string" ? logo.lang.toLowerCase() : "";
-        return (lang === "00" ? "" : lang) === preferred;
-      });
-      candidates.sort((a, b) => (Number(b.likes) || 0) - (Number(a.likes) || 0));
-      for (const candidate of candidates) {
-        try {
-          const url = new URL(candidate.url ?? "");
-          if (
-            !ASSET_HOSTS.has(url.hostname) || url.port || url.username || url.password ||
-            (url.protocol !== "http:" && url.protocol !== "https:")
-          ) continue;
-          // Fanart v3 can return HTTP image links.
-          url.protocol = "https:";
-          return url;
-        } catch {
-          // Ignore invalid image links.
-        }
+    const candidates = logos.filter((logo) => {
+      if (typeof logo?.url !== "string") return false;
+      const lang = typeof logo.lang === "string" ? logo.lang.toLowerCase() : "";
+      return (lang === "00" ? "" : lang) === preferred;
+    });
+    candidates.sort((a, b) => (Number(b.likes) || 0) - (Number(a.likes) || 0));
+    for (const candidate of candidates) {
+      try {
+        const url = new URL(candidate.url ?? "");
+        if (
+          !ASSET_HOSTS.has(url.hostname) || url.port || url.username || url.password ||
+          (url.protocol !== "http:" && url.protocol !== "https:")
+        ) continue;
+        // Fanart v3 can return HTTP image links.
+        url.protocol = "https:";
+        return url;
+      } catch {
+        // Ignore invalid image links.
       }
     }
   }
@@ -106,7 +105,8 @@ export class FanartLogoService {
     if (!apiKey || !tmdbId) return null;
 
     const language = this.config.metadata.language?.toLowerCase().match(/^[a-z]{2,3}(?=-|$)/)?.[0] ?? "en";
-    const cacheKey = `${type}-${tmdbId}-${language}`;
+    // Recheck logos cached before English and popularity took priority.
+    const cacheKey = `v2-${type}-${tmdbId}-${language}`;
     const cachePath = path.join(this.cacheDir, `${cacheKey}.png`);
     const cached = await fs.readFile(cachePath).catch(() => null);
     if (cached) return cached;
