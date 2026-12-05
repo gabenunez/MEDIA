@@ -202,12 +202,12 @@ export class FanartArtworkService {
     return path.join(this.cacheDir, `${cacheKey}-trimmed.png`);
   }
 
-  private presentationPath(cacheKey: string): string {
-    return path.join(this.cacheDir, `${cacheKey}-readable-v4.png`);
+  private presentationPath(cacheKey: string, version = 5): string {
+    return path.join(this.cacheDir, `${cacheKey}-readable-v${version}.png`);
   }
 
   private legacyPresentationPaths(cacheKey: string): string[] {
-    return [3, 2, 1].map((version) => path.join(this.cacheDir, `${cacheKey}-readable-v${version}.png`));
+    return [4, 3, 2, 1].map((version) => this.presentationPath(cacheKey, version));
   }
 
   private inlineLogoPath(presentationPath: string): string {
@@ -360,7 +360,9 @@ export class FanartArtworkService {
     }
     // Reconsider tall or compact artwork once when upgrading cached logos.
     // Keep a readable cached logo if Fanart cannot offer a wider replacement.
-    if (!selected?.presentation || selected.aspectRatio < COMPACT_LOGO_RATIO) {
+    const reconsiderShape = selected && selected.aspectRatio < COMPACT_LOGO_RATIO &&
+      !await this.isCached(this.presentationPath(cacheKey, 4)); // v4 already ranks by shape.
+    if (!selected?.presentation || reconsiderShape) {
       try {
         const data = await getFanart();
         if (data) {

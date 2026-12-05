@@ -307,7 +307,7 @@ describe("Fanart artwork", () => {
   it("adds a compact first-paint logo to existing scans without fetching the logo again", async () => {
     const cacheDir = path.join(config.data_dir, "cache", "logos");
     await fs.mkdir(cacheDir, { recursive: true });
-    await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-readable-v4.png"), png);
+    await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-readable-v5.png"), png);
     const mediaUrl = "/api/media/1";
     expect((await app.inject(mediaUrl)).json()).toMatchObject({
       logoPath: "/api/media/1/logo",
@@ -394,15 +394,15 @@ describe("Fanart artwork", () => {
     ]);
   });
 
-  it("softens a previously cached rim around blue lettering and preserves the original ink", async () => {
+  it("replaces the cached glow around midtone olive lettering with a dark shadow", async () => {
     const cacheDir = path.join(config.data_dir, "cache", "logos");
     await fs.mkdir(cacheDir, { recursive: true });
-    const blue: [number, number, number] = [0, 80, 160];
-    const cached = await logoFixture(blue);
+    const olive: [number, number, number] = [80, 86, 52];
+    const cached = await logoFixture(olive);
     const previous = await sharp(cached)
       .extend({ left: 3, right: 3, top: 3, bottom: 3, background: "#f7f5ef" })
       .png().toBuffer();
-    await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-readable-v3.png"), previous);
+    await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-readable-v4.png"), previous);
     await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-trimmed.png"), cached);
     const logoUrl = "/api/media/1/logo";
     expect((await app.inject(logoUrl)).rawPayload).toEqual(previous);
@@ -411,12 +411,20 @@ describe("Fanart artwork", () => {
     fetchMock.mockResolvedValueOnce(Response.json({})); // Missing playback background only.
     await scanner.scanLibrary(1);
     const updated = (await app.inject(logoUrl)).rawPayload;
-    expect(await logoPixel(updated, 15)).toEqual([...blue, 255]);
-    const rim = await logoPixel(updated, -1);
-    expect(rim.slice(0, 3)).toEqual([247, 245, 239]);
-    expect(rim[3]).toBeGreaterThan(155);
-    expect(rim[3]).toBeLessThan(195);
-    expect((await logoPixel(updated, -2))[3]).toBeLessThan(65);
+    const ink = await logoPixel(updated, 15);
+    expect(ink[0]).toBeGreaterThan(olive[0]);
+    expect(ink[0]).toBeLessThanOrEqual(olive[0] * 1.2);
+    expect(ink[1]).toBeGreaterThan(ink[0]);
+    expect(ink[2]).toBeLessThan(ink[0]);
+    expect(await logoPixel(updated, 31)).toEqual([0, 0, 0, 0]);
+    const shadow = await logoPixel(updated, -1);
+    expect(shadow.slice(0, 3)).toEqual([11, 16, 23]);
+    expect(shadow[3]).toBeGreaterThan(0);
+    const { logoDataUrl } = (await app.inject("/api/media/1")).json();
+    const compact = Buffer.from(logoDataUrl.split(",")[1], "base64");
+    // The new first-paint WebP also uses the dark treatment.
+    const compactShadow = await logoPixel(compact, -1);
+    expect(Math.max(...compactShadow.slice(0, 3))).toBeLessThan(35);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -491,9 +499,11 @@ describe("Fanart artwork", () => {
     expect(image.statusCode).toBe(200);
     expect((await logoPixel(image.rawPayload, 31))[3]).toBe(0);
     const rim = await logoPixel(image.rawPayload, -1);
-    expect(rim.slice(0, 3)).toEqual([247, 245, 239]);
+    expect(rim[0]).toBeGreaterThan(100);
+    expect(Math.max(...rim.slice(0, 3))).toBeLessThan(200);
     expect(rim[3]).toBeGreaterThan(100);
-    expect(rim[3]).toBeLessThan(155);
+    expect(rim[3]).toBeLessThan(220);
+    expect((await logoPixel(image.rawPayload, -3))[0]).toBeLessThan(40);
     expect((await app.inject("/api/stream/21/info?type=episode")).json().previewPath)
       .toBe("/api/images/pilot-still.jpg");
     expect((await app.inject("/api/stream/22/info?type=episode")).json()).toMatchObject({
@@ -531,7 +541,8 @@ describe("Fanart artwork", () => {
     expect((await app.inject("/api/home")).json().nextEpisodeLogoPath).toBe("/api/media/2/logo");
     const response = await app.inject("/api/media/2/logo");
     expect(response.statusCode).toBe(200);
-    expect((await logoPixel(response.rawPayload, -1))[0]).toBeGreaterThan(200);
+    expect((await logoPixel(response.rawPayload, -1))[0]).toBeGreaterThan(100);
+    expect((await logoPixel(response.rawPayload, -1))[0]).toBeLessThan(200);
     expect((await logoPixel(response.rawPayload, 31))[3]).toBe(0);
     expect(await logoPixel(response.rawPayload, 15)).toEqual([19, 19, 19, 255]);
     expect(await logoPixel(response.rawPayload, 85)).toEqual([240, 240, 240, 255]);

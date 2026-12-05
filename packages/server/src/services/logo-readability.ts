@@ -3,7 +3,7 @@ import sharp, { type OverlayOptions } from "sharp";
 type Rgb = readonly [number, number, number];
 const DARK: Rgb = [11, 16, 23];
 const LIGHT: Rgb = [247, 245, 239];
-const MIN_CONTRAST = 4.5;
+const KEYLINE: Rgb = [198, 195, 182];
 const MIN_LARGE_LOGO_CONTRAST = 3;
 const MIN_READABLE_SHARE = 0.7;
 
@@ -16,7 +16,7 @@ function luminance(r: number, g: number, b: number): number {
   return 0.2126 * linear[r] + 0.7152 * linear[g] + 0.0722 * linear[b];
 }
 
-function readableShare(data: Buffer, background: Rgb, minimumContrast: number): number {
+function readableShare(data: Buffer, background: Rgb, gain = 1): number {
   const base = luminance(...background);
   let foreground = 0;
   let readable = 0;
@@ -25,26 +25,26 @@ function readableShare(data: Buffer, background: Rgb, minimumContrast: number): 
     const alpha = data[i + 3] / 255;
     const weight = alpha ** 2; // Faint antialiasing should not dominate the score.
     const blended = luminance(
-      Math.round(background[0] + (data[i] - background[0]) * alpha),
-      Math.round(background[1] + (data[i + 1] - background[1]) * alpha),
-      Math.round(background[2] + (data[i + 2] - background[2]) * alpha),
+      Math.round(background[0] + (Math.min(255, data[i] * gain) - background[0]) * alpha),
+      Math.round(background[1] + (Math.min(255, data[i + 1] * gain) - background[1]) * alpha),
+      Math.round(background[2] + (Math.min(255, data[i + 2] * gain) - background[2]) * alpha),
     );
     foreground += weight;
-    if ((Math.max(base, blended) + 0.05) / (Math.min(base, blended) + 0.05) >= minimumContrast) {
+    if ((Math.max(base, blended) + 0.05) / (Math.min(base, blended) + 0.05) >= MIN_LARGE_LOGO_CONTRAST) {
       readable += weight;
     }
   }
   return foreground >= (data.length / 4) * 0.045 ? readable / foreground : 0;
 }
 
-function lightRimOpacity(data: Buffer): number {
-  for (const opacity of [0.58, 0.68, 0.77, 0.85]) {
-    // Estimate the rim over a dark backdrop, with a margin for its feathered edge.
+function keylineOpacity(data: Buffer): number {
+  for (const opacity of [0.56, 0.65, 0.74]) {
+    // Estimate the translucent edge over the dark title area.
     const blend = (channel: 0 | 1 | 2) =>
-      Math.round(DARK[channel] + (LIGHT[channel] - DARK[channel]) * opacity * 0.84);
-    if (readableShare(data, [blend(0), blend(1), blend(2)], MIN_LARGE_LOGO_CONTRAST) >= MIN_READABLE_SHARE) return opacity;
+      Math.round(DARK[channel] + (KEYLINE[channel] - DARK[channel]) * opacity);
+    if (readableShare(data, [blend(0), blend(1), blend(2)]) >= MIN_READABLE_SHARE) return opacity;
   }
-  return 0.93;
+  return 0.82;
 }
 
 async function haloLayer(
@@ -96,43 +96,43 @@ export async function prepareReadableLogo(image: Buffer, maxPixels: number): Pro
   }
   if (clearPixels < info.width * info.height * 0.03) return null;
 
-  let dark = readableShare(data, DARK, MIN_CONTRAST);
-  let light = readableShare(data, LIGHT, MIN_CONTRAST);
-  let needsOutline = false;
-  if (Math.max(dark, light) < MIN_READABLE_SHARE) {
-    // The large title uses a 3:1 contrast floor. Mixed light and dark inks
-    // can still fail both backings, even when each ink is individually legible.
-    dark = readableShare(data, DARK, MIN_LARGE_LOGO_CONTRAST);
-    light = readableShare(data, LIGHT, MIN_LARGE_LOGO_CONTRAST);
-    if (Math.max(dark, light) < MIN_READABLE_SHARE) {
-      needsOutline = solidPixels >= info.width * info.height * 0.045
-        && Math.min(dark, light) >= 0.15
-        && dark + light >= MIN_READABLE_SHARE;
-      if (!needsOutline) return null;
-    }
+  const dark = readableShare(data, DARK);
+  // Prefer a dark shadow, with a small lift inside midtone lettering where
+  // it can make the logo readable without tracing a bright edge around it.
+  const gain = dark >= MIN_READABLE_SHARE ? 1 :
+    [1.08, 1.16, 1.2].find((candidate) => readableShare(data, DARK, candidate) >= MIN_READABLE_SHARE);
+  const needsKeyline = gain === undefined;
+  let mixed = false;
+  if (needsKeyline) {
+    const light = readableShare(data, LIGHT);
+    mixed = light < MIN_READABLE_SHARE;
+    if (mixed && (solidPixels < info.width * info.height * 0.045
+      || Math.min(dark, light) < 0.15 || dark + light < MIN_READABLE_SHARE)) return null;
   }
 
   const size = Math.min(width, height);
-  const lightRim = !needsOutline && light > dark;
-  const spread = Math.min(6, Math.max(1, Math.round(size * (lightRim ? 0.016 : 0.035))));
-  const blur = Math.min(9, Math.max(0.65, size * (lightRim ? 0.010 : 0.028)));
+  const spread = Math.min(6, Math.max(1, Math.round(size * 0.035)));
+  const blur = Math.min(9, Math.max(0.65, size * 0.028));
   const pad = Math.ceil(spread + blur * 3);
   const alpha = await source.ensureAlpha().extractChannel("alpha").toColourspace("b-w").raw().toBuffer();
   const layers = [await haloLayer(alpha, width, height, pad, {
-    color: lightRim ? LIGHT : DARK,
+    color: DARK,
     spread,
     blur,
-    opacity: lightRim ? lightRimOpacity(data) : 0.76,
+    opacity: 0.76,
   })];
-  if (needsOutline) {
+  if (needsKeyline) {
     layers.push(await haloLayer(alpha, width, height, pad, {
-      color: LIGHT,
-      spread: Math.max(1, Math.round(spread * 0.55)),
-      blur: 0.5,
-      opacity: 0.95,
+      color: KEYLINE,
+      spread: Math.min(3, Math.max(1, Math.round(size * 0.008))),
+      blur: 0.45,
+      opacity: mixed ? 0.66 : keylineOpacity(data),
     }));
   }
-  layers.push({ input: image, left: pad, top: pad });
+  const ink = gain && gain > 1
+    ? await sharp(image, { limitInputPixels: maxPixels }).toColourspace("srgb").linear(gain, 0).png().toBuffer()
+    : image;
+  layers.push({ input: ink, left: pad, top: pad });
   return sharp({
     create: { width: width + 2 * pad, height: height + 2 * pad, channels: 4, background: "transparent" },
   })
