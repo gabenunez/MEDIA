@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.363 — 2026-12-04
+
+### Playback
+
+- The web and TV startup loader uses translucent teal glass and a brighter teal ring so more of the artwork shows through.
+
 ## 0.1.362 — 2026-12-04
 
 ### Playback
