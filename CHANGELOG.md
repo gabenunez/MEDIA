@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.374 — 2026-12-05
+
+### Catalog
+
+- TV preloads clear logos for the focused title. The Next Episode banner and movie and show pages include a compact logo with the page data so it can appear on the first frame.
+- The next library scan prepares compact versions of existing logos from cached artwork.
+
 ## 0.1.373 — 2026-12-05
 
 ### TV
