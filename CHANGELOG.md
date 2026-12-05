@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.375 — 2026-12-05
+
+### Catalog
+
+- Clear logos with muted lettering use a slight brightness lift and a dark shadow in place of the bright halo. Logos that need extra contrast get a thin, muted edge.
+- The next library scan refreshes both the full and fast-loading versions of existing logos from cached artwork.
+
 ## 0.1.374 — 2026-12-05
 
 ### Catalog
