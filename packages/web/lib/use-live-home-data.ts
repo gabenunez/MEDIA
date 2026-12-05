@@ -18,7 +18,7 @@ export function initialHomeData(seed: HomeData | null): HomeData | null {
 }
 
 export function useLiveHomeData(initialData: HomeData | null) {
-  const { status, activeScan, isScanning } = useScanStatus();
+  const { status, activeScan, isScanning, refresh: refreshStatus } = useScanStatus();
   const [data, setData] = useState<HomeData | null>(() => initialHomeData(initialData));
   const [loaded, setLoaded] = useState(() => initialHomeData(initialData) != null);
   const previousCatalog = useRef<{ counts: string; isScanning: boolean } | null>(null);
@@ -51,13 +51,18 @@ export function useLiveHomeData(initialData: HomeData | null) {
     const counts = libraryCountsSignature(status.libraries);
     const previous = previousCatalog.current;
     previousCatalog.current = { counts, isScanning };
+    // The first poll can disagree with a cached server render, including when
+    // the last library was removed from another page.
+    const catalogChanged = previous
+      ? previous.isScanning || previous.counts !== counts
+      : data != null && libraryCountsSignature(data.libraries) !== counts;
     // A scan can finish and change the counts in the same poll. Refresh once,
     // including after scans that added episodes without adding a new title.
-    if (!isScanning && previous && (previous.isScanning || previous.counts !== counts)) {
+    if (!isScanning && catalogChanged) {
       invalidateClientCatalogCache();
       void refresh();
     }
-  }, [status, isScanning, refresh]);
+  }, [status, isScanning, data, refresh]);
 
   useEffect(() => {
     const onVisible = () => {
@@ -71,5 +76,10 @@ export function useLiveHomeData(initialData: HomeData | null) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refresh]);
 
-  return { data, loaded, status, activeScan, isScanning };
+  const refreshAfterLibraryChange = useCallback(async () => {
+    invalidateClientCatalogCache();
+    await Promise.all([refresh(), refreshStatus()]);
+  }, [refresh, refreshStatus]);
+
+  return { data, loaded, status, activeScan, isScanning, refreshAfterLibraryChange };
 }

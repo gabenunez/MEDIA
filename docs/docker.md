@@ -39,7 +39,7 @@ simple image pull — nothing is lost.
          start_period: 40s
    ```
 
-2. Edit the two `/path/to/...` host paths to point at your real media folders.
+2. Edit the `/path/to/...` host paths to point at your media folders. Remove the line for movies or TV if you don't have that kind of media.
 
 3. Start it:
 
@@ -47,11 +47,9 @@ simple image pull — nothing is lost.
    docker compose up -d
    ```
 
-4. Open **http://localhost:8096**, go to **Settings → Libraries**, and add your
-   libraries using the **container paths** (e.g. `/media/movies`, `/media/tv`).
+4. Open **http://localhost:8096**. Under **Add your first library**, choose a type and browse to the folder under **Media** (or enter `/media/movies` or `/media/tv` directly). Select **Add and scan**. Add more folders in **Settings → Media Libraries**.
 
-That's it. A free [TMDB API key](https://www.themoviedb.org/settings/api) is
-recommended for posters and metadata; set it in Settings or via `TMDB_API_KEY`.
+You can watch as soon as titles appear. Add a [TMDB API key](https://www.themoviedb.org/settings/api) later for posters and descriptions, or set `TMDB_API_KEY` before starting the container for the first time.
 
 ---
 
@@ -99,7 +97,7 @@ image: ghcr.io/gabenunez/media-app:v0.1.161
 
 > **Library paths are container paths.** If you mount
 > `/mnt/nas/movies:/media/movies:ro`, add the library as `/media/movies`
-> in Settings — not the host path.
+> when adding the library.
 
 ---
 

@@ -22,7 +22,7 @@ export function ScanProgressBanner({
       aria-label={`Scanning ${scan.libraryName}, ${progress} percent complete`}
     >
       <div className="flex items-center gap-3 px-4 py-3">
-        <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" />
+        <Loader2 className="h-5 w-5 shrink-0 text-primary motion-safe:animate-spin" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">Scanning {scan.libraryName}</p>
           <p className="text-sm text-muted-foreground">
@@ -32,7 +32,7 @@ export function ScanProgressBanner({
       </div>
       <div className="h-1 bg-primary/15">
         <div
-          className="h-full bg-primary transition-[width] duration-500 ease-out"
+          className="h-full bg-primary motion-safe:transition-[width] motion-safe:duration-500 motion-safe:ease-out"
           style={{ width: `${progress}%` }}
         />
       </div>

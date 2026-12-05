@@ -63,7 +63,7 @@ it("uses the same spotlight on web and exposes shelf and setup links without scr
     container.innerHTML = renderToStaticMarkup(createElement(HomeView, { initialData: home }));
     expect(container.querySelector("h1")?.textContent).toBe("In the spotlight");
     expect(container.querySelector('a[aria-label="View all: Continue Watching"]')?.getAttribute("href")).toMatch(/^\/continue\/?$/);
-    expect(container.querySelector(".catalog-home-notices a")?.getAttribute("href")).toMatch(/^\/settings\/?$/);
+    expect(container.querySelector(".catalog-home-notices a")?.getAttribute("href")).toMatch(/^\/settings\/?#api-keys$/);
     expect([...container.querySelectorAll("a")].some((link) => /^\/browse\/?$/.test(link.getAttribute("href") ?? ""))).toBe(true);
   } finally {
     mode.tv = true;

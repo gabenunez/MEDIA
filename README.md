@@ -26,12 +26,13 @@ services:
       - /path/to/tv:/media/tv:ro
 ```
 
+Replace `/path/to/movies` and `/path/to/tv` with your own folders. Remove either mount if you only have one type of media, then run:
+
 ```bash
 docker compose up -d
 ```
 
-Open `http://localhost:8096`, then add libraries in **Settings** using the
-container paths (e.g. `/media/movies`). Full guide: **[docs/docker.md](docs/docker.md)**.
+Open `http://localhost:8096` and add your first library using the path inside the container (such as `/media/movies`). Full guide: **[docs/docker.md](docs/docker.md)**.
 
 **Linux VPS (no Docker)**
 
@@ -39,7 +40,7 @@ container paths (e.g. `/media/movies`). Full guide: **[docs/docker.md](docs/dock
 curl -fsSL https://raw.githubusercontent.com/gabenunez/media-app/main/install.sh | bash
 ```
 
-Open `http://YOUR_SERVER:8096/settings` and add library folders.
+Open `http://YOUR_SERVER:8096` to add your first library if you haven't already added folders in the installer.
 
 **From source**
 
@@ -57,15 +58,16 @@ Dev with hot reload: `./scripts/dev.sh`
 
 ## Setup
 
-1. Add movie/TV folders in **Settings**
-2. Add a [TMDB API key](https://www.themoviedb.org/settings/api) (posters & metadata)
-3. Scan libraries, then browse
+1. On Home, choose **Movies** or **TV Shows** and pick a folder on the server.
+2. Select **Add and scan**. Open your first title when it's ready, or expand **Make it yours** for optional posters, subtitle search, and TV theme music. Add more folders in **Settings → Media Libraries**.
+
+You can browse and watch without an API key. To add posters and descriptions, enter a [TMDB API key](https://www.themoviedb.org/settings/api) in **Settings → API keys** whenever you're ready.
 
 If two movies or shows share a title, include the release or premiere year so they appear separately. For example, use `Little Women (1994).mkv` and `Little Women (2019).mkv` for the movies, and `Little Women (2017)/Season 01/` for the TV adaptation.
 
 ## Integrations
 
-MEDIA! connects to a few external services. All API keys are optional except TMDB if you want posters and metadata.
+MEDIA! connects to a few external services. All API keys are optional for playback.
 
 | Integration | What it does | Setup |
 |-------------|--------------|-------|

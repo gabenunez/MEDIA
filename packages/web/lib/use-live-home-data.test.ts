@@ -44,6 +44,36 @@ describe("initialHomeData", () => {
 });
 
 describe("live Home", () => {
+  it("replaces a cached catalog when the first live poll says its library was removed", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const initialData: HomeData = {
+      ...cached,
+      libraries: [{ id: 1, name: "Movies", type: "movies", path: "/media/movies", itemCount: 1 }],
+    };
+    const fetchHome = vi.fn(async () => Response.json(cached));
+    vi.stubGlobal("fetch", fetchHome);
+    useScanStatus.mockReturnValue({ status: null, activeScan: null, isScanning: false });
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    function HomeProbe() {
+      const { data } = useLiveHomeData(initialData);
+      return createElement("span", null, data?.libraries[0]?.name ?? "No libraries");
+    }
+
+    try {
+      await act(async () => root.render(createElement(HomeProbe)));
+      expect(container.textContent).toBe("Movies");
+      useScanStatus.mockReturnValue({ status: { libraries: [] }, activeScan: null, isScanning: false });
+      await act(async () => root.render(createElement(HomeProbe)));
+      expect(container.textContent).toBe("No libraries");
+      expect(fetchHome).toHaveBeenCalledOnce();
+    } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("updates in place with one API request when a scan ends and counts change together", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const initialData = { ...cached, tmdbConfigured: false };

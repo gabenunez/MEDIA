@@ -29,6 +29,8 @@ self.addEventListener("activate", (event) => {
 function shouldBypass(request, url) {
   if (request.method !== "GET") return true;
   if (request.headers.has("range")) return true;
+  // Home refreshes when a scan changes the live status. Both reads need fresh data.
+  if (/\/api\/(home|status)\/?$/.test(url.pathname)) return true;
   if (url.pathname.includes("/api/stream/")) return true;
   if (url.pathname.includes("/api/offline/")) return true;
   if (url.pathname.includes("/api/watch-progress")) return true;

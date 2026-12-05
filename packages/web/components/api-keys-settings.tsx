@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { KeyRound, Loader2 } from "lucide-react";
 import { api, type AppSettings } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingsSection } from "@/components/settings-shell";
+import { API_KEYS_SECTION_ID } from "@/lib/routes";
 
 type ApiKeysSettingsProps = {
   settings: AppSettings;
@@ -13,6 +14,7 @@ type ApiKeysSettingsProps = {
 };
 
 export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
+  const section = useRef<HTMLDivElement>(null);
   const [tmdbKey, setTmdbKey] = useState("");
   const [fanartKey, setFanartKey] = useState("");
   const [osKey, setOsKey] = useState("");
@@ -26,6 +28,14 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
   const [fanartMessage, setFanartMessage] = useState<string | null>(null);
   const [osMessage, setOsMessage] = useState<string | null>(null);
   const [wyzieMessage, setWyzieMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Settings loads asynchronously, so the anchor may not exist when navigation runs.
+    if (window.location.hash === `#${API_KEYS_SECTION_ID}`) {
+      section.current?.scrollIntoView({ block: "start", behavior: "instant" });
+      section.current?.focus({ preventScroll: true });
+    }
+  }, []);
 
   const handleSaveTmdbKey = async () => {
     setSavingTmdb(true);
@@ -121,6 +131,10 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
 
   return (
     <SettingsSection
+      ref={section}
+      id={API_KEYS_SECTION_ID}
+      tabIndex={-1}
+      className="scroll-mt-24 focus:outline-none"
       icon={KeyRound}
       title="API keys"
       description="Connect external services for posters and descriptions, TV theme music, and online subtitle search. All keys are free."
@@ -141,7 +155,7 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
               >
                 themoviedb.org
               </a>
-              .
+              . Copy the <strong>API Key</strong> rather than the API Read Access Token.
             </>
           }
           value={tmdbKey}

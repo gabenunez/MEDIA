@@ -1,5 +1,7 @@
 import type { WatchType } from "@media-app/shared";
 
+export const API_KEYS_SECTION_ID = "api-keys";
+
 export const routes = {
   home: () => "/",
   login: () => "/login/",
@@ -14,6 +16,7 @@ export const routes = {
   downloads: () => "/downloads/",
   browse: () => "/browse/",
   settings: () => "/settings/",
+  apiKeys: () => `/settings/#${API_KEYS_SECTION_ID}`,
   watch: (type: WatchType, fileId: number, mediaId?: number, options?: { startSeconds: number }) => {
     const path = `/watch/${type}/${fileId}/`;
     const params = new URLSearchParams();

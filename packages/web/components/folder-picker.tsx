@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 interface FolderPickerProps {
+  inputId?: string;
   value: string;
   onChange: (path: string) => void;
   onSelect?: (path: string) => void;
@@ -18,6 +19,7 @@ interface FolderPickerProps {
 }
 
 export function FolderPicker({
+  inputId,
   value,
   onChange,
   onSelect,
@@ -105,6 +107,7 @@ export function FolderPicker({
     <div className="space-y-2">
       <div className="flex gap-2">
         <Input
+          id={inputId}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="/Users/you/Movies"

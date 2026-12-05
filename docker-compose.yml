@@ -1,8 +1,9 @@
 # MEDIA! — self-hosted movie & TV streaming server.
 #
 # Quick start:
-#   1. docker compose up -d
-#   2. Open http://localhost:8096 and add libraries in Settings.
+#   1. Edit the host paths under volumes; remove any media mount you don't need.
+#   2. Run docker compose up -d
+#   3. Open http://localhost:8096 and add your first library.
 #
 # Update:
 #   docker compose pull && docker compose up -d
@@ -27,8 +28,7 @@ services:
       # Config (config.yaml) and app state (database, artwork, transcode cache).
       - ./config:/config
       - ./data:/data
-      # Your media. Mount read-only; the container path (left of ":" after the
-      # host path) is what you enter as the library path in Settings.
+      # Your media. Enter the container path (e.g. /media/movies) in the app.
       # Example — edit host paths to match your system:
       - /path/to/movies:/media/movies:ro
       - /path/to/tv:/media/tv:ro

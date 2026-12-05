@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { Heart, History, Layers, Loader2, Play, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth-gate";
 import { ScanProgressBanner } from "@/components/scan-progress";
@@ -21,15 +22,20 @@ import { useLiveHomeData } from "@/lib/use-live-home-data";
 import { useTvMode } from "@/lib/tv-mode";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { selectTvHomeSpotlight } from "@/lib/tv-home-spotlight";
+import { withBasePath } from "@/lib/base-path";
 import type { HomeData } from "@/lib/server-api";
+
+const FirstViewing = dynamic(() => import("./first-viewing").then((mod) => mod.FirstViewing));
+const firstViewingKey = `media:first-viewing:${withBasePath("/")}`;
 
 export function HomeView({ initialData = null }: { initialData?: HomeData | null }) {
   useDocumentTitle("Home");
   const isTv = useTvMode();
   const { loading: authLoading, required, authenticated } = useAuth();
   const unlocked = !authLoading && (!required || authenticated);
-  const { data, loaded, status, activeScan, isScanning } = useLiveHomeData(initialData);
+  const { data, loaded, status, activeScan, isScanning, refreshAfterLibraryChange } = useLiveHomeData(initialData);
   const [showBrowseRow, setShowBrowseRow] = useState(false);
+  const [firstViewing, setFirstViewing] = useState(false);
   const continueWatching = data?.continueWatching ?? [];
   const recentlyAdded = data?.recentlyAdded ?? [];
   const favorites = data?.favorites ?? [];
@@ -43,6 +49,25 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const freshTitles = recentlyAdded.filter((item) => item.id !== spotlight?.mediaId);
   const moreToContinue = continueWatching.slice(1);
   const favoriteTitles = resume || recentlyAdded.length ? favorites : favorites.slice(1);
+
+  useEffect(() => {
+    if (isTv) return;
+    try {
+      setFirstViewing(sessionStorage.getItem(firstViewingKey) === "1");
+    } catch {
+      // Setup still works in the current view when storage is blocked.
+    }
+  }, [isTv]);
+
+  const changeFirstViewing = (active: boolean) => {
+    setFirstViewing(active);
+    try {
+      if (active) sessionStorage.setItem(firstViewingKey, "1");
+      else sessionStorage.removeItem(firstViewingKey);
+    } catch {
+      // Storage only lets setup resume after navigating away or reloading.
+    }
+  };
 
   // Once auth unlocks, the Home rows or spinner can paint immediately even
   // on a full reload. Don't wait for the TV startup shell's fallback timer.
@@ -100,6 +125,34 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     favorites.length > 0 ||
     libraries.length > 0 ||
     decks.length > 0;
+  const liveLibraries = status?.libraries ?? libraries;
+  const showFirstLibrary = !isTv && unlocked && data != null && !hasContent && !isScanning && liveLibraries.length === 0;
+  const showMetadataTip = Boolean(spotlight) && data?.tmdbConfigured === false;
+  const showEmptyLibrary = !isTv && !spotlight && liveLibraries.every((lib) => !lib.itemCount);
+
+  if (unlocked && !isTv) {
+    const dismiss = () => changeFirstViewing(false);
+    if (firstViewing && spotlight) {
+      return <FirstViewing key="ready" stage="ready" title={spotlight.title} href={spotlight.href} tmdbConfigured={data?.tmdbConfigured === true} onDismiss={dismiss} />;
+    }
+    if (firstViewing && !showFirstLibrary) {
+      const empty = !isScanning && liveLibraries.some((lib) => lib.lastScannedAt) && showEmptyLibrary;
+      return <FirstViewing key="scan" stage="scan" scan={activeScan} empty={empty} onDismiss={dismiss} />;
+    }
+    if (showFirstLibrary) {
+      return (
+        <FirstViewing
+          key="library"
+          stage="library"
+          onLibrarySaved={async () => {
+            changeFirstViewing(true);
+            await refreshAfterLibraryChange();
+          }}
+          onDismiss={dismiss}
+        />
+      );
+    }
+  }
 
   const freshShelf = freshTitles.length > 0 ? (
     <TvRow
@@ -142,7 +195,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       {spotlight && <TvHomeSpotlight featured={spotlight} />}
       {!spotlight && <h1 className="sr-only">MEDIA!</h1>}
 
-      {!isTv && (isScanning || data?.tmdbConfigured === false) && (
+      {!isTv && (isScanning || showMetadataTip) && (
         <div className="catalog-home-notices mb-5 space-y-3">
           {activeScan ? (
             <ScanProgressBanner scan={activeScan} className="max-w-2xl" />
@@ -151,9 +204,9 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Scan in progress
             </p>
           ) : null}
-          {data?.tmdbConfigured === false && (
-            <p className="max-w-2xl rounded-lg border border-amber-400/35 bg-amber-400/10 p-3 text-sm text-amber-100">
-              Add a TMDB key in <TvFocusLink href={routes.settings()} className="font-semibold underline">Settings</TvFocusLink> to load posters and metadata.
+          {showMetadataTip && (
+            <p className="max-w-2xl rounded-lg border border-border/80 bg-card/65 p-3 text-sm text-muted-foreground">
+              Want posters and descriptions? Add a TMDB key in <TvFocusLink href={routes.apiKeys()} className="font-semibold text-foreground underline">API key settings</TvFocusLink>.
             </p>
           )}
         </div>
@@ -252,11 +305,13 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
         </TvRow>
       )}
 
-      {(!hasContent || (!isTv && !spotlight && !isScanning)) && (
+      {!isScanning && (isTv ? !hasContent : showEmptyLibrary) && (
         <div className="mx-auto max-w-xl px-8 py-20 text-center">
           <h2 className="tv-section-heading justify-center">No media yet</h2>
           <p className="mb-4 text-base text-muted-foreground">
-            Add movie and TV folders in Settings, then scan them into MEDIA!.
+            {liveLibraries.length
+              ? "Check that your library folders contain videos, then scan again in Settings."
+              : "Add a movie or TV folder in Settings to start a scan."}
           </p>
           <TvFocusLink href={routes.settings()} className="inline-flex min-h-11 items-center px-4 font-semibold">
             Open settings

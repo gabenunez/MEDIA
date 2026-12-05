@@ -52,7 +52,7 @@ export function PwaInstallBanner() {
   };
 
   return (
-    <div className="border-b border-border/70 bg-card/90 px-4 py-3 sm:px-6">
+    <div data-pwa-install-banner className="border-b border-border/70 bg-card/90 px-4 py-3 sm:px-6">
       <div className="mx-auto flex max-w-7xl items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">Save MEDIA! to your phone</p>

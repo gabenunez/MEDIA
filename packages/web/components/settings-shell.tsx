@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 
 export function SettingsSection({
@@ -8,15 +8,15 @@ export function SettingsSection({
   description,
   children,
   className,
+  ...cardProps
 }: {
   icon: LucideIcon;
   title: string;
   description?: ReactNode;
   children: React.ReactNode;
-  className?: string;
-}) {
+} & Pick<ComponentProps<typeof Card>, "id" | "className" | "tabIndex" | "ref">) {
   return (
-    <Card className={className}>
+    <Card className={className} {...cardProps}>
       <CardContent className="p-4 sm:p-5">
         <div className="mb-3 flex items-center gap-2">
           <Icon className="h-4 w-4 shrink-0 text-primary" />

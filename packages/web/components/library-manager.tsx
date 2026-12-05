@@ -13,8 +13,7 @@ import {
 } from "lucide-react";
 import { api, type SettingsLibrary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FolderPicker } from "@/components/folder-picker";
+import { LibraryForm } from "@/components/library-form";
 import { cn } from "@/lib/utils";
 
 interface LibraryManagerProps {
@@ -30,55 +29,11 @@ export function LibraryManager({
   scanning,
   onScan,
 }: LibraryManagerProps) {
-  const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState<SettingsLibrary | null>(null);
-  const [name, setName] = useState("");
-  const [type, setType] = useState<"movies" | "tv">("movies");
-  const [path, setPath] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState<"create" | SettingsLibrary | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
 
-  const resetForm = () => {
-    setShowForm(false);
-    setEditing(null);
-    setName("");
-    setType("movies");
-    setPath("");
-    setError(null);
-  };
-
-  const openCreate = () => {
-    resetForm();
-    setShowForm(true);
-  };
-
-  const openEdit = (lib: SettingsLibrary) => {
-    setEditing(lib);
-    setShowForm(true);
-    setName(lib.name);
-    setType(lib.type);
-    setPath(lib.path);
-    setError(null);
-  };
-
-  const handleSave = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      if (editing) {
-        await api.updateLibrary(editing.id, { name, type, path });
-      } else {
-        await api.createLibrary({ name, type, path });
-      }
-      resetForm();
-      onChange();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save library");
-    } finally {
-      setSaving(false);
-    }
-  };
+  const openCreate = () => setForm("create");
+  const closeForm = () => setForm(null);
 
   const handleDelete = async (lib: SettingsLibrary) => {
     if (
@@ -109,7 +64,7 @@ export function LibraryManager({
             Movie and TV folders to scan into MEDIA!.
           </p>
         </div>
-        {!showForm && (
+        {!form && (
           <Button onClick={openCreate}>
             <FolderPlus className="h-4 w-4" />
             Add Library
@@ -117,61 +72,18 @@ export function LibraryManager({
         )}
       </div>
 
-      {showForm && (
+      {form && (
         <div className="rounded-md border border-primary/35 bg-primary/10 p-5">
-          <h3 className="mb-4 font-medium">
-            {editing ? "Edit Library" : "New Library"}
-          </h3>
-
-          <div className="space-y-4">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium">Name</label>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Movies"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-sm font-medium">Type</label>
-              <div className="flex gap-2">
-                {(["movies", "tv"] as const).map((option) => (
-                  <Button
-                    key={option}
-                    type="button"
-                    variant={type === option ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setType(option)}
-                  >
-                    {option === "movies" ? (
-                      <Film className="h-4 w-4" />
-                    ) : (
-                      <Tv className="h-4 w-4" />
-                    )}
-                    {option === "movies" ? "Movies" : "TV Shows"}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-sm font-medium">Folder path</label>
-              <FolderPicker value={path} onChange={setPath} />
-            </div>
-
-            {error && <p className="text-sm text-red-400">{error}</p>}
-
-            <div className="flex gap-2">
-              <Button onClick={handleSave} disabled={saving || !name.trim() || !path.trim()}>
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {editing ? "Save changes" : "Add and scan"}
-              </Button>
-              <Button variant="outline" onClick={resetForm}>
-                Cancel
-              </Button>
-            </div>
-          </div>
+          <h3 className="mb-4 font-medium">{form === "create" ? "New Library" : "Edit Library"}</h3>
+          <LibraryForm
+            key={form === "create" ? "create" : form.id}
+            library={form === "create" ? undefined : form}
+            onCancel={closeForm}
+            onSaved={() => {
+              closeForm();
+              onChange();
+            }}
+          />
         </div>
       )}
 
@@ -222,7 +134,7 @@ export function LibraryManager({
                   )}
                   Scan
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => openEdit(lib)}>
+                <Button variant="outline" size="sm" onClick={() => setForm(lib)}>
                   <Pencil className="h-4 w-4" />
                 </Button>
                 <Button
@@ -242,7 +154,7 @@ export function LibraryManager({
           </div>
         ))}
 
-        {!libraries.length && !showForm && (
+        {!libraries.length && !form && (
           <div className="rounded-md border border-dashed border-border px-6 py-10 text-center">
             <FolderPlus className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
             <p className="mb-1 font-medium">No libraries yet</p>

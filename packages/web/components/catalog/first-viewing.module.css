@@ -1,0 +1,127 @@
+.frame {
+  display: grid;
+  width: min(100%, 64rem);
+  margin: clamp(1rem, 5vw, 4rem) auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  background: hsl(var(--card));
+  box-shadow: 0 1.25rem 5rem hsl(var(--background) / .55);
+}
+
+:global([data-web-only]):has(.frame) :global([data-pwa-install-banner]) {
+  display: none;
+}
+
+.marquee {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  border-radius: 1rem 1rem 0 0;
+  background:
+    radial-gradient(ellipse at 70% 100%, hsl(var(--primary) / .18), transparent 66%),
+    linear-gradient(135deg, hsl(var(--secondary) / .7), transparent 52%),
+    hsl(var(--background));
+}
+
+.step {
+  color: hsl(var(--primary));
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.step span { margin: 0 .25rem; color: hsl(var(--muted-foreground)); }
+
+.heading {
+  max-width: 15ch;
+  font-size: clamp(1.85rem, 5vw, 3.4rem);
+  line-height: 1.02;
+  letter-spacing: -.048em;
+  font-weight: 720;
+  text-wrap: balance;
+}
+
+.heading:focus { outline: none; }
+
+.art {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 21rem);
+  height: clamp(6.75rem, 16vw, 12rem);
+  margin: 1.1rem auto 0;
+}
+
+.art::after {
+  position: absolute;
+  z-index: -1;
+  inset: 10% 14% 5%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, hsl(var(--primary) / .28), transparent 70%);
+  content: "";
+}
+
+.poster {
+  --offset: 0%;
+  --angle: 0deg;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  left: 50%;
+  top: 48%;
+  width: clamp(3.5rem, 10vw, 6rem);
+  aspect-ratio: 3 / 4;
+  transform: translate(calc(-50% + var(--offset)), -50%) rotate(var(--angle));
+  border: 1px solid hsl(var(--primary) / .24);
+  border-radius: .65rem;
+  box-shadow: 0 .65rem 1.75rem hsl(var(--background) / .72);
+  background: linear-gradient(146deg, #173c3a, #0c171d 76%);
+  color: hsl(var(--primary));
+}
+
+.poster svg { width: 34%; height: auto; }
+.left { --offset: -77%; --angle: -16deg; color: #cab9f4; background: linear-gradient(156deg, #393356, #14141f 76%); }
+.right { --offset: 77%; --angle: 15deg; color: #eed38c; background: linear-gradient(156deg, #4b3d22, #1c1a16 76%); }
+.center { border-color: hsl(var(--primary) / .45); }
+.marquee[data-stage="ready"] .center { background: linear-gradient(146deg, #25625a, #0e2428 83%); }
+.marquee[data-stage="ready"] .center svg { fill: currentColor; }
+
+.panel { min-width: 0; padding: clamp(1.25rem, 4vw, 2.5rem); align-self: center; }
+
+.extras { margin-top: 1.5rem; border: 1px solid hsl(var(--border)); border-radius: .65rem; background: hsl(var(--background) / .48); }
+.summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; cursor: pointer; list-style: none; }
+.summary::-webkit-details-marker { display: none; }
+.summary:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; border-radius: .6rem; }
+.extras[open] .summary > svg { transform: rotate(180deg); }
+
+@media (min-width: 48rem) {
+  .frame { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
+  .marquee { border-radius: 1rem 0 0 1rem; border-right: 1px solid hsl(var(--border)); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .copy { animation: marquee-in 420ms ease-out both; }
+  .poster { animation: unfurl 520ms cubic-bezier(.18, .85, .32, 1) both; }
+  .left { animation-delay: 90ms; }
+  .right { animation-delay: 150ms; }
+  .marquee[data-stage="ready"] .art::after { animation: projector-glow 760ms ease-out both; }
+  .summary > svg { transition: transform 180ms ease; }
+}
+
+@keyframes marquee-in {
+  from { opacity: 0; translate: 0 .4rem; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes unfurl {
+  from { opacity: 0; transform: translate(-50%, -40%) scale(.82); }
+  to { opacity: 1; transform: translate(calc(-50% + var(--offset)), -50%) rotate(var(--angle)); }
+}
+
+@keyframes projector-glow {
+  from { opacity: 0; scale: .55; }
+  55% { opacity: 1; scale: 1.18; }
+  to { opacity: .85; scale: 1; }
+}
