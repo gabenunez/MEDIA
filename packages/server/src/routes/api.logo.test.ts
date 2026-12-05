@@ -7,25 +7,35 @@ import Fastify from "fastify";
 import sharp from "sharp";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfigManager } from "../config.js";
-import { runMigrations } from "../db/index.js";
+import { runMigrations, type DatabaseInstance } from "../db/index.js";
 import { libraries, mediaItems, movieFiles, tvEpisodes, tvSeasons, watchProgress } from "../db/schema.js";
-import { FanartLogoService } from "../services/fanart-logos.js";
-import type { MetadataService } from "../services/metadata.js";
+import { FanartArtworkService } from "../services/fanart-artwork.js";
+import { MetadataService } from "../services/metadata.js";
 import { revalidateCatalog } from "../services/page-revalidate.js";
 import { ScannerService } from "../services/scanner.js";
 import { SubtitleService } from "../services/subtitles.js";
 import type { ThemeService } from "../services/themes.js";
+import type { ThumbnailBackfill } from "../services/thumbnail-backfill.js";
 import { apiRoutes } from "./api.js";
+import { settingsRoutes } from "./settings.js";
+import { streamRoutes } from "./stream.js";
 
 vi.mock("../utils/ffmpeg.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../utils/ffmpeg.js")>(),
   probeFile: vi.fn(async () => null),
+  checkFfmpegAvailable: vi.fn(async () => true),
 }));
 vi.mock("../services/page-revalidate.js", () => ({ revalidateCatalog: vi.fn(), revalidateMediaPage: vi.fn() }));
 
 const asset = (name: string) => `https://assets.fanart.tv/fanart/${name}.png`;
 
-function logoFixture(color: number, alpha = 255, padding = 0) {
+function holdLookup() {
+  let finish!: (response: Response) => void;
+  const response = new Promise<Response>((resolve) => { finish = resolve; });
+  return { response, finish };
+}
+
+function logoFixture(color: number | ((x: number) => number), alpha = 255, padding = 0) {
   const width = 100 + 2 * padding;
   const height = 40 + 2 * padding;
   // Transparent pixels may carry arbitrary RGB; they should not affect contrast.
@@ -34,36 +44,50 @@ function logoFixture(color: number, alpha = 255, padding = 0) {
     for (let x = 0; x < 100; x++) {
       if (x >= 24 && x < 38 || x >= 62 && x < 76) continue;
       const opacity = x === 99 && y === 39 ? 1 : alpha;
-      pixels.set([color, color, color, opacity], ((y + padding) * width + x + padding) * 4);
+      const shade = typeof color === "number" ? color : color(x);
+      pixels.set([shade, shade, shade, opacity], ((y + padding) * width + x + padding) * 4);
     }
   }
   return sharp(pixels, { raw: { width, height, channels: 4 } }).png().toBuffer();
 }
 
-async function backingPixel(image: Buffer) {
-  const data = await sharp(image).extract({ left: 33, top: 20, width: 1, height: 1 }).raw().toBuffer();
+async function logoPixel(image: Buffer, x: number, y = 20) {
+  const source = sharp(image);
+  const { width } = await source.metadata();
+  const pad = (width - 100) / 2;
+  const data = await source.extract({ left: x + pad, top: y + pad, width: 1, height: 1 }).raw().toBuffer();
   return [...data];
 }
 
-describe("clear title logos", () => {
+describe("Fanart artwork", () => {
   let app: ReturnType<typeof Fastify>;
   let scanner: ScannerService;
+  let db: DatabaseInstance;
   let cleanup: () => Promise<void>;
   let config: AppConfig;
   let png: Buffer;
   let padded: Buffer;
+  let backdrop: Buffer;
   const getTvdbId = vi.fn(async () => 9988);
   const fetchMock = vi.fn<typeof fetch>();
 
   beforeAll(async () => {
     [png, padded] = await Promise.all([logoFixture(19), logoFixture(240, 255, 8)]);
+    backdrop = await sharp({ create: { width: 2048, height: 1152, channels: 3, background: "#385a7c" } })
+      .jpeg().toBuffer();
   });
 
   beforeEach(async () => {
     vi.mocked(revalidateCatalog).mockReset();
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "media-logo-route-"));
-    const { db, sqlite } = runMigrations(":memory:", fileURLToPath(new URL("../../drizzle", import.meta.url)));
-    config = { data_dir: dir, metadata: { language: "fr-CA", fanart_api_key: "test-key" } } as AppConfig;
+    const fixture = runMigrations(":memory:", fileURLToPath(new URL("../../drizzle", import.meta.url)));
+    db = fixture.db;
+    config = {
+      data_dir: dir,
+      server: {},
+      metadata: { language: "fr-CA", fanart_api_key: "test-key" },
+      transcoding: { enabled: true, hls_segment_duration: 6, cache_dir: path.join(dir, "transcode") },
+    } as AppConfig;
     const movies = path.join(dir, "movies");
     const tv = path.join(dir, "tv");
     const missing = path.join(dir, "missing");
@@ -73,9 +97,15 @@ describe("clear title logos", () => {
       { id: 3, name: "Other movies", type: "movies", path: missing },
     ]).run();
     db.insert(mediaItems).values([
-      { id: 1, libraryId: 1, type: "movie", tmdbId: 36685, title: "The Rocky Horror Picture Show" },
-      { id: 2, libraryId: 2, type: "tv", tmdbId: 733, title: "Example Show" },
-      { id: 3, libraryId: 3, type: "movie", tmdbId: 50, title: "No logo" },
+      {
+        id: 1, libraryId: 1, type: "movie", tmdbId: 36685, title: "The Rocky Horror Picture Show",
+        posterPath: "/api/images/movie-poster.jpg", backdropPath: "/api/images/movie-backdrop.jpg",
+      },
+      {
+        id: 2, libraryId: 2, type: "tv", tmdbId: 733, title: "Example Show",
+        posterPath: "/api/images/show-poster.jpg", backdropPath: "/api/images/show-backdrop.jpg",
+      },
+      { id: 3, libraryId: 3, type: "movie", tmdbId: 50, title: "No logo", posterPath: "/api/images/other-poster.jpg" },
     ]).run();
     const moviePath = path.join(movies, "The Rocky Horror Picture Show.mkv");
     const otherPath = path.join(missing, "No logo.mkv");
@@ -92,7 +122,7 @@ describe("clear title logos", () => {
     db.insert(tvSeasons).values({ id: 20, mediaItemId: 2, seasonNumber: 1 }).run();
     const durationMs = 30 * 60_000;
     db.insert(tvEpisodes).values([
-      { id: 21, seasonId: 20, episodeNumber: 1, filePath: pilotPath, durationMs },
+      { id: 21, seasonId: 20, episodeNumber: 1, filePath: pilotPath, durationMs, stillPath: "/api/images/pilot-still.jpg" },
       { id: 22, seasonId: 20, episodeNumber: 2, filePath: nextPath, durationMs },
     ]).run();
     db.insert(watchProgress).values({ itemType: "episode", itemId: 21, positionMs: durationMs, durationMs }).run();
@@ -100,21 +130,25 @@ describe("clear title logos", () => {
     app = Fastify();
     cleanup = async () => {
       await app.close();
-      sqlite.close();
+      fixture.sqlite.close();
       await fs.rm(dir, { recursive: true, force: true });
     };
     const metadata = {
       isConfigured: () => true,
       getTvdbId,
+      resolveHdImageFilename: MetadataService.prototype.resolveHdImageFilename,
     } as unknown as MetadataService;
     const themes = {
       hasThemeMusic: () => false,
       shouldAttemptSync: () => false,
       syncThemesForLibrary: vi.fn(),
     } as unknown as ThemeService;
-    const logos = new FanartLogoService(config, metadata);
-    scanner = new ScannerService(db, { get: () => config } as ConfigManager, metadata, new SubtitleService(db, config), themes, logos);
+    const logos = new FanartArtworkService(config, metadata);
+    const manager = { get: () => config } as ConfigManager;
+    scanner = new ScannerService(db, manager, metadata, new SubtitleService(db, config), themes, logos);
     await apiRoutes(app, db, config, scanner, metadata, themes, logos);
+    await settingsRoutes(app, db, manager, scanner, metadata, themes);
+    await streamRoutes(app, db, config, {} as ThumbnailBackfill, logos);
     fetchMock.mockReset();
     getTvdbId.mockClear();
     vi.stubGlobal("fetch", fetchMock);
@@ -141,19 +175,24 @@ describe("clear title logos", () => {
       }))
       .mockResolvedValueOnce(new Response(new Uint8Array(padded)));
     vi.mocked(revalidateCatalog).mockImplementationOnce(async () => {
-      expect(scanner.getActiveScan()?.libraryId).toBe(1);
+      expect(scanner.getActiveScans()[0]).toMatchObject({ libraryId: 1, phase: "catalog" });
       expect((await app.inject("/api/media/1")).json().logoPath).toBe("/api/media/1/logo");
     });
     await scanner.scanLibrary(1);
-    expect(scanner.getActiveScan()).toBeNull();
-    expect(revalidateCatalog).toHaveBeenCalledWith({ refreshLogoPages: true });
+    expect(scanner.getActiveScans()).toEqual([]);
+    expect(revalidateCatalog).toHaveBeenCalledWith({ refreshArtworkPages: true });
     const detail = (await app.inject("/api/media/1")).json();
     const first = await app.inject(detail.logoPath);
     const second = await app.inject(detail.logoPath);
     expect(first.statusCode).toBe(200);
     expect(first.headers["content-type"]).toBe("image/png");
-    expect(await sharp(first.rawPayload).metadata()).toMatchObject({ width: 106, height: 46 });
-    expect(await backingPixel(first.rawPayload)).toEqual([11, 16, 23, 255]);
+    expect(await logoPixel(first.rawPayload, 15)).toEqual([240, 240, 240, 255]);
+    expect((await logoPixel(first.rawPayload, 31))[3]).toBe(0);
+    const shadow = await logoPixel(first.rawPayload, -1);
+    expect(shadow.slice(0, 3)).toEqual([11, 16, 23]);
+    expect(shadow[3]).toBeGreaterThan(60);
+    expect(shadow[3]).toBeLessThan(200);
+    expect((await logoPixel(first.rawPayload, -3))[3]).toBeLessThan(shadow[3]);
     expect(second.rawPayload).toEqual(first.rawPayload);
     await scanner.scanLibrary(1);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
@@ -163,10 +202,94 @@ describe("clear title logos", () => {
     expect(getTvdbId).not.toHaveBeenCalled();
   });
 
+  it("reports concurrent scans and distinguishes new artwork, misses, cached images, and provider failures", async () => {
+    const secondMovie = path.join(config.data_dir, "movies", "Slow lookup.mkv");
+    await fs.writeFile(secondMovie, "video fixture");
+    db.insert(mediaItems).values({
+      id: 4, libraryId: 1, type: "movie", tmdbId: 1234, title: "Slow lookup",
+    }).run();
+    db.insert(movieFiles).values({ mediaItemId: 4, filePath: secondMovie }).run();
+    const slowLookup = holdLookup();
+    const tvLookup = holdLookup();
+    fetchMock.mockImplementation(async (target) => {
+      const url = new URL(String(target));
+      if (url.pathname.endsWith("/movies/36685")) {
+        return Response.json({
+          hdmovielogo: [{ lang: "en", url: asset("english") }],
+          moviebackground: [{ lang: "00", url: asset("landscape") }],
+        });
+      }
+      if (url.pathname.endsWith("/movies/1234")) return slowLookup.response;
+      if (url.pathname.endsWith("/movies/50")) return new Response(null, { status: 404 });
+      if (url.pathname.endsWith("/tv/9988")) return tvLookup.response;
+      if (url.href === asset("english")) return new Response(new Uint8Array(png));
+      if (url.href === asset("landscape")) return new Response(new Uint8Array(backdrop));
+      throw new Error(`Unexpected request to ${url.pathname}`);
+    });
+
+    const scans = Promise.all([scanner.scanLibrary(1), scanner.scanLibrary(2), scanner.scanLibrary(3)]);
+    try {
+      await vi.waitFor(async () => {
+        const response = (await app.inject("/api/status")).json();
+        expect(response.activeScans).toEqual(expect.arrayContaining([
+          expect.objectContaining({
+            libraryId: 1,
+            phase: "fanart",
+            progress: 91,
+            message: expect.stringContaining("1 of 2 titles"),
+            detail: "1 search · 1 logo saved · 1 background saved",
+          }),
+          expect.objectContaining({ libraryId: 2, phase: "fanart", progress: 85, message: expect.stringContaining("0 of 1 titles") }),
+        ]));
+        expect(response.activeScans).toContainEqual(response.activeScan);
+      });
+    } finally {
+      slowLookup.finish(new Response(null, { status: 404 }));
+      tvLookup.finish(new Response(null, { status: 503 }));
+      await scans;
+    }
+
+    const scanResults = async () => (await app.inject("/api/settings")).json().libraries.map(
+      (lib: { scanResult: unknown }) => lib.scanResult,
+    );
+    const results = await scanResults();
+    expect(results[0]).toMatchObject({
+      status: "completed",
+      message: expect.stringContaining("2 searches · 1 logo saved · 1 background saved · 2 images unavailable"),
+    });
+    expect(results[1].message).toContain("1 search · 2 image checks failed");
+    expect(results[2].message).toContain("1 search · 2 images unavailable");
+    expect((await app.inject("/api/status")).json()).toMatchObject({ activeScans: [], activeScan: null });
+
+    fetchMock.mockClear();
+    await Promise.all([scanner.scanLibrary(1), scanner.scanLibrary(2), scanner.scanLibrary(3)]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const rescanned = await scanResults();
+    expect(rescanned[0].message).toContain("0 searches · 2 images already cached");
+    expect(rescanned[1].message).toContain("0 searches · 2 image retries deferred");
+    expect(rescanned[2].message).toContain("0 searches · 2 images unavailable");
+  });
+
+  it("persists a useful scan result when Fanart is disabled or the folder is unavailable", async () => {
+    config.metadata.fanart_api_key = "";
+    await scanner.scanLibrary(1);
+    expect((await app.inject("/api/settings")).json().libraries[0].scanResult).toMatchObject({
+      status: "completed",
+      message: "Scan complete: 1 file checked. Fanart skipped: no API key configured.",
+    });
+    await fs.rm(path.join(config.data_dir, "movies"), { recursive: true });
+    await expect(scanner.scanLibrary(1)).rejects.toThrow("Library path is unavailable");
+    expect((await app.inject("/api/settings")).json().libraries[0].scanResult).toMatchObject({
+      status: "failed",
+      message: "Scan failed: the library folder is unavailable.",
+    });
+  });
+
   it("trims cached padding without refetching or removing faint visible pixels", async () => {
     const cacheDir = path.join(config.data_dir, "cache", "logos");
     await fs.mkdir(cacheDir, { recursive: true });
     await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr.png"), padded);
+    fetchMock.mockResolvedValueOnce(Response.json({})); // No additional playback backdrop.
 
     await scanner.scanLibrary(1);
     const response = await app.inject("/api/media/1/logo");
@@ -175,7 +298,70 @@ describe("clear title logos", () => {
     const { data, info } = await sharp(trimmed).raw().toBuffer({ resolveWithObject: true });
     expect(info).toMatchObject({ width: 100, height: 40, channels: 4 });
     expect(data.at(-1)).toBe(1);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://webservice.fanart.tv/v3/movies/36685?api_key=test-key",
+    ]);
+  });
+
+  it("upgrades an existing opaque presentation from the cached transparent logo on the next scan", async () => {
+    const cacheDir = path.join(config.data_dir, "cache", "logos");
+    await fs.mkdir(cacheDir, { recursive: true });
+    const boxed = await sharp({
+      create: { width: 106, height: 46, channels: 4, background: "#0b1017" },
+    }).png().toBuffer();
+    await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-readable-v2.png"), boxed);
+    await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-trimmed.png"), png);
+    expect((await app.inject("/api/media/1/logo")).rawPayload).toEqual(boxed);
     expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(Response.json({})); // One check for a missing player background.
+    await scanner.scanLibrary(1);
+    const updated = (await app.inject("/api/media/1/logo")).rawPayload;
+    expect(updated).not.toEqual(boxed);
+    expect((await logoPixel(updated, 31))[3]).toBe(0);
+    expect(await logoPixel(updated, 15)).toEqual([19, 19, 19, 255]);
+    expect(revalidateCatalog).toHaveBeenCalledWith({ refreshArtworkPages: true });
+    await scanner.scanLibrary(1);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://webservice.fanart.tv/v3/movies/36685?api_key=test-key",
+    ]);
+  });
+
+  it("caches a textless movie background and serves it as the player preview, keeping poster metadata", async () => {
+    const infoUrl = "/api/stream/1/info?type=movie";
+    expect((await app.inject(infoUrl)).json()).toMatchObject({
+      previewPath: "/api/images/movie-backdrop.jpg",
+      posterPath: "/api/images/movie-poster.jpg",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    const metadataUrl = "https://webservice.fanart.tv/v3/movies/36685?api_key=test-key";
+    fetchMock.mockImplementation(async (input) => {
+      switch (String(input)) {
+        case metadataUrl: return Response.json({
+          hdmovielogo: [{ lang: "en", url: asset("movie-logo") }],
+          moviebackground: [
+            { lang: "en", likes: "50", url: asset("english-background") },
+            { lang: "00", likes: "5", url: asset("textless-background") },
+          ],
+        });
+        case asset("textless-background"): return new Response(new Uint8Array(backdrop));
+        case asset("movie-logo"): return new Response(new Uint8Array(png));
+        default: throw new Error("Unexpected request");
+      }
+    });
+    await scanner.scanLibrary(1);
+    await scanner.scanLibrary(1);
+    const info = (await app.inject(infoUrl)).json();
+    const detail = (await app.inject("/api/media/1")).json();
+    expect(info.previewPath).toMatch(/^\/api\/images\/fanart-[a-f0-9]+\.jpg$/);
+    expect(detail.fanartBackdropPath).toBe(info.previewPath);
+    expect(info.posterPath).toBe("/api/images/movie-poster.jpg");
+    const preview = await app.inject(`${info.previewPath}?hd=1`);
+    expect(preview.statusCode).toBe(200);
+    expect(await sharp(preview.rawPayload).metadata()).toMatchObject({ width: 1920, height: 1080, format: "jpeg" });
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual([
+      metadataUrl, asset("textless-background"), asset("movie-logo"),
+    ].sort());
   });
 
   it("uses the most liked English series logo for the next episode, across resolutions", async () => {
@@ -184,15 +370,20 @@ describe("clear title logos", () => {
     await fs.mkdir(cacheDir, { recursive: true });
     await fs.writeFile(path.join(cacheDir, "tv-733-en.png"), png);
 
-    fetchMock
-      .mockResolvedValueOnce(Response.json({
+    const tvUrl = "https://webservice.fanart.tv/v3/tv/9988?api_key=test-key";
+    fetchMock.mockImplementation(async (input) => {
+      if (String(input) === asset("series-background")) return new Response(new Uint8Array(backdrop));
+      if (String(input) === asset("series-legacy")) return new Response(new Uint8Array(png));
+      if (String(input) !== tvUrl) throw new Error("Unexpected request");
+      return Response.json({
         hdtvlogo: [
           { lang: "en", likes: "100", url: "https://example.com/invalid.png" },
           { lang: "en", likes: "10", url: asset("series-logo") },
         ],
         clearlogo: [{ lang: "en", likes: "99", url: asset("series-legacy") }],
-      }))
-      .mockResolvedValueOnce(new Response(new Uint8Array(png)));
+        showbackground: [{ lang: "00", url: asset("series-background") }],
+      });
+    });
     expect((await app.inject("/api/home")).json().nextEpisodeLogoPath).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     await scanner.scanLibrary(2);
@@ -202,11 +393,54 @@ describe("clear title logos", () => {
     expect(home.nextEpisodeLogoPath).toBe(detail.logoPath);
     const image = await app.inject(home.nextEpisodeLogoPath);
     expect(image.statusCode).toBe(200);
-    expect(await backingPixel(image.rawPayload)).toEqual([247, 245, 239, 255]);
+    expect((await logoPixel(image.rawPayload, 31))[3]).toBe(0);
+    const rim = await logoPixel(image.rawPayload, -1);
+    expect(rim.slice(0, 3)).toEqual([247, 245, 239]);
+    expect(rim[3]).toBeGreaterThan(100);
+    expect(rim[3]).toBeLessThan(255);
+    expect((await app.inject("/api/stream/21/info?type=episode")).json().previewPath)
+      .toBe("/api/images/pilot-still.jpg");
+    expect((await app.inject("/api/stream/22/info?type=episode")).json()).toMatchObject({
+      previewPath: detail.fanartBackdropPath,
+      posterPath: "/api/images/show-poster.jpg",
+    });
     expect(getTvdbId).toHaveBeenCalledWith(733);
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).sort())
+      .toEqual([tvUrl, asset("series-legacy"), asset("series-background")].sort());
+  });
+
+  it("serves previously trimmed TV logos before the next scan, without a network request", async () => {
+    const cacheDir = path.join(config.data_dir, "cache", "logos");
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(path.join(cacheDir, "v2-tv-733-fr-trimmed.png"), png);
+
+    expect((await app.inject("/api/media/2?slim=1")).json().logoPath).toBe("/api/media/2/logo");
+    expect((await app.inject("/api/home")).json().nextEpisodeLogoPath).toBe("/api/media/2/logo");
+    const response = await app.inject("/api/media/2/logo");
+    expect(response.statusCode).toBe(200);
+    expect(response.rawPayload).toEqual(png);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rechecks a previous contrast rejection and outlines mixed TV lettering without removing it", async () => {
+    const cacheDir = path.join(config.data_dir, "cache", "logos");
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(path.join(cacheDir, "v2-tv-733-fr-trimmed.png"), await logoFixture((x) => x < 50 ? 19 : 240));
+    await fs.writeFile(path.join(cacheDir, "v2-tv-733-fr-readable-v1.png.rejected"), "");
+    fetchMock.mockResolvedValueOnce(Response.json({})); // No separate playback backdrop.
+
+    expect((await app.inject("/api/media/2?slim=1")).json().logoPath).toBeNull();
+    await scanner.scanLibrary(2);
+    expect((await app.inject("/api/media/2?slim=1")).json().logoPath).toBe("/api/media/2/logo");
+    expect((await app.inject("/api/home")).json().nextEpisodeLogoPath).toBe("/api/media/2/logo");
+    const response = await app.inject("/api/media/2/logo");
+    expect(response.statusCode).toBe(200);
+    expect((await logoPixel(response.rawPayload, -1))[0]).toBeGreaterThan(200);
+    expect((await logoPixel(response.rawPayload, 31))[3]).toBe(0);
+    expect(await logoPixel(response.rawPayload, 15)).toEqual([19, 19, 19, 255]);
+    expect(await logoPixel(response.rawPayload, 85)).toEqual([240, 240, 240, 255]);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       "https://webservice.fanart.tv/v3/tv/9988?api_key=test-key",
-      asset("series-legacy"),
     ]);
   });
 
@@ -214,13 +448,16 @@ describe("clear title logos", () => {
     const cacheDir = path.join(config.data_dir, "cache", "logos");
     await fs.mkdir(cacheDir, { recursive: true });
     await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-trimmed.png"), await logoFixture(240, 35));
+    fetchMock.mockResolvedValueOnce(Response.json({}));
 
     await scanner.scanLibrary(1);
     const detail = (await app.inject("/api/media/1")).json();
     expect(detail).toMatchObject({ title: "The Rocky Horror Picture Show", logoPath: null });
     expect((await app.inject("/api/media/1/logo")).statusCode).toBe(204);
     await scanner.scanLibrary(1);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const { libraries: settingsLibraries } = (await app.inject("/api/settings")).json();
+    expect(settingsLibraries[0].scanResult.message).toContain("1 logo skipped for readability");
   });
 
   it("treats missing logos as optional and skips Fanart altogether without a key", async () => {
@@ -228,6 +465,10 @@ describe("clear title logos", () => {
     await scanner.scanLibrary(3);
     await scanner.scanLibrary(3);
     expect((await app.inject("/api/media/3")).json().logoPath).toBeNull();
+    expect((await app.inject("/api/stream/2/info?type=movie")).json()).toMatchObject({
+      previewPath: null,
+      posterPath: "/api/images/other-poster.jpg",
+    });
     for (let i = 0; i < 2; i++) {
       const response = await app.inject("/api/media/3/logo");
       expect(response.statusCode).toBe(204);

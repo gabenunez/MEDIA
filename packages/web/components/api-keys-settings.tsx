@@ -187,7 +187,7 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
           keyPreview={settings.metadata.fanartApiKeyPreview}
           description={
             <>
-              Library scans download clear logos for new and existing titles. Fanart.tv also provides TV theme music. Movies use{" "}
+              Library scans download clear logos and player backgrounds for new and existing titles. Fanart.tv also provides TV theme music. Movies use{" "}
               <a
                 href="https://app.lizardbyte.dev/ThemerrDB"
                 target="_blank"

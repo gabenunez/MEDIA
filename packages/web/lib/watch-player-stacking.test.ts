@@ -76,7 +76,7 @@ describe("TV watch player stacking (desktop fixes must not rewrite TV)", () => {
     expect(backdrop).toContain("absolute inset-0 z-[1]");
     expect(tvShell).toContain("transparentBackground={usesNativePlayer}");
     expect(watchView).toContain(
-      "const showPosterBackdrop = Boolean(posterUrl) && !playbackHasBegun && !error;",
+      "const showPosterBackdrop = !playbackHasBegun && !error;",
     );
     expect(watchView).toContain(
       'className="pointer-events-none absolute inset-x-0 top-0 z-20"',

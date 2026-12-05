@@ -61,6 +61,8 @@ Dev with hot reload: `./scripts/dev.sh`
 1. On Home, choose **Movies** or **TV Shows** and pick a folder on the server.
 2. Select **Add and scan**. Open your first title when it's ready, or expand **Make it yours** for optional posters, subtitle search, and TV theme music. Add more folders in **Settings → Media Libraries**.
 
+**Settings → Media Libraries** shows each library's current scan phase and latest result, including Fanart searches, saved artwork, and images the scanner couldn't use.
+
 You can browse and watch without an API key. To add posters and descriptions, enter a [TMDB API key](https://www.themoviedb.org/settings/api) in **Settings → API keys** whenever you're ready.
 
 If two movies or shows share a title, include the release or premiere year so they appear separately. For example, use `Little Women (1994).mkv` and `Little Women (2019).mkv` for the movies, and `Little Women (2017)/Season 01/` for the TV adaptation.
@@ -72,7 +74,7 @@ MEDIA! connects to a few external services. All API keys are optional for playba
 | Integration | What it does | Setup |
 |-------------|--------------|-------|
 | **[TMDB](https://www.themoviedb.org/)** | Posters, descriptions, cast, and library matching | **Settings → API keys** — free key at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) |
-| **[fanart.tv](https://fanart.tv/)** | Library scans download clear logos for new and existing movies and shows. Fanart.tv also provides TV show theme music. | **Settings → API keys** — free key at [fanart.tv/get-an-api-key](https://fanart.tv/get-an-api-key/) |
+| **[fanart.tv](https://fanart.tv/)** | Library scans download clear logos and player backgrounds for new and existing titles. Fanart.tv also provides TV show theme music. | **Settings → API keys** — free key at [fanart.tv/get-an-api-key](https://fanart.tv/get-an-api-key/) |
 | **[ThemerrDB](https://app.lizardbyte.dev/ThemerrDB)** | Movie theme music (and TV fallback when fanart.tv has none) | Automatic via yt-dlp — no key needed |
 | **[OpenSubtitles](https://www.opensubtitles.com/)** | Search and download subtitles during playback | **Settings → API keys** — free key at [opensubtitles.com/en/consumers](https://www.opensubtitles.com/en/consumers) |
 | **[Wyzie](https://docs.wyzie.io/)** | Extra subtitle sources (SubDL, Podnapisi, and more) during playback | **Settings → API keys** — free key at [store.wyzie.io/redeem](https://store.wyzie.io/redeem) |

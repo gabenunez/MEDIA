@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from "react";
 import { api, type ServerStatus } from "@/lib/api";
-import { invalidateApiCache } from "@/lib/api-cache";
 import { scanPollDelayMs } from "@/lib/scan-poll";
 import { isTvClient } from "@/lib/tv-mode-detect";
 
@@ -25,25 +24,35 @@ const ScanStatusContext = createContext<ScanStatusContextValue | null>(null);
 
 export function ScanStatusProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<ServerStatus | null>(null);
-  const wasScanningRef = useRef(false);
+  const latestRefresh = useRef(0);
+  const activeScan =
+    status?.activeScan?.status === "running" ? status.activeScan : null;
+  const isScanning = Boolean(activeScan);
 
   const refresh = useCallback(async (): Promise<ServerStatus | null> => {
+    const request = ++latestRefresh.current;
     try {
-      invalidateApiCache("status");
       const next = await api.getStatus();
-      setStatus(next);
+      if (request === latestRefresh.current) setStatus(next);
       return next;
     } catch {
       return null;
     }
   }, []);
 
+  useEffect(() => { void refresh(); }, [refresh]);
+
   useEffect(() => {
     let cancelled = false;
     let timeout: ReturnType<typeof setTimeout> | undefined;
 
-    const schedule = (delayMs: number | null) => {
+    const schedule = () => {
       if (timeout) clearTimeout(timeout);
+      const delayMs = scanPollDelayMs({
+        scanning: isScanning,
+        tv: isTvClient(),
+        hidden: document.visibilityState === "hidden",
+      });
       if (delayMs == null) return;
       timeout = setTimeout(() => {
         void poll();
@@ -51,33 +60,18 @@ export function ScanStatusProvider({ children }: { children: ReactNode }) {
     };
 
     const poll = async () => {
-      const next = await refresh();
-      if (cancelled) return;
-
-      const scanning = next?.activeScan?.status === "running";
-      wasScanningRef.current = scanning;
-
-      const hidden =
-        typeof document !== "undefined" && document.visibilityState === "hidden";
-      schedule(
-        scanPollDelayMs({
-          scanning,
-          tv: isTvClient(),
-          hidden,
-        }),
-      );
+      await refresh();
+      if (!cancelled) schedule();
     };
 
     const onVisibility = () => {
-      if (cancelled) return;
+      if (timeout) clearTimeout(timeout);
       if (document.visibilityState === "visible") {
         void poll();
-        return;
       }
-      schedule(null);
     };
 
-    void poll();
+    schedule();
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
@@ -85,17 +79,14 @@ export function ScanStatusProvider({ children }: { children: ReactNode }) {
       if (timeout) clearTimeout(timeout);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [refresh]);
-
-  const activeScan =
-    status?.activeScan?.status === "running" ? status.activeScan : null;
+  }, [isScanning, refresh]);
 
   return (
     <ScanStatusContext.Provider
       value={{
         status,
         activeScan,
-        isScanning: Boolean(activeScan),
+        isScanning,
         refresh,
       }}
     >

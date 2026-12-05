@@ -11,6 +11,8 @@ import {
   isSubtitleFile,
   isExcludedFromVideoProbe,
   SKIP_SCAN_DIR_NAMES,
+  type ActiveLibraryScan,
+  type ScanPhase,
 } from "@media-app/shared";
 import type { ConfigManager } from "../config.js";
 import type { DatabaseInstance } from "../db/index.js";
@@ -28,20 +30,40 @@ import { dedupeDuplicateEpisodes } from "./dedupe-episodes.js";
 import { MetadataService } from "./metadata.js";
 import { SubtitleService } from "./subtitles.js";
 import { ThemeService } from "./themes.js";
-import type { FanartLogoService } from "./fanart-logos.js";
+import type { FanartArtworkService } from "./fanart-artwork.js";
 import { walkMediaTree } from "./library-walk.js";
 import { revalidateCatalog, revalidateMediaPage } from "./page-revalidate.js";
 import { probeFile } from "../utils/ffmpeg.js";
 
 /** One or two files at a time. A full series must not spawn an ffprobe per episode. */
 const LIBRARY_INGEST_CONCURRENCY = 2;
-const LOGO_SYNC_BATCH_SIZE = 16;
+const ARTWORK_SYNC_BATCH_SIZE = 16;
 const CATALOG_REVALIDATE_DELAY_MS = 1500;
 // A new quality version can arrive just after the old filename is removed.
 const WATCH_REMOVAL_DELAY_MS = 10_000;
 
 type LibraryRoot = { path: string; device: number; inode: number };
 type ScanOptions = { reconcileEmpty?: boolean };
+type ScanStage = { phase: ScanPhase; progress: number; message: string; detail?: string };
+type MetadataProgress = { total: number; updated: number; skipped: number };
+
+const scanPhaseDescriptions: Record<ScanPhase, string> = {
+  discovery: "looking for video files",
+  import: "checking video files",
+  reconcile: "reconciling the library",
+  metadata: "checking TMDB matches",
+  fanart: "checking Fanart artwork",
+  catalog: "refreshing the catalog",
+};
+
+// Phase ranges give an overall indicator; item counts show exact progress within a phase.
+function stageProgress(start: number, end: number, checked: number, total: number) {
+  return start + (total ? Math.floor((end - start) * checked / total) : 0);
+}
+
+function countLabel(count: number, singular: string, plural = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
 
 function readLibraryRoot(libraryPath: string): LibraryRoot | null {
   try {
@@ -123,7 +145,7 @@ export class ScannerService {
   private watchers = new Map<number, FSWatcher>();
   private pendingRemovals = new Map<number, { paths: Set<string>; timer: ReturnType<typeof setTimeout> }>();
   private scanningLibraries = new Set<number>();
-  private activeScans = new Map<number, { libraryId: number; jobId: number }>();
+  private activeScans = new Map<number, ActiveLibraryScan & ScanStage>();
   private seasonCreateChain = new Map<string, Promise<void>>();
   private mediaCreateChain = new Map<string, Promise<void>>();
   private ingestQueue = new PQueue({ concurrency: LIBRARY_INGEST_CONCURRENCY });
@@ -138,7 +160,7 @@ export class ScannerService {
     private metadata: MetadataService,
     private subtitles: SubtitleService,
     private themes: ThemeService,
-    private logos: FanartLogoService,
+    private fanart: FanartArtworkService,
     private readonly onVideoSourceChanged?: () => void,
   ) {}
 
@@ -262,12 +284,12 @@ export class ScannerService {
         });
         if (!lib) return;
         const mediaId = await this.processFile(lib, filePath);
-        if (mediaId == null || !this.logos.configured) return;
+        if (mediaId == null || !this.fanart.configured) return;
         const item = await this.db.query.mediaItems.findFirst({
           columns: { id: true, type: true, tmdbId: true },
           where: eq(mediaItems.id, mediaId),
         });
-        if (item && await this.logos.syncLogo(item)) this.scheduleCatalogRevalidate(item.id);
+        if (item && (await this.fanart.syncArtwork(item)).changed) this.scheduleCatalogRevalidate(item.id);
       });
     } catch (err) {
       console.error(
@@ -308,7 +330,7 @@ export class ScannerService {
     this.revalidateTimer.unref?.();
   }
 
-  private async flushCatalogRevalidate(revalidateEvenIfEmpty = false, refreshLogoPages = false): Promise<void> {
+  private async flushCatalogRevalidate(revalidateEvenIfEmpty = false, refreshArtworkPages = false): Promise<void> {
     if (this.revalidateTimer) {
       clearTimeout(this.revalidateTimer);
       this.revalidateTimer = null;
@@ -318,7 +340,7 @@ export class ScannerService {
     for (const id of ids) {
       void revalidateMediaPage(id, { alsoHome: false });
     }
-    if (ids.length > 0 || revalidateEvenIfEmpty) await revalidateCatalog({ refreshLogoPages });
+    if (ids.length > 0 || revalidateEvenIfEmpty) await revalidateCatalog({ refreshArtworkPages });
   }
 
   private shouldSkipScanEntry(name: string, isDirectory: boolean): boolean {
@@ -411,42 +433,51 @@ export class ScannerService {
       where: eq(libraries.id, libraryId),
     });
     if (!lib) throw new Error(`Library ${libraryId} not found`);
-    const root = readLibraryRoot(lib.path);
-    if (!root) {
-      throw new Error(`Library path is unavailable: ${lib.path}`);
-    }
-
+    let stage: ScanStage = { phase: "discovery", progress: 0, message: "Looking for video files…" };
+    let finished = false;
+    const report = (next: ScanStage) => {
+      if (finished) return;
+      stage = next;
+      this.activeScans.set(libraryId, {
+        libraryId, libraryName: lib.name, status: "running", ...stage,
+      });
+    };
     const [job] = await this.db
       .insert(scanJobs)
       .values({
         libraryId,
         status: "running",
-        progress: 0,
-        message: "Scanning files...",
+        progress: stage.progress,
+        message: stage.message,
         startedAt: new Date(),
       })
       .returning();
 
-    this.activeScans.set(libraryId, { libraryId, jobId: job.id });
+    report(stage);
 
+    const root = readLibraryRoot(lib.path);
     try {
+      if (!root) throw new Error(`Library path is unavailable: ${lib.path}`);
       const files = await this.collectVideoFiles(lib.path);
       const pathsSeen = new Set(files);
+      report({ phase: "reconcile", progress: 5, message: "Comparing files with the library…" });
       const checkDatesAfterImport = pathsSeen.size > 0 && isSameLibraryRoot(root) &&
         await this.reconcileDatedTitles(lib, pathsSeen);
-      let processed = 0;
-      const fileProgressMax = this.logos.configured ? 90 : 100;
 
+      let processed = 0;
+      const reportFiles = () => report({
+        phase: "import",
+        progress: stageProgress(5, 70, processed, files.length),
+        message: `Checking video files · ${processed} of ${files.length}`,
+      });
+      if (files.length) reportFiles();
       for (const filePath of files) {
         await this.enqueueIngest(filePath, async () => { await this.processFile(lib, filePath); });
         processed++;
-        const progress = Math.round((processed / files.length) * fileProgressMax);
-        await this.db
-          .update(scanJobs)
-          .set({ progress, message: `Processed ${processed}/${files.length} files` })
-          .where(eq(scanJobs.id, job.id));
+        reportFiles();
       }
 
+      report({ phase: "reconcile", progress: 70, message: "Reconciling files and cleaning up the library…" });
       // Import can rediscover an episode dropped by an older dedupe and give
       // us the second source year needed to identify a previously merged row.
       if (checkDatesAfterImport && isSameLibraryRoot(root)) {
@@ -485,70 +516,113 @@ export class ScannerService {
       }
 
       if (this.metadata.isConfigured()) {
-        await this.refreshMetadata(libraryId);
+        report({ phase: "metadata", progress: 75, message: "Checking TMDB matches…" });
+        await this.refreshMetadata(libraryId, ({ total, updated, skipped }) => report({
+          phase: "metadata",
+          progress: stageProgress(75, 85, updated + skipped, total),
+          message: `Checking TMDB matches · ${updated + skipped} of ${total} titles`,
+          detail: `${updated} updated · ${skipped} without a match`,
+        }));
       }
 
-      let logosChanged = false;
-      if (this.logos.configured) {
-        await this.db.update(scanJobs)
-          .set({ progress: 90, message: "Fetching title logos..." })
-          .where(eq(scanJobs.id, job.id));
-        logosChanged = await this.syncLibraryLogos(libraryId);
+      let artworkChanged = false;
+      let artworkSummary = "Fanart skipped: no API key configured.";
+      if (this.fanart.configured) {
+        report({ phase: "fanart", progress: 85, message: "Checking Fanart artwork…" });
+        const artwork = await this.syncLibraryArtwork(libraryId, report);
+        artworkChanged = artwork.changed;
+        artworkSummary = artwork.summary;
       }
 
+      report({ phase: "catalog", progress: 98, message: "Refreshing the catalog…", detail: artworkSummary });
       await this.db.update(libraries)
         .set({ lastScannedAt: new Date() })
         .where(eq(libraries.id, libraryId));
-      await this.flushCatalogRevalidate(true, logosChanged);
+      await this.flushCatalogRevalidate(true, artworkChanged);
 
       await this.db
         .update(scanJobs)
         .set({
           status: "completed",
           progress: 100,
-          message: `Scan complete: ${files.length} files`,
+          message: `Scan complete: ${countLabel(files.length, "file")} checked. ${artworkSummary}`,
           completedAt: new Date(),
         })
         .where(eq(scanJobs.id, job.id));
-
-      this.activeScans.delete(libraryId);
-      await this.themes.syncThemesForLibrary(libraryId);
     } catch (err) {
+      finished = true;
       await this.db
         .update(scanJobs)
         .set({
           status: "failed",
-          message: err instanceof Error ? err.message : "Scan failed",
+          progress: stage.progress,
+          message: root
+            ? `Scan failed while ${scanPhaseDescriptions[stage.phase]}.`
+            : "Scan failed: the library folder is unavailable.",
           completedAt: new Date(),
         })
         .where(eq(scanJobs.id, job.id));
       throw err;
     } finally {
+      finished = true;
       this.activeScans.delete(libraryId);
     }
+    await this.themes.syncThemesForLibrary(libraryId);
   }
 
-  getActiveScan() {
-    return this.activeScans.values().next().value ?? null;
+  getActiveScans(): ActiveLibraryScan[] {
+    return [...this.activeScans.values()];
   }
 
-  private async syncLibraryLogos(libraryId: number): Promise<boolean> {
+  private async syncLibraryArtwork(libraryId: number, report: (stage: ScanStage) => void) {
     // Include matched titles already in the library, even when no files changed.
-    const items = await this.db.query.mediaItems.findMany({
-      columns: { type: true, tmdbId: true },
-      where: and(eq(mediaItems.libraryId, libraryId), isNotNull(mediaItems.tmdbId)),
-    });
+    const items = await this.db.selectDistinct({ type: mediaItems.type, tmdbId: mediaItems.tmdbId })
+      .from(mediaItems)
+      .where(and(eq(mediaItems.libraryId, libraryId), isNotNull(mediaItems.tmdbId)));
+    if (!items.length) return { changed: false, summary: "Fanart skipped: no matched titles." };
+
     let changed = false;
-    for (let start = 0; start < items.length; start += LOGO_SYNC_BATCH_SIZE) {
-      const synced = await Promise.all(items.slice(start, start + LOGO_SYNC_BATCH_SIZE)
-        .map((item) => this.logos.syncLogo(item)));
-      changed = synced.some(Boolean) || changed;
+    let checked = 0;
+    let searches = 0;
+    let logos = 0;
+    let backgrounds = 0;
+    const outcomes = { cached: 0, unavailable: 0, unreadable: 0, deferred: 0, failed: 0 };
+    const summary = () => [
+      countLabel(searches, "search", "searches"),
+      logos ? `${countLabel(logos, "logo")} saved` : null,
+      backgrounds ? `${countLabel(backgrounds, "background")} saved` : null,
+      outcomes.cached ? `${countLabel(outcomes.cached, "image")} already cached` : null,
+      outcomes.unavailable ? `${countLabel(outcomes.unavailable, "image")} unavailable` : null,
+      outcomes.unreadable ? `${countLabel(outcomes.unreadable, "logo")} skipped for readability` : null,
+      outcomes.deferred ? `${countLabel(outcomes.deferred, "image retry", "image retries")} deferred` : null,
+      outcomes.failed ? `${countLabel(outcomes.failed, "image check")} failed` : null,
+    ].filter(Boolean).join(" · ");
+    const reportArtwork = () => report({
+      phase: "fanart",
+      progress: stageProgress(85, 97, checked, items.length),
+      message: `Checking Fanart artwork · ${checked} of ${items.length} titles`,
+      detail: checked > 0 ? summary() : undefined,
+    });
+    reportArtwork();
+    for (let start = 0; start < items.length; start += ARTWORK_SYNC_BATCH_SIZE) {
+      await Promise.all(items.slice(start, start + ARTWORK_SYNC_BATCH_SIZE).map(async (item) => {
+        const result = await this.fanart.syncArtwork(item);
+        changed ||= result.changed;
+        if (result.searched) searches++;
+        if (result.logo === "saved") logos++;
+        if (result.backdrop === "saved") backgrounds++;
+        if (result.logo !== "saved") outcomes[result.logo]++;
+        if (result.backdrop !== "saved") outcomes[result.backdrop]++;
+        checked++;
+        reportArtwork();
+      }));
     }
-    return changed;
+    return { changed, summary: `Fanart: ${countLabel(checked, "title")} checked · ${summary()}.` };
   }
 
   async refreshMetadata(
     libraryId?: number,
+    onProgress?: (progress: MetadataProgress) => void,
   ): Promise<{ updated: number; skipped: number }> {
     if (!this.metadata.isConfigured()) {
       return { updated: 0, skipped: 0 };
@@ -567,6 +641,7 @@ export class ScannerService {
 
     let updated = 0;
     let skipped = 0;
+    onProgress?.({ total: items.length, updated, skipped });
 
     for (const item of items) {
       const success =
@@ -575,6 +650,7 @@ export class ScannerService {
           : await this.refreshTvItem(item);
       if (success) updated++;
       else skipped++;
+      onProgress?.({ total: items.length, updated, skipped });
     }
 
     return { updated, skipped };
@@ -624,7 +700,7 @@ export class ScannerService {
         .where(eq(mediaItems.id, item.id))
         .returning();
 
-      await this.logos.syncLogo(updated);
+      await this.fanart.syncArtwork(updated);
       await revalidateMediaPage(item.id);
       void this.themes.syncForMediaItem(updated);
       return updated;
@@ -660,7 +736,7 @@ export class ScannerService {
       .returning();
 
     await this.refreshTvEpisodes(item.id, match.id);
-    await this.logos.syncLogo(updated);
+    await this.fanart.syncArtwork(updated);
     await revalidateMediaPage(item.id);
     void this.themes.syncForMediaItem(updated);
     return updated;

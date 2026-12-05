@@ -1,10 +1,8 @@
-import sharp from "sharp";
+import sharp, { type OverlayOptions } from "sharp";
 
 type Rgb = readonly [number, number, number];
-const BACKINGS = [
-  { rgb: [11, 16, 23], fill: "#0b1017" },
-  { rgb: [247, 245, 239], fill: "#f7f5ef" },
-] as const;
+const DARK: Rgb = [11, 16, 23];
+const LIGHT: Rgb = [247, 245, 239];
 const MIN_CONTRAST = 4.5;
 const MIN_READABLE_SHARE = 0.7;
 
@@ -17,7 +15,7 @@ function luminance(r: number, g: number, b: number): number {
   return 0.2126 * linear[r] + 0.7152 * linear[g] + 0.0722 * linear[b];
 }
 
-function readableShare(data: Buffer, background: Rgb): number {
+function readableShare(data: Buffer, background: Rgb, minimumContrast: number): number {
   const base = luminance(...background);
   let foreground = 0;
   let readable = 0;
@@ -31,17 +29,43 @@ function readableShare(data: Buffer, background: Rgb): number {
       Math.round(background[2] + (data[i + 2] - background[2]) * alpha),
     );
     foreground += weight;
-    if ((Math.max(base, blended) + 0.05) / (Math.min(base, blended) + 0.05) >= MIN_CONTRAST) {
+    if ((Math.max(base, blended) + 0.05) / (Math.min(base, blended) + 0.05) >= minimumContrast) {
       readable += weight;
     }
   }
   return foreground >= (data.length / 4) * 0.045 ? readable / foreground : 0;
 }
 
+async function haloLayer(
+  alpha: Buffer,
+  width: number,
+  height: number,
+  pad: number,
+  style: { color: Rgb; spread: number; blur: number; opacity: number },
+): Promise<OverlayOptions> {
+  // Expand the visible glyphs, then feather the edge. The alpha mask keeps
+  // the shadow out of the empty parts of the canvas.
+  const { data, info } = await sharp(alpha, { raw: { width, height, channels: 1 } })
+    .extend({ left: pad, right: pad, top: pad, bottom: pad, background: "black" })
+    .erode(style.spread)
+    .blur(style.blur)
+    .toColourspace("b-w")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const rgba = Buffer.alloc(data.length * 4);
+  for (let i = 0; i < data.length; i++) {
+    const p = i * 4;
+    rgba[p] = style.color[0];
+    rgba[p + 1] = style.color[1];
+    rgba[p + 2] = style.color[2];
+    rgba[p + 3] = Math.round(data[i] * style.opacity);
+  }
+  return { input: rgba, raw: { width: info.width, height: info.height, channels: 4 }, left: 0, top: 0 };
+}
+
 /**
- * A conservative contrast check at a small banner size. Give the artwork a
- * predictable background so a bright or busy backdrop cannot wash it out.
- * Return null when the plain title is a better choice.
+ * Check contrast at banner size, then reinforce the lettering with a
+ * feathered shadow or rim. Return null when the plain title is clearer.
  */
 export async function prepareReadableLogo(image: Buffer, maxPixels: number): Promise<Buffer | null> {
   const source = sharp(image, { limitInputPixels: maxPixels });
@@ -54,22 +78,54 @@ export async function prepareReadableLogo(image: Buffer, maxPixels: number): Pro
   // Reject tiny/squeezed artwork and opaque rectangles mislabeled as clear logos.
   if (info.width < 24 || info.height < 8) return null;
   let clearPixels = 0;
-  for (let i = 3; i < data.length; i += 4) if (data[i] < 38) clearPixels++;
+  let solidPixels = 0;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 38) clearPixels++;
+    if (data[i] >= 192) solidPixels++;
+  }
   if (clearPixels < info.width * info.height * 0.03) return null;
 
-  const dark = readableShare(data, BACKINGS[0].rgb);
-  const light = readableShare(data, BACKINGS[1].rgb);
-  if (Math.max(dark, light) < MIN_READABLE_SHARE) return null;
+  let dark = readableShare(data, DARK, MIN_CONTRAST);
+  let light = readableShare(data, LIGHT, MIN_CONTRAST);
+  let needsOutline = false;
+  if (Math.max(dark, light) < MIN_READABLE_SHARE) {
+    // The large title uses a 3:1 contrast floor. Mixed light and dark inks
+    // can still fail both backings, even when each ink is individually legible.
+    dark = readableShare(data, DARK, 3);
+    light = readableShare(data, LIGHT, 3);
+    if (Math.max(dark, light) < MIN_READABLE_SHARE) {
+      needsOutline = solidPixels >= info.width * info.height * 0.045
+        && Math.min(dark, light) >= 0.15
+        && dark + light >= MIN_READABLE_SHARE;
+      if (!needsOutline) return null;
+    }
+  }
 
-  const { fill } = BACKINGS[light > dark ? 1 : 0];
-  const pad = Math.max(2, Math.round(Math.min(width, height) * 0.08));
-  const canvasWidth = width + 2 * pad;
-  const canvasHeight = height + 2 * pad;
-  const backing = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasWidth}" height="${canvasHeight}"><rect width="100%" height="100%" rx="${pad}" fill="${fill}"/></svg>`,
-  );
-  return sharp(backing, { limitInputPixels: maxPixels * 2 })
-    .composite([{ input: image, left: pad, top: pad }])
+  const size = Math.min(width, height);
+  const lightRim = !needsOutline && light > dark;
+  const spread = Math.min(6, Math.max(1, Math.round(size * 0.035)));
+  const blur = Math.min(9, Math.max(0.65, size * (lightRim ? 0.018 : 0.028)));
+  const pad = Math.ceil(spread + blur * 3);
+  const alpha = await source.ensureAlpha().extractChannel("alpha").toColourspace("b-w").raw().toBuffer();
+  const layers = [await haloLayer(alpha, width, height, pad, {
+    color: lightRim ? LIGHT : DARK,
+    spread,
+    blur,
+    opacity: lightRim ? 0.93 : 0.76,
+  })];
+  if (needsOutline) {
+    layers.push(await haloLayer(alpha, width, height, pad, {
+      color: LIGHT,
+      spread: Math.max(1, Math.round(spread * 0.55)),
+      blur: 0.5,
+      opacity: 0.95,
+    }));
+  }
+  layers.push({ input: image, left: pad, top: pad });
+  return sharp({
+    create: { width: width + 2 * pad, height: height + 2 * pad, channels: 4, background: "transparent" },
+  })
+    .composite(layers)
     .png()
     .toBuffer();
 }

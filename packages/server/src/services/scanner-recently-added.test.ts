@@ -12,7 +12,7 @@ import { runMigrations, type DatabaseInstance } from "../db/index.js";
 import { favorites, libraries, mediaItems, movieFiles, subtitles, tvEpisodes, tvSeasons, watchProgress } from "../db/schema.js";
 import { probeFile } from "../utils/ffmpeg.js";
 import { searchCatalog } from "./catalog-search.js";
-import { FanartLogoService } from "./fanart-logos.js";
+import { FanartArtworkService } from "./fanart-artwork.js";
 import { listRecentlyAdded } from "./home-rows.js";
 import { MetadataService } from "./metadata.js";
 import { ScannerService } from "./scanner.js";
@@ -53,7 +53,7 @@ describe("Catalog changes when videos are replaced or removed", () => {
       dynamicRange: { dolbyVision: false, dolbyVisionProfile: null, hdr10: false, hlg: false },
       subtitleStreams: [],
     });
-    scanner = new ScannerService(db, manager, metadata, new SubtitleService(db, config), themes, new FanartLogoService(config, metadata));
+    scanner = new ScannerService(db, manager, metadata, new SubtitleService(db, config), themes, new FanartArtworkService(config, metadata));
     db.insert(libraries).values({ id: 1, name: "Movies", type: "movies", path: dir }).run();
   });
 

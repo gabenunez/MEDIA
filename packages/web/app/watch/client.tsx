@@ -47,6 +47,7 @@ import {
   buildPlaybackTitle,
   findEpisode,
   posterPathForWatchItem,
+  previewPathForWatchItem,
   type PlaybackMediaDetail,
 } from "@/lib/playback-utils";
 import {
@@ -319,6 +320,9 @@ function WatchDesktopClient() {
   }, [subtitleMenuOpen, prefetchMenuTracks]);
 
   const posterUrl = api.imageUrl(posterPath);
+  const previewUrl = api.imageUrl(streamInfo?.previewPath ?? previewPathForWatchItem(
+    mediaDetail?.id === Number(mediaId) ? mediaDetail : null, type, fileId,
+  ));
   const { thumbnails, lookupCue } = useSeekThumbnails(
     fileId,
     type === "movie" ? "movie" : "episode",
@@ -1398,7 +1402,7 @@ function WatchDesktopClient() {
     [absoluteCurrentTime, optimisticAbsoluteSeconds, seekToAbsolute],
   );
   const isPreparing = initialResumeSeconds === null;
-  const showPosterBackdrop = Boolean(posterUrl) && !playbackHasBegun && !error;
+  const showPosterBackdrop = !playbackHasBegun && !error;
   const showInitialLoading =
     (isPreparing || (buffering && !playbackHasBegun)) &&
     !error &&
@@ -1564,7 +1568,7 @@ function WatchDesktopClient() {
       onTouchStart={() => revealControls(true)}
     >
       <div data-watch-video-stage="" className="absolute inset-0 z-0">
-        <PlaybackPosterBackdrop posterUrl={posterUrl} visible={showPosterBackdrop} />
+        <PlaybackPosterBackdrop previewUrl={previewUrl} posterUrl={posterUrl} visible={showPosterBackdrop} />
         <video
           ref={videoARef}
           className={cn(
@@ -1625,7 +1629,7 @@ function WatchDesktopClient() {
           countdown={countdown}
           label={countdownLabel}
           seriesTitle={mediaDetail?.title}
-          fallbackArt={mediaDetail?.backdropPath ?? mediaDetail?.posterPath}
+          fallbackArt={mediaDetail?.fanartBackdropPath ?? mediaDetail?.backdropPath ?? mediaDetail?.posterPath}
           onCancel={() => {
             cancelCountdown();
           }}

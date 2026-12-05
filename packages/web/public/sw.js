@@ -29,8 +29,11 @@ self.addEventListener("activate", (event) => {
 function shouldBypass(request, url) {
   if (request.method !== "GET") return true;
   if (request.headers.has("range")) return true;
-  // Home refreshes when a scan changes the live status. Both reads need fresh data.
-  if (/\/api\/(home|status)\/?$/.test(url.pathname)) return true;
+  // Live scan progress, completed results, and the refreshed catalog need fresh data.
+  if (/\/api\/(home|status|settings)\/?$/.test(url.pathname)) return true;
+  // Logo availability can change after a scan. A cached 204 is still "ok",
+  // so keep both the title payload and its authenticated logo out of this cache.
+  if (/\/api\/media\/\d+(?:\/logo)?\/?$/.test(url.pathname)) return true;
   if (url.pathname.includes("/api/stream/")) return true;
   if (url.pathname.includes("/api/offline/")) return true;
   if (url.pathname.includes("/api/watch-progress")) return true;

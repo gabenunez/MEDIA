@@ -32,7 +32,6 @@ export function SettingsClient() {
   const { logout, refresh: refreshAuth } = useAuth();
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [loading, setLoading] = useState(true);
-  const [scanning, setScanning] = useState<number | null>(null);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -129,18 +128,6 @@ export function SettingsClient() {
     }
   };
 
-  const handleScan = async (libraryId: number) => {
-    setScanning(libraryId);
-    try {
-      await api.scanLibrary(libraryId);
-      loadSettings();
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setScanning(null);
-    }
-  };
-
   const handleSavePassword = async () => {
     setSavingPassword(true);
     setPasswordMessage(null);
@@ -208,8 +195,6 @@ export function SettingsClient() {
             <LibraryManager
               libraries={settings?.libraries ?? []}
               onChange={() => loadSettings()}
-              scanning={scanning}
-              onScan={handleScan}
             />
           )}
         </CardContent>

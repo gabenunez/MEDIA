@@ -1,6 +1,7 @@
 import { cachedFetch, invalidateApiCache } from "./api-cache";
 import { withBasePath } from "./base-path";
-import type { MediaChapter } from "@media-app/shared";
+import type { LibraryScanResult, MediaChapter, ServerStatus } from "@media-app/shared";
+export type { ServerStatus } from "@media-app/shared";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -82,6 +83,7 @@ export interface Library {
 
 export interface SettingsLibrary extends Library {
   pathExists: boolean;
+  scanResult?: LibraryScanResult | null;
 }
 
 export interface BrowseEntry {
@@ -375,23 +377,11 @@ export interface StreamInfo {
   thumbnailsReady?: boolean;
   chapters?: MediaChapter[];
   posterPath?: string | null;
+  previewPath?: string | null;
   mediaId?: number | null;
   watchProgress?: {
     positionMs: number;
     durationMs?: number | null;
-  } | null;
-}
-
-export interface ServerStatus {
-  ffmpegAvailable: boolean;
-  tmdbConfigured: boolean;
-  libraries: Library[];
-  activeScan?: {
-    libraryId: number;
-    libraryName: string;
-    progress: number;
-    status: string;
-    message?: string;
   } | null;
 }
 
@@ -431,8 +421,7 @@ export const api = {
         body: JSON.stringify(data),
       },
     ),
-  getStatus: () =>
-    cachedFetch("status", () => fetchApi<ServerStatus>("/api/status"), 5_000),
+  getStatus: () => fetchApi<ServerStatus>("/api/status", { cache: "no-store" }),
   getHome: () =>
     cachedFetch(
       "home",

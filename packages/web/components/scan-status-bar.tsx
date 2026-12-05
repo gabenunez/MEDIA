@@ -3,12 +3,13 @@
 import { usePathname } from "next/navigation";
 import { useScanStatus } from "@/components/scan-status-provider";
 import { ScanProgressBanner } from "@/components/scan-progress";
+import { isNavActive } from "@/lib/nav-utils";
 
 export function ScanStatusBar() {
   const pathname = usePathname();
   const { activeScan } = useScanStatus();
 
-  if (!activeScan || pathname === "/" || pathname.startsWith("/watch")) {
+  if (!activeScan || pathname === "/" || isNavActive(pathname, "/settings") || pathname.startsWith("/watch")) {
     return null;
   }
 

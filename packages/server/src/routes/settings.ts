@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { LibraryScanResult } from "@media-app/shared";
 import type { DatabaseInstance } from "../db/index.js";
 import type { ConfigManager } from "../config.js";
 import type { ScannerService } from "../services/scanner.js";
@@ -8,8 +9,8 @@ import { getBrowseShortcuts } from "../config.js";
 import { browseDirectory, validateLibraryPath } from "../utils/paths.js";
 import { checkFfmpegAvailable } from "../utils/ffmpeg.js";
 import { getLibraryItemCounts } from "../services/library-stats.js";
-import { libraries } from "../db/schema.js";
-import { eq } from "drizzle-orm";
+import { libraries, scanJobs } from "../db/schema.js";
+import { eq, inArray, max } from "drizzle-orm";
 import {
   createDeck,
   updateDeck,
@@ -70,8 +71,29 @@ export async function settingsRoutes(
   app.get("/api/settings", async () => {
     const config = configManager.get();
     const ffmpegAvailable = await checkFfmpegAvailable();
-    const allLibraries = await db.query.libraries.findMany();
-    const counts = await getLibraryItemCounts(db);
+    const [allLibraries, counts, latestJobs] = await Promise.all([
+      db.query.libraries.findMany(),
+      getLibraryItemCounts(db),
+      db.select({
+        libraryId: scanJobs.libraryId,
+        status: scanJobs.status,
+        message: scanJobs.message,
+        completedAt: scanJobs.completedAt,
+      }).from(scanJobs).where(inArray(scanJobs.id, db.select({ id: max(scanJobs.id) })
+        .from(scanJobs)
+        .where(inArray(scanJobs.status, ["completed", "failed"]))
+        .groupBy(scanJobs.libraryId))),
+    ]);
+    const scanResults = new Map<number, LibraryScanResult>();
+    for (const { libraryId, status, message, completedAt } of latestJobs) {
+      if (status === "completed" || status === "failed") {
+        scanResults.set(libraryId, {
+          status, message: status === "failed" && !/^Scan failed(?: while |: )/.test(message ?? "")
+            ? "Scan failed." : message,
+          completedAt: completedAt?.toISOString() ?? null,
+        });
+      }
+    }
 
     const libraryDetails = allLibraries.map((lib) => ({
       id: lib.id,
@@ -80,6 +102,7 @@ export async function settingsRoutes(
       path: lib.path,
       itemCount: counts.get(lib.id) ?? 0,
       lastScannedAt: lib.lastScannedAt?.toISOString() ?? null,
+      scanResult: scanResults.get(lib.id) ?? null,
       pathExists: validateLibraryPath(lib.path).valid,
     }));
 

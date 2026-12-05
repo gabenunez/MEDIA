@@ -7,7 +7,7 @@ import type { DatabaseInstance } from "../db/index.js";
 import type { ScannerService } from "../services/scanner.js";
 import type { MetadataService } from "../services/metadata.js";
 import type { ThemeService } from "../services/themes.js";
-import type { FanartLogoService } from "../services/fanart-logos.js";
+import type { FanartArtworkService } from "../services/fanart-artwork.js";
 import {
   listDecksWithCounts,
   getDeckItems,
@@ -43,7 +43,6 @@ import {
   mediaItems,
   movieFiles,
   watchProgress,
-  scanJobs,
   subtitles,
   libraryDecks,
 } from "../db/schema.js";
@@ -91,10 +90,10 @@ export async function apiRoutes(
   scanner: ScannerService,
   metadata: MetadataService,
   themes: ThemeService,
-  logos: FanartLogoService,
+  fanart: FanartArtworkService,
 ) {
   const logoPathFor = async (item: { id: number; type: "movie" | "tv"; tmdbId: number | null }) =>
-    await logos.hasCachedLogo(item) ? `/api/media/${item.id}/logo` : null;
+    await fanart.hasCachedLogo(item) ? `/api/media/${item.id}/logo` : null;
 
   // Always public — used by start-prod / Docker healthchecks without a session.
   app.get("/api/health", async () => ({ ok: true }));
@@ -103,31 +102,14 @@ export async function apiRoutes(
     const ffmpegAvailable = await checkFfmpegAvailable();
     const libraryStats = await listLibrariesWithCounts(db);
 
-    const activeScan = scanner.getActiveScan();
-    let scanInfo = null;
-    if (activeScan) {
-      const job = await db.query.scanJobs.findFirst({
-        where: eq(scanJobs.id, activeScan.jobId),
-      });
-      const lib = await db.query.libraries.findFirst({
-        where: eq(libraries.id, activeScan.libraryId),
-      });
-      if (job && lib) {
-        scanInfo = {
-          libraryId: lib.id,
-          libraryName: lib.name,
-          progress: job.progress,
-          status: job.status,
-          message: job.message ?? undefined,
-        };
-      }
-    }
+    const activeScans = scanner.getActiveScans();
 
     return {
       ffmpegAvailable,
       tmdbConfigured: metadata.isConfigured(),
       libraries: libraryStats,
-      activeScan: scanInfo,
+      activeScan: activeScans[0] ?? null,
+      activeScans,
     };
   });
 
@@ -306,7 +288,7 @@ export async function apiRoutes(
     });
     if (!item) return reply.status(404).send({ error: "Not found" });
 
-    const image = await logos.readCachedLogo(item);
+    const image = await fanart.readCachedLogo(item);
     return image ? reply.type("image/png").send(image) : reply.status(204).send();
   });
 
@@ -348,7 +330,10 @@ export async function apiRoutes(
 
     if (!item) return reply.status(404).send({ error: "Not found" });
 
-    const logoPath = await logoPathFor(item);
+    const [logoPath, fanartBackdropPath] = await Promise.all([
+      logoPathFor(item),
+      fanart.playbackBackdropPath(item),
+    ]);
     const hasThemeMusic = themes.hasThemeMusic(item);
     if (!hasThemeMusic && themes.shouldAttemptSync(item)) {
       void themes.syncForMediaItem(item);
@@ -385,6 +370,7 @@ export async function apiRoutes(
         isFavorite: favorite,
         hasThemeMusic,
         logoPath,
+        fanartBackdropPath,
       };
     }
 
@@ -393,7 +379,7 @@ export async function apiRoutes(
       favoritePromise,
     ]);
 
-    return { ...item, seasons: seasonsWithEpisodes, isFavorite: favorite, hasThemeMusic, logoPath };
+    return { ...item, seasons: seasonsWithEpisodes, isFavorite: favorite, hasThemeMusic, logoPath, fanartBackdropPath };
     },
   );
 
@@ -481,7 +467,7 @@ export async function apiRoutes(
           mediaId: latestContinue.mediaId,
         }
       : null;
-    const spotlightShow = logos.configured && latestContinue?.itemType === "episode"
+    const spotlightShow = fanart.configured && latestContinue?.itemType === "episode"
       ? await db.query.mediaItems.findFirst({
           columns: { id: true, type: true, tmdbId: true },
           where: eq(mediaItems.id, latestContinue.mediaId),

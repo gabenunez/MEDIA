@@ -5,6 +5,7 @@ import mime from "mime-types";
 import type { AppConfig } from "@media-app/shared";
 import { getAvailableQualities, isBrowserDirectPlayAudioSupported, isBrowserDirectPlayVideoSupported, isHlsVideoCopySupported, parseHlsQuality, parseTranscodeQuality, resolveNativeTvPlaybackMode, resolveOriginalPlaybackMode } from "@media-app/shared";
 import type { DatabaseInstance } from "../db/index.js";
+import type { FanartArtworkService } from "../services/fanart-artwork.js";
 import type { SubtitleService } from "../services/subtitles.js";
 import type { ThumbnailBackfill } from "../services/thumbnail-backfill.js";
 import { subtitleHasContent } from "../utils/subtitle-content.js";
@@ -162,6 +163,7 @@ export async function streamRoutes(
   db: DatabaseInstance,
   config: AppConfig,
   thumbnailBackfill: ThumbnailBackfill,
+  fanart: FanartArtworkService,
 ) {
   function trackStream(request: FastifyRequest, reply: FastifyReply): void {
     if (request.method === "HEAD") return;
@@ -283,13 +285,16 @@ export async function streamRoutes(
   async function resolvePlaybackArtwork(
     fileId: number,
     type: "movie" | "episode",
-  ): Promise<{ posterPath: string | null; mediaId: number | null }> {
+  ): Promise<{ posterPath: string | null; previewPath: string | null; mediaId: number | null }> {
+    const fields = {
+      posterPath: mediaItems.posterPath,
+      backdropPath: mediaItems.backdropPath,
+      tmdbId: mediaItems.tmdbId,
+      mediaId: mediaItems.id,
+    };
     if (type === "movie") {
       const row = await db
-        .select({
-          posterPath: mediaItems.posterPath,
-          mediaId: mediaItems.id,
-        })
+        .select(fields)
         .from(movieFiles)
         .innerJoin(mediaItems, eq(movieFiles.mediaItemId, mediaItems.id))
         .where(eq(movieFiles.id, fileId))
@@ -298,15 +303,16 @@ export async function streamRoutes(
 
       return {
         posterPath: row?.posterPath ?? null,
+        previewPath: (row ? await fanart.playbackBackdropPath({ type: "movie", tmdbId: row.tmdbId }) : null)
+          ?? row?.backdropPath ?? null,
         mediaId: row?.mediaId ?? null,
       };
     }
 
     const row = await db
       .select({
+        ...fields,
         stillPath: tvEpisodes.stillPath,
-        posterPath: mediaItems.posterPath,
-        mediaId: mediaItems.id,
       })
       .from(tvEpisodes)
       .innerJoin(tvSeasons, eq(tvEpisodes.seasonId, tvSeasons.id))
@@ -317,6 +323,9 @@ export async function streamRoutes(
 
     return {
       posterPath: row?.stillPath ?? row?.posterPath ?? null,
+      previewPath: row?.stillPath
+        ?? (row ? await fanart.playbackBackdropPath({ type: "tv", tmdbId: row.tmdbId }) : null)
+        ?? row?.backdropPath ?? null,
       mediaId: row?.mediaId ?? null,
     };
   }
@@ -418,6 +427,7 @@ export async function streamRoutes(
         chapters: probe?.chapters ?? [],
         thumbnailsReady: Boolean(thumbCached),
         posterPath: artwork.posterPath,
+        previewPath: artwork.previewPath,
         mediaId: artwork.mediaId,
         watchProgress: progress
           ? {

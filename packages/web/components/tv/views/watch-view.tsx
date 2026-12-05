@@ -34,6 +34,7 @@ import {
   resolveWatchSessionQuality,
   resolvePlaybackStream,
   posterPathForWatchItem,
+  previewPathForWatchItem,
   shouldFailThroughContinuousMidBuffer,
   NEXT_EPISODE_COUNTDOWN_SECONDS,
   type PlaybackMediaDetail,
@@ -529,6 +530,9 @@ export function TvWatchView() {
   }, [subtitleMenuOpen]);
 
   const posterUrl = tvImageUrl(posterPath, { hd: true });
+  const previewUrl = tvImageUrl(streamInfo?.previewPath ?? previewPathForWatchItem(
+    mediaDetail?.id === Number(mediaId) ? mediaDetail : null, type, fileId,
+  ), { hd: true });
   const tvImageQuality = isTv4KClient() ? 90 : 80;
 
   const backHref =
@@ -2394,7 +2398,7 @@ export function TvWatchView() {
     });
   }, [error]);
 
-  const showPosterBackdrop = Boolean(posterUrl) && !playbackHasBegun && !error;
+  const showPosterBackdrop = !playbackHasBegun && !error;
   const showMidPlaybackBuffering =
     bufferingMidPlayback && playbackHasBegun && !error && !countdown;
   const showBufferingBar = showMidPlaybackBuffering;
@@ -2865,6 +2869,7 @@ export function TvWatchView() {
         className="relative h-full w-full bg-transparent"
       >
         <PlaybackPosterBackdrop
+          previewUrl={previewUrl}
           posterUrl={posterUrl}
           visible={showPosterBackdrop}
           transparentBackground={usesNativePlayer}
@@ -3002,7 +3007,7 @@ export function TvWatchView() {
             countdown={countdown}
             label={countdownLabel}
             seriesTitle={mediaDetail?.title}
-            fallbackArt={mediaDetail?.backdropPath ?? mediaDetail?.posterPath}
+            fallbackArt={mediaDetail?.fanartBackdropPath ?? mediaDetail?.backdropPath ?? mediaDetail?.posterPath}
             tv
             onCancel={() => {
               cancelCountdown();

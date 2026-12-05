@@ -6,7 +6,7 @@ import type {
 import { cacheLife, cacheTag } from "next/cache";
 import {
   HOME_CATALOG_CACHE_TAG,
-  MEDIA_LOGO_CACHE_TAG,
+  MEDIA_ARTWORK_CACHE_TAG,
   MEDIA_INTERNAL_HEADER,
   WATCH_PROGRESS_CACHE_TAG,
   mediaInternalToken,
@@ -76,7 +76,7 @@ async function cachedMedia<T>(mediaId: number, path: string): Promise<T> {
   "use cache";
   cacheLife(mediaCacheLife);
   cacheTag(mediaPageCacheTag(mediaId));
-  cacheTag(MEDIA_LOGO_CACHE_TAG);
+  cacheTag(MEDIA_ARTWORK_CACHE_TAG);
   return readJson<T>(path);
 }
 

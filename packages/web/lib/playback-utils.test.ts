@@ -35,6 +35,7 @@ import {
   resolvePlaybackStream,
   resolveSavedProgressPositionMs,
   nextEpisodeArtworkPaths,
+  previewPathForWatchItem,
   nextEpisodePreviewPath,
   posterPathForWatchItem,
   isAbsoluteTimeInBufferedRanges,
@@ -1787,6 +1788,33 @@ describe("nextEpisodePreviewPath", () => {
         { title: "The Office", posterPath: "/poster.jpg", backdropPath: "/poster.jpg" },
       ),
     ).toEqual(["/poster.jpg"]);
+  });
+});
+
+describe("playback preview artwork", () => {
+  const movie = {
+    title: "Signal Ridge",
+    fanartBackdropPath: "/fanart.jpg",
+    backdropPath: "/tmdb.jpg",
+    posterPath: "/poster.jpg",
+  };
+
+  it("uses a landscape background for movies and keeps poster fallback separate", () => {
+    expect(previewPathForWatchItem(movie, "movie", 1)).toBe("/fanart.jpg");
+    expect(previewPathForWatchItem({ ...movie, fanartBackdropPath: null }, "movie", 1)).toBe("/tmdb.jpg");
+    expect(previewPathForWatchItem({ title: movie.title, posterPath: movie.posterPath }, "movie", 1)).toBeNull();
+  });
+
+  it("shows an episode still ahead of series artwork when one exists", () => {
+    const episodes = [
+      { id: 4, episodeNumber: 1, stillPath: "/still.jpg" },
+      { id: 5, episodeNumber: 2 },
+    ];
+    const show = { ...movie, seasons: [{ seasonNumber: 1, episodes }] };
+    expect(previewPathForWatchItem(show, "episode", 4)).toBe("/still.jpg");
+    expect(previewPathForWatchItem(show, "episode", 5)).toBe("/fanart.jpg");
+    expect(previewPathForWatchItem(show, "episode", 6)).toBeNull();
+    expect(nextEpisodePreviewPath({ episode: episodes[1], seasonNumber: 1 }, show)).toBe("/fanart.jpg");
   });
 });
 

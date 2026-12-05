@@ -7,7 +7,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runMigrations } from "../db/index.js";
 import { libraries, mediaItems } from "../db/schema.js";
-import { FanartLogoService } from "../services/fanart-logos.js";
+import { FanartArtworkService } from "../services/fanart-artwork.js";
 import type { MetadataService } from "../services/metadata.js";
 import type { ScannerService } from "../services/scanner.js";
 import type { ThemeService } from "../services/themes.js";
@@ -40,7 +40,7 @@ describe("media theme audio", () => {
       mimeTypeForPath: () => "audio/mpeg",
       shouldAttemptSync: () => true,
       syncForMediaItem: syncTheme,
-    } as unknown as ThemeService, new FanartLogoService(config, metadata));
+    } as unknown as ThemeService, new FanartArtworkService(config, metadata));
   });
 
   afterEach(async () => {

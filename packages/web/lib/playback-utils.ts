@@ -605,9 +605,11 @@ export interface TvSeasonSummary {
 }
 
 export interface PlaybackMediaDetail {
+  id?: number;
   title: string;
   posterPath?: string | null;
   backdropPath?: string | null;
+  fanartBackdropPath?: string | null;
   seasons?: TvSeasonSummary[];
 }
 
@@ -1445,6 +1447,21 @@ export function posterPathForWatchItem(
   return episode.stillPath ?? media.posterPath ?? null;
 }
 
+/** Landscape preview art, independent of the poster used for casting and media controls. */
+export function previewPathForWatchItem(
+  media: PlaybackMediaDetail | null | undefined,
+  type: "movie" | "episode",
+  fileId: number,
+): string | null {
+  if (!media) return null;
+  if (type === "episode") {
+    const episode = findEpisode(media, fileId);
+    if (!episode) return null;
+    if (episode.stillPath) return episode.stillPath;
+  }
+  return media.fanartBackdropPath ?? media.backdropPath ?? null;
+}
+
 export function findEpisode(
   media: PlaybackMediaDetail,
   fileId: number,
@@ -1536,7 +1553,7 @@ export function formatEpisodeLabel(
   return `S${seasonNumber}E${episode.episodeNumber} · ${name}`;
 }
 
-/** Still → series backdrop → poster. Used for the up-next overlay and prefetch. */
+/** Still → Fanart backdrop → series backdrop → poster. Used for up-next and prefetch. */
 export function nextEpisodePreviewPath(
   next: NextEpisodeInfo,
   media?: PlaybackMediaDetail | null,
@@ -1546,7 +1563,7 @@ export function nextEpisodePreviewPath(
 
 /**
  * Artwork the up-next overlay and the next watch page may request.
- * Still first, then series backdrop, then poster — unique, in paint order.
+ * Still first, then backdrops, then poster — unique, in paint order.
  */
 export function nextEpisodeArtworkPaths(
   next: NextEpisodeInfo,
@@ -1554,6 +1571,7 @@ export function nextEpisodeArtworkPaths(
 ): string[] {
   const ordered = [
     next.episode.stillPath,
+    media?.fanartBackdropPath,
     media?.backdropPath,
     media?.posterPath,
   ];

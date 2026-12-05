@@ -94,6 +94,24 @@ export interface ContinueWatchingItem {
   percent: number;
 }
 
+export type ScanPhase = "discovery" | "import" | "reconcile" | "metadata" | "fanart" | "catalog";
+
+export interface ActiveLibraryScan {
+  libraryId: number;
+  libraryName: string;
+  progress: number;
+  status: ScanJobStatus;
+  phase?: ScanPhase;
+  message?: string;
+  detail?: string;
+}
+
+export interface LibraryScanResult {
+  status: "completed" | "failed";
+  message: string | null;
+  completedAt: string | null;
+}
+
 export interface ServerStatus {
   ffmpegAvailable: boolean;
   tmdbConfigured: boolean;
@@ -104,13 +122,8 @@ export interface ServerStatus {
     itemCount: number;
     lastScannedAt?: string | null;
   }>;
-  activeScan?: {
-    libraryId: number;
-    libraryName: string;
-    progress: number;
-    status: ScanJobStatus;
-    message?: string;
-  } | null;
+  activeScan?: ActiveLibraryScan | null;
+  activeScans?: ActiveLibraryScan[];
 }
 
 /** An embedded chapter on the original media timeline. */
