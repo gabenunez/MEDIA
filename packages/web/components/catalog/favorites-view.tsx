@@ -29,7 +29,7 @@ export function FavoritesView({ initialPage }: { initialPage?: PaginatedPageData
       loadPage={load}
       before={
         <nav aria-label="Filter favorites" data-tv-row="" data-tv-content-row="" data-tv-scroll-row=""
-          className="mb-5 flex flex-wrap gap-2 py-1">
+          className="tv-collection-filters mb-5 flex flex-wrap gap-2 py-1">
           {filters.map((option) => (
             <TvFocusLink
               key={option.id}

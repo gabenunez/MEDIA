@@ -233,6 +233,7 @@ function TvMediaViewContent({
     <div className="tv-media-page">
       <section
         className="relative mb-4 overflow-hidden"
+        data-tv-scroll-anchor=""
         data-tv-media-no-backdrop={backdropUrl ? undefined : ""}
       >
         <div className="tv-media-hero" aria-hidden="true">

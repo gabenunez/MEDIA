@@ -196,7 +196,7 @@ function LoginGate({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!password.trim()) {
-      passwordRef.current?.focus();
+      passwordRef.current?.focus({ preventScroll: onTv });
       return;
     }
     setSubmitting(true);
@@ -215,7 +215,7 @@ function LoginGate({
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
-      passwordRef.current?.focus();
+      passwordRef.current?.focus({ preventScroll: onTv });
     } finally {
       setSubmitting(false);
     }

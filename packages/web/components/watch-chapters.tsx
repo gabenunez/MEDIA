@@ -128,7 +128,7 @@ export function WatchChaptersPanel({
           </Dialog.Close>
         )}
       </header>
-      <div className="watch-chapters-scroll">
+      <div className="watch-chapters-scroll" data-tv-scroll-viewport={tv ? "" : undefined}>
         <div
           ref={listRef}
           data-tv-row={tv ? "" : undefined}

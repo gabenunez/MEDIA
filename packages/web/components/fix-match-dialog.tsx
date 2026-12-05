@@ -121,7 +121,8 @@ export function FixMatchDialog({
         return;
       }
       if (!focusFirstWatchMenuItem()) {
-        (searchButtonRef.current ?? closeButtonRef.current)?.focus();
+        const button = searchButtonRef.current ?? closeButtonRef.current;
+        if (button) focusTvItem(button);
       }
     });
   }, [open, tv, results.length, loading]);
@@ -265,7 +266,7 @@ export function FixMatchDialog({
       <div
         className="mt-4 min-h-0 flex-1 overflow-y-auto"
         {...(tv
-          ? { "data-tv-row": "", "data-tv-content-row": "", "data-tv-vertical": "" }
+          ? { "data-tv-row": "", "data-tv-content-row": "", "data-tv-vertical": "", "data-tv-scroll-viewport": "" }
           : {})}
       >
         {loading && results.length === 0 ? (

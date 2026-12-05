@@ -10,7 +10,7 @@ import { tvPosterLinkClassName } from "@/components/tv/tv-focus-link";
 import { prefetchPosterFocus } from "@/lib/prefetch-artwork";
 import { cn } from "@/lib/utils";
 import { Clapperboard, Tv } from "lucide-react";
-import { isTvClient } from "@/lib/tv-mode-detect";
+import { useTvMode } from "@/lib/tv-mode";
 import { MediaImage } from "@/components/media-image";
 import { measurePosterTitleMarquee, PosterTitle } from "@/components/poster-title";
 import { measureTvMarqueeShift } from "@/lib/tv-marquee";
@@ -42,8 +42,9 @@ export const TvPoster = memo(function TvPoster({
   const landscape = layout === "landscape";
   const imageUrl = tvImageUrl(landscape ? item.backdropPath ?? item.posterPath : item.posterPath);
   const linkHref = href ?? routes.media(item.id);
-  const onTv = isTvClient();
+  const onTv = useTvMode();
   const inGrid = layout === "grid";
+  const useTitleMarquee = onTv || item.type === "movie";
   const detail = subtitle ?? (inGrid
     ? [item.year, item.type === "movie" ? "Movie" : "TV"].filter(Boolean).join(" · ")
     : undefined);
@@ -72,10 +73,10 @@ export const TvPoster = memo(function TvPoster({
   }, [subtitle]);
 
   const warmNavigation = useCallback((event: SyntheticEvent<HTMLAnchorElement>) => {
-    if (item.type === "movie") measurePosterTitleMarquee(event.currentTarget);
+    if (useTitleMarquee) measurePosterTitleMarquee(event.currentTarget);
     prefetchPosterFocus(item, router, linkHref);
     if (!inGrid && subtitle) measureSubtitleMarquee();
-  }, [inGrid, item, linkHref, measureSubtitleMarquee, router, subtitle]);
+  }, [inGrid, item, linkHref, measureSubtitleMarquee, router, subtitle, useTitleMarquee]);
 
   return (
     <div data-tv-poster-layout={layout} className={cn("tv-poster-tile shrink-0", className)}>
@@ -88,7 +89,7 @@ export const TvPoster = memo(function TvPoster({
         tabIndex={0}
         className={cn(
           tvPosterLinkClassName,
-          item.type === "movie" && "poster-title-link",
+          useTitleMarquee && "poster-title-link",
           inGrid ? "min-w-0 w-full" : landscape ? "tv-landscape-link" : "w-[var(--tv-poster-width,7rem)]",
         )}
         aria-label={accessibleName}
@@ -146,11 +147,11 @@ export const TvPoster = memo(function TvPoster({
             </div>
           )}
         </div>
-        {item.type === "movie" ? (
+        {useTitleMarquee ? (
           <PosterTitle
             title={item.title}
             className={cn("tv-poster-title text-muted-foreground", !inGrid && "leading-snug")}
-            wrap
+            wrap={!onTv}
           />
         ) : (
           <p className={cn("tv-poster-title text-muted-foreground", inGrid ? "tv-catalog-title" : "line-clamp-2 leading-snug")}>

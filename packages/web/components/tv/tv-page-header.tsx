@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, type ReactNode, type Ref } from "react";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
+import { resetTvScrollPosition } from "@/lib/tv-focus";
 import { routes } from "@/lib/routes";
 import { useTvMode } from "@/lib/tv-mode";
 import { cn } from "@/lib/utils";
@@ -124,7 +125,8 @@ export function TvPagination({ page, totalPages, onPageChange, className }: TvPa
   if (totalPages <= 1) return null;
 
   const changePage = (next: number) => {
-    if (isTv) document.querySelector("main")?.scrollTo({ top: 0 });
+    const viewport = isTv ? document.querySelector<HTMLElement>("main[data-tv-scroll-viewport]") : null;
+    if (viewport) resetTvScrollPosition(viewport);
     onPageChange(next);
   };
 
@@ -133,6 +135,7 @@ export function TvPagination({ page, totalPages, onPageChange, className }: TvPa
       aria-label="Pagination"
       data-tv-row=""
       data-tv-content-row=""
+      data-tv-pagination=""
       className={cn("mt-8 flex flex-wrap items-center justify-center gap-2 pb-4 sm:gap-4", className)}
     >
       <TvFocusButton

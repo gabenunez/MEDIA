@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useBrowserPathname } from "@/lib/use-browser-pathname";
 import type { ReactNode } from "react";
@@ -19,6 +19,7 @@ import { prefetchCatalogHref } from "@/lib/prefetch-artwork";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { closeTvSideNav } from "@/lib/tv-side-nav";
+import { resetTvScrollPosition } from "@/lib/tv-focus";
 import { installTvNativeNavigation } from "@/lib/tv-navigation";
 import {
   installTvRemoteBackBridge,
@@ -80,6 +81,7 @@ export function TvShell({ children }: { children: React.ReactNode }) {
   const pathname = useBrowserPathname();
   const router = useRouter();
   const wasOnWatchRef = useRef(false);
+  const mainRef = useRef<HTMLElement>(null);
   const { required, authenticated, logout } = useAuth();
   const onWatch = pathname.startsWith("/watch");
   const homeActive = pathname === "/" || pathname === "";
@@ -88,6 +90,10 @@ export function TvShell({ children }: { children: React.ReactNode }) {
   const catalogBackdrop = homeActive ||
     /^\/(?:browse|continue|deck|favorites|library|recent|search)(?:\/|$)/.test(pathname);
   const showLogout = required && authenticated;
+
+  useLayoutEffect(() => {
+    if (mainRef.current) resetTvScrollPosition(mainRef.current);
+  }, [pathname]);
 
   useEffect(() => {
     closeTvSideNav();
@@ -197,6 +203,8 @@ export function TvShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <main
+          ref={mainRef}
+          data-tv-scroll-viewport={onWatch ? undefined : ""}
           className="relative min-w-0 flex-1 overflow-y-auto bg-background"
           data-tv-catalog-backdrop={catalogBackdrop ? "" : undefined}
         >

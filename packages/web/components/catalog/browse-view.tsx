@@ -16,6 +16,7 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { focusFirstContentItem } from "@/lib/tv-focus";
 import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { useTvMode } from "@/lib/tv-mode";
+import { TvGrid } from "@/components/tv/tv-row";
 
 export function BrowseView() {
   const isTv = useTvMode();
@@ -72,13 +73,7 @@ export function BrowseView() {
         subtitle={tvPageMeta([`${totalEntries} collections`])}
       />
 
-      <div
-        data-tv-row=""
-        data-tv-content-row=""
-        data-tv-grid=""
-        data-tv-browse-grid=""
-        className="grid"
-      >
+      <TvGrid browse>
         {continueCount > 0 && (
           <TvBrowseCard
             layout="grid"
@@ -139,7 +134,7 @@ export function BrowseView() {
             }
           />
         ))}
-      </div>
+      </TvGrid>
     </TvPageShell>
   );
 }

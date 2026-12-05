@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { MediaItem } from "@/lib/api";
@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvSeeAllTile } from "@/components/tv/tv-see-all-tile";
 import { useTvMode } from "@/lib/tv-mode";
+import { tvGridClipInsets } from "@/lib/tv-grid";
+import { focusTvItem } from "@/lib/tv-focus";
 
 const tvScrollRowClassName =
   "tv-scroll-row scrollbar-hide flex overflow-x-auto";
@@ -173,16 +175,58 @@ export function TvRow({
 interface TvGridProps {
   children: ReactNode;
   className?: string;
-  ref?: Ref<HTMLDivElement>;
+  ref?: RefObject<HTMLDivElement | null>;
+  browse?: boolean;
 }
 
-export function TvGrid({ children, className, ref }: TvGridProps) {
+export function TvGrid({ children, className, ref, browse }: TvGridProps) {
+  const isTv = useTvMode();
+  const ownRef = useRef<HTMLDivElement>(null);
+  const gridRef = ref ?? ownRef;
+
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    const viewport = isTv ? grid?.closest<HTMLElement>("[data-tv-scroll-viewport]") : null;
+    if (!grid || !viewport) return;
+
+    let frame = 0;
+    let resized = false;
+    const update = () => {
+      frame = 0;
+      if (resized) {
+        resized = false;
+        const focused = grid.querySelector<HTMLElement>("[data-tv-item][data-tv-focused]");
+        if (focused) focusTvItem(focused);
+      }
+      const { top, bottom } = tvGridClipInsets(grid, viewport);
+      grid.style.clipPath = top || bottom ? `inset(${top}px -1rem ${bottom}px)` : "";
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    viewport.addEventListener("scroll", schedule, { passive: true });
+    const resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => {
+      resized = true;
+      schedule();
+    });
+    resize?.observe(grid);
+    resize?.observe(viewport);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener("scroll", schedule);
+      resize?.disconnect();
+      grid.style.removeProperty("clip-path");
+    };
+  }, [children, gridRef, isTv]);
+
   return (
     <div
-      ref={ref}
+      ref={gridRef}
       data-tv-row=""
       data-tv-content-row=""
       data-tv-grid=""
+      data-tv-browse-grid={browse ? "" : undefined}
       className={cn("grid", className)}
     >
       {children}

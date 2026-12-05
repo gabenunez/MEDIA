@@ -5,6 +5,7 @@ import {
   focusFirstHomeVideoItem,
   focusLoginGateItem,
   focusTvItem,
+  revealTvContentStart,
   syncTvFocusedAttribute,
 } from "@/lib/tv-focus";
 import {
@@ -16,6 +17,7 @@ import {
   tryMoveEpisodeActions,
 } from "@/lib/tv-episode-row";
 import { tryAdjustSubtitleSync } from "@/lib/tv-subtitle-sync-nav";
+import { tvGridLastRowItem, tvGridNeighbor } from "@/lib/tv-grid";
 import {
   dispatchWatchRemoteKey,
   getWatchPlayerFocusedItem,
@@ -114,17 +116,6 @@ function focusItem(el: HTMLElement) {
   focusTvItem(el);
 }
 
-function estimateGridColumns(items: HTMLElement[]): number {
-  if (items.length <= 1) return 1;
-  const firstTop = items[0].getBoundingClientRect().top;
-  let cols = 1;
-  for (let i = 1; i < items.length; i++) {
-    if (Math.abs(items[i].getBoundingClientRect().top - firstTop) < 4) cols++;
-    else break;
-  }
-  return cols || 1;
-}
-
 function moveInGridRow(
   active: HTMLElement,
   direction: "left" | "right" | "up" | "down",
@@ -132,31 +123,10 @@ function moveInGridRow(
   const row = active.closest("[data-tv-row][data-tv-grid]");
   if (!row) return false;
 
-  const items = getRowItems(row);
-  const index = items.indexOf(active);
-  if (index === -1) return false;
-
-  if (direction === "right" && index < items.length - 1) {
-    focusItem(items[index + 1]);
-    return true;
-  }
-
-  if (direction === "left" && index > 0) {
-    focusItem(items[index - 1]);
-    return true;
-  }
-
-  if (direction === "up" || direction === "down") {
-    // Column count can change when the grid resizes or a new page is loaded.
-    const columns = estimateGridColumns(items);
-    const next = index + (direction === "down" ? columns : -columns);
-    if (next >= 0 && next < items.length) {
-      focusItem(items[next]);
-      return true;
-    }
-  }
-
-  return false;
+  const next = tvGridNeighbor(getRowItems(row), active, direction);
+  if (!next) return false;
+  focusItem(next);
+  return true;
 }
 
 function findNextByGeometry(
@@ -381,6 +351,7 @@ function moveHorizontal(active: HTMLElement, direction: "left" | "right") {
 
   if (!inNav && row.hasAttribute("data-tv-grid")) {
     if (moveInGridRow(active, direction)) return true;
+    return direction === "left" && !inWatchMenu && focusNavFromContent(active);
   }
 
   if (!inNav && isScrollRow(row)) {
@@ -400,23 +371,6 @@ function moveHorizontal(active: HTMLElement, direction: "left" | "right") {
   }
 
   return false;
-}
-
-function revealContentTop(item: HTMLElement): boolean {
-  const main = item.closest("main");
-  if (!main) return false;
-  const currentTop = main.scrollTop;
-  if (currentTop <= 0) return false;
-
-  // Reveal the header above the first row, keeping the focused item onscreen
-  // if that header is taller than the available space.
-  const top = Math.max(
-    0,
-    currentTop + item.getBoundingClientRect().bottom - main.getBoundingClientRect().bottom,
-  );
-  if (top >= currentTop) return false;
-  main.scrollTop = top;
-  return true;
 }
 
 function moveVertical(active: HTMLElement, direction: "up" | "down") {
@@ -468,14 +422,17 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
 
   if (direction === "up" && contentIndex >= 0) {
     const revealHeader = !watchMenu && !isWatchPlayerActive();
-    if (contentIndex === 0) return revealHeader && revealContentTop(active);
+    if (contentIndex === 0) return revealHeader && revealTvContentStart(active);
 
-    const prevItems = getRowItems(contentRows[contentIndex - 1]);
+    const previousRow = contentRows[contentIndex - 1];
+    const prevItems = getRowItems(previousRow);
     const itemIndex = getRowItems(activeRow).indexOf(active);
-    const prev = prevItems[Math.min(itemIndex, prevItems.length - 1)];
+    const prev = previousRow.hasAttribute("data-tv-grid")
+      ? tvGridLastRowItem(prevItems, active)
+      : prevItems[Math.min(itemIndex, prevItems.length - 1)];
     if (prev) {
       focusItem(prev);
-      if (revealHeader && contentIndex === 1) revealContentTop(prev);
+      if (revealHeader && contentIndex === 1) revealTvContentStart(prev);
       return true;
     }
   }

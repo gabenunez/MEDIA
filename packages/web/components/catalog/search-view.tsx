@@ -117,7 +117,7 @@ export function SearchView() {
     <TvPageShell>
       <TvPageHeader title="Search" />
 
-      <div className="mb-8 max-w-3xl">
+      <div className="tv-catalog-search-controls mb-8 max-w-3xl">
         {editing || !isTv ? (
           <form
             data-tv-row=""

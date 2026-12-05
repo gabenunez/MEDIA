@@ -54,7 +54,7 @@ export function TvWatchMenuPanel({
             <p className="mt-0.5 truncate text-sm text-white/55">{description}</p>
           ) : null}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+        <div data-tv-scroll-viewport="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
           {children}
         </div>
       </aside>
@@ -101,6 +101,7 @@ export function TvWatchPopover({
     <div
       data-tv-watch-menu=""
       data-tv-watch-popover=""
+      data-tv-scroll-viewport=""
       className={cn(
         "absolute bottom-full right-0 z-50 mb-2.5 max-w-full overflow-y-auto overscroll-contain rounded-xl border-2 border-white/15 bg-[rgb(8_14_16)] p-1.5 shadow-xl",
         className,

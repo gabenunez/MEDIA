@@ -110,7 +110,7 @@ export function SubtitleSearchDialog({
         return;
       }
       if (!focusFirstWatchMenuItem()) {
-        closeButtonRef.current?.focus();
+        if (closeButtonRef.current) focusTvItem(closeButtonRef.current);
       }
     });
   }, [open, tv, onlineSearchConfigured, results.length, loading]);
@@ -206,6 +206,7 @@ export function SubtitleSearchDialog({
                 data-tv-row=""
                 data-tv-content-row=""
                 data-tv-vertical=""
+                data-tv-scroll-viewport=""
                 className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3"
               >
                 {loading ? (
