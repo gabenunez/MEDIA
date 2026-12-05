@@ -5,6 +5,7 @@ import type { AppConfig } from "@media-app/shared";
 import PQueue from "p-queue";
 import sharp from "sharp";
 import type { MediaItem } from "../db/schema.js";
+import { prepareReadableLogo } from "./logo-readability.js";
 import type { MetadataService } from "./metadata.js";
 
 const FANART_API = "https://webservice.fanart.tv/v3";
@@ -148,14 +149,22 @@ export class FanartLogoService {
     return path.join(this.cacheDir, `${cacheKey}-trimmed.png`);
   }
 
+  private presentationPath(cacheKey: string): string {
+    return path.join(this.cacheDir, `${cacheKey}-readable-v1.png`);
+  }
+
+  private isCached(file: string): Promise<boolean> {
+    return fs.stat(file).then((stat) => stat.isFile(), () => false);
+  }
+
   async hasCachedLogo(item: LogoItem): Promise<boolean> {
     if (!this.configured || !item.tmdbId) return false;
-    return fs.stat(this.trimmedPath(this.cacheKey(item))).then((stat) => stat.isFile(), () => false);
+    return this.isCached(this.presentationPath(this.cacheKey(item)));
   }
 
   async readCachedLogo(item: LogoItem): Promise<Buffer | null> {
     if (!this.configured || !item.tmdbId) return null;
-    return fs.readFile(this.trimmedPath(this.cacheKey(item))).catch(() => null);
+    return fs.readFile(this.presentationPath(this.cacheKey(item))).catch(() => null);
   }
 
   /** Populate the disk cache during ingest. Returns true when a new logo is saved. */
@@ -165,8 +174,11 @@ export class FanartLogoService {
 
     const language = this.language;
     const cacheKey = this.cacheKey({ type, tmdbId }, language);
-    const cachePath = this.trimmedPath(cacheKey);
-    if (await fs.stat(cachePath).then((stat) => stat.isFile(), () => false)) return false;
+    const presentationPath = this.presentationPath(cacheKey);
+    const rejectedPath = `${presentationPath}.rejected`;
+    if ((await Promise.all([this.isCached(presentationPath), this.isCached(rejectedPath)])).some(Boolean)) {
+      return false;
+    }
 
     // A newly configured key should retry even if the previous key failed.
     const requestKey = `${cacheKey}-${createHash("sha256").update(apiKey).digest("hex")}`;
@@ -175,15 +187,24 @@ export class FanartLogoService {
     if (pending) return pending;
 
     const task = this.downloads.add(async () => {
-      // Reuse artwork already chosen under the current ranking rules.
-      const original = await fs.readFile(path.join(this.cacheDir, `${cacheKey}.png`)).catch(() => null);
-      const trimmed = original ? await trimLogo(original).catch(() => null) : null;
-      const image = trimmed ?? await this.fetchLogo(type, tmdbId, language, apiKey);
-      if (!image) {
-        this.rememberMiss(requestKey, NO_LOGO_RETRY_MS);
-        return false;
+      // Previously scanned logos can be checked without a trip to Fanart.tv.
+      const trimmedPath = this.trimmedPath(cacheKey);
+      const cached = await fs.readFile(trimmedPath).catch(() => null);
+      let prepared = cached ? await prepareReadableLogo(cached, MAX_LOGO_PIXELS).catch(() => undefined) : undefined;
+      if (prepared === undefined) {
+        const original = await fs.readFile(path.join(this.cacheDir, `${cacheKey}.png`)).catch(() => null);
+        const trimmed = original ? await trimLogo(original).catch(() => null) : null;
+        const image = trimmed ?? await this.fetchLogo(type, tmdbId, language, apiKey);
+        if (!image) {
+          this.rememberMiss(requestKey, NO_LOGO_RETRY_MS);
+          return false;
+        }
+        prepared = await prepareReadableLogo(image, MAX_LOGO_PIXELS);
+        await this.writeCacheFile(trimmedPath, image);
       }
-      await this.cacheLogo(cachePath, image);
+
+      if (prepared) await this.writeCacheFile(presentationPath, prepared);
+      else await this.writeCacheFile(rejectedPath, Buffer.alloc(0));
       return true;
     })
       .then((saved) => saved === true, () => {
@@ -226,7 +247,7 @@ export class FanartLogoService {
     return logo ? downloadLogo(logo) : null;
   }
 
-  private async cacheLogo(cachePath: string, image: Buffer): Promise<void> {
+  private async writeCacheFile(cachePath: string, image: Buffer): Promise<void> {
     const temporaryPath = `${cachePath}.${randomUUID()}.tmp`;
     await fs.mkdir(this.cacheDir, { recursive: true });
     try {

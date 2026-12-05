@@ -231,6 +231,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     object-fit: contain;
     object-position: left center;
     pointer-events: none;
+    filter: drop-shadow(0 0.2rem 0.5rem rgb(0 0 0 / 0.45));
   }
 
   .media-title-artwork > .media-title-text {
@@ -239,6 +240,17 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .media-title-artwork[data-logo-state="text"] > .media-title-text {
     opacity: 1;
+  }
+
+  @media (forced-colors: active) {
+    .media-title-artwork > img {
+      display: none;
+    }
+
+    .media-title-artwork > .media-title-text {
+      color: CanvasText;
+      opacity: 1;
+    }
   }
 
   :is(.tv-ui, .catalog-ui) .tv-section-heading {

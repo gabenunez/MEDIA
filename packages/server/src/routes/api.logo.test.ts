@@ -25,6 +25,26 @@ vi.mock("../services/page-revalidate.js", () => ({ revalidateCatalog: vi.fn(), r
 
 const asset = (name: string) => `https://assets.fanart.tv/fanart/${name}.png`;
 
+function logoFixture(color: number, alpha = 255, padding = 0) {
+  const width = 100 + 2 * padding;
+  const height = 40 + 2 * padding;
+  // Transparent pixels may carry arbitrary RGB; they should not affect contrast.
+  const pixels = Buffer.alloc(width * height * 4).fill(Buffer.from([255, 0, 0, 0]));
+  for (let y = 0; y < 40; y++) {
+    for (let x = 0; x < 100; x++) {
+      if (x >= 24 && x < 38 || x >= 62 && x < 76) continue;
+      const opacity = x === 99 && y === 39 ? 1 : alpha;
+      pixels.set([color, color, color, opacity], ((y + padding) * width + x + padding) * 4);
+    }
+  }
+  return sharp(pixels, { raw: { width, height, channels: 4 } }).png().toBuffer();
+}
+
+async function backingPixel(image: Buffer) {
+  const data = await sharp(image).extract({ left: 33, top: 20, width: 1, height: 1 }).raw().toBuffer();
+  return [...data];
+}
+
 describe("clear title logos", () => {
   let app: ReturnType<typeof Fastify>;
   let scanner: ScannerService;
@@ -36,13 +56,7 @@ describe("clear title logos", () => {
   const fetchMock = vi.fn<typeof fetch>();
 
   beforeAll(async () => {
-    png = await sharp({ create: { width: 2, height: 2, channels: 3, background: "#456" } }).png().toBuffer();
-    const pixels = Buffer.alloc(8 * 6 * 4);
-    // Hidden RGB in the padding should not affect the crop.
-    for (let i = 0; i < pixels.length; i += 4) pixels[i] = 255;
-    pixels.set([40, 80, 120, 1], (1 * 8 + 3) * 4);
-    pixels.set([0, 40, 90, 255], (2 * 8 + 5) * 4);
-    padded = await sharp(pixels, { raw: { width: 8, height: 6, channels: 4 } }).png().toBuffer();
+    [png, padded] = await Promise.all([logoFixture(19), logoFixture(240, 255, 8)]);
   });
 
   beforeEach(async () => {
@@ -138,7 +152,8 @@ describe("clear title logos", () => {
     const second = await app.inject(detail.logoPath);
     expect(first.statusCode).toBe(200);
     expect(first.headers["content-type"]).toBe("image/png");
-    expect(await sharp(first.rawPayload).metadata()).toMatchObject({ width: 3, height: 2 });
+    expect(await sharp(first.rawPayload).metadata()).toMatchObject({ width: 106, height: 46 });
+    expect(await backingPixel(first.rawPayload)).toEqual([11, 16, 23, 255]);
     expect(second.rawPayload).toEqual(first.rawPayload);
     await scanner.scanLibrary(1);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
@@ -156,9 +171,10 @@ describe("clear title logos", () => {
     await scanner.scanLibrary(1);
     const response = await app.inject("/api/media/1/logo");
     expect(response.statusCode).toBe(200);
-    const { data, info } = await sharp(response.rawPayload).raw().toBuffer({ resolveWithObject: true });
-    expect(info).toMatchObject({ width: 3, height: 2, channels: 4 });
-    expect([...data.filter((_, i) => i % 4 === 3)]).toEqual([1, 0, 0, 0, 0, 255]);
+    const trimmed = path.join(cacheDir, "v2-movie-36685-fr-trimmed.png");
+    const { data, info } = await sharp(trimmed).raw().toBuffer({ resolveWithObject: true });
+    expect(info).toMatchObject({ width: 100, height: 40, channels: 4 });
+    expect(data.at(-1)).toBe(1);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -184,12 +200,27 @@ describe("clear title logos", () => {
     expect(home.continueWatching[0]).toMatchObject({ mediaId: 2, itemId: 22, positionMs: 0 });
     const detail = (await app.inject("/api/media/2?slim=1")).json();
     expect(home.nextEpisodeLogoPath).toBe(detail.logoPath);
-    expect((await app.inject(home.nextEpisodeLogoPath)).rawPayload).toEqual(png);
+    const image = await app.inject(home.nextEpisodeLogoPath);
+    expect(image.statusCode).toBe(200);
+    expect(await backingPixel(image.rawPayload)).toEqual([247, 245, 239, 255]);
     expect(getTvdbId).toHaveBeenCalledWith(733);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       "https://webservice.fanart.tv/v3/tv/9988?api_key=test-key",
       asset("series-legacy"),
     ]);
+  });
+
+  it("keeps the text title when existing artwork is too faint on either backing", async () => {
+    const cacheDir = path.join(config.data_dir, "cache", "logos");
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(path.join(cacheDir, "v2-movie-36685-fr-trimmed.png"), await logoFixture(240, 35));
+
+    await scanner.scanLibrary(1);
+    const detail = (await app.inject("/api/media/1")).json();
+    expect(detail).toMatchObject({ title: "The Rocky Horror Picture Show", logoPath: null });
+    expect((await app.inject("/api/media/1/logo")).statusCode).toBe(204);
+    await scanner.scanLibrary(1);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("treats missing logos as optional and skips Fanart altogether without a key", async () => {
