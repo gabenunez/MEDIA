@@ -1,6 +1,7 @@
 import { History, Info, Play, Sparkles } from "lucide-react";
 import { MediaBang } from "@/components/media-icon";
 import { MediaImage } from "@/components/media-image";
+import { MediaTitle } from "@/components/media-title";
 import { TvFocusLink } from "@/components/tv/tv-focus-link";
 import type { TvHomeSpotlightData } from "@/lib/tv-home-spotlight";
 import { TV_HERO_IMAGE_QUALITY, tvImageUrl } from "@/lib/tv-image";
@@ -36,7 +37,12 @@ export function TvHomeSpotlight({ featured }: { featured: TvHomeSpotlightData })
           <EyeIcon aria-hidden="true" />
           {featured.heading}
         </p>
-        <h1 id="tv-home-spotlight-title">{featured.title}</h1>
+        <MediaTitle
+          id="tv-home-spotlight-title"
+          title={featured.title}
+          logoPath={featured.logoPath}
+          logoClassName="max-h-[clamp(5rem,13vh,12rem)] max-w-[min(100%,32rem)]"
+        />
         {featured.subtitle && <p className="tv-home-spotlight-subtitle">{featured.subtitle}</p>}
         <p className="tv-home-spotlight-meta">
           {featured.year && <span>{featured.year}</span>}

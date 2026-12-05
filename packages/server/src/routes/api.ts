@@ -7,6 +7,7 @@ import type { DatabaseInstance } from "../db/index.js";
 import type { ScannerService } from "../services/scanner.js";
 import type { MetadataService } from "../services/metadata.js";
 import type { ThemeService } from "../services/themes.js";
+import { FanartLogoService } from "../services/fanart-logos.js";
 import {
   listDecksWithCounts,
   getDeckItems,
@@ -91,6 +92,9 @@ export async function apiRoutes(
   metadata: MetadataService,
   themes: ThemeService,
 ) {
+  const logos = new FanartLogoService(config, metadata);
+  const logoPathFor = (mediaId: number) => logos.configured ? `/api/media/${mediaId}/logo` : null;
+
   // Always public — used by start-prod / Docker healthchecks without a session.
   app.get("/api/health", async () => ({ ok: true }));
 
@@ -289,6 +293,22 @@ export async function apiRoutes(
     return reply.header("Cache-Control", "no-store").status(204).send();
   });
 
+  app.get<{ Params: { id: string } }>("/api/media/:id/logo", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const id = Number(request.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return reply.status(400).send({ error: "Invalid media id" });
+    }
+    const item = await db.query.mediaItems.findFirst({
+      columns: { type: true, tmdbId: true },
+      where: eq(mediaItems.id, id),
+    });
+    if (!item) return reply.status(404).send({ error: "Not found" });
+
+    const image = await logos.getLogo(item);
+    return image ? reply.type("image/png").send(image) : reply.status(204).send();
+  });
+
   app.patch<{
     Params: { id: string };
     Body: { watched?: boolean };
@@ -327,6 +347,7 @@ export async function apiRoutes(
 
     if (!item) return reply.status(404).send({ error: "Not found" });
 
+    const logoPath = item.tmdbId ? logoPathFor(id) : null;
     const hasThemeMusic = themes.hasThemeMusic(item);
     if (!hasThemeMusic && themes.shouldAttemptSync(item)) {
       void themes.syncForMediaItem(item);
@@ -362,6 +383,7 @@ export async function apiRoutes(
         watchProgress: progress ?? null,
         isFavorite: favorite,
         hasThemeMusic,
+        logoPath,
       };
     }
 
@@ -370,7 +392,7 @@ export async function apiRoutes(
       favoritePromise,
     ]);
 
-    return { ...item, seasons: seasonsWithEpisodes, isFavorite: favorite, hasThemeMusic };
+    return { ...item, seasons: seasonsWithEpisodes, isFavorite: favorite, hasThemeMusic, logoPath };
     },
   );
 
@@ -467,6 +489,9 @@ export async function apiRoutes(
       decks,
       tmdbConfigured: metadata.isConfigured(),
       recentPlay,
+      nextEpisodeLogoPath: latestContinue?.itemType === "episode"
+        ? logoPathFor(latestContinue.mediaId)
+        : null,
       tvShelfPriority: getTvHomeShelfPriority(db),
     };
   });

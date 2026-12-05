@@ -22,6 +22,7 @@ export interface MediaDetail {
   year?: number | null;
   posterPath?: string | null;
   backdropPath?: string | null;
+  logoPath?: string | null;
   type: "movie" | "tv";
   genres?: string | null;
   rating?: number | null;

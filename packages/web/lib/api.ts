@@ -271,6 +271,7 @@ export interface HomeData {
   decks: LibraryDeck[];
   tmdbConfigured: boolean;
   recentPlay: HomePlayTarget | null;
+  nextEpisodeLogoPath?: string | null;
   /** Older servers and cached home responses may omit this. */
   tvShelfPriority?: "recentlyAdded" | "continueWatching";
 }

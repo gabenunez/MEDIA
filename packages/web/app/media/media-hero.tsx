@@ -14,6 +14,7 @@ import { ThemeMusicWaveform } from "@/components/theme-music-player";
 import { formatDuration, getPlaybackButtonLabel, canResumePlayback } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { MediaImage } from "@/components/media-image";
+import { MediaTitle } from "@/components/media-title";
 import type { MediaDetail } from "./types";
 
 export function MediaHero({ media }: { media: MediaDetail }) {
@@ -88,7 +89,12 @@ export function MediaHero({ media }: { media: MediaDetail }) {
           </div>
 
           <div className="max-w-4xl">
-            <h1 className="tv-page-title mb-2">{media.title}</h1>
+            <MediaTitle
+              title={media.title}
+              logoPath={media.logoPath}
+              className="tv-page-title mb-2"
+              logoClassName="max-w-[min(100%,24rem)]"
+            />
             <p className="mb-3 text-sm text-muted-foreground">{meta}</p>
             {watched && (
               <p className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-accent">

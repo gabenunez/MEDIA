@@ -45,7 +45,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   });
   const decks = data?.decks ?? [];
   const resume = continueWatching[0];
-  const spotlight = selectTvHomeSpotlight(resume, recentlyAdded[0], favorites[0]);
+  const spotlight = selectTvHomeSpotlight(resume, recentlyAdded[0], favorites[0], data?.nextEpisodeLogoPath);
   const freshTitles = recentlyAdded.filter((item) => item.id !== spotlight?.mediaId);
   const moreToContinue = continueWatching.slice(1);
   const favoriteTitles = resume || recentlyAdded.length ? favorites : favorites.slice(1);

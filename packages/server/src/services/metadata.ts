@@ -121,7 +121,11 @@ export class MetadataService {
     return this.config.metadata.language;
   }
 
-  private async fetchTmdb<T>(endpoint: string, params: Record<string, string> = {}): Promise<T> {
+  private async fetchTmdb<T>(
+    endpoint: string,
+    params: Record<string, string> = {},
+    signal?: AbortSignal,
+  ): Promise<T> {
     const url = new URL(`https://api.themoviedb.org/3${endpoint}`);
     url.searchParams.set("api_key", this.apiKey);
     url.searchParams.set("language", this.language);
@@ -129,7 +133,7 @@ export class MetadataService {
       url.searchParams.set(k, v);
     }
 
-    const res = await fetch(url.toString());
+    const res = await fetch(url.toString(), signal ? { signal } : undefined);
     if (!res.ok) {
       throw new Error(`TMDB API error: ${res.status} ${res.statusText}`);
     }
@@ -217,6 +221,8 @@ export class MetadataService {
       try {
         const data = await this.fetchTmdb<{ tvdb_id?: number | null }>(
           `/tv/${tmdbId}/external_ids`,
+          {},
+          AbortSignal.timeout(5000),
         );
         return data.tvdb_id ?? null;
       } catch {

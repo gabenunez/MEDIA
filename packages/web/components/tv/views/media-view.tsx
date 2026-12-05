@@ -23,6 +23,7 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { focusEpisodeItem, focusFirstContentItem, focusMediaPlayItem } from "@/lib/tv-focus";
 import { cn } from "@/lib/utils";
 import { MediaImage } from "@/components/media-image";
+import { MediaTitle } from "@/components/media-title";
 import { invalidateApiCache } from "@/lib/api-cache";
 import { api } from "@/lib/api";
 import type { MediaItem } from "@/lib/api";
@@ -251,7 +252,10 @@ function TvMediaViewContent({
           <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-background/25" />
           <div className="absolute inset-0 bg-gradient-to-r from-background via-background/55 to-transparent" />
           {showThemeWaveform && (
-            <ThemeMusicWaveform className="absolute inset-x-0 bottom-0 h-16 w-full [mask-image:linear-gradient(to_top,black_15%,transparent)]" />
+            <ThemeMusicWaveform
+              showPeakMarks={false}
+              className="absolute inset-x-0 bottom-0 h-16 w-full [mask-image:linear-gradient(to_top,black_15%,transparent)]"
+            />
           )}
         </div>
 
@@ -278,9 +282,12 @@ function TvMediaViewContent({
               <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-primary">
                 {metaLabel}
               </p>
-              <h1 className="tv-media-title mb-2 line-clamp-2">
-                {media.title}
-              </h1>
+              <MediaTitle
+                title={media.title}
+                logoPath={media.logoPath}
+                className="tv-media-title mb-2 line-clamp-2"
+                logoClassName="max-h-20 max-w-[min(100%,20rem)]"
+              />
               {media.overview && (
                 <p className="tv-media-overview mb-3 line-clamp-2 max-w-3xl">
                   {media.overview}

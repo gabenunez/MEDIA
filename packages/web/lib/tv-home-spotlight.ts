@@ -6,11 +6,13 @@ export function selectTvHomeSpotlight(
   inProgress: ContinueWatchingItem | undefined,
   latest: MediaItem | undefined,
   favorite: MediaItem | undefined,
+  nextEpisodeLogoPath?: string | null,
 ) {
   if (inProgress) {
     const episode = inProgress.itemType === "episode";
     const { positionMs, durationMs } = inProgress;
     const canResume = canResumePlayback(positionMs, durationMs);
+    const nextEpisode = episode && !canResume;
     const progress = canResume && durationMs
       ? {
           percent: (positionMs / durationMs) * 100,
@@ -24,9 +26,10 @@ export function selectTvHomeSpotlight(
       year: inProgress.year,
       posterPath: inProgress.posterPath,
       backdropPath: inProgress.backdropPath,
+      logoPath: nextEpisode ? nextEpisodeLogoPath : null,
       subtitle: inProgress.subtitle,
       kind: episode ? "Series" : "Movie",
-      heading: episode && !canResume ? "Next episode" : "Continue watching",
+      heading: nextEpisode ? "Next episode" : "Continue watching",
       action: canResume ? "Resume" : episode ? "Play episode" : "Play",
       href: routes.watch(inProgress.itemType, inProgress.itemId, inProgress.mediaId),
       detailsHref: routes.media(inProgress.mediaId),
@@ -42,6 +45,7 @@ export function selectTvHomeSpotlight(
     year: item.year,
     posterPath: item.posterPath,
     backdropPath: item.backdropPath,
+    logoPath: null,
     subtitle: null,
     kind: item.type === "tv" ? "Series" : "Movie",
     heading: latest ? "Recently added" : "From your favorites",

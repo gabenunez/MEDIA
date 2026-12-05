@@ -187,7 +187,7 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
           keyPreview={settings.metadata.fanartApiKeyPreview}
           description={
             <>
-              TV show theme music on detail pages. Movies use{" "}
+              Clear title logos for movies and shows, plus TV show theme music on detail pages. Movies use{" "}
               <a
                 href="https://app.lizardbyte.dev/ThemerrDB"
                 target="_blank"

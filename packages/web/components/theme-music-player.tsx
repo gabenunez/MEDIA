@@ -320,7 +320,13 @@ export function ThemeMusicProvider({
 }
 
 /** Transparent live waveform for the media detail banner. */
-export function ThemeMusicWaveform({ className = "" }: { className?: string }) {
+export function ThemeMusicWaveform({
+  className = "",
+  showPeakMarks = true,
+}: {
+  className?: string;
+  showPeakMarks?: boolean;
+}) {
   const { isPlaying, analyser } = useThemeMusic();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef(0);
@@ -406,20 +412,22 @@ export function ThemeMusicWaveform({ className = "" }: { className?: string }) {
       const yAt = (i: number) => midY - shown[i] * amplitude;
 
       // Peak marks: thin verticals from each main crest down to the floor.
-      const peaks = findWaveformPeaks(shown, {
-        minGap: Math.max(4, Math.round(points / 6)),
-        minValue: 0.25,
-        maxCount: 5,
-      });
-      ctx.strokeStyle = markStroke;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (const index of peaks) {
-        const x = index * step;
-        ctx.moveTo(x, yAt(index) + 2);
-        ctx.lineTo(x, height);
+      if (showPeakMarks) {
+        const peaks = findWaveformPeaks(shown, {
+          minGap: Math.max(4, Math.round(points / 6)),
+          minValue: 0.25,
+          maxCount: 5,
+        });
+        ctx.strokeStyle = markStroke;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (const index of peaks) {
+          const x = index * step;
+          ctx.moveTo(x, yAt(index) + 2);
+          ctx.lineTo(x, height);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
 
       // Trace: quadratic curves through midpoints read as one continuous line.
       ctx.strokeStyle = lineStroke;
@@ -445,7 +453,7 @@ export function ThemeMusicWaveform({ className = "" }: { className?: string }) {
       cancelAnimationFrame(frameRef.current);
       ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     };
-  }, [isPlaying]);
+  }, [isPlaying, showPeakMarks]);
 
   if (!isPlaying) return null;
 

@@ -34,6 +34,7 @@ function renderHome(data: HomeData) {
   return {
     shelves: Array.from(container.querySelectorAll("[data-tv-home-shelf] h2"), (title) => title.textContent),
     featured: container.querySelector("h1")?.textContent,
+    featuredLogo: container.querySelector("h1 img")?.getAttribute("src"),
     titles: Array.from(container.querySelectorAll("[data-tv-home-shelf] .tv-poster-title"), (title) => title.textContent),
   };
 }
@@ -53,6 +54,21 @@ describe("TV Home shelf order", () => {
     expect(renderHome(home).shelves[0]).toBe("Fresh from your library");
     expect(renderHome({ ...home, tvShelfPriority: "continueWatching", continueWatching: home.continueWatching.slice(0, 1) }).shelves)
       .toEqual(["Fresh from your library", "Favorites"]);
+  });
+
+  it("requests the series logo only when the spotlight is a next episode", () => {
+    const episode = home.continueWatching[1];
+    const nextEpisodeLogoPath = "/api/media/102/logo";
+    expect(renderHome({
+      ...home,
+      continueWatching: [{ ...episode, positionMs: 0, percent: 0 }],
+      nextEpisodeLogoPath,
+    })).toMatchObject({ featured: episode.title, featuredLogo: nextEpisodeLogoPath });
+    expect(renderHome({
+      ...home,
+      continueWatching: [episode],
+      nextEpisodeLogoPath,
+    }).featuredLogo).toBeUndefined();
   });
 });
 
