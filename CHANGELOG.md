@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.366 — 2026-12-05
+
+### Catalog
+
+- Fanart.tv clear logos appear on movie and show pages and in the **Next episode** banner on Home when available. Titles without a logo still show their name.
+
+### Theme music
+
+- On TV, theme music now shows a single animated waveform line.
+
 ## 0.1.365 — 2026-12-05
 
 ### Web
