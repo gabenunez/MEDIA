@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.365 — 2026-12-05
+
+### Web
+
+- Home guides you through adding your first library, shows scan progress, and links to your first title as soon as it is available. The welcome and reveal animations respect reduced motion.
+- Optional setup links explain how to get keys for posters, online subtitle search, and TV theme music, then take you straight to the matching fields in Settings. Playback works without keys.
+
+### Fix
+
+- Home refreshes after a scan so newly added titles appear without reloading the page.
+
 ## 0.1.364 — 2026-12-04
 
 ### Playback
