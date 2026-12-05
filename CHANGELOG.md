@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.371 — 2026-12-05
+
+### Catalog
+
+- Clear logos use a soft shadow around the lettering so the backdrop shows through. Dark lettering gets a light edge for contrast. The next library scan updates existing logos from cached artwork.
+- TV Home and title pages can show previously cached clear logos while a scan updates them, and refresh logo availability after scans.
+
+### Library scans
+
+- **Settings → Media Libraries** shows each library's current scan phase and latest result. Fanart progress reports titles checked, searches, logos and backgrounds saved, and artwork already cached, unavailable, or skipped for readability.
+
+### Playback
+
+- The startup preview fills the video canvas on web and TV. When available, the player uses a Fanart background in place of the poster and still prefers an episode's own image.
+
 ## 0.1.370 — 2026-12-05
 
 ### Catalog
