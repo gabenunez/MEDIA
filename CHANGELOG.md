@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.379 — 2026-12-07
+
+### TV
+
+- Collection grids load more titles as you approach the end. The remote keeps its focus when titles arrive, and failed loads can be retried in place.
+- Up and Down align the same full poster rows at the same height. Library and deck pages fit two full rows with their heading at 1080p.
+- Series pages use a compact season picker and evenly spaced episode rows. Switching to a short season brings the title back into view when its episodes fit on the same screen.
+- Mark watched uses a slashed-eye icon for unwatched titles and a green check for watched titles.
+
 ## 0.1.378 — 2026-12-07
 
 ### TV
