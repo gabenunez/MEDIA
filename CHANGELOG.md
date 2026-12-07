@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.376 — 2026-12-06
+
+### TV
+
+- The D-pad scrolls just far enough to reveal the next item. Nearby titles stay in view, and the last row no longer leaves a large blank area. Up still reveals the top of the page when you return to the top control.
+- Home, collections, and title pages leave more room for posters and episodes. Partly visible rows show what’s next as you browse.
+- Series open with the resume episode in view, even in a later season. Pressing Up or Down from an episode’s side action moves to the adjacent episode.
+
 ## 0.1.375 — 2026-12-05
 
 ### Catalog
