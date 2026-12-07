@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.380 — 2026-12-07
+
+### TV
+
+- Home shelves use portrait posters again. Unfocused posters can peek past the sides, and the D-pad brings the focused poster fully into view.
+- The next shelf shows its heading and a strip of artwork when there is room at the bottom. The hero and first full shelf still fit on landing.
+- Browse uses compact cards so it can share the screen with the two preceding shelves at 1080p.
+
 ## 0.1.379 — 2026-12-07
 
 ### TV
