@@ -6,4 +6,5 @@
 - On Home, fit the hero and first full shelf on the initial screen, including on short Android TV WebView viewports.
 - Use full resolution artwork for the Home hero on UHD displays. Keep title logos within their source pixels and show the text title when the logo is missing or too small.
 - Preserve intentional returns to the top: when Up lands on the lone top control, reveal the page header too if that control stays visible. Up at the first row should also offer a way back to the top.
-- Keep artwork and text readable while making space for useful content. Verify setup, catalog pages, title details, and player menus with remote input at 720p and 1080p in the Android TV emulator. Check a real TV when available.
+- Keep artwork and text readable while making space for useful content.
+- Test TV changes in the Android TV emulator whenever possible. Use D-pad and Back input at 720p and 1080p, and add a 4K check when changing artwork or layouts that depend on resolution. Check a real TV when available, and say when emulator testing was unavailable.
