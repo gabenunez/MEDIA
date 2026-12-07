@@ -23,14 +23,12 @@ export const TV_LIVING_ROOM_LAYOUT = {
   minRowPostersAt1080: 10,
 } as const;
 
-/** Pre-v0.1.206 series title page — 10-foot chips/stills hid the episode list. */
+/** Media detail sizes with room for complete episode rows on TV. */
 export const TV_LIVING_ROOM_MEDIA = {
   posterWidthRem: 7,
   episodeStillWidthRem: 8.5,
-  episodeStillHeightRem: 4.75,
   titleMaxRem: 1.75,
-  /** Hero header fills the top half of the screen regardless of content. */
-  heroSectionMinHeightVh: 42,
+  movieHeroMinHeightVh: 42,
 } as const;
 
 export function parseRem(value: string | undefined): number | null {

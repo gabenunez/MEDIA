@@ -103,12 +103,11 @@ describe("TV living-room series title page", () => {
     expect(parseRem(tvUi["--tv-media-poster-width"])).toBe(
       TV_LIVING_ROOM_MEDIA.posterWidthRem,
     );
-    expect(parseRem(tvUi["--tv-episode-still-width"])).toBe(
-      TV_LIVING_ROOM_MEDIA.episodeStillWidthRem,
-    );
-    expect(parseRem(tvUi["--tv-episode-still-height"])).toBe(
-      TV_LIVING_ROOM_MEDIA.episodeStillHeightRem,
-    );
+    const series = readCssCustomProps(extractCssBlock(css, ".tv-ui .tv-media-page[data-tv-series] {"));
+    expect(parseClampMaxRem(series["--tv-media-poster-width"])).toBe(TV_LIVING_ROOM_MEDIA.posterWidthRem);
+    const still = extractCssBlock(css, ".tv-ui .tv-episode-still {");
+    expect(still).toMatch(/aspect-ratio:\s*16\s*\/\s*9/);
+    expect(parseClampMaxRem(still.match(/width:\s*([^;]+);/)?.[1])).toBe(TV_LIVING_ROOM_MEDIA.episodeStillWidthRem);
 
     const hero = extractCssBlock(css, ".tv-ui .tv-media-hero {");
     expect(hero).toMatch(/position:\s*absolute/);
@@ -117,15 +116,17 @@ describe("TV living-room series title page", () => {
     expect(mediaView).not.toMatch(/justify-end/);
     expect(mediaView).not.toMatch(/mt-3 flex gap-4/);
 
-    // The hero section grows behind the title, leaving space for episodes.
+    // Movies reserve backdrop space. The series header follows its content.
     const heroSection = extractCssBlock(
       css,
       ".tv-ui .tv-media-page > section:first-child {",
     );
     expect(parseVh(heroSection.match(/min-height\s*:\s*([^;]+);/)?.[1])).toBe(
-      TV_LIVING_ROOM_MEDIA.heroSectionMinHeightVh,
+      TV_LIVING_ROOM_MEDIA.movieHeroMinHeightVh,
     );
     expect(heroSection).toMatch(/justify-content:\s*flex-end/);
+    expect(extractCssBlock(css, ".tv-ui .tv-media-page[data-tv-series] > section:first-child {"))
+      .toMatch(/min-height:\s*0;/);
 
     const title = extractCssBlock(css, ".tv-ui .tv-media-title {");
     expect(parseClampMaxRem(title.match(/font-size\s*:\s*([^;]+);/)?.[1])).toBe(

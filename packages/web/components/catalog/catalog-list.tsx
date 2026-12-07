@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   TvEmptyState,
   TvPageHeader,
@@ -27,7 +27,7 @@ interface CatalogListProps<T> {
   emptyAction?: { href: string; label: string };
 }
 
-export function CatalogList<T>({
+export function CatalogList<T extends { id: number }>({
   title,
   backHref = routes.home(),
   initialPage,
@@ -50,11 +50,89 @@ export function CatalogList<T>({
   const results = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const paginationTrigger = useRef<Element | null>(null);
+  const loadMarker = useRef<HTMLDivElement>(null);
+  const moreRetryButton = useRef<HTMLButtonElement>(null);
+  const focusAfterRetry = useRef<number | null>(null);
+  const [moreAttempt, setMoreAttempt] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [appended, setAppended] = useState<{
+    base: PaginatedPageData<T>;
+    items: T[];
+    nextPage: number | null;
+    failedAttempt?: number;
+  } | null>(null);
   const seed = page === 1 ? initialPage : null;
   const current = response?.page === page && response.attempt === attempt ? response : null;
   const data = seed ?? current?.data;
   const loading = !seed && !current;
   const totalPages = data?.totalPages ?? response?.data?.totalPages ?? initialPage?.totalPages ?? 1;
+  const more = appended?.base === data ? appended : null;
+  const items = more?.items ?? data?.items ?? [];
+  const nextPage = more ? more.nextPage : totalPages > 1 ? page + 1 : null;
+  const moreFailed = more?.failedAttempt !== undefined;
+
+  useEffect(() => {
+    const marker = loadMarker.current;
+    const viewport = marker?.closest("main[data-tv-scroll-viewport]");
+    if (!isTv || !data || !nextPage || !marker || !viewport || more?.failedAttempt === moreAttempt) return;
+
+    let active = true;
+    let requested = false;
+    let observer: IntersectionObserver | undefined;
+    const existing = more?.items ?? data.items;
+    const load = () => {
+      if (requested) return;
+      requested = true;
+      observer?.disconnect();
+      setLoadingMore(true);
+      void loadPage(nextPage).then(
+        (batch) => {
+          if (!active) return;
+          const seen = new Set(existing.map((item) => item.id));
+          const added = batch.items.filter((item) => {
+            if (seen.has(item.id)) return false;
+            seen.add(item.id);
+            return true;
+          });
+          if (moreRetryButton.current === document.activeElement) {
+            focusAfterRetry.current = added.length ? existing.length : existing.length - 1;
+          }
+          setAppended({
+            base: data,
+            items: [...existing, ...added],
+            nextPage: batch.items.length && nextPage < batch.totalPages ? nextPage + 1 : null,
+          });
+          setLoadingMore(false);
+        },
+        () => {
+          if (!active) return;
+          setAppended({ base: data, items: existing, nextPage, failedAttempt: moreAttempt });
+          setLoadingMore(false);
+        },
+      );
+    };
+
+    if (more?.failedAttempt !== undefined) {
+      load();
+    } else {
+      observer = new IntersectionObserver(([entry]) => {
+        if (active && entry.isIntersecting) load();
+      }, { root: viewport, rootMargin: `0px 0px ${Math.max(240, Math.round(viewport.clientHeight / 2))}px 0px` });
+      observer.observe(marker);
+    }
+    return () => {
+      active = false;
+      observer?.disconnect();
+    };
+  }, [data, isTv, loadPage, more, moreAttempt, nextPage]);
+
+  useLayoutEffect(() => {
+    const index = focusAfterRetry.current;
+    if (index === null) return;
+    focusAfterRetry.current = null;
+    const item = grid.current?.children[index]?.querySelector<HTMLElement>("[data-tv-item]");
+    if (item) focusTvItem(item);
+  }, [more]);
 
   useEffect(() => {
     if (seed) return;
@@ -81,7 +159,7 @@ export function CatalogList<T>({
   }, [isTv, loading, page]);
 
   return (
-    <TvPageShell>
+    <TvPageShell className="tv-collection-page">
       <TvPageHeader
         title={title}
         backHref={backHref}
@@ -107,17 +185,38 @@ export function CatalogList<T>({
             </TvFocusLink>
           ) : undefined}>{empty}</TvEmptyState>
         ) : (
-          <TvGrid ref={grid}>{data.items.map(renderItem)}</TvGrid>
+          <TvGrid ref={grid}>{items.map(renderItem)}</TvGrid>
         )}
       </div>
-      <TvPagination
+      {isTv && items.length > 0 && nextPage !== null && (
+        <div ref={loadMarker} className="min-h-px">
+          {moreFailed ? (
+            <div data-tv-row="" data-tv-content-row="" data-tv-whole-row="" className="mt-3 flex flex-wrap items-center gap-3">
+              <p className="text-muted-foreground">Couldn’t load more titles.</p>
+              <TvFocusButton
+                ref={moreRetryButton}
+                aria-disabled={loadingMore || undefined}
+                onClick={() => {
+                  if (!loadingMore) setMoreAttempt((count) => count + 1);
+                }}
+                className="min-h-11 px-4 font-semibold"
+              >
+                {loadingMore ? "Retrying…" : "Try again"}
+              </TvFocusButton>
+            </div>
+          ) : loadingMore ? (
+            <p role="status" className="mt-3 text-muted-foreground">Loading more titles…</p>
+          ) : null}
+        </div>
+      )}
+      {!isTv && <TvPagination
         page={page}
         totalPages={totalPages}
         onPageChange={(nextPage) => {
           paginationTrigger.current = document.activeElement;
           setPage(nextPage);
         }}
-      />
+      />}
     </TvPageShell>
   );
 }

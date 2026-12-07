@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Loader2 } from "lucide-react";
+import { Check, EyeOff, Loader2 } from "lucide-react";
 import { TvFocusButton } from "@/components/tv/tv-focus-link";
 import { cn } from "@/lib/utils";
 
@@ -27,14 +27,13 @@ export function TvWatchedButton({
         aria-hidden="true"
         className={cn(
           "grid size-5 shrink-0 place-items-center rounded-full",
-          saving ? "text-muted-foreground" : watched
-            ? "bg-accent text-accent-foreground"
-            : "border-2 border-muted-foreground/75",
+          saving && "text-muted-foreground",
+          watched && !saving && "bg-accent text-accent-foreground",
         )}
       >
         {saving ? <Loader2 className="size-4 motion-safe:animate-spin" /> : watched
           ? <Check className="size-3.5" strokeWidth={3} />
-          : null}
+          : <EyeOff className="size-5" />}
       </span>
       {saving ? "Saving…" : watched ? "Watched" : "Mark watched"}
     </TvFocusButton>

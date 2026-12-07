@@ -33,24 +33,33 @@ export function tvViewportEdges(viewport: HTMLElement) {
   return { top, bottom: top + viewport.clientHeight, left, right: left + viewport.clientWidth };
 }
 
-function gridRowBounds(el: HTMLElement, grid: HTMLElement) {
+function gridTile(el: HTMLElement, grid: HTMLElement) {
   let tile = el;
   while (tile.parentElement && tile.parentElement !== grid) tile = tile.parentElement;
+  return tile;
+}
+
+function gridRowBounds(tile: Element) {
   const { top, bottom } = tile.getBoundingClientRect();
-  let rowBottom = bottom;
-  for (const direction of ["previousElementSibling", "nextElementSibling"] as const) {
-    for (let sibling = tile[direction]; sibling; sibling = sibling[direction]) {
-      const rect = sibling.getBoundingClientRect();
-      if (Math.abs(rect.top - top) > PIXEL_TOLERANCE) break;
-      rowBottom = Math.max(rowBottom, rect.bottom);
-    }
+  const row = { top, bottom, before: tile.previousElementSibling, after: tile.nextElementSibling };
+  while (row.before) {
+    const rect = row.before.getBoundingClientRect();
+    if (Math.abs(rect.top - top) > PIXEL_TOLERANCE) break;
+    row.bottom = Math.max(row.bottom, rect.bottom);
+    row.before = row.before.previousElementSibling;
   }
-  return { top, bottom: rowBottom };
+  while (row.after) {
+    const rect = row.after.getBoundingClientRect();
+    if (Math.abs(rect.top - top) > PIXEL_TOLERANCE) break;
+    row.bottom = Math.max(row.bottom, rect.bottom);
+    row.after = row.after.nextElementSibling;
+  }
+  return row;
 }
 
 function verticalRowBounds(el: HTMLElement) {
   const grid = el.closest<HTMLElement>("[data-tv-grid]");
-  if (grid) return gridRowBounds(el, grid);
+  if (grid) return gridRowBounds(gridTile(el, grid));
 
   const list = el.closest("[data-tv-whole-list]");
   if (list) {
@@ -76,6 +85,30 @@ function revealOffset(start: number, end: number, viewStart: number, viewEnd: nu
   }
   const padding = Math.min(inset, room);
   return before ? Math.floor(start - viewStart - padding) : Math.ceil(end - viewEnd + padding);
+}
+
+/** Keep the rows on the side focus came from and center the complete set.
+ * The same set lands at the same height when scrolling in either direction. */
+function gridScrollOffset(
+  target: ReturnType<typeof gridRowBounds>,
+  view: ReturnType<typeof tvViewportEdges>,
+  offset: number,
+) {
+  const direction = offset > 0 ? "before" : "after";
+  let min = Math.ceil(target.bottom - view.bottom);
+  let max = Math.floor(target.top - view.top);
+  let includesNeighbor = false;
+  for (let tile = target[direction]; tile;) {
+    const row = gridRowBounds(tile);
+    const nextMin = Math.max(min, Math.ceil(row.bottom - view.bottom));
+    const nextMax = Math.min(max, Math.floor(row.top - view.top));
+    if (nextMin > nextMax) break;
+    includesNeighbor = true;
+    min = nextMin;
+    max = nextMax;
+    tile = row[direction];
+  }
+  return includesNeighbor ? Math.round((min + max) / 2) : offset;
 }
 
 /** Home hides partial shelves. When scrolling is needed, choose a view that
@@ -133,13 +166,19 @@ function homeShelfScroll(
 function alignTvVerticalRow(el: HTMLElement, viewport: HTMLElement) {
   if (!viewport.clientHeight) return;
   const view = tvViewportEdges(viewport);
-  let row = verticalRowBounds(el);
+  const grid = el.closest<HTMLElement>("[data-tv-grid]");
+  const gridRow = grid && gridRowBounds(gridTile(el, grid));
+  let row = gridRow ?? verticalRowBounds(el);
   // A shelf or grid row can be taller than a small/zoomed viewport.
   if (row.bottom - row.top > viewport.clientHeight) row = el.getBoundingClientRect();
   const style = getComputedStyle(viewport);
   const inset = parseFloat(row.top < view.top ? style.paddingTop : style.paddingBottom) || 0;
   const offset = revealOffset(row.top, row.bottom, view.top, view.bottom, inset);
   if (offset) {
+    if (gridRow && row === gridRow) {
+      viewport.scrollTop += gridScrollOffset(gridRow, view, offset);
+      return;
+    }
     const leadingInset = parseFloat(style.paddingTop) || 0;
     viewport.scrollTop = homeShelfScroll(el, viewport, view.top, offset, leadingInset) ?? viewport.scrollTop + offset;
   }

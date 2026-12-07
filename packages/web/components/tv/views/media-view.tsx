@@ -20,7 +20,7 @@ import { episodeStatusLabel, getPlaybackButtonLabel, canResumePlayback } from "@
 import { isWatchCompleted } from "@media-app/shared";
 import { resolveNextEpisodeTarget } from "@/lib/playback-utils";
 import { useDocumentTitle } from "@/lib/use-document-title";
-import { focusEpisodeItem, focusFirstContentItem, focusMediaPlayItem, focusTvItem } from "@/lib/tv-focus";
+import { focusEpisodeItem, focusFirstContentItem, focusMediaPlayItem, focusTvItem, revealTvContentStart } from "@/lib/tv-focus";
 import { cn } from "@/lib/utils";
 import { MediaImage } from "@/components/media-image";
 import { MediaTitle } from "@/components/media-title";
@@ -132,7 +132,10 @@ function TvMediaViewContent({
 }) {
   const [selectedSeasonId, setSelectedSeasonId] = useState<number | null>(null);
   const seasons = media.seasons ?? [];
+  const showSeasons = media.type === "tv" && seasons.length > 0;
   const season = seasons.find(({ id }) => id === selectedSeasonId) ?? seasons[0];
+  const episodeListRef = useRef<HTMLDivElement>(null);
+  const seasonSwitchRef = useRef<HTMLButtonElement | null>(null);
   const [fixMatchOpen, setFixMatchOpen] = useState(false);
   const matchButton = useRef<HTMLButtonElement>(null);
   const closeFixMatch = useCallback(() => {
@@ -214,6 +217,16 @@ function TvMediaViewContent({
     setSelectedSeasonId(seasonId);
   }, [media.id, media.type, media.seasons, serverShell]);
 
+  useLayoutEffect(() => {
+    const seasonButton = seasonSwitchRef.current;
+    if (!seasonButton) return;
+    seasonSwitchRef.current = null;
+
+    // A short season can fit with the title header after replacing a longer list.
+    const lastEpisode = episodeListRef.current?.lastElementChild as HTMLElement | null;
+    revealTvContentStart(lastEpisode ?? seasonButton);
+  }, [season?.id]);
+
   useEffect(() => {
     const pending = initialFocusRef.current;
     if (!pending || pending.seasonId !== (season?.id ?? null)) return;
@@ -260,7 +273,7 @@ function TvMediaViewContent({
   const needsMatch = Boolean(media.needsMatch) || !media.tmdbId;
 
   const page = (
-    <div className="tv-media-page">
+    <div className="tv-media-page" data-tv-series={showSeasons ? "" : undefined}>
       <section
         className="relative mb-4 overflow-hidden"
         data-tv-media-no-backdrop={backdropUrl ? undefined : ""}
@@ -300,7 +313,7 @@ function TvMediaViewContent({
                   height={168}
                   priority
                   quality={TV_HERO_IMAGE_QUALITY}
-                  sizes="7rem"
+                  sizes={showSeasons ? "clamp(5rem, 17.5vh, 7rem)" : "7rem"}
                   className="aspect-[2/3] w-full rounded-md poster-shadow"
                 />
               ) : (
@@ -319,7 +332,7 @@ function TvMediaViewContent({
                 logoDataUrl={media.logoDataUrl}
                 className="tv-media-title mb-2"
                 textClassName="line-clamp-2"
-                logoSlotClassName="[--title-logo-height:5rem] [--title-logo-width:20rem]"
+                logoSlotClassName="[--title-logo-height:var(--tv-media-logo-height,5rem)] [--title-logo-width:20rem]"
               />
               {media.overview && (
                 <p className="tv-media-overview mb-3 line-clamp-2 max-w-3xl">
@@ -383,12 +396,10 @@ function TvMediaViewContent({
         </div>
       </section>
 
-      {media.type === "tv" && seasons.length > 0 && (
+      {showSeasons && (
         <section>
-          <div data-tv-scroll-anchor="" className="mb-3">
-            <div className="tv-media-gutter">
-              <TvSectionHeading>Seasons</TvSectionHeading>
-            </div>
+          <div data-tv-scroll-anchor="" className="tv-media-gutter tv-media-season-picker">
+            <TvSectionHeading>Seasons</TvSectionHeading>
             <div
               data-tv-row=""
               data-tv-content-row=""
@@ -402,7 +413,11 @@ function TvMediaViewContent({
                   key={option.id}
                   variant="chip"
                   selected={season?.id === option.id}
-                  onClick={() => setSelectedSeasonId(option.id)}
+                  onClick={(event) => {
+                    if (option.id === season?.id) return;
+                    seasonSwitchRef.current = event.currentTarget;
+                    setSelectedSeasonId(option.id);
+                  }}
                   className="px-4 py-2 text-sm"
                 >
                   {option.name ?? `Season ${option.seasonNumber}`}
@@ -412,28 +427,31 @@ function TvMediaViewContent({
           </div>
 
           <div className="tv-media-gutter">
-            <TvSectionHeading
-              meta={episodes.length > 0 ? (
-                <>
-                  {episodes.length} total
-                  {watchedEpisodeCount > 0 ? (
-                    <span className="text-accent">
-                      {watchedEpisodeCount === episodes.length
-                        ? " · All watched"
-                        : ` · ${watchedEpisodeCount} watched`}
-                    </span>
-                  ) : null}
-                </>
-              ) : undefined}
-            >
-              Episodes
-            </TvSectionHeading>
+            <div data-tv-whole-row="">
+              <TvSectionHeading
+                meta={episodes.length > 0 ? (
+                  <>
+                    {episodes.length} total
+                    {watchedEpisodeCount > 0 ? (
+                      <span className="text-accent">
+                        {watchedEpisodeCount === episodes.length
+                          ? " · All watched"
+                          : ` · ${watchedEpisodeCount} watched`}
+                      </span>
+                    ) : null}
+                  </>
+                ) : undefined}
+              >
+                Episodes
+              </TvSectionHeading>
+            </div>
             <div
+              ref={episodeListRef}
               data-tv-row=""
               data-tv-content-row=""
               data-tv-vertical=""
               data-tv-whole-list=""
-              className="flex flex-col gap-1.5"
+              className="flex flex-col gap-2"
             >
             {episodes.map((ep, episodeIndex) => {
               const episodeDurationMs = ep.watchProgress?.durationMs ?? ep.durationMs;
@@ -470,7 +488,7 @@ function TvMediaViewContent({
                     variant="card"
                     data-tv-episode-id={ep.id}
                     data-tv-episode-play=""
-                    className="tv-media-episode flex min-w-0 flex-1 items-center gap-4 px-3 py-2"
+                    className="tv-media-episode flex min-w-0 flex-1 items-center gap-4 px-3 py-1"
                   >
                   <div className="tv-episode-still relative shrink-0 overflow-hidden rounded-md bg-muted">
                     {ep.stillPath ? (
@@ -484,7 +502,7 @@ function TvMediaViewContent({
                         priority={episodeIndex < 5}
                         loading={episodeIndex < 5 ? "eager" : "lazy"}
                         quality={TV_LIST_IMAGE_QUALITY}
-                        sizes="8.5rem"
+                        sizes="clamp(5.5rem, 16vh, 8.5rem)"
                         className="object-cover"
                       />
                     ) : (

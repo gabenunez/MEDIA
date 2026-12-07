@@ -74,6 +74,25 @@ it("reveals just the clipped end of a standard shelf and keeps the previous shel
   expect(main.scrollTop).toBe(0);
 });
 
+it.each([360, 540])("checks the last episode before restoring the title at %d CSS pixels", (height) => {
+  const main = mount(`<main data-tv-scroll-viewport>
+    <div data-tv-scroll-anchor><button>Season 2</button></div>
+    <div data-tv-whole-list><div data-tv-episode-row><button>Last episode</button></div></div>
+  </main>`);
+  const season = main.querySelector("button")!;
+  const lastEpisode = main.querySelector<HTMLElement>("[data-tv-episode-row]")!;
+  place(lastEpisode, () => [454 - main.scrollTop, 62]);
+
+  screen(main, height, 850);
+  main.scrollTop = 154;
+  season.focus();
+
+  const fits = height === 540;
+  expect(revealTvContentStart(lastEpisode)).toBe(fits);
+  expect(main.scrollTop).toBe(fits ? 0 : 154);
+  expect(document.activeElement).toBe(season);
+});
+
 it("packs complete Home shelves together without skipping the shelf focus came from", () => {
   const main = mount(`<main data-tv-scroll-viewport><div class="tv-home-page">
     <header class="tv-home-spotlight"></header>
@@ -131,7 +150,29 @@ it("aligns the full grid row even when the focused card is shorter than its neig
   const target = tiles[2].querySelector("button")!;
   focusTvItem(target);
   expect(document.activeElement).toBe(target);
-  expect(main.scrollTop).toBe(20);
+  expect(main.scrollTop).toBe(30);
+});
+
+it("centers the same pair of whole grid rows when scrolling in either direction", () => {
+  const main = mount(`<main data-tv-scroll-viewport style="padding-top: 9px; padding-bottom: 13px">
+    <div data-tv-grid><article><button>One</button></article><article><button>Two</button></article></div>
+  </main>`);
+  screen(main, 540, 700);
+  const [first, second] = main.querySelectorAll("article");
+  place(first, () => [116 - main.scrollTop, 257]);
+  place(second, () => [389 - main.scrollTop, 257]);
+
+  focusTvItem(second.querySelector("button")!);
+  expect(main.scrollTop).toBe(111);
+  expect(first.getBoundingClientRect().top).toBe(5);
+  expect(second.getBoundingClientRect().bottom).toBeLessThanOrEqual(540);
+
+  focusTvItem(first.querySelector("button")!);
+  expect(main.scrollTop).toBe(111);
+
+  main.scrollTop = 160;
+  focusTvItem(first.querySelector("button")!);
+  expect(main.scrollTop).toBe(111);
 });
 
 it("preserves nearby carousel tiles when revealing a clipped tile in either direction", () => {
