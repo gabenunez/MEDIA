@@ -15,6 +15,54 @@ function viewport(markup: string) {
 
 afterEach(() => document.body.replaceChildren());
 
+it("fits the first Home shelf below the hero instead of hiding it when a poster row is slightly too tall", () => {
+  const main = viewport(`<div class="tv-home-page">
+    <section data-tv-shelf data-tv-home-shelf><h2>Continue Watching</h2><div class="tv-poster-art"></div></section>
+    <section data-tv-shelf data-tv-home-shelf><h2>Fresh from your library</h2></section>
+  </div>`);
+  const [first, later] = main.querySelectorAll<HTMLElement>("[data-tv-home-shelf]");
+  const page = first.parentElement!;
+  const artwork = first.querySelector(".tv-poster-art")!;
+  const artLimit = "--tv-home-shelf-art-limit";
+  const artHeight = () => Math.min(168, parseFloat(page.style.getPropertyValue(artLimit)) || Infinity);
+  first.getBoundingClientRect = () => new DOMRect(0, 284 - main.scrollTop, 500, 64 + artHeight());
+  artwork.getBoundingClientRect = () => new DOMRect(20, 318 - main.scrollTop, 112, artHeight());
+  place(later, 0, 520, 500, 150);
+  expect(first.getBoundingClientRect().bottom).toBe(516);
+
+  const stop = installTvWholeRows(main);
+  try {
+    expect(page.style.getPropertyValue(artLimit)).toBe("150px");
+    expect(first.getBoundingClientRect().bottom).toBe(498);
+    expect(first.hasAttribute("data-tv-awaiting-room")).toBe(false);
+    expect(later.style.getPropertyValue(artLimit)).toBe("");
+  } finally { stop(); }
+  expect(page.style.getPropertyValue(artLimit)).toBe("");
+});
+
+it("uses spare landing space for the hero while leaving the first media shelf whole", () => {
+  const main = viewport(`<div class="tv-home-page">
+    <section class="tv-home-spotlight" style="padding: 10px"><div class="tv-home-spotlight-copy"></div></section>
+    <section data-tv-home-shelf data-tv-shelf><div class="tv-poster-art"></div></section>
+    <section data-tv-home-shelf data-tv-shelf></section>
+  </div>`);
+  const page = main.firstElementChild as HTMLElement;
+  const [hero, first, second] = page.children;
+  const heroHeight = () => parseFloat(page.style.getPropertyValue("--tv-home-landing-hero-height")) || 250;
+  hero.getBoundingClientRect = () => new DOMRect(0, 0, 500, heroHeight());
+  first.getBoundingClientRect = () => new DOMRect(0, heroHeight(), 500, 150);
+  second.getBoundingClientRect = () => new DOMRect(0, heroHeight() + 160, 500, 150);
+  place(hero.firstElementChild!, 0, 10, 400, 220);
+  place(first.firstElementChild!, 0, 270, 178, 100);
+
+  const stop = installTvWholeRows(main);
+  try {
+    expect(heroHeight()).toBe(348);
+    expect(first.getBoundingClientRect().bottom).toBe(498);
+    expect(first.hasAttribute("data-tv-awaiting-room")).toBe(false);
+  } finally { stop(); }
+});
+
 it("hides incomplete shelves and tiles without slicing the visible shelf", () => {
   const main = viewport(`
     <section data-tv-shelf>Cut-off shelf</section>

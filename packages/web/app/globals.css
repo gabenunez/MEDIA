@@ -332,7 +332,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   .tv-ui .tv-home-page {
     --tv-home-shelf-gap: clamp(0.65rem, 1.3vh, 1.35rem);
     --tv-home-tile-gap: clamp(0.625rem, 0.8vw, 1.25rem);
-    --tv-home-wide-tiles: 4;
+    --tv-home-wide-tiles: 5;
   }
 
   .tv-ui .tv-home-empty {
@@ -340,11 +340,16 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   .tv-ui .tv-home-spotlight {
-    min-height: clamp(14rem, 36vh, 52rem);
+    min-height: var(--tv-home-landing-hero-height, clamp(14rem, 36vh, 52rem));
+  }
+
+  .tv-ui .tv-home-spotlight-wordmark {
+    position: relative;
+    inset-block-start: calc(-1 * var(--tv-home-hero-extra, 0px));
   }
 
   .tv-ui .tv-home-spotlight[data-tv-spotlight-no-art] {
-    min-height: 0;
+    min-height: var(--tv-home-landing-hero-height, 0px);
   }
 
   :is(.tv-ui, .catalog-ui) .tv-home-spotlight-art {
@@ -511,15 +516,38 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   .tv-ui .tv-home-spotlight-subtitle {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .tv-ui [data-tv-home-shelf] .tv-landscape-link {
-    width: min(46vh, 58rem, calc(
+  .tv-ui .tv-home-spotlight-context {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+
+  .tv-ui .tv-home-spotlight-meta {
+    flex-shrink: 0;
+  }
+
+  .tv-ui [data-tv-home-shelf] {
+    --tv-home-card-width: min(46vh, 58rem, calc(var(--tv-home-shelf-art-limit, 100vh) * 16 / 9), calc(
       (100vw - 2 * var(--tv-page-gutter) - (var(--tv-home-wide-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-wide-tiles)
     ));
+  }
+
+  .tv-ui [data-tv-home-shelf] .tv-landscape-link,
+  .tv-ui .tv-home-browse-shelf .tv-focus-card {
+    width: var(--tv-home-card-width);
+  }
+
+  .tv-ui [data-tv-home-shelf] .tv-landscape-link .tv-poster-title {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   @media (max-width: 767px) {
@@ -532,14 +560,14 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   /* Some 720p TVs expose only 360 CSS pixels at a device scale of 2. */
   @media (max-height: 480px) {
-    .tv-ui .tv-home-page { --tv-poster-width: clamp(4rem, 21vh, 7rem); }
-    .tv-ui .tv-home-spotlight { min-height: 33vh; padding-block: 0.5rem; }
+    .tv-ui .tv-home-spotlight {
+      min-height: var(--tv-home-landing-hero-height, 33vh);
+      padding-block: 0.5rem;
+    }
     .tv-ui .tv-home-spotlight-wordmark { display: none; }
     .tv-ui .tv-home-spotlight-eyebrow { margin-bottom: 0.25rem; }
     .tv-ui .tv-home-spotlight-copy h1 { font-size: clamp(1.25rem, 7vh, 3rem); }
     .tv-ui .tv-home-spotlight .media-title-artwork { --title-logo-height: clamp(2.5rem, 14vh, 5rem); }
-    .tv-ui .tv-home-spotlight-context { display: flex; align-items: baseline; gap: 0.75rem; }
-    .tv-ui .tv-home-spotlight-meta { flex-shrink: 0; }
     .tv-ui .tv-home-spotlight-meta,
     .tv-ui .tv-home-spotlight-subtitle { margin-top: 0.25rem; }
     .tv-ui .tv-home-spotlight-progress { display: none; }
@@ -569,6 +597,11 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     min-height: 7.5rem;
     flex-direction: column;
     justify-content: flex-end;
+  }
+
+  .tv-ui .tv-home-browse-shelf .tv-focus-card {
+    min-height: 6.25rem;
+    padding: 0.625rem 0.75rem;
   }
 
   :is(.tv-ui, .catalog-ui) .tv-scroll-row {

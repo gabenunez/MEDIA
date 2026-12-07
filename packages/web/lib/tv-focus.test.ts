@@ -48,7 +48,7 @@ it("starts at the selected menu choice only when it can receive focus", () => {
   expect(document.activeElement).toBe(off);
 });
 
-it("reveals just the clipped end of a Home shelf and keeps the previous shelf in sight", () => {
+it("reveals just the clipped end of a standard shelf and keeps the previous shelf in sight", () => {
   const main = mount(`<main data-tv-scroll-viewport>
     <section data-tv-shelf><button>One</button></section>
     <section data-tv-shelf><button>Two</button></section>
@@ -72,6 +72,50 @@ it("reveals just the clipped end of a Home shelf and keeps the previous shelf in
   expect(main.scrollTop).toBe(80);
   expect(revealTvContentStart(buttons[0])).toBe(true);
   expect(main.scrollTop).toBe(0);
+});
+
+it("packs complete Home shelves together without skipping the shelf focus came from", () => {
+  const main = mount(`<main data-tv-scroll-viewport><div class="tv-home-page">
+    <header class="tv-home-spotlight"></header>
+    <section data-tv-home-shelf data-tv-shelf><button>Continue Watching</button></section>
+    <section data-tv-home-shelf data-tv-shelf><button>Fresh from your library</button></section>
+    <section data-tv-home-shelf data-tv-shelf><button>Favorites</button></section>
+    <section data-tv-home-shelf data-tv-shelf><button>Browse</button></section>
+  </div></main>`);
+  screen(main, 500, 1000);
+  const units = [...main.querySelector(".tv-home-page")!.children];
+  for (const [i, [top, height]] of [[0, 256], [266, 214], [490, 180], [680, 180], [870, 110]].entries()) {
+    place(units[i], () => [top - main.scrollTop, height]);
+  }
+  const [resume, fresh, favorites, browse] = main.querySelectorAll("button");
+  focusTvItem(resume);
+  expect(main.scrollTop).toBe(0);
+  focusTvItem(fresh);
+  expect(main.scrollTop).toBe(266);
+  focusTvItem(favorites);
+  expect(main.scrollTop).toBe(490);
+  focusTvItem(browse);
+  expect(main.scrollTop).toBe(490);
+  focusTvItem(fresh);
+  expect(main.scrollTop).toBe(490);
+  focusTvItem(resume);
+  expect(main.scrollTop).toBe(266);
+});
+
+it("uses the bottom edge of a complete Home shelf when the normal inset would hide it", () => {
+  const main = mount(`<main data-tv-scroll-viewport style="padding-top: 9px"><div class="tv-home-page">
+    <section data-tv-home-shelf data-tv-shelf><button>Continue Watching</button></section>
+    <section data-tv-home-shelf data-tv-shelf><button>Fresh from your library</button></section>
+    <section data-tv-home-shelf data-tv-shelf><button>Favorites</button></section>
+    <section data-tv-home-shelf data-tv-shelf><button>Browse</button></section>
+  </div></main>`);
+  screen(main, 540, 1087);
+  for (const [i, [top, height]] of [[265, 253], [528, 187], [725, 186], [922, 141]].entries()) {
+    place(main.querySelectorAll("section")[i], () => [top - main.scrollTop, height]);
+  }
+  main.scrollTop = 256; // Continue Watching and Fresh are both visible.
+  focusTvItem(main.querySelectorAll("button")[2]);
+  expect(main.scrollTop).toBe(523); // Fresh, Favorites, and Browse all fit.
 });
 
 it("aligns the full grid row even when the focused card is shorter than its neighbors", () => {

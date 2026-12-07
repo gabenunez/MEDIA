@@ -38,6 +38,7 @@ function renderHome(data: HomeData) {
     backdrop: container.querySelector(".tv-home-spotlight-image img")?.getAttribute("src"),
     largeBackdrop: container.querySelector(".tv-home-spotlight-image source")?.getAttribute("srcset"),
     titles: Array.from(container.querySelectorAll("[data-tv-home-shelf] .tv-poster-title"), (title) => title.textContent),
+    cardLayouts: Array.from(container.querySelectorAll("[data-tv-home-shelf] [data-tv-poster-layout]"), (card) => card.getAttribute("data-tv-poster-layout")),
   };
 }
 
@@ -56,6 +57,12 @@ describe("TV Home shelf order", () => {
     expect(renderHome(home).shelves[0]).toBe("Fresh from your library");
     expect(renderHome({ ...home, tvShelfPriority: "continueWatching", continueWatching: home.continueWatching.slice(0, 1) }).shelves)
       .toEqual(["Fresh from your library", "Favorites"]);
+  });
+
+  it("uses the same wide card proportions across all TV Home media shelves", () => {
+    const { cardLayouts } = renderHome(home);
+    expect(cardLayouts).toHaveLength(6); // Three titles and their See All cards.
+    expect(new Set(cardLayouts)).toEqual(new Set(["landscape"]));
   });
 
   it("requests the series logo only when the spotlight is a next episode", () => {

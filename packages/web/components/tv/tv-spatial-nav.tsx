@@ -460,7 +460,8 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
     const next = itemEnteringRow(row, items, active, direction);
     if (!next) continue;
     focusItem(next);
-    if (revealHeader && items.length === 1 && !contentRows.slice(0, i).some((earlier) => getRowItems(earlier).length)) {
+    const isTopAction = items.length === 1 || row.closest(".tv-home-spotlight");
+    if (revealHeader && isTopAction && !contentRows.slice(0, i).some((earlier) => getRowItems(earlier).length)) {
       revealTvContentStart(next);
     }
     return true;

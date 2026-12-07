@@ -4,15 +4,16 @@ import { routes } from "@/lib/routes";
 
 export function ContinuePoster({ item, layout, priority }: {
   item: ContinueWatchingItem;
-  layout?: "row" | "grid";
+  layout?: "row" | "grid" | "landscape";
   priority?: boolean;
 }) {
+  const inlineEpisode = layout === "landscape" && item.subtitle;
   return (
     <TvPoster
       item={{
         id: item.mediaId,
         libraryId: 0,
-        title: item.title,
+        title: inlineEpisode ? `${item.title} · ${item.subtitle}` : item.title,
         type: item.itemType === "movie" ? "movie" : "tv",
         year: item.year,
         posterPath: item.posterPath,
@@ -22,7 +23,7 @@ export function ContinuePoster({ item, layout, priority }: {
       layout={layout}
       priority={priority}
       progress={item.percent}
-      subtitle={item.subtitle}
+      subtitle={inlineEpisode ? undefined : item.subtitle}
     />
   );
 }

@@ -78,6 +78,58 @@ function revealOffset(start: number, end: number, viewStart: number, viewEnd: nu
   return before ? Math.floor(start - viewStart - padding) : Math.ceil(end - viewEnd + padding);
 }
 
+/** Home hides partial shelves. When scrolling is needed, choose a view that
+ * keeps the shelf we just came from if it fits and fills the remaining room. */
+function homeShelfScroll(
+  el: HTMLElement,
+  viewport: HTMLElement,
+  viewTop: number,
+  offset: number,
+  inset: number,
+): number | null {
+  const shelf = el.closest<HTMLElement>("[data-tv-home-shelf]");
+  const home = shelf?.parentElement;
+  if (!shelf || !home?.classList.contains("tv-home-page")) return null;
+
+  const current = viewport.scrollTop;
+  const height = viewport.clientHeight;
+  const maxScroll = viewport.scrollHeight - height;
+  const shelves = Array.from(home.children)
+    .filter((child) => child.matches(".tv-home-spotlight, [data-tv-home-shelf]"))
+    .map((element) => {
+      const rect = element.getBoundingClientRect();
+      return { element, top: rect.top - viewTop + current, bottom: rect.bottom - viewTop + current };
+    })
+    .filter(({ top, bottom }) => bottom > top);
+  const index = shelves.findIndex(({ element }) => element === shelf);
+  if (index < 0) return null;
+  const target = shelves[index];
+  const min = Math.max(0, Math.ceil(target.bottom - height));
+  const max = Math.min(maxScroll, Math.floor(target.top));
+  if (min > max) return null;
+
+  const neighbor = shelves[index + (offset > 0 ? -1 : 1)];
+  const clamp = (top: number) => Math.max(min, Math.min(max, top));
+  const candidates = new Set([clamp(current + offset), min, max]);
+  for (const { top, bottom } of shelves) {
+    candidates.add(clamp(Math.floor(top - inset)));
+    candidates.add(clamp(Math.ceil(bottom - height)));
+  }
+  let best: { top: number; keepsNeighbor: number; occupied: number; leadingGap: number } | undefined;
+  for (const top of candidates) {
+    const full = shelves.filter((s) => s.top >= top - PIXEL_TOLERANCE && s.bottom <= top + height + PIXEL_TOLERANCE);
+    const keepsNeighbor = Number(full.includes(neighbor));
+    const occupied = full.reduce((sum, s) => sum + s.bottom - s.top, 0);
+    const leadingGap = Math.max(0, full[0].top - top - inset);
+    if (!best || keepsNeighbor > best.keepsNeighbor ||
+        (keepsNeighbor === best.keepsNeighbor && (occupied > best.occupied + PIXEL_TOLERANCE ||
+          (Math.abs(occupied - best.occupied) <= PIXEL_TOLERANCE && leadingGap < best.leadingGap - PIXEL_TOLERANCE)))) {
+      best = { top, keepsNeighbor, occupied, leadingGap };
+    }
+  }
+  return best?.top ?? null;
+}
+
 function alignTvVerticalRow(el: HTMLElement, viewport: HTMLElement) {
   if (!viewport.clientHeight) return;
   const view = tvViewportEdges(viewport);
@@ -87,7 +139,10 @@ function alignTvVerticalRow(el: HTMLElement, viewport: HTMLElement) {
   const style = getComputedStyle(viewport);
   const inset = parseFloat(row.top < view.top ? style.paddingTop : style.paddingBottom) || 0;
   const offset = revealOffset(row.top, row.bottom, view.top, view.bottom, inset);
-  if (offset) viewport.scrollTop += offset;
+  if (offset) {
+    const leadingInset = parseFloat(style.paddingTop) || 0;
+    viewport.scrollTop = homeShelfScroll(el, viewport, view.top, offset, leadingInset) ?? viewport.scrollTop + offset;
+  }
 }
 
 function alignTvHorizontalTile(el: HTMLElement, row: HTMLElement) {

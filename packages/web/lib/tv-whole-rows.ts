@@ -6,6 +6,64 @@ const LIST = "[data-tv-grid], [data-tv-whole-list]";
 const CAROUSEL = "[data-tv-scroll-row]:not([data-tv-vertical])";
 const HIDDEN = "data-tv-awaiting-room";
 const TOLERANCE = 1;
+const HOME_ART_LIMIT = "--tv-home-shelf-art-limit";
+const HOME_HERO_HEIGHT = "--tv-home-landing-hero-height";
+const HOME_HERO_EXTRA = "--tv-home-hero-extra";
+
+type HomeLanding = {
+  page: HTMLElement;
+  firstShelf: HTMLElement;
+  artwork: HTMLElement;
+  viewport: HTMLElement;
+  hero: HTMLElement | null;
+  copy: HTMLElement | null;
+};
+
+function setPixels(element: HTMLElement, property: string, pixels: number) {
+  const value = `${pixels}px`;
+  if (element.style.getPropertyValue(property) !== value) element.style.setProperty(property, value);
+}
+
+function clearHomeLanding({ page }: HomeLanding) {
+  for (const property of [HOME_ART_LIMIT, HOME_HERO_HEIGHT, HOME_HERO_EXTRA]) {
+    page.style.removeProperty(property);
+  }
+}
+
+function fitHomeLanding({ page, firstShelf, artwork, viewport, hero, copy }: HomeLanding) {
+  const shelf = firstShelf.getBoundingClientRect();
+  const art = artwork.getBoundingClientRect();
+  if (!shelf.height || !art.height || !viewport.clientHeight) return;
+
+  const edges = tvViewportEdges(viewport);
+  const bottomPadding = parseFloat(getComputedStyle(viewport).paddingBottom) || 2;
+  const bottom = edges.bottom - viewport.scrollTop - bottomPadding;
+  const shelfChrome = shelf.height - art.height;
+  if (!hero || !copy) {
+    setPixels(page, HOME_ART_LIMIT, Math.max(64, Math.floor(bottom - shelf.top - shelfChrome)));
+    return;
+  }
+
+  const heroBox = hero.getBoundingClientRect();
+  const heroStyle = getComputedStyle(hero);
+  const naturalHeight = Math.ceil(copy.getBoundingClientRect().height +
+    (parseFloat(heroStyle.paddingTop) || 0) + (parseFloat(heroStyle.paddingBottom) || 0));
+  const available = bottom - heroBox.top;
+  const shelfGap = shelf.top - heroBox.bottom;
+  setPixels(page, HOME_ART_LIMIT, Math.max(64, Math.floor(available - naturalHeight - shelfGap - shelfChrome)));
+
+  // Use the new shelf dimensions after setting the shared card size. A tall
+  // viewport can show two complete shelves under the hero on the first screen.
+  const first = firstShelf.getBoundingClientRect();
+  const second = firstShelf.nextElementSibling;
+  const twoShelves = second?.matches("[data-tv-home-shelf]:not(.tv-home-browse-shelf)")
+    ? second.getBoundingClientRect().bottom - first.top : Infinity;
+  const room = available - naturalHeight - shelfGap;
+  const shelfHeight = twoShelves <= room ? twoShelves : first.height;
+  const heroHeight = Math.max(naturalHeight, Math.floor(available - shelfGap - shelfHeight));
+  setPixels(page, HOME_HERO_HEIGHT, heroHeight);
+  setPixels(page, HOME_HERO_EXTRA, heroHeight - naturalHeight);
+}
 
 interface Span { start: number; end: number }
 
@@ -39,6 +97,7 @@ export function installTvWholeRows(root: HTMLElement) {
   let frame = 0;
   let groups: Array<{ element: HTMLElement; viewport: HTMLElement; list: boolean; horizontal: boolean }> = [];
   let hidden = new Set<Element>();
+  let homeLanding: HomeLanding | null = null;
 
   const update = () => {
     if (frame) cancelAnimationFrame(frame);
@@ -69,10 +128,25 @@ export function installTvWholeRows(root: HTMLElement) {
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(update);
   };
-  const resize = typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
+  const layoutChanged = () => {
+    if (homeLanding) fitHomeLanding(homeLanding);
+    update();
+  };
+  const resize = typeof ResizeObserver === "function" ? new ResizeObserver(layoutChanged) : null;
   const refresh = () => {
     groups = [];
     const observed = new Set<Element>([root, ...root.children]);
+    const page = root.querySelector<HTMLElement>(".tv-home-page");
+    const firstShelf = page?.querySelector<HTMLElement>(":scope > [data-tv-home-shelf]");
+    const artwork = firstShelf?.querySelector<HTMLElement>(".tv-poster-art");
+    const homeViewport = firstShelf?.closest<HTMLElement>(VIEWPORT);
+    const hero = page?.querySelector<HTMLElement>(":scope > .tv-home-spotlight") ?? null;
+    const copy = hero?.querySelector<HTMLElement>(".tv-home-spotlight-copy") ?? null;
+    const nextLanding = page && firstShelf && artwork && homeViewport
+      ? { page, firstShelf, artwork, viewport: homeViewport, hero, copy }
+      : null;
+    if (homeLanding && (homeLanding.page !== nextLanding?.page || homeLanding.hero !== hero)) clearHomeLanding(homeLanding);
+    homeLanding = nextLanding;
     for (const element of root.querySelectorAll<HTMLElement>(`${ATOMIC}, ${LIST}, ${CAROUSEL}`)) {
       const horizontal = element.matches(CAROUSEL) && !element.matches(LIST);
       const viewport = horizontal ? element : element.closest<HTMLElement>(VIEWPORT);
@@ -88,17 +162,18 @@ export function installTvWholeRows(root: HTMLElement) {
   const mutations = new MutationObserver(() => {
     refresh();
     // New route and list children must have their row visibility before paint.
-    update();
+    layoutChanged();
   });
   mutations.observe(root, { childList: true, subtree: true });
   root.addEventListener("scroll", schedule, { capture: true, passive: true });
   refresh();
-  update();
+  layoutChanged();
   return () => {
     cancelAnimationFrame(frame);
     mutations.disconnect();
     resize?.disconnect();
     root.removeEventListener("scroll", schedule, true);
+    if (homeLanding) clearHomeLanding(homeLanding);
     for (const element of hidden) element.removeAttribute(HIDDEN);
   };
 }
