@@ -162,8 +162,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     --tv-media-poster-width: 7rem;
     --tv-episode-still-width: 8.5rem;
     --tv-episode-still-height: 4.75rem;
-    /* Shared TV interactive states — solid borders only (no glow/inset rings).
-       Selected = fill-forward tint; focused = solid primary border; both = hot fill. */
+    /* The focus ring tracks the remote. A separate mark shows the chosen value. */
     --tv-focus-border-width: 2px;
     --tv-focus-border: var(--tv-focus-border-width) solid hsl(var(--primary));
     --tv-selected-border: var(--tv-focus-border-width) solid hsl(var(--primary) / 0.5);
@@ -193,6 +192,11 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   .tv-ui [data-tv-scroll-row] {
     overflow-anchor: none;
     scroll-behavior: auto;
+  }
+
+  .tv-ui [data-tv-awaiting-room] {
+    opacity: 0;
+    pointer-events: none;
   }
 
   /* Watch is a fixed full-bleed player — drop main padding so loading/player
@@ -246,6 +250,10 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .media-title-artwork[data-logo-state="text"] > .media-title-text {
     opacity: 1;
+  }
+
+  .media-title-artwork[data-logo-state="text"] > img {
+    visibility: hidden;
   }
 
   @media (forced-colors: active) {
@@ -323,6 +331,8 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .tv-ui .tv-home-page {
     --tv-home-shelf-gap: clamp(0.65rem, 1.3vh, 1.35rem);
+    --tv-home-tile-gap: clamp(0.625rem, 0.8vw, 1.25rem);
+    --tv-home-wide-tiles: 4;
   }
 
   .tv-ui .tv-home-empty {
@@ -491,6 +501,52 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     flex-shrink: 0;
   }
 
+  /* Budget the TV hero for a full shelf, even with a long title or subtitle. */
+  .tv-ui .tv-home-spotlight-copy h1 {
+    font-size: clamp(1.5rem, min(5vw, 8vh), 7rem);
+  }
+
+  .tv-ui .tv-home-spotlight-copy .media-title-text {
+    -webkit-line-clamp: 2;
+  }
+
+  .tv-ui .tv-home-spotlight-subtitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tv-ui [data-tv-home-shelf] .tv-landscape-link {
+    width: min(46vh, 58rem, calc(
+      (100vw - 2 * var(--tv-page-gutter) - (var(--tv-home-wide-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-wide-tiles)
+    ));
+  }
+
+  @media (max-width: 767px) {
+    .tv-ui .tv-home-page { --tv-home-wide-tiles: 3; }
+  }
+
+  @media (max-width: 500px) {
+    .tv-ui .tv-home-page { --tv-home-wide-tiles: 2; }
+  }
+
+  /* Some 720p TVs expose only 360 CSS pixels at a device scale of 2. */
+  @media (max-height: 480px) {
+    .tv-ui .tv-home-page { --tv-poster-width: clamp(4rem, 21vh, 7rem); }
+    .tv-ui .tv-home-spotlight { min-height: 33vh; padding-block: 0.5rem; }
+    .tv-ui .tv-home-spotlight-wordmark { display: none; }
+    .tv-ui .tv-home-spotlight-eyebrow { margin-bottom: 0.25rem; }
+    .tv-ui .tv-home-spotlight-copy h1 { font-size: clamp(1.25rem, 7vh, 3rem); }
+    .tv-ui .tv-home-spotlight .media-title-artwork { --title-logo-height: clamp(2.5rem, 14vh, 5rem); }
+    .tv-ui .tv-home-spotlight-context { display: flex; align-items: baseline; gap: 0.75rem; }
+    .tv-ui .tv-home-spotlight-meta { flex-shrink: 0; }
+    .tv-ui .tv-home-spotlight-meta,
+    .tv-ui .tv-home-spotlight-subtitle { margin-top: 0.25rem; }
+    .tv-ui .tv-home-spotlight-progress { display: none; }
+    .tv-ui .tv-home-spotlight-actions { margin-top: 0.4rem; }
+    .tv-ui .tv-home-spotlight-action { padding-block: 0.42em; }
+  }
+
   :is(.tv-ui, .catalog-ui) .tv-home-page > [data-tv-home-shelf] {
     margin-bottom: var(--tv-home-shelf-gap);
   }
@@ -500,7 +556,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   :is(.tv-ui, .catalog-ui) [data-tv-home-shelf] > .tv-scroll-row[data-tv-scroll-row] {
-    gap: clamp(0.625rem, 0.8vw, 1.25rem);
+    gap: var(--tv-home-tile-gap, clamp(0.625rem, 0.8vw, 1.25rem));
     padding-block-start: clamp(0.35rem, 0.55vw, 0.6rem);
   }
 
@@ -648,6 +704,14 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
       --tv-grid-poster-min: 7.5rem;
       --tv-grid-fluid-min: 7vw;
       row-gap: 1rem;
+    }
+  }
+
+  @media (max-height: 480px) {
+    .tv-ui [data-tv-grid]:not([data-tv-browse-grid]) {
+      --tv-grid-poster-min: clamp(4.375rem, 20vh, 7.5rem);
+      --tv-grid-fluid-min: 0px;
+      gap: 0.75rem;
     }
   }
 
@@ -840,8 +904,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     pointer-events: none;
   }
 
-  /* —— Shared interactive chrome (nav / button / chip / card) ——
-     Idle surfaces differ by variant; selected + focused share one language. */
+  /* Shared control surfaces; TV choice markers are separate from focus. */
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-nav,
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button,
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-chip,
@@ -874,18 +937,65 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     background-color: hsl(var(--muted) / 0.25);
   }
 
-  /* Selected only — soft tint, never full primary (must not look focused) */
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-nav[data-tv-nav-active]:not([data-tv-focused]),
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button[data-tv-selected]:not([data-tv-focused]),
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-chip[data-tv-selected]:not([data-tv-focused]),
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-card[data-tv-selected]:not([data-tv-focused]) {
+  /* Keep the desktop catalog's selected styles. */
+  .catalog-ui [data-tv-item].tv-focus-nav[data-tv-nav-active]:not([data-tv-focused]),
+  .catalog-ui [data-tv-item].tv-focus-button[data-tv-selected]:not([data-tv-focused]),
+  .catalog-ui [data-tv-item].tv-focus-chip[data-tv-selected]:not([data-tv-focused]),
+  .catalog-ui [data-tv-item].tv-focus-card[data-tv-selected]:not([data-tv-focused]) {
     background-color: var(--tv-selected-bg);
     color: hsl(var(--foreground));
     border: var(--tv-selected-border);
     font-weight: 600;
   }
 
-  /* Focused only — solid primary border + light lift */
+  .tv-ui [data-tv-item][data-tv-choice] {
+    position: relative;
+    padding-inline-end: 2.35rem;
+  }
+
+  .tv-choice-mark {
+    display: none;
+  }
+
+  .tv-ui [data-tv-choice] > .tv-choice-mark {
+    position: absolute;
+    inset-inline-end: 0.7rem;
+    top: 50%;
+    display: block;
+    width: 1rem;
+    height: 1rem;
+    translate: 0 -50%;
+    color: hsl(var(--accent));
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .tv-ui [data-tv-choice][data-tv-selected] > .tv-choice-mark {
+    visibility: visible;
+  }
+
+  .tv-ui [data-tv-item].tv-focus-chip {
+    font-weight: 600;
+  }
+
+  .tv-ui [data-tv-item].tv-focus-nav {
+    position: relative;
+  }
+
+  .tv-ui [data-tv-rail] [data-tv-nav-active]::after,
+  .tv-ui [data-tv-watch-controls] .watch-control-btn[data-tv-selected]::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 0.27em;
+    bottom: 0.27em;
+    width: 0.38em;
+    height: 0.38em;
+    border-radius: 50%;
+    background: hsl(var(--accent));
+    pointer-events: none;
+  }
+
+  /* Focus adds a solid ring, regardless of the current value. */
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-nav[data-tv-focused],
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button[data-tv-focused],
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-chip[data-tv-focused],
@@ -903,10 +1013,10 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   /* Selected + focused — hot primary fill; border stays primary (not accent) */
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-nav[data-tv-nav-active][data-tv-focused],
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button[data-tv-selected][data-tv-focused],
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-chip[data-tv-selected][data-tv-focused],
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-card[data-tv-selected][data-tv-focused] {
+  .catalog-ui [data-tv-item].tv-focus-nav[data-tv-nav-active][data-tv-focused],
+  .catalog-ui [data-tv-item].tv-focus-button[data-tv-selected][data-tv-focused],
+  .catalog-ui [data-tv-item].tv-focus-chip[data-tv-selected][data-tv-focused],
+  .catalog-ui [data-tv-item].tv-focus-card[data-tv-selected][data-tv-focused] {
     background-color: var(--tv-selected-focused-bg);
     color: hsl(var(--primary-foreground));
     border: var(--tv-focus-border);
@@ -1060,11 +1170,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   :is(.tv-ui, .catalog-ui) a.tv-poster-link[data-tv-focused] .tv-poster-art,
-  .tv-ui a.tv-poster-link:focus .tv-poster-art,
-  :is(.tv-ui, .catalog-ui) a.tv-poster-link:focus-visible .tv-poster-art,
-  :is(.tv-ui, .catalog-ui) [data-tv-grid] a.tv-poster-link[data-tv-focused] .tv-poster-art,
-  .tv-ui [data-tv-grid] a.tv-poster-link:focus .tv-poster-art,
-  :is(.tv-ui, .catalog-ui) [data-tv-grid] a.tv-poster-link:focus-visible .tv-poster-art {
+  .catalog-ui a.tv-poster-link:focus-visible .tv-poster-art {
     border-color: hsl(var(--primary));
     box-shadow: none;
   }
@@ -1088,8 +1194,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   :is(.tv-ui, .catalog-ui) a.tv-poster-link[data-tv-focused] .tv-poster-title,
-  .tv-ui a.tv-poster-link:focus .tv-poster-title,
-  :is(.tv-ui, .catalog-ui) a.tv-poster-link:focus-visible .tv-poster-title {
+  .catalog-ui a.tv-poster-link:focus-visible .tv-poster-title {
     color: hsl(var(--foreground));
     font-weight: 600;
   }
@@ -1201,15 +1306,13 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     display: none;
   }
 
-  .tv-ui .tv-media-episode-options[data-tv-focused],
-  .tv-ui .tv-media-episode-options:focus-visible {
+  .tv-ui .tv-media-episode-options[data-tv-focused] {
     width: auto;
     gap: 0.45rem;
     padding-inline: 0.7rem;
   }
 
-  .tv-ui .tv-media-episode-options[data-tv-focused] .tv-media-episode-options-label,
-  .tv-ui .tv-media-episode-options:focus-visible .tv-media-episode-options-label {
+  .tv-ui .tv-media-episode-options[data-tv-focused] .tv-media-episode-options-label {
     display: inline;
     font-size: 0.95rem;
     white-space: nowrap;
@@ -1239,24 +1342,13 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     flex-shrink: 0;
   }
 
-  /* Watched toggle reads as "on" with the accent tint. */
-  .tv-ui .tv-episode-action.is-watched {
-    background: hsl(var(--accent) / 0.2);
+  .tv-ui [data-tv-item].tv-episode-action.is-watched {
     color: hsl(var(--accent));
   }
 
-  /* Focused: solid fill + slight scale, no label expansion. */
-  .tv-ui .tv-episode-action[data-tv-focused],
-  .tv-ui .tv-episode-action:focus-visible {
-    background: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    transform: scale(1.08);
-  }
-
-  .tv-ui .tv-episode-action.is-watched[data-tv-focused],
-  .tv-ui .tv-episode-action.is-watched:focus-visible {
-    background: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
+  .tv-ui [data-tv-item].tv-episode-action[data-tv-focused] {
+    background: var(--tv-focused-bg);
+    border: var(--tv-focus-border);
   }
 
   /* Action buttons stay out of the Up/Down flow until the row is revealed with
@@ -1274,7 +1366,10 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .tv-ui .tv-login-card {
     width: min(28rem, 92vw);
-    padding: 2rem;
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: clamp(1rem, 4vh, 2rem);
   }
 
   .tv-ui main {
@@ -1814,12 +1909,12 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
 
   .watch-chapter-row:hover { background: rgb(255 255 255 / 0.08); }
 
-  .watch-chapter-row[aria-current="step"] {
+  .watch-chapter-row:not([data-tv-item])[aria-current="step"] {
     border-color: hsl(var(--primary) / 0.35);
     background: hsl(var(--primary) / 0.1);
   }
 
-  .watch-chapter-row:focus-visible,
+  .watch-chapter-row:not([data-tv-item]):focus-visible,
   .watch-chapters-close:focus-visible {
     outline: 2px solid hsl(var(--primary));
     outline-offset: -2px;
@@ -2308,6 +2403,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     color: #fff !important;
     line-height: 0 !important;
     font-size: 0 !important;
+    outline: none !important;
     box-shadow: none !important;
     transform: none !important;
     transition:
@@ -2356,9 +2452,15 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     transform: none !important;
   }
 
-  /* An enabled setting can tint its icon; reserve the button border and fill for focus. */
-  .tv-ui [data-tv-watch-controls] [data-tv-item].watch-control-btn[data-tv-selected]:not([data-tv-focused]) {
-    color: hsl(var(--primary)) !important;
+  .tv-ui [data-tv-watch-controls] .watch-control-btn[data-tv-selected] {
+    position: relative;
+  }
+
+  .tv-ui [data-tv-watch-controls] .watch-control-btn[data-tv-selected]::after {
+    inset-inline-end: calc(var(--tv-watch-button-size) * 0.12);
+    bottom: calc(var(--tv-watch-button-size) * 0.12);
+    width: calc(var(--tv-watch-button-size) * 0.13);
+    height: calc(var(--tv-watch-button-size) * 0.13);
   }
 
   /* Keep Play/Pause easy to find by size while using the same focus as its neighbors. */
@@ -2369,7 +2471,6 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   .tv-ui [data-tv-watch-controls] [data-tv-item].watch-control-btn--play:not([data-tv-focused]) {
-    border-color: hsl(var(--primary) / 0.58) !important;
     background-color: var(--watch-glass-face) !important;
   }
 
@@ -2411,7 +2512,13 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     box-shadow: none;
   }
 
-  .tv-ui [data-tv-watch-scrub-row]:focus-within .watch-scrub-track {
+  .tv-ui .tv-watch-scrub-slot:has([data-tv-watch-scrub][data-tv-focused]) {
+    outline: var(--tv-focus-border);
+    outline-offset: 0.15rem;
+    border-radius: 9999px;
+  }
+
+  .tv-ui [data-tv-watch-scrub-row]:has([data-tv-watch-scrub][data-tv-focused]) .watch-scrub-track {
     height: calc(var(--tv-watch-track-size) * 1.5);
     background-color: rgb(255 255 255 / 0.35);
   }
@@ -2476,18 +2583,6 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     transform: none;
   }
 
-  .tv-ui [data-tv-watch-menu] [data-tv-item][data-tv-selected]:not([data-tv-focused]) {
-    background-color: var(--tv-selected-bg);
-    color: #fff;
-    border: var(--tv-selected-border);
-  }
-
-  .tv-ui [data-tv-watch-menu] [data-tv-item][data-tv-selected][data-tv-focused] {
-    background-color: hsl(var(--primary) / 0.4);
-    color: #fff;
-    border: var(--tv-focus-border);
-  }
-
   .tv-ui [data-tv-subtitle-track-row]:not([data-tv-subtitle-actions-visible]) [data-tv-subtitle-remove] {
     visibility: hidden;
     width: 0;
@@ -2520,30 +2615,9 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     box-shadow: none;
   }
 
-  .tv-ui [data-tv-watch-menu] [data-tv-item].tv-focus-card[data-tv-selected]:not([data-tv-focused]) {
-    background-color: var(--tv-selected-bg);
-    color: #fff;
-    border: var(--tv-selected-border);
-  }
-
   .tv-ui [data-tv-watch-menu] [data-tv-item].tv-focus-card[data-tv-focused] {
     background-color: var(--tv-focused-bg);
     border: var(--tv-focus-border);
-    box-shadow: none;
-    transform: none;
-  }
-
-  .tv-ui [data-tv-watch-menu] [data-tv-item].tv-focus-card[data-tv-selected][data-tv-focused] {
-    background-color: var(--tv-selected-focused-bg);
-    color: hsl(var(--primary-foreground));
-    border: var(--tv-focus-border);
-    box-shadow: none;
-    transform: none;
-  }
-
-  .tv-ui [data-tv-watch-menu] [data-tv-item].tv-focus-button[data-tv-focused] {
-    border: var(--tv-focus-border);
-    box-shadow: none;
   }
 
   html[data-native-video="true"],

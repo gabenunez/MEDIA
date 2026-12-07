@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="tv_setup_gutter">72dp</dimen>
+    <dimen name="tv_setup_page_pad">28dp</dimen>
+    <dimen name="tv_setup_gap">24dp</dimen>
+    <dimen name="tv_setup_qr_size">216dp</dimen>
+    <dimen name="tv_setup_control_height">56dp</dimen>
+    <dimen name="tv_setup_port_width">112dp</dimen>
+</resources>

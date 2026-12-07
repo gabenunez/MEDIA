@@ -1,4 +1,5 @@
 /** TV D-pad policy for the watch player — chrome must open on the first arrow. */
+import { getTvMenuEntryItem } from "./tv-focus";
 
 /** Spatial nav redispatches here after consuming native WebView D-pad. */
 export const TV_WATCH_REMOTE_KEY_EVENT = "tv-watch-remote-key";
@@ -128,9 +129,7 @@ export function resolveWatchMenuDpadTarget(active: HTMLElement | null): {
       retargeted: active !== menuFocused,
     };
   }
-  const first =
-    menu.querySelector<HTMLElement>("[data-tv-content-row] [data-tv-item]") ??
-    menu.querySelector<HTMLElement>("[data-tv-item]");
+  const first = getTvMenuEntryItem(menu);
   return {
     active: first ?? active,
     inWatchMenu: true,

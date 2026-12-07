@@ -2,6 +2,15 @@ import { stripBasePath } from "@/lib/base-path";
 import { routes } from "@/lib/routes";
 import { tvAppLocation } from "@/lib/tv-navigation";
 
+let catalogDialogBack: (() => void) | null = null;
+
+export function registerTvCatalogDialogBack(close: () => void) {
+  catalogDialogBack = close;
+  return () => {
+    if (catalogDialogBack === close) catalogDialogBack = null;
+  };
+}
+
 export function isTvHomePath(pathname: string): boolean {
   const path = stripBasePath(pathname).replace(/\/+$/, "") || "/";
   return path === "/";
@@ -67,6 +76,10 @@ export function tvBackSteps(navigation: TvNavigationHistory | undefined, current
  * Older browsers use {@link installTvWatchReentryGuard} to skip leftover players.
  */
 export function consumeTvRemoteBack(options: TvRemoteBackOptions = {}): boolean {
+  if (catalogDialogBack) {
+    catalogDialogBack();
+    return true;
+  }
   const pathname = options.pathname ??
     (typeof window !== "undefined" ? window.location.pathname : "/");
   const watch =

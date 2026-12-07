@@ -35,6 +35,8 @@ function renderHome(data: HomeData) {
     shelves: Array.from(container.querySelectorAll("[data-tv-home-shelf] h2"), (title) => title.textContent),
     featured: container.querySelector("h1")?.textContent,
     featuredLogo: container.querySelector("h1 img")?.getAttribute("src"),
+    backdrop: container.querySelector(".tv-home-spotlight-image img")?.getAttribute("src"),
+    largeBackdrop: container.querySelector(".tv-home-spotlight-image source")?.getAttribute("srcset"),
     titles: Array.from(container.querySelectorAll("[data-tv-home-shelf] .tv-poster-title"), (title) => title.textContent),
   };
 }
@@ -69,6 +71,23 @@ describe("TV Home shelf order", () => {
       continueWatching: [episode],
       nextEpisodeLogoPath,
     }).featuredLogo).toBeUndefined();
+  });
+
+  it("uses the lossless logo and a separate large-screen backdrop source on TV Home", () => {
+    const hero = renderHome({
+      ...home,
+      continueWatching: [{
+        ...home.continueWatching[1], positionMs: 0, percent: 0,
+        backdropPath: "/api/images/episode-still.jpg", seriesBackdropPath: "/api/images/w1280_hero.jpg",
+      }],
+      nextEpisodeLogoPath: "/api/media/102/logo",
+      nextEpisodeLogoDataUrl: "data:image/webp;base64,UklGRg==",
+    });
+    expect(hero).toMatchObject({
+      featuredLogo: "/api/media/102/logo",
+      backdrop: "/api/images/w1280_hero.jpg?hd=1",
+      largeBackdrop: "/api/images/w1280_hero.jpg?hd=original",
+    });
   });
 });
 

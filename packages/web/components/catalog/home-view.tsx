@@ -191,10 +191,11 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       ))}
     </TvRow>
   ) : null;
+  const hasTitleShelf = Boolean(freshShelf || continueShelf || favoriteTitles.length);
 
   return (
     <div className="tv-home-page">
-      {spotlight && <TvHomeSpotlight featured={spotlight} />}
+      {spotlight && <TvHomeSpotlight featured={spotlight} tv={isTv} />}
       {!spotlight && <h1 className="sr-only">MEDIA!</h1>}
 
       {!isTv && (isScanning || showMetadataTip) && (
@@ -233,7 +234,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
         </TvRow>
       )}
 
-      {(!isTv || showBrowseRow) &&
+      {(!isTv || showBrowseRow || !hasTitleShelf) &&
         (decks.length > 0 ||
           libraries.length > 0 ||
           continueWatching.length > 0 ||

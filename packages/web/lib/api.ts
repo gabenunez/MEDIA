@@ -288,6 +288,7 @@ export interface ContinueWatchingItem {
   subtitle?: string;
   posterPath?: string | null;
   backdropPath?: string | null;
+  seriesBackdropPath?: string | null;
   year?: number | null;
   positionMs: number;
   durationMs?: number | null;
@@ -880,12 +881,12 @@ export const api = {
     return query ? `${base}?${query}` : base;
   },
   themeMusicUrl: (mediaId: number) => apiUrl(`/api/media/${mediaId}/theme`),
-  imageUrl: (path?: string | null, options?: { hd?: boolean }) => {
+  imageUrl: (path?: string | null, options?: { hd?: boolean | "original" }) => {
     if (!path) return null;
     if (path.startsWith("http")) return path;
     const url = apiUrl(path);
     if (options?.hd) {
-      return `${url}${url.includes("?") ? "&" : "?"}hd=1`;
+      return `${url}${url.includes("?") ? "&" : "?"}hd=${options.hd === "original" ? "original" : "1"}`;
     }
     return url;
   },

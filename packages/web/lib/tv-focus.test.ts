@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { focusTvItem, revealTvContentStart } from "./tv-focus";
+import { focusFirstWatchMenuItem, focusTvItem, revealTvContentStart } from "./tv-focus";
 
 function mount(markup: string) {
   document.body.innerHTML = markup;
@@ -28,6 +28,25 @@ function screen(el: HTMLElement, height: number, scrollHeight: number, top = 0) 
 }
 
 afterEach(() => { document.body.replaceChildren(); });
+
+it("starts at the selected menu choice only when it can receive focus", () => {
+  const menu = mount(`<aside data-tv-prefer-selected>
+    <button data-tv-item>Back</button>
+    <div data-tv-content-row>
+      <button data-tv-item>Off</button>
+      <div hidden><button data-tv-item data-tv-selected>Hidden</button></div>
+      <button data-tv-item data-tv-selected disabled>Unavailable</button>
+      <button data-tv-item data-tv-selected aria-disabled="true">Pending</button>
+      <button data-tv-item data-tv-selected>English</button>
+    </div>
+  </aside>`);
+  const [, off, , , , english] = menu.querySelectorAll("button");
+  expect(focusFirstWatchMenuItem(menu)).toBe(true);
+  expect(document.activeElement).toBe(english);
+  english.disabled = true;
+  expect(focusFirstWatchMenuItem(menu)).toBe(true);
+  expect(document.activeElement).toBe(off);
+});
 
 it("reveals just the clipped end of a Home shelf and keeps the previous shelf in sight", () => {
   const main = mount(`<main data-tv-scroll-viewport>
@@ -121,6 +140,7 @@ it("clamps to the content end on pagination and does not reset a deep target to 
   </main>`);
   screen(main, 500, 700);
   const next = main.querySelector("button")!;
+  place(main.querySelector("nav")!, () => [650 - main.scrollTop, 48]);
   place(next, () => [650 - main.scrollTop, 48]);
   focusTvItem(next);
   expect(main.scrollTop).toBe(200);

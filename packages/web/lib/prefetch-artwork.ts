@@ -100,8 +100,9 @@ function warmHomeArtwork(data: {
   favorites: PosterLike[];
   continueWatching: Array<{ mediaId: number; posterPath?: string | null }>;
 }): void {
-  preloadTitleLogo(data.nextEpisodeLogoPath, data.nextEpisodeLogoDataUrl);
-  if (!isTvClient()) {
+  const tv = isTvClient();
+  preloadTitleLogo(data.nextEpisodeLogoPath, tv ? undefined : data.nextEpisodeLogoDataUrl);
+  if (!tv) {
     const featured = data.recentlyAdded[0];
     preloadImageUrl(
       api.imageUrl(featured?.backdropPath ?? featured?.posterPath),

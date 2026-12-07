@@ -67,3 +67,39 @@ it("uses the inline logo first, then falls back to the authenticated image and t
     vi.unstubAllGlobals();
   }
 });
+
+it("keeps the TV hero title readable while loading and never stretches the logo on a high-density display", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("devicePixelRatio", 2);
+  const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(false);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const logoPath = "/api/media/2/logo";
+  try {
+    await act(() => root.render(createElement(MediaTitle, {
+      title: "Example Show",
+      logoPath,
+      logoDataUrl: "data:image/webp;base64,UklGRg==",
+      fitLogoToDevicePixels: true,
+    })));
+    const slot = container.querySelector<HTMLElement>("[data-logo-state]")!;
+    const image = slot.querySelector("img")!;
+    expect(image.getAttribute("src")).toBe(logoPath);
+    expect(slot.dataset.logoState).toBe("text");
+    Object.defineProperties(image, { naturalWidth: { value: 640 }, naturalHeight: { value: 200 } });
+    await act(() => { image.dispatchEvent(new Event("load")); });
+    expect(slot.dataset.logoState).toBe("logo");
+    expect(image.style.maxWidth).toBe("320px");
+
+    vi.stubGlobal("devicePixelRatio", 5);
+    await act(() => { window.dispatchEvent(new Event("resize")); });
+    expect(slot.dataset.logoState).toBe("text");
+    expect(slot.textContent).toBe("Example Show");
+  } finally {
+    await act(() => root.unmount());
+    container.remove();
+    complete.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

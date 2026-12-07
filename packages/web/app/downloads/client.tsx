@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useTvMode } from "@/lib/tv-mode";
 import { useMobileClient } from "@/lib/use-mobile-client";
+import { TvInfoPage } from "@/components/tv/tv-page-header";
 import {
   deleteAllOfflineDownloads,
   deleteOfflineDownload,
@@ -94,11 +95,14 @@ export function DownloadsClient() {
       transfer.phase === "downloading",
   );
 
-  if (isTvMode || !isMobile) {
+  if (isTvMode) {
+    return <TvInfoPage title="Downloads"><p>Use MEDIA! on your phone to save titles for offline viewing.</p></TvInfoPage>;
+  }
+
+  if (!isMobile) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-10 text-muted-foreground">
-        Downloads are for phones and the Home Screen app
-        {isTvMode ? ", not TV." : "."}
+        Downloads are for phones and the Home Screen app.
       </div>
     );
   }

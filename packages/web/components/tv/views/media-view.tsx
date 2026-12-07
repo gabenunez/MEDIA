@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMediaRouteId } from "@/lib/use-route-params";
 import { useIsClient } from "@/lib/use-browser-pathname";
-import { Check, CheckCircle2, Play } from "lucide-react";
+import { Check, Play } from "lucide-react";
 import { TV_HERO_IMAGE_QUALITY, TV_LIST_IMAGE_QUALITY, tvImageUrl } from "@/lib/tv-image";
 import { routes } from "@/lib/routes";
 import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
@@ -20,7 +20,7 @@ import { episodeStatusLabel, getPlaybackButtonLabel, canResumePlayback } from "@
 import { isWatchCompleted } from "@media-app/shared";
 import { resolveNextEpisodeTarget } from "@/lib/playback-utils";
 import { useDocumentTitle } from "@/lib/use-document-title";
-import { focusEpisodeItem, focusFirstContentItem, focusMediaPlayItem } from "@/lib/tv-focus";
+import { focusEpisodeItem, focusFirstContentItem, focusMediaPlayItem, focusTvItem } from "@/lib/tv-focus";
 import { cn } from "@/lib/utils";
 import { MediaImage } from "@/components/media-image";
 import { MediaTitle } from "@/components/media-title";
@@ -130,15 +130,43 @@ function TvMediaViewContent({
   includeDocumentTitle?: boolean;
   includeTheme?: boolean;
 }) {
-  const [selectedSeason, setSelectedSeason] = useState(0);
+  const [selectedSeasonId, setSelectedSeasonId] = useState<number | null>(null);
+  const seasons = media.seasons ?? [];
+  const season = seasons.find(({ id }) => id === selectedSeasonId) ?? seasons[0];
   const [fixMatchOpen, setFixMatchOpen] = useState(false);
-  const [watched, setWatched] = useState(Boolean(media.watchedAt));
+  const matchButton = useRef<HTMLButtonElement>(null);
+  const closeFixMatch = useCallback(() => {
+    setFixMatchOpen(false);
+    requestAnimationFrame(() => {
+      if (matchButton.current?.isConnected) focusTvItem(matchButton.current);
+    });
+  }, []);
+  const [watchedOverride, setWatchedOverride] = useState<boolean | null>(null);
+  const [savingWatched, setSavingWatched] = useState(false);
+  const [watchedSaveError, setWatchedSaveError] = useState(false);
+  const watched = watchedOverride ?? Boolean(media.watchedAt);
+
+  async function toggleWatched() {
+    if (savingWatched) return;
+    const next = !watched;
+    setSavingWatched(true);
+    setWatchedSaveError(false);
+    try {
+      await api.setMediaWatched(media.id, next);
+      setWatchedOverride(next);
+    } catch {
+      setWatchedSaveError(true);
+    } finally {
+      setSavingWatched(false);
+    }
+  }
+
   // Optimistic per-episode watched overrides so marking an episode updates its
   // check badge / status immediately, before the server data refreshes.
   const [episodeWatchedOverrides, setEpisodeWatchedOverrides] = useState<
     Record<number, boolean>
   >({});
-  const initialFocusRef = useRef<{ seasonIndex: number; episodeId: number | null } | null>(null);
+  const initialFocusRef = useRef<{ seasonId: number | null; episodeId: number | null } | null>(null);
   const initializedMediaIdRef = useRef<number | null>(null);
 
   // One shared handler for every episode's mark-watched toggle, so the rows can
@@ -181,13 +209,14 @@ function TvMediaViewContent({
 
     initializedMediaIdRef.current = media.id;
     const target = media.type === "tv" ? resolveNextEpisodeTarget(media.seasons ?? []) : null;
-    initialFocusRef.current = target ?? { seasonIndex: 0, episodeId: null };
-    setSelectedSeason(initialFocusRef.current.seasonIndex);
+    const seasonId = media.seasons?.[target?.seasonIndex ?? 0]?.id ?? null;
+    initialFocusRef.current = { seasonId, episodeId: target?.episodeId ?? null };
+    setSelectedSeasonId(seasonId);
   }, [media.id, media.type, media.seasons, serverShell]);
 
   useEffect(() => {
     const pending = initialFocusRef.current;
-    if (!pending || pending.seasonIndex !== selectedSeason) return;
+    if (!pending || pending.seasonId !== (season?.id ?? null)) return;
     // Wait for the selected season to render and the route scroll reset to run.
     const frame = requestAnimationFrame(() => {
       initialFocusRef.current = null;
@@ -199,12 +228,11 @@ function TvMediaViewContent({
       focusFirstContentItem();
     });
     return () => cancelAnimationFrame(frame);
-  }, [media.id, media.type, media.seasons, selectedSeason]);
+  }, [media.id, media.type, media.seasons, season?.id]);
 
   const backdropUrl = tvImageUrl(media.backdropPath, { hd: true });
   const posterUrl = tvImageUrl(media.posterPath, { hd: true });
-  const seasons = media.seasons ?? [];
-  const episodes = seasons[selectedSeason]?.episodes ?? [];
+  const episodes = season?.episodes ?? [];
   const watchedEpisodeCount = episodes.filter((ep) =>
     isWatchCompleted(
       ep.watchProgress?.positionMs,
@@ -261,7 +289,7 @@ function TvMediaViewContent({
           )}
         </div>
 
-        <div className="relative z-10 tv-media-gutter">
+        <div data-tv-whole-row="" className="relative z-10 tv-media-gutter">
           <div className="flex items-start gap-4">
             <div className="tv-media-poster shrink-0">
               {posterUrl ? (
@@ -304,16 +332,10 @@ function TvMediaViewContent({
                   Unmatched — pick the correct listing below.
                 </p>
               )}
-              {watched && (
-                <div className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-accent">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Already watched
-                </div>
-              )}
-
               <div
                 data-tv-row=""
                 data-tv-content-row=""
+                data-tv-wrap-nav=""
                 className="tv-media-actions flex flex-wrap items-center py-0.5"
               >
                 {media.type === "movie" && movieFile && (
@@ -341,18 +363,21 @@ function TvMediaViewContent({
                   className="!gap-2 !px-4 !py-2 !text-sm"
                 />
                 <TvWatchedButton
-                  mediaId={media.id}
-                  initialWatched={watched}
-                  className="!gap-2 !px-4 !py-2 !text-sm"
-                  onChange={setWatched}
+                  watched={watched}
+                  saving={savingWatched}
+                  onToggle={() => void toggleWatched()}
                 />
                 <TvFocusButton
+                  ref={matchButton}
                   onClick={() => setFixMatchOpen(true)}
                   className="rounded-lg px-4 text-muted-foreground"
                 >
                   {needsMatch ? "Match title" : "Wrong match?"}
                 </TvFocusButton>
               </div>
+              <p role="status" className={watchedSaveError ? "mt-2 text-sm text-amber-100" : "sr-only"}>
+                {watchedSaveError && "Couldn’t update watched status. Try again."}
+              </p>
             </div>
           </div>
         </div>
@@ -368,17 +393,19 @@ function TvMediaViewContent({
               data-tv-row=""
               data-tv-content-row=""
               data-tv-scroll-row=""
+              role="group"
+              aria-label="Seasons"
               className={cn(tvScrollRowClassName, "tv-media-season-row")}
             >
-              {seasons.map((season, idx) => (
+              {seasons.map((option) => (
                 <TvFocusButton
-                  key={season.id}
+                  key={option.id}
                   variant="chip"
-                  selected={selectedSeason === idx}
-                  onClick={() => setSelectedSeason(idx)}
+                  selected={season?.id === option.id}
+                  onClick={() => setSelectedSeasonId(option.id)}
                   className="px-4 py-2 text-sm"
                 >
-                  {season.name ?? `Season ${season.seasonNumber}`}
+                  {option.name ?? `Season ${option.seasonNumber}`}
                 </TvFocusButton>
               ))}
             </div>
@@ -405,6 +432,7 @@ function TvMediaViewContent({
               data-tv-row=""
               data-tv-content-row=""
               data-tv-vertical=""
+              data-tv-whole-list=""
               className="flex flex-col gap-1.5"
             >
             {episodes.map((ep, episodeIndex) => {
@@ -536,7 +564,7 @@ function TvMediaViewContent({
 
       <FixMatchDialog
         open={fixMatchOpen}
-        onClose={() => setFixMatchOpen(false)}
+        onClose={closeFixMatch}
         mediaId={media.id}
         mediaType={media.type}
         initialTitle={media.title}

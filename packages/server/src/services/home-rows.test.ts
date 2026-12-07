@@ -285,6 +285,7 @@ describe("listContinueWatching", () => {
       subtitle: "S1E2 · Next",
       posterPath: "/still.jpg",
       backdropPath: "/still.jpg",
+      seriesBackdropPath: "/show-backdrop.jpg",
       positionMs: 0,
     });
   });

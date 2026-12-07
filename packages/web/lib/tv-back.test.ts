@@ -5,6 +5,7 @@ import {
   installTvWatchReentryGuard,
   isTvHomePath,
   isTvWatchPath,
+  registerTvCatalogDialogBack,
   tvBackSteps,
   tvWatchExitHref,
 } from "./tv-back";
@@ -39,6 +40,19 @@ describe("tvWatchExitHref", () => {
 describe("consumeTvRemoteBack", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("closes a title dialog before navigating away from the page", () => {
+    const close = vi.fn();
+    const goBack = vi.fn();
+    const unregister = registerTvCatalogDialogBack(close);
+    try {
+      expect(consumeTvRemoteBack({ pathname: "/media/9/", historyLength: 2, goBack })).toBe(true);
+      expect(close).toHaveBeenCalledOnce();
+      expect(goBack).not.toHaveBeenCalled();
+    } finally { unregister(); }
+    expect(consumeTvRemoteBack({ pathname: "/media/9/", historyLength: 2, goBack })).toBe(true);
+    expect(goBack).toHaveBeenCalledOnce();
   });
 
   it("lets the watch handler consume Back first", () => {

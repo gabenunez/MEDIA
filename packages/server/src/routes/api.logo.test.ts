@@ -137,6 +137,8 @@ describe("Fanart artwork", () => {
     const metadata = {
       isConfigured: () => true,
       getTvdbId,
+      cacheImage: MetadataService.prototype.cacheImage,
+      imageCacheDir: path.join(dir, "cache", "images"),
       resolveHdImageFilename: MetadataService.prototype.resolveHdImageFilename,
     } as unknown as MetadataService;
     const themes = {
@@ -158,6 +160,28 @@ describe("Fanart artwork", () => {
   afterEach(async () => {
     vi.unstubAllGlobals();
     await cleanup();
+  });
+
+  it("serves the original hero backdrop and caches it, falling back to HD if the original is unavailable", async () => {
+    const original = await sharp({ create: { width: 3840, height: 2160, channels: 3, background: "#385a7c" } })
+      .jpeg().toBuffer();
+    await fs.mkdir(path.join(config.data_dir, "cache", "images"), { recursive: true });
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/original/hero.jpg")) return new Response(new Uint8Array(original));
+      if (url.endsWith("/w1920/fallback.jpg")) return new Response(new Uint8Array(backdrop));
+      return new Response(null, { status: 404 });
+    });
+    const uhd = await app.inject("/api/images/w1280_hero.jpg?hd=original");
+    expect(uhd.statusCode).toBe(200);
+    expect(await sharp(uhd.rawPayload).metadata()).toMatchObject({ width: 3840, height: 2160 });
+    await app.inject("/api/images/w1280_hero.jpg?hd=original");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const fallback = await app.inject("/api/images/w1280_fallback.jpg?hd=original");
+    expect(fallback.statusCode).toBe(200);
+    expect(fallback.rawPayload).toEqual(backdrop);
+    expect(fallback.headers["cache-control"]).toBe("public, max-age=300");
   });
 
   it("prefers English over the configured locale and replaces the prior cached choice", async () => {

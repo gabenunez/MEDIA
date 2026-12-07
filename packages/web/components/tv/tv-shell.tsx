@@ -20,6 +20,7 @@ import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { closeTvSideNav } from "@/lib/tv-side-nav";
 import { resetTvScrollPosition } from "@/lib/tv-focus";
+import { installTvWholeRows } from "@/lib/tv-whole-rows";
 import { installTvNativeNavigation } from "@/lib/tv-navigation";
 import {
   installTvRemoteBackBridge,
@@ -94,6 +95,11 @@ export function TvShell({ children }: { children: React.ReactNode }) {
   useLayoutEffect(() => {
     if (mainRef.current) resetTvScrollPosition(mainRef.current);
   }, [pathname]);
+
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (main) return installTvWholeRows(main);
+  }, [onWatch]);
 
   useEffect(() => {
     closeTvSideNav();

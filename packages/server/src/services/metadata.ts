@@ -457,7 +457,7 @@ export class MetadataService {
     const url = `${TMDB_IMAGE_BASE}/${size}${imagePath}`;
 
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, size === "original" ? { signal: AbortSignal.timeout(5000) } : undefined);
       if (!res.ok || !res.body) return null;
 
       const buffer = Buffer.from(await res.arrayBuffer());
@@ -476,10 +476,14 @@ export class MetadataService {
     return this.cacheImage(imagePath, TMDB_BACKDROP_SIZE);
   }
 
-  /** Upgrade a cached image to an HD TMDB tier when a TV client requests ?hd=1. */
-  async resolveHdImageFilename(filename: string): Promise<string> {
+  /** Resolve the full source for large hero artwork, with HD and cached fallbacks. */
+  async resolveHdImageFilename(filename: string, preferOriginal = false): Promise<string> {
     const parsed = parseCachedImageFilename(filename);
-    if (!parsed) return filename;
+    if (!parsed || parsed.size === "original") return filename;
+    if (preferOriginal) {
+      const originalPath = await this.cacheImage(parsed.imagePath, "original");
+      if (originalPath) return originalPath.replace(/^\/api\/images\//, "");
+    }
 
     const targetSize = hdImageSizeForCached(parsed.size);
     if (!targetSize || targetSize === parsed.size) return filename;

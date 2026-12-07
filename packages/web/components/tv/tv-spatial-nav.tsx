@@ -1,10 +1,12 @@
 "use client";
 
 import {
+  clearTvFocusedAttribute,
   focusFirstContentItem,
   focusFirstHomeVideoItem,
   focusLoginGateItem,
   focusTvItem,
+  getLastTvFocus,
   revealTvContentStart,
   revealTvItem,
   syncTvFocusedAttribute,
@@ -142,6 +144,7 @@ function findNextByGeometry(
   const rect = active.getBoundingClientRect();
   const centerX = rect.left + rect.width / 2;
   const centerY = rect.top + rect.height / 2;
+  const stayOnLine = container.hasAttribute("data-tv-wrap-nav") && (direction === "left" || direction === "right");
 
   let best: { el: HTMLElement; score: number } | null = null;
 
@@ -150,6 +153,7 @@ function findNextByGeometry(
     const r = item.getBoundingClientRect();
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
+    if (stayOnLine && Math.abs(cy - centerY) >= Math.min(rect.height, r.height) / 2) continue;
 
     if (direction === "right" && cx <= centerX + 4) continue;
     if (direction === "left" && cx >= centerX - 4) continue;
@@ -242,8 +246,8 @@ function moveInWatchMenu(active: HTMLElement, direction: "up" | "down") {
   }
 
   if (direction === "up" && contentRows.length > 0) {
-    const firstItems = getRowItems(contentRows[0]);
-    if (firstItems[0] === active) {
+    const first = contentRows.map((row) => getRowItems(row)[0]).find(Boolean);
+    if (first === active) {
       const back = header?.querySelector<HTMLElement>("[data-tv-item]");
       if (back) {
         focusItem(back);
@@ -430,13 +434,20 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
     return false;
   }
 
-  if (activeRow.hasAttribute("data-tv-vertical")) {
+  if (!watchMenu && activeRow.hasAttribute("data-tv-vertical")) {
     if (moveInVerticalRow(active, direction)) return true;
-    if (watchMenu) return false;
   }
 
   if (activeRow.hasAttribute("data-tv-grid")) {
     if (moveInGridRow(active, direction)) return true;
+  }
+
+  if (activeRow.hasAttribute("data-tv-wrap-nav")) {
+    const next = findNextByGeometry(active, direction);
+    if (next) {
+      focusItem(next);
+      return true;
+    }
   }
 
   if (contentIndex < 0) return false;
@@ -478,9 +489,7 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
           : null;
       }
 
-      const lastFocused = document.querySelector<HTMLElement>(
-        "[data-tv-item][data-tv-focused]",
-      );
+      const lastFocused = getLastTvFocus();
       if (lastFocused && isTvFocusable(lastFocused)) {
         focusItem(lastFocused);
         return lastFocused;
@@ -684,10 +693,22 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
     }
 
     function onFocusIn(e: FocusEvent) {
-      const target = e.target as HTMLElement | null;
-      if (!target?.hasAttribute("data-tv-item")) return;
+      const target = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>("[data-tv-item]") : null;
+      if (!target) {
+        clearTvFocusedAttribute();
+        syncTvSideNavToFocus(null);
+        return;
+      }
       syncTvFocusedAttribute(target);
       syncTvSideNavToFocus(target);
+    }
+
+    function onFocusOut(e: FocusEvent) {
+      const target = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>("[data-tv-item]") : null;
+      if (!target || e.relatedTarget) return;
+      queueMicrotask(() => {
+        if (!document.activeElement?.closest("[data-tv-item]")) clearTvFocusedAttribute(target);
+      });
     }
 
     function onResize() {
@@ -701,10 +722,12 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("resize", onResize);
     document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
       invalidateContentRowsCache();
       closeTvSideNav();
     };

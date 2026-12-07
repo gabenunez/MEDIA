@@ -1,10 +1,10 @@
 "use client";
 
-import { useId, useLayoutEffect, type ReactNode, type Ref } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
-import { resetTvScrollPosition } from "@/lib/tv-focus";
+import { focusTvItem, resetTvScrollPosition } from "@/lib/tv-focus";
 import { routes } from "@/lib/routes";
 import { useTvMode } from "@/lib/tv-mode";
 import { cn } from "@/lib/utils";
@@ -51,6 +51,33 @@ export function TvEmptyState({
   );
 }
 
+export function TvInfoPage({ title, children, browse = false }: {
+  title: string;
+  children: ReactNode;
+  browse?: boolean;
+}) {
+  const home = useRef<HTMLAnchorElement>(null);
+  useLayoutEffect(() => {
+    markTvBootContentReady();
+    if (home.current) focusTvItem(home.current);
+  }, []);
+
+  return (
+    <TvPageShell>
+      <TvPageHeader title={title} />
+      <div data-tv-whole-row="" className="max-w-2xl space-y-3 rounded-xl border border-border bg-card p-4 text-lg leading-snug">
+        {children}
+        <nav data-tv-row="" data-tv-content-row="" data-tv-wrap-nav="" className="flex flex-wrap gap-2">
+          <TvFocusLink ref={home} href={routes.home()} className="inline-flex min-h-11 items-center px-4">Back to Home</TvFocusLink>
+          {browse && (
+            <TvFocusLink href={routes.browse()} className="inline-flex min-h-11 items-center px-4">Browse collections</TvFocusLink>
+          )}
+        </nav>
+      </div>
+    </TvPageShell>
+  );
+}
+
 /** Join header meta pieces ("208 titles"). */
 export function tvPageMeta(
   parts: Array<string | false | null | undefined>,
@@ -77,7 +104,7 @@ export function TvPageHeader({
 }: TvPageHeaderProps) {
   const isTv = useTvMode();
   return (
-    <header className={cn("mb-6", className)}>
+    <header data-tv-whole-row="" className={cn("mb-6", className)}>
       {!isTv && backHref && (
         <TvFocusLink href={backHref} className="mb-3 inline-flex min-h-9 items-center gap-1 px-2 text-sm">
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />

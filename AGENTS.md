@@ -1,6 +1,9 @@
 # TV experience
 
 - Design TV screens for a remote and couch-distance viewing. Each D-pad press should move focus one predictable step and keep the focused item visible.
-- Keep the viewport still while the target is visible. Scroll only far enough to reveal a clipped target and let the next row peek in when it fits. Do not add blank space to align the last row to the top.
+- Reserve the focus ring for the one control the remote will activate. Show the current season, setting, or page separately with a checkmark or status indicator. Moving focus alone must not change the active choice.
+- Keep the viewport still while the target is visible. Scroll only far enough to reveal the next target. Show whole rows, tiles, and menu choices at the edges; never crop a focused control or add blank space to align the last row to the top.
+- On Home, fit the hero and first full shelf on the initial screen, including on short Android TV WebView viewports.
+- Use full resolution artwork for the Home hero on UHD displays. Keep title logos within their source pixels and show the text title when the logo is missing or too small.
 - Preserve intentional returns to the top: when Up lands on the lone top control, reveal the page header too if that control stays visible. Up at the first row should also offer a way back to the top.
-- Keep artwork and text readable while making space for useful content. Verify Up, Down, and held directions with keyboard or remote input at TV viewport sizes; check a real TV when available.
+- Keep artwork and text readable while making space for useful content. Verify setup, catalog pages, title details, and player menus with remote input at 720p and 1080p in the Android TV emulator. Check a real TV when available.

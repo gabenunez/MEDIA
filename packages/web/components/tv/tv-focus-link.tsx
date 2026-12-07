@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { forwardRef, type ComponentProps, type FocusEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -31,8 +32,15 @@ export const tvChipClassName =
 export const tvWatchControlClassName =
   "watch-control-btn outline-none ring-0 shadow-none";
 
-function focusSelectedProps(selected?: boolean) {
-  return selected ? ({ "data-tv-selected": "" as const }) : {};
+function choiceProps(selected?: boolean, statusOnly = false) {
+  return selected === undefined ? {} : {
+    "data-tv-choice": statusOnly ? undefined : "" as const,
+    "data-tv-selected": selected ? "" as const : undefined,
+  };
+}
+
+function TvChoiceMark() {
+  return <Check aria-hidden="true" className="tv-choice-mark" strokeWidth={2.6} />;
 }
 
 function variantClassName(
@@ -61,6 +69,7 @@ export function TvFocusLink({
   onFocus,
   prefetch,
   href,
+  children,
   ...props
 }: ComponentProps<typeof Link> & {
   variant?: "default" | "poster" | "card" | "nav" | "chip" | "watch";
@@ -85,9 +94,12 @@ export function TvFocusLink({
       prefetch={prefetch ?? !onTv}
       onFocus={handleFocus}
       className={cn(variantClassName(variant), className)}
-      {...focusSelectedProps(selected)}
+      {...choiceProps(selected)}
       {...props}
-    />
+    >
+      {children}
+      {selected !== undefined && <TvChoiceMark />}
+    </Link>
   );
 }
 
@@ -97,16 +109,21 @@ export const TvFocusButton = forwardRef<
     variant?: "default" | "card" | "nav" | "chip" | "watch";
     selected?: boolean;
   }
->(function TvFocusButton({ className, variant = "default", selected, ...props }, ref) {
+>(function TvFocusButton({ className, variant = "default", selected, children, ...props }, ref) {
+  const statusOnly = variant === "watch";
   return (
     <button
       ref={ref}
       type="button"
       data-tv-item=""
       tabIndex={0}
+      aria-pressed={statusOnly ? undefined : selected}
       className={cn(variantClassName(variant), className)}
-      {...focusSelectedProps(selected)}
+      {...choiceProps(selected, statusOnly)}
       {...props}
-    />
+    >
+      {children}
+      {selected !== undefined && !statusOnly && <TvChoiceMark />}
+    </button>
   );
 });

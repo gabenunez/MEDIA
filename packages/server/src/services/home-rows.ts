@@ -25,6 +25,7 @@ export interface ContinueWatchingEntry {
   subtitle?: string;
   posterPath?: string | null;
   backdropPath?: string | null;
+  seriesBackdropPath?: string | null;
   year?: number | null;
   positionMs: number;
   durationMs: number;
@@ -109,6 +110,7 @@ function buildEpisodeContinueEntry(
     subtitle: `S${season.seasonNumber}E${episode.episodeNumber} · ${episode.title}`,
     posterPath: episode.stillPath ?? media.posterPath,
     backdropPath: episode.stillPath ?? media.backdropPath,
+    seriesBackdropPath: media.backdropPath,
     year: media.year,
     positionMs,
     durationMs,

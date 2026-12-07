@@ -404,7 +404,7 @@ export function TvWatchView() {
   const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
   const [chapterMenuOpen, setChapterMenuOpen] = useState(false);
   const [subtitleSearchOpen, setSubtitleSearchOpen] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const panelOpen = subtitleMenuOpen || qualityMenuOpen || chapterMenuOpen || subtitleSearchOpen;
   const [playbackHasBegun, setPlaybackHasBegun] = useState(false);
   const [scrubPreview, setScrubPreview] = useState<number | null>(null);
   const scrubPreviewRef = useRef<number | null>(null);
@@ -691,29 +691,19 @@ export function TvWatchView() {
 
   useDocumentTitle(title || null);
 
-  const rememberMenuFocus = useCallback(() => {
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && active.hasAttribute("data-tv-item")) {
-      menuReturnFocusRef.current = active;
-    }
-  }, []);
+  useLayoutEffect(() => {
+    if (panelOpen) return;
+    const target = menuReturnFocusRef.current;
+    menuReturnFocusRef.current = null;
+    if (target?.isConnected && !target.matches(":disabled")) focusTvItem(target);
+  }, [panelOpen]);
 
   const closeMenus = useCallback(() => {
     setSubtitleMenuOpen(false);
     setSubtitleAppearanceOpen(false);
     setQualityMenuOpen(false);
     setChapterMenuOpen(false);
-    setPanelOpen(false);
 
-    requestAnimationFrame(() => {
-      const target = menuReturnFocusRef.current;
-      menuReturnFocusRef.current = null;
-      if (!target?.isConnected) return;
-      focusTvItem(target);
-      if (target.hasAttribute("data-tv-watch-scrub")) {
-        setScrubPreview(progressRef.current);
-      }
-    });
   }, []);
 
   const focusPlayControl = useCallback(() => {
@@ -1322,7 +1312,6 @@ export function TvWatchView() {
     setQualityMenuOpen(false);
     setSubtitleSearchOpen(false);
     setChapterMenuOpen(false);
-    setPanelOpen(false);
     panelOpenRef.current = false;
     clearSkipFeedback();
     setIsPlaying(false);
@@ -2163,16 +2152,6 @@ export function TvWatchView() {
   }, [pausePlayback, playPlayback, usesNativePlayer]);
 
   useEffect(() => {
-    setPanelOpen(
-      subtitleMenuOpen ||
-        subtitleAppearanceOpen ||
-        qualityMenuOpen ||
-        chapterMenuOpen ||
-        subtitleSearchOpen,
-    );
-  }, [subtitleMenuOpen, subtitleAppearanceOpen, qualityMenuOpen, chapterMenuOpen, subtitleSearchOpen]);
-
-  useEffect(() => {
     if (panelOpen) {
       clearHideControlsTimer();
       setShowControls(true);
@@ -2378,9 +2357,8 @@ export function TvWatchView() {
 
   useEffect(() => {
     if (!subtitleMenuOpen && !subtitleAppearanceOpen && !qualityMenuOpen) return;
-    requestAnimationFrame(() => {
-      focusFirstWatchMenuItem();
-    });
+    const frame = requestAnimationFrame(() => focusFirstWatchMenuItem());
+    return () => cancelAnimationFrame(frame);
   }, [subtitleMenuOpen, subtitleAppearanceOpen, qualityMenuOpen]);
 
   useEffect(() => {
@@ -2487,6 +2465,8 @@ export function TvWatchView() {
   const controlIconButtonClassName = "watch-control-btn shrink-0";
   const playControlButtonClassName = "watch-control-btn watch-control-btn--play shrink-0";
   const controlLabelButtonClassName = "watch-control-btn watch-control-btn--label shrink-0";
+  const selectedSubtitle = subtitles.find((track) => track.id === activeSubtitle);
+  const subtitleStatus = selectedSubtitle ? formatSubtitleLabel(selectedSubtitle) : activeSubtitle === null ? "Off" : "On";
   const skipBackSeconds = -watchSkipDeltaSeconds("skip-back");
   const skipForwardSeconds = watchSkipDeltaSeconds("skip-forward");
 
@@ -2508,7 +2488,6 @@ export function TvWatchView() {
       // Return to the subtitle menu — not the bare video.
       setSubtitleSearchOpen(false);
       setSubtitleMenuOpen(true);
-      setPanelOpen(true);
       return true;
     }
     if (action === "appearance-to-menu") {
@@ -2541,7 +2520,7 @@ export function TvWatchView() {
     cancelHoldScrub,
   ]);
 
-  useEffect(() => registerWatchBackHandler(handleWatchBack), [handleWatchBack]);
+  useLayoutEffect(() => registerWatchBackHandler(handleWatchBack), [handleWatchBack]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent, tracksRelease = watchKeyTracksRelease(e)) => {
@@ -3100,7 +3079,7 @@ export function TvWatchView() {
                   <p className="watch-meta mt-0.5 truncate">
                     {qualityLabel(quality, sourceHeight, sourceWidth)}
                     {formatDynamicRangeChromeSuffix(streamInfo?.dynamicRange)}
-                    {activeSubtitle !== null && " · Subtitles on"}
+                    {activeSubtitle !== null && ` · Subtitles: ${subtitleStatus}`}
                   </p>
                 </div>
               </div>
@@ -3231,7 +3210,6 @@ export function TvWatchView() {
                         setSubtitleMenuOpen(false);
                         setSubtitleAppearanceOpen(false);
                         setQualityMenuOpen(false);
-                        setPanelOpen(true);
                         setChapterMenuOpen(true);
                         revealControls(false);
                       }}
@@ -3254,14 +3232,17 @@ export function TvWatchView() {
                     <TvFocusButton
                       variant="watch"
                       selected={activeSubtitle !== null}
-                      aria-label={activeSubtitle === null ? "Subtitles off" : "Subtitles on"}
-                      onClick={() => {
+                      aria-label={`Subtitles: ${subtitleStatus}`}
+                      aria-haspopup="dialog"
+                      aria-expanded={subtitleMenuOpen}
+                      onClick={(event) => {
                         setQualityMenuOpen(false);
                         setSubtitleAppearanceOpen(false);
-                        setSubtitleMenuOpen((open) => {
-                          if (!open) rememberMenuFocus();
-                          return !open;
-                        });
+                        if (subtitleMenuOpen) closeMenus();
+                        else {
+                          menuReturnFocusRef.current = event.currentTarget;
+                          setSubtitleMenuOpen(true);
+                        }
                         revealControls(false);
                       }}
                       className={controlIconButtonClassName}
@@ -3269,7 +3250,7 @@ export function TvWatchView() {
                       <TvWatchIcon icon="subtitles" />
                     </TvFocusButton>
                     {subtitleMenuOpen && (
-                      <TvWatchPopover className="w-[32rem]">
+                      <TvWatchPopover className="w-[32rem]" label={subtitleAppearanceOpen ? "Subtitle appearance" : "Subtitles"}>
                         {subtitleAppearanceOpen ? (
                           <TvSubtitleAppearancePanel nativePlayback={usesNativePlayer} />
                         ) : (
@@ -3332,11 +3313,9 @@ export function TvWatchView() {
                               <TvFocusButton
                                 variant="default"
                                 onClick={() => {
-                                  rememberMenuFocus();
                                   setSubtitleMenuOpen(false);
                                   setSubtitleAppearanceOpen(false);
                                   setQualityMenuOpen(false);
-                                  setPanelOpen(false);
                                   setSubtitleSearchOpen(true);
                                 }}
                                 className={tvWatchPopoverOptionClassName()}
@@ -3354,13 +3333,16 @@ export function TvWatchView() {
                     <TvFocusButton
                       variant="watch"
                       aria-label={`Quality: ${qualityLabel(quality, sourceHeight, sourceWidth)}`}
-                      onClick={() => {
+                      aria-haspopup="dialog"
+                      aria-expanded={qualityMenuOpen}
+                      onClick={(event) => {
                         setSubtitleMenuOpen(false);
                         setSubtitleAppearanceOpen(false);
-                        setQualityMenuOpen((open) => {
-                          if (!open) rememberMenuFocus();
-                          return !open;
-                        });
+                        if (qualityMenuOpen) closeMenus();
+                        else {
+                          menuReturnFocusRef.current = event.currentTarget;
+                          setQualityMenuOpen(true);
+                        }
                         revealControls(false);
                       }}
                       disabled={!transcodingEnabled && quality === "original"}
@@ -3372,7 +3354,7 @@ export function TvWatchView() {
                       </span>
                     </TvFocusButton>
                     {qualityMenuOpen && (
-                      <TvWatchPopover className="w-[20rem]">
+                      <TvWatchPopover className="w-[20rem]" label="Quality">
                         <TvWatchMenuList>
                           {availableQualities.map((option) => (
                             <TvFocusButton
@@ -3381,9 +3363,12 @@ export function TvWatchView() {
                               selected={quality === option}
                               disabled={option !== "original" && !transcodingEnabled}
                               onClick={() => {
-                                changeQuality(option);
-                                closeMenus();
-                                revealControls(false);
+                                if (option === quality) {
+                                  closeMenus();
+                                  revealControls(false);
+                                } else {
+                                  changeQuality(option);
+                                }
                               }}
                               className={tvWatchPopoverOptionClassName(
                                 option !== "original" &&
@@ -3424,14 +3409,7 @@ export function TvWatchView() {
       <SubtitleSearchDialog
         tv
         open={subtitleSearchOpen}
-        onClose={() => {
-          setSubtitleSearchOpen(false);
-          requestAnimationFrame(() => {
-            const target = menuReturnFocusRef.current;
-            menuReturnFocusRef.current = null;
-            if (target?.isConnected) focusTvItem(target);
-          });
-        }}
+        onClose={() => setSubtitleSearchOpen(false)}
         fileId={fileId}
         type={type}
         opensubtitlesConfigured={opensubtitlesConfigured}
@@ -3439,12 +3417,6 @@ export function TvWatchView() {
         onDownloaded={(track) => {
           selectSubtitleOnNative(track.id);
           void refreshSubtitles(track);
-          setSubtitleSearchOpen(false);
-          requestAnimationFrame(() => {
-            const target = menuReturnFocusRef.current;
-            menuReturnFocusRef.current = null;
-            if (target?.isConnected) focusTvItem(target);
-          });
         }}
       />
     </div>

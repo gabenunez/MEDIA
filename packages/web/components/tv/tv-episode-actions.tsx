@@ -47,7 +47,7 @@ export function TvEpisodeActions({
         type="button"
         onClick={onToggleWatched}
         aria-pressed={watched}
-        aria-label={watched ? "Mark as unwatched" : "Mark as watched"}
+        aria-label="Watched"
         title={watched ? "Mark as unwatched" : "Mark as watched"}
         data-tv-episode-action=""
         tabIndex={-1}

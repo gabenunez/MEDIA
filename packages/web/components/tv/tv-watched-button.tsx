@@ -1,56 +1,42 @@
 "use client";
 
-import { CheckCircle2 } from "lucide-react";
-import { useState } from "react";
-import { api } from "@/lib/api";
+import { Check, Loader2 } from "lucide-react";
 import { TvFocusButton } from "@/components/tv/tv-focus-link";
 import { cn } from "@/lib/utils";
 
 export function TvWatchedButton({
-  mediaId,
-  initialWatched = false,
-  className,
-  onChange,
+  watched,
+  saving,
+  onToggle,
 }: {
-  mediaId: number;
-  initialWatched?: boolean;
-  className?: string;
-  onChange?: (watched: boolean) => void;
+  watched: boolean;
+  saving: boolean;
+  onToggle: () => void;
 }) {
-  const [watched, setWatched] = useState(initialWatched);
-  const [loading, setLoading] = useState(false);
-
-  const toggle = async () => {
-    if (loading) return;
-    const next = !watched;
-    setLoading(true);
-    try {
-      await api.setMediaWatched(mediaId, next);
-      setWatched(next);
-      onChange?.(next);
-    } catch (err) {
-      console.warn("Failed to update watched state", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <TvFocusButton
       type="button"
-      selected={watched}
-      disabled={loading}
-      onClick={() => void toggle()}
+      aria-disabled={saving || undefined}
+      aria-busy={saving || undefined}
+      onClick={onToggle}
       aria-pressed={watched}
-      aria-label={watched ? "Mark as unwatched" : "Mark as already watched"}
-      className={cn(
-        "inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-base font-semibold",
-        watched && "text-accent",
-        className,
-      )}
+      aria-label="Watched"
+      className="inline-flex min-w-40 items-center whitespace-nowrap !gap-2 !px-4 !py-2 !text-sm"
     >
-      <CheckCircle2 className={cn("h-5 w-5", watched && "fill-current text-background")} />
-      {watched ? "Watched" : "Already watched"}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "grid size-5 shrink-0 place-items-center rounded-full",
+          saving ? "text-muted-foreground" : watched
+            ? "bg-accent text-accent-foreground"
+            : "border-2 border-muted-foreground/75",
+        )}
+      >
+        {saving ? <Loader2 className="size-4 motion-safe:animate-spin" /> : watched
+          ? <Check className="size-3.5" strokeWidth={3} />
+          : null}
+      </span>
+      {saving ? "Saving…" : watched ? "Watched" : "Mark watched"}
     </TvFocusButton>
   );
 }

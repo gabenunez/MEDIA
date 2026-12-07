@@ -82,6 +82,7 @@ export function TvWatchMenuList({
       data-tv-row=""
       data-tv-content-row=""
       data-tv-vertical=""
+      data-tv-whole-list=""
       className={cn("flex flex-col gap-1", className)}
     >
       {children}
@@ -91,16 +92,21 @@ export function TvWatchMenuList({
 
 /** Compact popover anchored inside the TV transport row's viewport insets. */
 export function TvWatchPopover({
+  label,
   children,
   className,
 }: {
+  label: string;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <div
+      role="dialog"
+      aria-label={label}
       data-tv-watch-menu=""
       data-tv-watch-popover=""
+      data-tv-prefer-selected=""
       data-tv-scroll-viewport=""
       className={cn(
         "absolute bottom-full right-0 z-50 mb-2.5 max-w-full overflow-y-auto overscroll-contain rounded-xl border-2 border-white/15 bg-[rgb(8_14_16)] p-1.5 shadow-xl",

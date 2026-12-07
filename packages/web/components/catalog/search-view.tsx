@@ -23,6 +23,7 @@ import {
   TV_SEARCH_QUERY_LIMIT,
 } from "@/lib/tv-search";
 import { useTvSearchResults } from "@/lib/use-tv-search-results";
+import { cn } from "@/lib/utils";
 
 export function SearchView() {
   useDocumentTitle("Search");
@@ -117,7 +118,7 @@ export function SearchView() {
     <TvPageShell>
       <TvPageHeader title="Search" />
 
-      <div className="tv-catalog-search-controls mb-8 max-w-3xl">
+      <div data-tv-whole-row="" className="tv-catalog-search-controls mb-8 max-w-3xl">
         {editing || !isTv ? (
           <form
             data-tv-row=""
@@ -145,7 +146,12 @@ export function SearchView() {
               onChange={(event) => setDraft(event.target.value)}
               aria-label="Movie or TV title"
               placeholder="Movie or TV title"
-              className="min-h-14 min-w-0 flex-1 rounded-xl border-2 border-primary bg-card px-3 text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-4 sm:text-lg"
+              className={cn(
+                "min-h-14 min-w-0 flex-1 rounded-xl border-2 bg-card px-3 text-base sm:px-4 sm:text-lg",
+                isTv
+                  ? "border-border focus:border-primary focus:outline-none"
+                  : "border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+              )}
             />
             <TvFocusButton type="submit" className="min-h-14 bg-card px-5 text-lg">
               Search
@@ -192,7 +198,7 @@ export function SearchView() {
         <section aria-labelledby="tv-search-recent-heading" className="max-w-3xl">
           <TvSectionHeading id="tv-search-recent-heading">Recent searches</TvSectionHeading>
           {recents.map((recent) => (
-            <div key={recent} data-tv-row="" data-tv-content-row="" className="mb-2">
+            <div key={recent} data-tv-row="" data-tv-content-row="" data-tv-whole-row="" className="mb-2">
               <TvFocusButton onClick={() => runSearch(recent)} className="flex min-h-12 w-full items-center gap-3 bg-card px-4 text-left text-base">
                 <History className="h-4 w-4 shrink-0" aria-hidden />
                 <span className="truncate">{recent}</span>

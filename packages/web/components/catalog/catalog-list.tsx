@@ -47,6 +47,7 @@ export function CatalogList<T>({
     data: PaginatedPageData<T> | null;
   } | null>(null);
   const grid = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const paginationTrigger = useRef<Element | null>(null);
   const seed = page === 1 ? initialPage : null;
@@ -68,7 +69,9 @@ export function CatalogList<T>({
   useEffect(() => {
     if (loading) return;
     if (isTv) {
-      const firstItem = grid.current?.querySelector<HTMLElement>("[data-tv-item]");
+      const firstItem = grid.current?.querySelector<HTMLElement>("[data-tv-item]") ??
+        results.current?.closest(".tv-page")?.querySelector<HTMLElement>("[data-tv-item][aria-current='page']") ??
+        results.current?.querySelector<HTMLElement>("[data-tv-item]");
       if (firstItem) focusTvItem(firstItem);
     } else if (paginationTrigger.current && paginationTrigger.current === document.activeElement) {
       heading.current?.focus({ preventScroll: true });
@@ -86,7 +89,7 @@ export function CatalogList<T>({
         subtitle={data ? describe?.(data.total ?? data.items.length) : undefined}
       />
       {before}
-      <div aria-busy={loading}>
+      <div ref={results} aria-busy={loading}>
         {loading ? (
           <TvPageLoading />
         ) : !data ? (
@@ -98,9 +101,9 @@ export function CatalogList<T>({
             Couldn’t load titles.
           </TvEmptyState>
         ) : data.items.length === 0 ? (
-          <TvEmptyState action={emptyAction ? (
-            <TvFocusLink href={emptyAction.href} className="inline-flex min-h-11 items-center px-4 font-semibold">
-              {emptyAction.label}
+          <TvEmptyState action={emptyAction || isTv ? (
+            <TvFocusLink href={emptyAction?.href ?? backHref} className="inline-flex min-h-11 items-center px-4 font-semibold">
+              {emptyAction?.label ?? (backHref === routes.home() ? "Back to Home" : "Browse collections")}
             </TvFocusLink>
           ) : undefined}>{empty}</TvEmptyState>
         ) : (

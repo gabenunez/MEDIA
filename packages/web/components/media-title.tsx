@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { titleLogoSources } from "@/lib/title-logo";
 import { cn } from "@/lib/utils";
 
@@ -9,6 +9,7 @@ export function MediaTitle({
   title,
   logoPath,
   logoDataUrl,
+  fitLogoToDevicePixels = false,
   className,
   logoSlotClassName,
   textClassName,
@@ -17,19 +18,25 @@ export function MediaTitle({
   title: string;
   logoPath?: string | null;
   logoDataUrl?: string | null;
+  fitLogoToDevicePixels?: boolean;
   className?: string;
   logoSlotClassName?: string;
   textClassName?: string;
 }) {
   // A live catalog refresh can finish a scan while this page is open. Keep the
   // heading chosen for this visit; the next visit uses the updated artwork.
-  const [artwork] = useState(() => titleLogoSources(logoPath, logoDataUrl));
+  const [artwork] = useState(() => titleLogoSources(logoPath, fitLogoToDevicePixels ? undefined : logoDataUrl));
   const text = <span className={cn("media-title-text", textClassName)}>{title}</span>;
 
   return (
     <h1 id={id} className={className}>
       {artwork.src ? (
-        <MediaTitleArtwork src={artwork.src} fallback={artwork.fallback} className={logoSlotClassName}>
+        <MediaTitleArtwork
+          src={artwork.src}
+          fallback={artwork.fallback}
+          fitToDevicePixels={fitLogoToDevicePixels}
+          className={logoSlotClassName}
+        >
           {text}
         </MediaTitleArtwork>
       ) : (
@@ -39,34 +46,62 @@ export function MediaTitle({
   );
 }
 
-function MediaTitleArtwork({ src: firstSrc, fallback, className, children }: {
+function MediaTitleArtwork({ src: firstSrc, fallback, fitToDevicePixels, className, children }: {
   src: string;
   fallback: string | null;
+  fitToDevicePixels: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   const [src, setSrc] = useState<string | null>(firstSrc);
+  const [maxLogoWidth, setMaxLogoWidth] = useState<number | null>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
   const handleError = useCallback((failedSrc: string) => {
     setSrc((current) => current !== failedSrc ? current : failedSrc === firstSrc ? fallback : null);
   }, [firstSrc, fallback]);
-  const catchEarlyError = useCallback((image: HTMLImageElement | null) => {
-    if (src && image?.complete && image.currentSrc && !image.naturalWidth) handleError(src);
-  }, [handleError, src]);
+  const measureLogo = useCallback((image: HTMLImageElement) => {
+    if (!fitToDevicePixels || !image.naturalWidth) return;
+    const scale = window.devicePixelRatio || 1;
+    const width = Math.floor(image.naturalWidth / scale);
+    const height = Math.floor(image.naturalHeight / scale);
+    // Tiny logos aren't readable at couch distance. The text stays sharp at any DPI.
+    setMaxLogoWidth(width >= 144 && height >= 28 ? width : null);
+  }, [fitToDevicePixels]);
+
+  const attachImage = useCallback((image: HTMLImageElement | null) => {
+    imageRef.current = image;
+    if (!image?.complete || !src) return;
+    if (image.naturalWidth) measureLogo(image);
+    else if (image.currentSrc) handleError(src);
+  }, [handleError, measureLogo, src]);
+
+  useEffect(() => {
+    if (!fitToDevicePixels) return;
+    const onResize = () => {
+      if (imageRef.current) measureLogo(imageRef.current);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [fitToDevicePixels, measureLogo]);
+
+  const showLogo = Boolean(src && (!fitToDevicePixels || maxLogoWidth !== null));
 
   return (
-    <span className={cn("media-title-artwork", className)} data-logo-state={src ? "logo" : "text"}>
+    <span className={cn("media-title-artwork", className)} data-logo-state={showLogo ? "logo" : "text"}>
       {children}
       {/* The source is already sized and served by our authenticated logo endpoint. */}
       {src && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           key={src === firstSrc ? "primary" : "fallback"}
-          ref={catchEarlyError}
+          ref={attachImage}
           src={src}
+          style={maxLogoWidth === null ? undefined : { maxWidth: maxLogoWidth }}
           alt=""
           aria-hidden="true"
           fetchPriority="high"
           decoding={src.startsWith("data:") ? "sync" : "auto"}
+          onLoad={fitToDevicePixels ? (event) => measureLogo(event.currentTarget) : undefined}
           onError={() => handleError(src)}
         />
       )}

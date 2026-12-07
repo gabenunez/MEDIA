@@ -207,6 +207,7 @@ export function SubtitleSearchDialog({
                 data-tv-content-row=""
                 data-tv-vertical=""
                 data-tv-scroll-viewport=""
+                data-tv-whole-list=""
                 className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3"
               >
                 {loading ? (

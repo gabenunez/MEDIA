@@ -14,6 +14,7 @@ import { TvWatchSideSheet } from "@/components/tv/tv-watch-settings-menu";
 import { MediaImage } from "@/components/media-image";
 import { cn } from "@/lib/utils";
 import { focusFirstWatchMenuItem, focusTvItem } from "@/lib/tv-focus";
+import { registerTvCatalogDialogBack } from "@/lib/tv-back";
 
 interface FixMatchDialogProps {
   open: boolean;
@@ -60,6 +61,10 @@ export function FixMatchDialog({
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const firstResultRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open && tv) return registerTvCatalogDialogBack(onClose);
+  }, [open, tv, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -178,6 +183,8 @@ export function FixMatchDialog({
   ]
     .filter(Boolean)
     .join(" · ");
+  const currentResult = results.find((result) => result.tmdbId === currentTmdbId) ??
+    results.find((result) => result.imdbId != null && result.imdbId.toLowerCase() === currentImdbId?.toLowerCase());
 
   const form = (
     <>
@@ -194,8 +201,8 @@ export function FixMatchDialog({
       </p>
 
       <div
-        className={cn("mt-4 grid gap-3", tv ? "grid-cols-1" : "sm:grid-cols-[1fr_6.5rem_auto]")}
-        {...(tv ? { "data-tv-row": "", "data-tv-content-row": "" } : {})}
+        className={cn("mt-4 grid gap-2", tv ? "grid-cols-1" : "sm:grid-cols-[1fr_6.5rem_auto]")}
+        {...(tv ? { "data-tv-row": "", "data-tv-content-row": "", "data-tv-vertical": "", "data-tv-whole-list": "" } : {})}
       >
         <Input
           ref={searchInputRef}
@@ -264,9 +271,9 @@ export function FixMatchDialog({
       )}
 
       <div
-        className="mt-4 min-h-0 flex-1 overflow-y-auto"
+        className={cn("mt-4", !tv && "min-h-0 flex-1 overflow-y-auto")}
         {...(tv
-          ? { "data-tv-row": "", "data-tv-content-row": "", "data-tv-vertical": "", "data-tv-scroll-viewport": "" }
+          ? { "data-tv-row": "", "data-tv-content-row": "", "data-tv-vertical": "" }
           : {})}
       >
         {loading && results.length === 0 ? (
@@ -275,13 +282,10 @@ export function FixMatchDialog({
             Searching…
           </div>
         ) : (
-          <ul className="flex flex-col gap-2 pb-2">
+          <ul data-tv-whole-list={tv ? "" : undefined} className="flex flex-col gap-2 pb-2">
             {results.map((result, index) => {
               const poster = candidatePosterUrl(result.posterPath);
-              const selected =
-                result.tmdbId === currentTmdbId ||
-                (result.imdbId != null &&
-                  result.imdbId.toLowerCase() === currentImdbId?.toLowerCase());
+              const selected = result === currentResult;
               const applying = applyingId === result.tmdbId;
               const body = (
                 <>
@@ -299,7 +303,7 @@ export function FixMatchDialog({
                     )}
                   </div>
                   <div className="min-w-0 flex-1 text-left">
-                    <p className="truncate font-medium text-foreground">
+                    <p className={cn("font-medium text-foreground", tv ? "break-words whitespace-normal" : "truncate")}>
                       {result.title}
                       {result.year != null ? (
                         <span className="ml-1.5 font-normal text-muted-foreground">
@@ -319,7 +323,7 @@ export function FixMatchDialog({
                   <div className="shrink-0 text-muted-foreground">
                     {applying ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : selected ? (
+                    ) : selected && !tv ? (
                       <Check className="h-4 w-4 text-primary" />
                     ) : null}
                   </div>
@@ -332,11 +336,9 @@ export function FixMatchDialog({
                     <TvFocusButton
                       ref={index === 0 ? firstResultRef : undefined}
                       disabled={applyingId != null}
+                      selected={selected}
                       onClick={() => void applyMatch(result)}
-                      className={cn(
-                        "flex w-full items-start gap-4 rounded-xl border border-transparent bg-white/5 px-4 py-4",
-                        selected && "border-primary/50 bg-primary/10",
-                      )}
+                      className="flex w-full items-start gap-4 rounded-xl border border-transparent bg-white/5 px-4 py-4"
                     >
                       {body}
                     </TvFocusButton>
@@ -374,7 +376,7 @@ export function FixMatchDialog({
           <div
             data-tv-row=""
             data-tv-watch-menu-header=""
-            className="flex items-center justify-between gap-3 border-b border-border px-6 py-5"
+            className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5"
           >
             <div>
               <h3 className="text-2xl font-semibold">Fix match</h3>
@@ -389,7 +391,7 @@ export function FixMatchDialog({
               <X className="h-5 w-5" />
             </TvFocusButton>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col px-6 py-5">{form}</div>
+          <div data-tv-scroll-viewport="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">{form}</div>
         </aside>
       </TvWatchSideSheet>
     );

@@ -621,8 +621,9 @@ export async function apiRoutes(
       if (!isSafeImageFilename(filename)) {
         return reply.status(400).send({ error: "Invalid image" });
       }
-      if (request.query.hd === "1") {
-        filename = await metadata.resolveHdImageFilename(filename);
+      const preferOriginal = request.query.hd === "original";
+      if (request.query.hd === "1" || preferOriginal) {
+        filename = await metadata.resolveHdImageFilename(filename, preferOriginal);
         if (!isSafeImageFilename(filename)) {
           return reply.status(400).send({ error: "Invalid image" });
         }
@@ -635,7 +636,10 @@ export async function apiRoutes(
 
       const ext = path.extname(filename);
       reply.header("Content-Type", mimeLookup(ext) || "image/jpeg");
-      reply.header("Cache-Control", "public, max-age=86400");
+      // Retry an unavailable original on later visits instead of caching its fallback for a day.
+      const temporaryFallback = preferOriginal && !filename.startsWith("original_") &&
+        /^(w\d+)_/.test(request.params.filename);
+      reply.header("Cache-Control", temporaryFallback ? "public, max-age=300" : "public, max-age=86400");
       return reply.send(fs.createReadStream(imagePath));
     },
   );

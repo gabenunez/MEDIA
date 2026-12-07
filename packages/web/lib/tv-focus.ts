@@ -4,14 +4,26 @@ const VIEWPORT = "[data-tv-scroll-viewport]";
 const PIXEL_TOLERANCE = 1;
 
 let tvFocusedElement: HTMLElement | null = null;
+let lastTvFocus: HTMLElement | null = null;
 
 /** Sync focus ring attribute without scanning the whole document. */
 export function syncTvFocusedAttribute(el: HTMLElement) {
   if (tvFocusedElement && tvFocusedElement !== el) {
     tvFocusedElement.removeAttribute("data-tv-focused");
   }
-  tvFocusedElement = el;
-  el.setAttribute("data-tv-focused", "");
+  tvFocusedElement = lastTvFocus = el;
+  if (!el.hasAttribute("data-tv-focused")) el.setAttribute("data-tv-focused", "");
+}
+
+/** Keep recovery separate from what is visibly focused (for example, on a focus sink). */
+export function clearTvFocusedAttribute(expected?: HTMLElement) {
+  if (expected && tvFocusedElement !== expected) return;
+  tvFocusedElement?.removeAttribute("data-tv-focused");
+  tvFocusedElement = null;
+}
+
+export function getLastTvFocus() {
+  return lastTvFocus?.isConnected ? lastTvFocus : null;
 }
 
 export function tvViewportEdges(viewport: HTMLElement) {
@@ -40,7 +52,13 @@ function verticalRowBounds(el: HTMLElement) {
   const grid = el.closest<HTMLElement>("[data-tv-grid]");
   if (grid) return gridRowBounds(el, grid);
 
-  const section = el.closest<HTMLElement>("[data-tv-scroll-anchor], [data-tv-shelf], [data-tv-episode-row], [data-tv-subtitle-track-row]");
+  const list = el.closest("[data-tv-whole-list]");
+  if (list) {
+    let item = el;
+    while (item.parentElement && item.parentElement !== list) item = item.parentElement;
+    return item.getBoundingClientRect();
+  }
+  const section = el.closest<HTMLElement>("[data-tv-whole-row], [data-tv-scroll-anchor], [data-tv-shelf], [data-tv-episode-row], [data-tv-subtitle-track-row], [data-tv-pagination]");
   const row = el.closest<HTMLElement>("[data-tv-row]");
   return (section ?? (row?.hasAttribute("data-tv-scroll-row") ? row : el)).getBoundingClientRect();
 }
@@ -109,8 +127,9 @@ export function revealTvItem(el: HTMLElement) {
 }
 
 export function focusTvItem(el: HTMLElement) {
-  syncTvFocusedAttribute(el);
   el.focus({ preventScroll: true });
+  if (el.ownerDocument.activeElement !== el) return;
+  syncTvFocusedAttribute(el);
   revealTvItem(el);
 }
 
@@ -183,7 +202,21 @@ export function focusLoginGateItem(): boolean {
   return true;
 }
 
-/** Focus the first selectable row inside a watch settings / subtitle panel. */
+export function getTvMenuEntryItem(root: HTMLElement) {
+  const items = Array.from(root.querySelectorAll<HTMLElement>("[data-tv-item]")).filter(
+    (item) => item.tabIndex >= 0 && !item.matches(":disabled, [aria-disabled='true']") &&
+      !item.closest("[hidden], [inert], [aria-hidden='true']"),
+  );
+  return (
+    (root.hasAttribute("data-tv-prefer-selected")
+      ? items.find((item) => item.hasAttribute("data-tv-selected"))
+      : undefined) ??
+    items.find((item) => item.closest("[data-tv-content-row]")) ??
+    items[0]
+  );
+}
+
+/** Focus the menu's current value when it opens, or its first selectable item. */
 export function focusFirstWatchMenuItem(panel?: ParentNode | null) {
   const root =
     panel instanceof HTMLElement
@@ -191,7 +224,7 @@ export function focusFirstWatchMenuItem(panel?: ParentNode | null) {
       : document.querySelector<HTMLElement>("[data-tv-watch-menu]");
   if (!root) return false;
 
-  const first = root.querySelector<HTMLElement>("[data-tv-content-row] [data-tv-item]");
+  const first = getTvMenuEntryItem(root);
   if (!first) return false;
   focusTvItem(first);
   return true;

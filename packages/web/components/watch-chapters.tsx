@@ -134,6 +134,7 @@ export function WatchChaptersPanel({
           data-tv-row={tv ? "" : undefined}
           data-tv-content-row={tv ? "" : undefined}
           data-tv-vertical={tv ? "" : undefined}
+          data-tv-whole-list={tv ? "" : undefined}
           className="watch-chapters-list"
           onKeyDown={tv ? undefined : handleWebListKey}
         >
@@ -145,7 +146,6 @@ export function WatchChaptersPanel({
                 key={chapter.startMs}
                 type="button"
                 data-watch-chapter-index={index}
-                data-tv-selected={tv && active ? "" : undefined}
                 aria-current={active ? "step" : undefined}
                 className="watch-chapter-row"
                 onClick={() => onSelect(chapter)}

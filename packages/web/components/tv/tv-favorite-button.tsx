@@ -43,17 +43,16 @@ export function TvFavoriteButton({
   return (
     <TvFocusButton
       type="button"
-      disabled={loading}
+      aria-disabled={loading || undefined}
       onClick={() => void toggle()}
-      selected={favorite}
       aria-pressed={favorite}
-      aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
+      aria-label="Favorite"
       className={cn(
         "inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-base font-semibold",
         className,
       )}
     >
-      <Heart className={cn("h-5 w-5", favorite && "fill-current")} />
+      <Heart aria-hidden="true" className={cn("h-5 w-5", favorite && "fill-current text-accent")} />
       {favorite ? "Favorited" : "Favorite"}
     </TvFocusButton>
   );
