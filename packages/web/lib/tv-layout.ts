@@ -30,7 +30,7 @@ export const TV_LIVING_ROOM_MEDIA = {
   episodeStillHeightRem: 4.75,
   titleMaxRem: 1.75,
   /** Hero header fills the top half of the screen regardless of content. */
-  heroSectionMinHeightVh: 50,
+  heroSectionMinHeightVh: 42,
 } as const;
 
 export function parseRem(value: string | undefined): number | null {

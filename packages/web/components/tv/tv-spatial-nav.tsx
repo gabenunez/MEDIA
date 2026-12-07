@@ -6,7 +6,9 @@ import {
   focusLoginGateItem,
   focusTvItem,
   revealTvContentStart,
+  revealTvItem,
   syncTvFocusedAttribute,
+  tvViewportEdges,
 } from "@/lib/tv-focus";
 import {
   collapseSubtitleTrackActions,
@@ -17,7 +19,7 @@ import {
   tryMoveEpisodeActions,
 } from "@/lib/tv-episode-row";
 import { tryAdjustSubtitleSync } from "@/lib/tv-subtitle-sync-nav";
-import { tvGridLastRowItem, tvGridNeighbor } from "@/lib/tv-grid";
+import { tvGridEdgeRowItem, tvGridNeighbor } from "@/lib/tv-grid";
 import {
   dispatchWatchRemoteKey,
   getWatchPlayerFocusedItem,
@@ -373,6 +375,34 @@ function moveHorizontal(active: HTMLElement, direction: "left" | "right") {
   return false;
 }
 
+function itemEnteringRow(row: HTMLElement, items: HTMLElement[], active: HTMLElement, direction: "up" | "down") {
+  if (row.hasAttribute("data-tv-grid")) {
+    return tvGridEdgeRowItem(items, active, direction === "down" ? "first" : "last");
+  }
+  if (row.hasAttribute("data-tv-vertical")) {
+    return direction === "down" ? items[0] : items.at(-1);
+  }
+
+  const from = active.getBoundingClientRect();
+  const x = from.left + from.width / 2;
+  const viewport = isScrollRow(row) && row.clientWidth ? tvViewportEdges(row) : null;
+  let best: HTMLElement | undefined;
+  let bestClipped = true;
+  let distance = Infinity;
+  for (const item of items) {
+    const rect = item.getBoundingClientRect();
+    const clipped = viewport != null && (rect.left < viewport.left - 1 || rect.right > viewport.right + 1);
+    const delta = Math.abs(rect.left + rect.width / 2 - x);
+    // Enter a shelf where it is already visible, even if it was scrolled sideways.
+    if ((bestClipped && !clipped) || (clipped === bestClipped && delta < distance)) {
+      best = item;
+      bestClipped = clipped;
+      distance = delta;
+    }
+  }
+  return best;
+}
+
 function moveVertical(active: HTMLElement, direction: "up" | "down") {
   const watchMenu = active.closest("[data-tv-watch-menu]");
   if (watchMenu && moveInWatchMenu(active, direction)) return true;
@@ -385,7 +415,8 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
   if (!activeRow) return false;
 
   const inNav = activeRow.hasAttribute("data-tv-nav-row");
-  const contentIndex = contentRows.indexOf(activeRow as HTMLElement);
+  const contentRow = active.closest<HTMLElement>("[data-tv-content-row]");
+  const contentIndex = contentRow ? contentRows.indexOf(contentRow) : -1;
 
   if (inNav) {
     const next = findNextByGeometry(active, direction);
@@ -408,36 +439,23 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
     if (moveInGridRow(active, direction)) return true;
   }
 
-  if (direction === "down" && contentIndex >= 0 && contentIndex < contentRows.length - 1) {
-    const items = getRowItems(activeRow);
-    const itemIndex = items.indexOf(active);
-    const nextItems = getRowItems(contentRows[contentIndex + 1]);
-    const next = nextItems[Math.min(itemIndex, nextItems.length - 1)];
-    if (next) {
-      focusItem(next);
-      return true;
+  if (contentIndex < 0) return false;
+  const revealHeader = direction === "up" && !watchMenu && !isWatchPlayerActive();
+  const step = direction === "down" ? 1 : -1;
+  for (let i = contentIndex + step; i >= 0 && i < contentRows.length; i += step) {
+    const row = contentRows[i];
+    const items = getRowItems(row);
+    if (!items.length) continue;
+    const next = itemEnteringRow(row, items, active, direction);
+    if (!next) continue;
+    focusItem(next);
+    if (revealHeader && items.length === 1 && !contentRows.slice(0, i).some((earlier) => getRowItems(earlier).length)) {
+      revealTvContentStart(next);
     }
-    return false;
+    return true;
   }
 
-  if (direction === "up" && contentIndex >= 0) {
-    const revealHeader = !watchMenu && !isWatchPlayerActive();
-    if (contentIndex === 0) return revealHeader && revealTvContentStart(active);
-
-    const previousRow = contentRows[contentIndex - 1];
-    const prevItems = getRowItems(previousRow);
-    const itemIndex = getRowItems(activeRow).indexOf(active);
-    const prev = previousRow.hasAttribute("data-tv-grid")
-      ? tvGridLastRowItem(prevItems, active)
-      : prevItems[Math.min(itemIndex, prevItems.length - 1)];
-    if (prev) {
-      focusItem(prev);
-      if (revealHeader && contentIndex === 1) revealTvContentStart(prev);
-      return true;
-    }
-  }
-
-  return false;
+  return revealHeader && revealTvContentStart(active);
 }
 
 function isWatchPlayerActive() {
@@ -656,16 +674,13 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (e.key === "ArrowDown") {
-        collapseSubtitleTrackActions();
-        collapseEpisodeActions();
-        moveVertical(active, "down");
-        return;
-      }
-
       collapseSubtitleTrackActions();
       collapseEpisodeActions();
-      moveVertical(active, "up");
+      // Collapsing a focused row action returns focus to its episode or track.
+      const current = document.activeElement;
+      const target = !isTvFocusable(active) && current instanceof HTMLElement && current.hasAttribute("data-tv-item")
+        ? current : active;
+      moveVertical(target, e.key === "ArrowDown" ? "down" : "up");
     }
 
     function onFocusIn(e: FocusEvent) {
@@ -675,11 +690,20 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
       syncTvSideNavToFocus(target);
     }
 
+    function onResize() {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.matches("main[data-tv-scroll-viewport] [data-tv-item]")) {
+        revealTvItem(active);
+      }
+    }
+
     // Capture before WebView default focus movement.
     window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", onResize);
     document.addEventListener("focusin", onFocusIn);
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", onResize);
       document.removeEventListener("focusin", onFocusIn);
       invalidateContentRowsCache();
       closeTvSideNav();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { MediaItem } from "@/lib/api";
@@ -9,12 +9,9 @@ import { cn } from "@/lib/utils";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvSeeAllTile } from "@/components/tv/tv-see-all-tile";
 import { useTvMode } from "@/lib/tv-mode";
-import { tvGridClipInsets } from "@/lib/tv-grid";
-import { focusTvItem } from "@/lib/tv-focus";
 
 const tvScrollRowClassName =
   "tv-scroll-row scrollbar-hide flex overflow-x-auto";
-const SHELF_PREVIEW_HEIGHT_PX = 64;
 
 interface TvRowProps {
   title: string;
@@ -45,34 +42,8 @@ export function TvRow({
   const headingId = useId();
   const rowId = useId();
   const isTv = useTvMode();
-  const shelfRef = useRef<HTMLElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState({ before: false, after: false });
-
-  useEffect(() => {
-    if (!isTv) return;
-    const shelf = shelfRef.current;
-    const row = rowRef.current;
-    if (!shelf || !row) return;
-
-    const main = shelf.closest("main");
-    const attribute = "data-tv-shelf-title-visible";
-    if (!main || typeof IntersectionObserver !== "function") {
-      shelf.setAttribute(attribute, "");
-      return () => shelf.removeAttribute(attribute);
-    }
-
-    // Observe the row instead of an individual card so scrolling sideways
-    // never affects the heading. Require some art below it before revealing it.
-    const observer = new IntersectionObserver(([entry]) => {
-      shelf.toggleAttribute(attribute, entry?.isIntersecting === true);
-    }, { root: main, rootMargin: `0px 0px -${SHELF_PREVIEW_HEIGHT_PX}px 0px` });
-    observer.observe(row);
-    return () => {
-      observer.disconnect();
-      shelf.removeAttribute(attribute);
-    };
-  }, [isTv]);
 
   useEffect(() => {
     const row = rowRef.current;
@@ -119,7 +90,6 @@ export function TvRow({
 
   return (
     <section
-      ref={shelfRef}
       className={cn("tv-row-section", className)}
       aria-labelledby={headingId}
       data-tv-shelf=""
@@ -180,49 +150,9 @@ interface TvGridProps {
 }
 
 export function TvGrid({ children, className, ref, browse }: TvGridProps) {
-  const isTv = useTvMode();
-  const ownRef = useRef<HTMLDivElement>(null);
-  const gridRef = ref ?? ownRef;
-
-  useLayoutEffect(() => {
-    const grid = gridRef.current;
-    const viewport = isTv ? grid?.closest<HTMLElement>("[data-tv-scroll-viewport]") : null;
-    if (!grid || !viewport) return;
-
-    let frame = 0;
-    let resized = false;
-    const update = () => {
-      frame = 0;
-      if (resized) {
-        resized = false;
-        const focused = grid.querySelector<HTMLElement>("[data-tv-item][data-tv-focused]");
-        if (focused) focusTvItem(focused);
-      }
-      const { top, bottom } = tvGridClipInsets(grid, viewport);
-      grid.style.clipPath = top || bottom ? `inset(${top}px -1rem ${bottom}px)` : "";
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    viewport.addEventListener("scroll", schedule, { passive: true });
-    const resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => {
-      resized = true;
-      schedule();
-    });
-    resize?.observe(grid);
-    resize?.observe(viewport);
-    return () => {
-      cancelAnimationFrame(frame);
-      viewport.removeEventListener("scroll", schedule);
-      resize?.disconnect();
-      grid.style.removeProperty("clip-path");
-    };
-  }, [children, gridRef, isTv]);
-
   return (
     <div
-      ref={gridRef}
+      ref={ref}
       data-tv-row=""
       data-tv-content-row=""
       data-tv-grid=""

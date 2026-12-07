@@ -117,8 +117,7 @@ describe("TV living-room series title page", () => {
     expect(mediaView).not.toMatch(/justify-end/);
     expect(mediaView).not.toMatch(/mt-3 flex gap-4/);
 
-    // The hero section (not the absolute hero) grows to half the viewport so
-    // the backdrop fills the top of the screen instead of hugging the title.
+    // The hero section grows behind the title, leaving space for episodes.
     const heroSection = extractCssBlock(
       css,
       ".tv-ui .tv-media-page > section:first-child {",

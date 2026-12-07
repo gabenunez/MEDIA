@@ -43,10 +43,10 @@ export function TvEmptyState({
     <div
       data-tv-row=""
       data-tv-content-row=""
-      className="flex min-h-[40vh] flex-col items-center justify-center px-8 text-center"
+      className="tv-empty-state flex min-h-[40vh] flex-col items-center justify-center px-8 text-center"
     >
       <p className="text-xl font-semibold leading-snug text-muted-foreground">{children}</p>
-      {action ? <div className="mt-8 flex justify-center">{action}</div> : null}
+      {action ? <div className="tv-empty-state-action mt-8 flex justify-center">{action}</div> : null}
     </div>
   );
 }

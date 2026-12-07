@@ -14,7 +14,7 @@ export function TvHomeSpotlight({ featured }: { featured: TvHomeSpotlightData })
   const ActionIcon = featured.detailsHref ? Play : Info;
 
   return (
-    <section className="tv-home-spotlight" data-tv-scroll-anchor="" aria-labelledby="tv-home-spotlight-title">
+    <section className="tv-home-spotlight" data-tv-spotlight-no-art={art ? undefined : ""} aria-labelledby="tv-home-spotlight-title">
       <div className="tv-home-spotlight-art" aria-hidden="true">
         {art && (
           <div className={cn("tv-home-spotlight-image", !backdrop && "tv-home-spotlight-poster")}>

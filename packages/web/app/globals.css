@@ -195,18 +195,6 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     scroll-behavior: auto;
   }
 
-  .tv-ui [data-tv-scroll-viewport] {
-    --tv-scroll-tail: 0px;
-  }
-
-  .tv-ui [data-tv-scroll-viewport]::after {
-    content: "";
-    display: block;
-    flex: none;
-    height: var(--tv-scroll-tail, 0px);
-    pointer-events: none;
-  }
-
   /* Watch is a fixed full-bleed player — drop main padding so loading/player
      never sit in a padded column beside an invisible rail. */
   html[data-tv-watch-active] .tv-ui > main {
@@ -331,6 +319,22 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     margin-top: -0.55rem;
     padding-block: clamp(1rem, 2.5vh, 3rem) clamp(0.85rem, 1.8vh, 2rem);
     padding-inline: var(--tv-page-gutter);
+  }
+
+  .tv-ui .tv-home-page {
+    --tv-home-shelf-gap: clamp(0.65rem, 1.3vh, 1.35rem);
+  }
+
+  .tv-ui .tv-home-empty {
+    padding-inline: var(--tv-page-gutter);
+  }
+
+  .tv-ui .tv-home-spotlight {
+    min-height: clamp(14rem, 36vh, 52rem);
+  }
+
+  .tv-ui .tv-home-spotlight[data-tv-spotlight-no-art] {
+    min-height: 0;
   }
 
   :is(.tv-ui, .catalog-ui) .tv-home-spotlight-art {
@@ -495,11 +499,6 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     margin: 0;
   }
 
-  /* Keep the heading's space so it can appear without moving the cards. */
-  .tv-ui [data-tv-shelf]:not([data-tv-shelf-title-visible]) > .tv-section-heading {
-    opacity: 0;
-  }
-
   :is(.tv-ui, .catalog-ui) [data-tv-home-shelf] > .tv-scroll-row[data-tv-scroll-row] {
     gap: clamp(0.625rem, 0.8vw, 1.25rem);
     padding-block-start: clamp(0.35rem, 0.55vw, 0.6rem);
@@ -530,6 +529,35 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   :is(.tv-ui, .catalog-ui) .tv-page {
     padding-inline: var(--tv-page-gutter);
     padding-block: 1.5rem 2.25rem;
+  }
+
+  .tv-ui .tv-page {
+    padding-block: 1rem;
+  }
+
+  .tv-ui .tv-page > header,
+  .tv-ui .tv-catalog-search-controls {
+    margin-bottom: 1rem;
+  }
+
+  .tv-ui .tv-collection-filters {
+    margin-bottom: 0.75rem;
+  }
+
+  .tv-ui .tv-empty-state {
+    min-height: 0;
+    align-items: flex-start;
+    padding: 0.5rem 0 1rem;
+    text-align: left;
+  }
+
+  .tv-ui .tv-empty-state-action {
+    margin-top: 0.75rem;
+  }
+
+  .tv-ui [data-tv-pagination] {
+    margin-top: 1rem;
+    padding-bottom: 0;
   }
 
   :is(.tv-ui, .catalog-ui) [data-tv-grid] {
@@ -606,7 +634,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     font-size: var(--tv-grid-title-size);
   }
 
-  /* Spend the shorter TV viewport on complete rows, including title lines. */
+  /* Keep title lines readable while fitting more posters on short TV viewports. */
   @media (max-height: 1199px) {
     .tv-ui [data-tv-grid]:not([data-tv-browse-grid]) {
       --tv-grid-poster-min: 8.5rem;
@@ -616,22 +644,6 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   @media (max-height: 799px) {
-    .tv-ui .tv-page {
-      padding-block-start: 1rem;
-    }
-
-    .tv-ui .tv-page > header {
-      margin-bottom: 1rem;
-    }
-
-    .tv-ui .tv-collection-filters {
-      margin-bottom: 0.75rem;
-    }
-
-    .tv-ui .tv-catalog-search-controls {
-      margin-bottom: 1rem;
-    }
-
     .tv-ui [data-tv-grid]:not([data-tv-browse-grid]) {
       --tv-grid-poster-min: 7.5rem;
       --tv-grid-fluid-min: 7vw;
@@ -1097,14 +1109,12 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     padding-bottom: 1.5rem;
   }
 
-  /* Give backdrop art half the screen so it reads as a cinematic header.
-     The hero is absolute inset:0 inside this section, so the section's height
-     (not the hero's) is what must grow — set it here and bottom-align content. */
+  /* Size the section so the full-bleed backdrop leaves room for the episode list. */
   .tv-ui .tv-media-page > section:first-child {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    min-height: 50vh;
+    min-height: 42vh;
   }
 
   .tv-ui .tv-media-page > section[data-tv-media-no-backdrop] {

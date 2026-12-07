@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMediaRouteId } from "@/lib/use-route-params";
 import { useIsClient } from "@/lib/use-browser-pathname";
 import { Check, CheckCircle2, Play } from "lucide-react";
@@ -30,6 +30,7 @@ import type { MediaItem } from "@/lib/api";
 import type { MediaDetail } from "@/app/media/types";
 import { useMediaPageData } from "@/lib/use-media-page-data";
 import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
+import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { TvMediaPageSkeleton } from "@/lib/route-loading";
 
 export function TvMediaView({
@@ -137,7 +138,7 @@ function TvMediaViewContent({
   const [episodeWatchedOverrides, setEpisodeWatchedOverrides] = useState<
     Record<number, boolean>
   >({});
-  const nextEpisodeIdRef = useRef<number | null>(null);
+  const initialFocusRef = useRef<{ seasonIndex: number; episodeId: number | null } | null>(null);
   const initializedMediaIdRef = useRef<number | null>(null);
 
   // One shared handler for every episode's mark-watched toggle, so the rows can
@@ -172,32 +173,33 @@ function TvMediaViewContent({
 
   useDocumentTitle(includeDocumentTitle ? media.title : null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // API refreshes replace the media object. Do not steal focus after the
     // viewer selects Favorite, a season, or any other media-page control.
-    if (initializedMediaIdRef.current === media.id) return;
+    if (serverShell || initializedMediaIdRef.current === media.id) return;
     if (media.type === "tv" && !media.seasons?.length) return;
 
     initializedMediaIdRef.current = media.id;
-    let nextEpisodeId: number | null = null;
-    if (media.type === "tv" && media.seasons?.length) {
-      const target = resolveNextEpisodeTarget(media.seasons);
-      setSelectedSeason(target?.seasonIndex ?? 0);
-      nextEpisodeId = target?.episodeId ?? null;
-      nextEpisodeIdRef.current = nextEpisodeId;
-    } else {
-      setSelectedSeason(0);
-      nextEpisodeIdRef.current = null;
-    }
+    const target = media.type === "tv" ? resolveNextEpisodeTarget(media.seasons ?? []) : null;
+    initialFocusRef.current = target ?? { seasonIndex: 0, episodeId: null };
+    setSelectedSeason(initialFocusRef.current.seasonIndex);
+  }, [media.id, media.type, media.seasons, serverShell]);
 
-    requestAnimationFrame(() => {
+  useEffect(() => {
+    const pending = initialFocusRef.current;
+    if (!pending || pending.seasonIndex !== selectedSeason) return;
+    // Wait for the selected season to render and the route scroll reset to run.
+    const frame = requestAnimationFrame(() => {
+      initialFocusRef.current = null;
+      markTvBootContentReady();
       if (media.type === "movie" && focusMediaPlayItem()) return;
-      if (media.type === "tv" && nextEpisodeId != null && focusEpisodeItem(nextEpisodeId)) {
+      if (pending.episodeId != null && focusEpisodeItem(pending.episodeId)) {
         return;
       }
       focusFirstContentItem();
     });
-  }, [media.id, media.type, media.seasons]);
+    return () => cancelAnimationFrame(frame);
+  }, [media.id, media.type, media.seasons, selectedSeason]);
 
   const backdropUrl = tvImageUrl(media.backdropPath, { hd: true });
   const posterUrl = tvImageUrl(media.posterPath, { hd: true });
@@ -233,7 +235,6 @@ function TvMediaViewContent({
     <div className="tv-media-page">
       <section
         className="relative mb-4 overflow-hidden"
-        data-tv-scroll-anchor=""
         data-tv-media-no-backdrop={backdropUrl ? undefined : ""}
       >
         <div className="tv-media-hero" aria-hidden="true">
@@ -345,29 +346,13 @@ function TvMediaViewContent({
                   className="!gap-2 !px-4 !py-2 !text-sm"
                   onChange={setWatched}
                 />
-                {needsMatch && (
-                  <TvFocusButton
-                    onClick={() => setFixMatchOpen(true)}
-                    className="rounded-lg px-4 text-muted-foreground"
-                  >
-                    Match title
-                  </TvFocusButton>
-                )}
-              </div>
-              {!needsMatch && (
-                <div
-                  data-tv-row=""
-                  data-tv-content-row=""
-                  className="mt-1"
+                <TvFocusButton
+                  onClick={() => setFixMatchOpen(true)}
+                  className="rounded-lg px-4 text-muted-foreground"
                 >
-                  <TvFocusButton
-                    onClick={() => setFixMatchOpen(true)}
-                    className="!min-h-0 !px-1 !py-1 text-xs text-muted-foreground/60"
-                  >
-                    Wrong match?
-                  </TvFocusButton>
-                </div>
-              )}
+                  {needsMatch ? "Match title" : "Wrong match?"}
+                </TvFocusButton>
+              </div>
             </div>
           </div>
         </div>
@@ -375,26 +360,28 @@ function TvMediaViewContent({
 
       {media.type === "tv" && seasons.length > 0 && (
         <section>
-          <div className="tv-media-gutter">
-            <TvSectionHeading>Seasons</TvSectionHeading>
-          </div>
-          <div
-            data-tv-row=""
-            data-tv-content-row=""
-            data-tv-scroll-row=""
-            className={cn(tvScrollRowClassName, "tv-media-season-row mb-3")}
-          >
-            {seasons.map((season, idx) => (
-              <TvFocusButton
-                key={season.id}
-                variant="chip"
-                selected={selectedSeason === idx}
-                onClick={() => setSelectedSeason(idx)}
-                className="px-4 py-2 text-sm"
-              >
-                {season.name ?? `Season ${season.seasonNumber}`}
-              </TvFocusButton>
-            ))}
+          <div data-tv-scroll-anchor="" className="mb-3">
+            <div className="tv-media-gutter">
+              <TvSectionHeading>Seasons</TvSectionHeading>
+            </div>
+            <div
+              data-tv-row=""
+              data-tv-content-row=""
+              data-tv-scroll-row=""
+              className={cn(tvScrollRowClassName, "tv-media-season-row")}
+            >
+              {seasons.map((season, idx) => (
+                <TvFocusButton
+                  key={season.id}
+                  variant="chip"
+                  selected={selectedSeason === idx}
+                  onClick={() => setSelectedSeason(idx)}
+                  className="px-4 py-2 text-sm"
+                >
+                  {season.name ?? `Season ${season.seasonNumber}`}
+                </TvFocusButton>
+              ))}
+            </div>
           </div>
 
           <div className="tv-media-gutter">

@@ -38,14 +38,16 @@ export function tvGridNeighbor(
   return closest;
 }
 
-export function tvGridLastRowItem(items: HTMLElement[], from: HTMLElement): HTMLElement | undefined {
-  const last = items.at(-1);
-  if (!last) return;
-  const rowTop = last.getBoundingClientRect().top;
+export function tvGridEdgeRowItem(items: HTMLElement[], from: HTMLElement, edge: "first" | "last"): HTMLElement | undefined {
+  const index = edge === "first" ? 0 : items.length - 1;
+  const step = edge === "first" ? 1 : -1;
+  const first = items[index];
+  if (!first) return;
+  const rowTop = first.getBoundingClientRect().top;
   const x = centerX(from.getBoundingClientRect());
-  let closest = last;
+  let closest = first;
   let distance = Infinity;
-  for (let i = items.length - 1; i >= 0; i--) {
+  for (let i = index; i >= 0 && i < items.length; i += step) {
     const rect = items[i].getBoundingClientRect();
     if (Math.abs(rect.top - rowTop) > ROW_TOLERANCE) break;
     const delta = Math.abs(centerX(rect) - x);
@@ -55,36 +57,4 @@ export function tvGridLastRowItem(items: HTMLElement[], from: HTMLElement): HTML
     }
   }
   return closest;
-}
-
-/** Visually clip the incomplete rows at either edge without changing layout or focus order. */
-export function tvGridClipInsets(grid: HTMLElement, viewport: HTMLElement) {
-  const bounds = grid.getBoundingClientRect();
-  const viewTop = viewport.getBoundingClientRect().top + viewport.clientTop;
-  const viewBottom = viewTop + viewport.clientHeight;
-  let top = 0;
-  let bottom = 0;
-  let row: { top: number; bottom: number } | undefined;
-  const flush = () => {
-    if (!row || row.bottom - row.top > viewport.clientHeight) return;
-    if (row.top < viewTop - 1 && row.bottom > viewTop) {
-      top = Math.ceil(row.bottom - bounds.top);
-    }
-    if (row.top < viewBottom && row.bottom > viewBottom + 1) {
-      bottom = Math.ceil(bounds.bottom - row.top);
-    }
-  };
-  for (const tile of grid.children) {
-    const rect = tile.getBoundingClientRect();
-    if (!rect.height) continue;
-    if (!row || Math.abs(rect.top - row.top) > ROW_TOLERANCE) {
-      flush();
-      if (rect.top >= viewBottom) return { top, bottom };
-      row = { top: rect.top, bottom: rect.bottom };
-    } else {
-      row.bottom = Math.max(row.bottom, rect.bottom);
-    }
-  }
-  flush();
-  return { top, bottom };
 }

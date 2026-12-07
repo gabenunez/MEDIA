@@ -308,8 +308,12 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       )}
 
       {!isScanning && (isTv ? !hasContent : showEmptyLibrary) && (
-        <div className="mx-auto max-w-xl px-8 py-20 text-center">
-          <h2 className="tv-section-heading justify-center">No media yet</h2>
+        <div
+          data-tv-row=""
+          data-tv-content-row=""
+          className={isTv ? "tv-home-empty py-4" : "mx-auto max-w-xl px-8 py-20 text-center"}
+        >
+          <h2 className={isTv ? "tv-section-heading" : "tv-section-heading justify-center"}>No media yet</h2>
           <p className="mb-4 text-base text-muted-foreground">
             {liveLibraries.length
               ? "Check that your library folders contain videos, then scan again in Settings."

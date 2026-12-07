@@ -1,9 +1,7 @@
 /** Shared TV focus helpers for spatial nav and page views. */
 
 const VIEWPORT = "[data-tv-scroll-viewport]";
-const TAIL = "--tv-scroll-tail";
 const PIXEL_TOLERANCE = 1;
-const earlierScreens = new WeakMap<HTMLElement, number[]>();
 
 let tvFocusedElement: HTMLElement | null = null;
 
@@ -16,7 +14,7 @@ export function syncTvFocusedAttribute(el: HTMLElement) {
   el.setAttribute("data-tv-focused", "");
 }
 
-function viewportEdges(viewport: HTMLElement) {
+export function tvViewportEdges(viewport: HTMLElement) {
   const rect = viewport.getBoundingClientRect();
   const top = rect.top + viewport.clientTop;
   const left = rect.left + viewport.clientLeft;
@@ -44,95 +42,62 @@ function verticalRowBounds(el: HTMLElement) {
 
   const section = el.closest<HTMLElement>("[data-tv-scroll-anchor], [data-tv-shelf], [data-tv-episode-row], [data-tv-subtitle-track-row]");
   const row = el.closest<HTMLElement>("[data-tv-row]");
-  if (row?.hasAttribute("data-tv-pagination")) {
-    const grid = row.previousElementSibling?.querySelector<HTMLElement>("[data-tv-grid]");
-    if (grid?.lastElementChild instanceof HTMLElement) {
-      // Keep the last row in sight while selecting Previous or Next.
-      return { top: gridRowBounds(grid.lastElementChild, grid).top, bottom: row.getBoundingClientRect().bottom };
-    }
+  return (section ?? (row?.hasAttribute("data-tv-scroll-row") ? row : el)).getBoundingClientRect();
+}
+
+/** Reveal the clipped edge with the smallest move. Let the scroll range clamp at the ends. */
+function revealOffset(start: number, end: number, viewStart: number, viewEnd: number, inset: number) {
+  const before = start < viewStart - PIXEL_TOLERANCE;
+  const after = end > viewEnd + PIXEL_TOLERANCE;
+  if (before === after) return 0; // Fully visible, or already fills the viewport.
+
+  const room = viewEnd - viewStart - (end - start);
+  if (room < 0) {
+    // For an oversized target, reveal its nearest edge, like scrollIntoView(nearest).
+    return before ? Math.ceil(end - viewEnd) : Math.floor(start - viewStart);
   }
-  return (section ?? (row?.hasAttribute("data-tv-vertical") ? el : row ?? el)).getBoundingClientRect();
+  const padding = Math.min(inset, room);
+  return before ? Math.floor(start - viewStart - padding) : Math.ceil(end - viewEnd + padding);
 }
 
 function alignTvVerticalRow(el: HTMLElement, viewport: HTMLElement) {
   if (!viewport.clientHeight) return;
-  const view = viewportEdges(viewport);
+  const view = tvViewportEdges(viewport);
   let row = verticalRowBounds(el);
-  // A small viewport or a zoomed layout may not fit the whole section.
+  // A shelf or grid row can be taller than a small/zoomed viewport.
   if (row.bottom - row.top > viewport.clientHeight) row = el.getBoundingClientRect();
-  if (row.top >= view.top - PIXEL_TOLERANCE && row.bottom <= view.bottom + PIXEL_TOLERANCE) return;
-  if (row.bottom - row.top > viewport.clientHeight && row.top >= view.top - PIXEL_TOLERANCE &&
-      row.top <= view.top + PIXEL_TOLERANCE) return;
-
-  const padding = parseFloat(getComputedStyle(viewport).paddingTop) || 0;
-  const inset = Math.min(padding, Math.max(0, viewport.clientHeight - (row.bottom - row.top)));
-  const current = viewport.scrollTop;
-  const rowTop = current + row.top - view.top;
-  const rowBottom = current + row.bottom - view.top;
-  let top = Math.max(0, Math.floor(rowTop - inset));
-  const stops = earlierScreens.get(viewport) ?? [];
-  if (row.top < view.top) {
-    // Up should bring back the previous screen when it still fits the row.
-    for (let i = stops.length - 1; i >= 0; i--) {
-      const stop = stops[i];
-      if (rowTop >= stop - PIXEL_TOLERANCE && rowBottom <= stop + viewport.clientHeight + PIXEL_TOLERANCE) {
-        top = stop;
-        break;
-      }
-    }
-    while (stops.length && stops[stops.length - 1] >= top) stops.pop();
-  }
-  if (top === current) return;
-  if (top === 0) {
-    resetTvScrollPosition(viewport);
-    return;
-  }
-  if (top > current && stops[stops.length - 1] !== current) {
-    stops.push(current);
-    earlierScreens.set(viewport, stops);
-  }
-
-  // Make the last row align like every other row. Otherwise native clamping
-  // near the end can turn a row jump into a few pixels of partial scrolling.
-  const missingTail = top + viewport.clientHeight - viewport.scrollHeight;
-  if (missingTail > 0) {
-    const tail = parseFloat(viewport.style.getPropertyValue(TAIL)) || 0;
-    viewport.style.setProperty(TAIL, `${tail + missingTail}px`);
-  }
-  viewport.scrollTop = top;
+  const style = getComputedStyle(viewport);
+  const inset = parseFloat(row.top < view.top ? style.paddingTop : style.paddingBottom) || 0;
+  const offset = revealOffset(row.top, row.bottom, view.top, view.bottom, inset);
+  if (offset) viewport.scrollTop += offset;
 }
 
 function alignTvHorizontalTile(el: HTMLElement, row: HTMLElement) {
-  const view = viewportEdges(row);
+  if (!row.clientWidth) return;
+  const view = tvViewportEdges(row);
   const tile = el.getBoundingClientRect();
-  if (tile.left >= view.left - PIXEL_TOLERANCE && tile.right <= view.right + PIXEL_TOLERANCE) return;
-
-  const padding = parseFloat(getComputedStyle(row).paddingLeft) || 0;
-  const inset = Math.min(padding, Math.max(0, row.clientWidth - tile.width));
-  row.scrollLeft = Math.max(0, Math.floor(row.scrollLeft + tile.left - view.left - inset));
+  const style = getComputedStyle(row);
+  const inset = parseFloat(tile.left < view.left ? style.paddingLeft : style.paddingRight) || 0;
+  const offset = revealOffset(tile.left, tile.right, view.left, view.right, inset);
+  if (offset) row.scrollLeft += offset;
 }
 
 export function resetTvScrollPosition(viewport: HTMLElement) {
   viewport.scrollTop = 0;
-  viewport.style.removeProperty(TAIL);
-  earlierScreens.delete(viewport);
 }
 
 /** Reveal the page header only when the focused row fits on the first screen. */
 export function revealTvContentStart(el: HTMLElement): boolean {
   const viewport = el.closest<HTMLElement>(VIEWPORT);
   if (!viewport?.matches("main") || viewport.scrollTop === 0) return false;
-  if (verticalRowBounds(el).bottom + viewport.scrollTop > viewportEdges(viewport).bottom + PIXEL_TOLERANCE) {
+  if (verticalRowBounds(el).bottom + viewport.scrollTop > tvViewportEdges(viewport).bottom + PIXEL_TOLERANCE) {
     return false;
   }
   resetTvScrollPosition(viewport);
   return true;
 }
 
-export function focusTvItem(el: HTMLElement) {
-  syncTvFocusedAttribute(el);
-  el.focus({ preventScroll: true });
-
+export function revealTvItem(el: HTMLElement) {
   const horizontal = el.closest<HTMLElement>("[data-tv-scroll-row]:not([data-tv-vertical])");
   if (horizontal) alignTvHorizontalTile(el, horizontal);
 
@@ -141,6 +106,12 @@ export function focusTvItem(el: HTMLElement) {
   // A menu may live inside main without having a scrollable body. Its
   // controls should never move the page underneath the overlay.
   if (viewport && (!menu || menu.contains(viewport))) alignTvVerticalRow(el, viewport);
+}
+
+export function focusTvItem(el: HTMLElement) {
+  syncTvFocusedAttribute(el);
+  el.focus({ preventScroll: true });
+  revealTvItem(el);
 }
 
 /** Focus a TV episode row by file id. Returns false if the row is not in the DOM. */

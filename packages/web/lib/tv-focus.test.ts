@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { focusTvItem } from "./tv-focus";
+import { focusTvItem, revealTvContentStart } from "./tv-focus";
 
 function mount(markup: string) {
   document.body.innerHTML = markup;
@@ -15,16 +15,21 @@ function place(el: Element, bounds: () => [number, number, number?, number?]) {
 
 function screen(el: HTMLElement, height: number, scrollHeight: number, top = 0) {
   place(el, () => [top, height]);
+  let scrollTop = 0;
   Object.defineProperties(el, {
     clientHeight: { value: height },
     clientWidth: { value: 640 },
-    scrollHeight: { get: () => scrollHeight + (parseFloat(el.style.getPropertyValue("--tv-scroll-tail")) || 0) },
+    scrollHeight: { value: scrollHeight },
+    scrollTop: {
+      get: () => scrollTop,
+      set: (value: number) => { scrollTop = Math.max(0, Math.min(value, scrollHeight - height)); },
+    },
   });
 }
 
 afterEach(() => { document.body.replaceChildren(); });
 
-it("keeps Home still across visible shelves and jumps to the next complete shelf at the edge", () => {
+it("reveals just the clipped end of a Home shelf and keeps the previous shelf in sight", () => {
   const main = mount(`<main data-tv-scroll-viewport>
     <section data-tv-shelf><button>One</button></section>
     <section data-tv-shelf><button>Two</button></section>
@@ -41,11 +46,13 @@ it("keeps Home still across visible shelves and jumps to the next complete shelf
   expect(document.activeElement).toBe(buttons[1]);
   expect(main.scrollTop).toBe(0);
   focusTvItem(buttons[2]);
-  expect(main.scrollTop).toBe(450);
-  expect(main.style.getPropertyValue("--tv-scroll-tail")).toBe("300px");
+  expect(main.scrollTop).toBe(130);
   focusTvItem(buttons[1]);
+  expect(main.scrollTop).toBe(130);
+  focusTvItem(buttons[0]);
+  expect(main.scrollTop).toBe(80);
+  expect(revealTvContentStart(buttons[0])).toBe(true);
   expect(main.scrollTop).toBe(0);
-  expect(main.style.getPropertyValue("--tv-scroll-tail")).toBe("");
 });
 
 it("aligns the full grid row even when the focused card is shorter than its neighbors", () => {
@@ -61,10 +68,10 @@ it("aligns the full grid row even when the focused card is shorter than its neig
   const target = tiles[2].querySelector("button")!;
   focusTvItem(target);
   expect(document.activeElement).toBe(target);
-  expect(main.scrollTop).toBe(390);
+  expect(main.scrollTop).toBe(20);
 });
 
-it("keeps visible carousel tiles still and aligns the next tile when crossing the horizontal edge", () => {
+it("preserves nearby carousel tiles when revealing a clipped tile in either direction", () => {
   const main = mount(`<main data-tv-scroll-viewport>
     <section data-tv-shelf><div data-tv-scroll-row><button>One</button><button>Two</button></div></section>
   </main>`);
@@ -79,11 +86,13 @@ it("keeps visible carousel tiles still and aligns the next tile when crossing th
   focusTvItem(one);
   expect(row.scrollLeft).toBe(0);
   focusTvItem(two);
-  expect(row.scrollLeft).toBe(645);
+  expect(row.scrollLeft).toBe(113);
+  focusTvItem(one);
+  expect(row.scrollLeft).toBe(113);
   expect(main.scrollTop).toBe(0);
 });
 
-it("scrolls a long menu by whole options independently from the catalog", () => {
+it("reveals a clipped option in a long menu independently from the catalog", () => {
   const main = mount(`<main data-tv-scroll-viewport>
     <aside data-tv-watch-menu>
       <button>Close</button>
@@ -100,8 +109,20 @@ it("scrolls a long menu by whole options independently from the catalog", () => 
   focusTvItem(one);
   expect(options.scrollTop).toBe(0);
   focusTvItem(two);
-  expect(options.scrollTop).toBe(175);
+  expect(options.scrollTop).toBe(15);
   focusTvItem(close);
   expect(main.scrollTop).toBe(120);
-  expect(options.scrollTop).toBe(175);
+  expect(options.scrollTop).toBe(15);
+});
+
+it("clamps to the content end on pagination and does not reset a deep target to the top", () => {
+  const main = mount(`<main data-tv-scroll-viewport style="padding-bottom: 12px">
+    <nav data-tv-row data-tv-pagination><button>Next</button></nav>
+  </main>`);
+  screen(main, 500, 700);
+  const next = main.querySelector("button")!;
+  place(next, () => [650 - main.scrollTop, 48]);
+  focusTvItem(next);
+  expect(main.scrollTop).toBe(200);
+  expect(revealTvContentStart(next)).toBe(false);
 });
