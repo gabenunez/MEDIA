@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.378 — 2026-12-07
+
+### TV
+
+- Home sizes the hero to leave room for a full first shelf without a large blank area below it.
+- Continue Watching, Fresh, and Favorites use matching card sizes, row heights, and spacing.
+- Up and Down keep adjacent shelves in view when they fit. Up from the first shelf restores the full hero, including when it has both Play and Details.
+
 ## 0.1.377 — 2026-12-07
 
 ### TV
