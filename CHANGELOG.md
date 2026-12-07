@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.377 — 2026-12-07
+
+### TV
+
+- Home opens with the hero and the first full shelf in view. Catalog grids, episode lists, and player menus show complete rows as you scroll, and setup fits on shorter screens.
+- The focus ring shows what the remote will activate. Checkmarks and status indicators show the current season, filter, or player setting. Back closes one player menu at a time and restores focus to its button.
+- Mark watched shows a saving state and a persistent checkmark once saved. If the update fails, the previous state stays visible and you can retry.
+- The Home hero uses the full title logo without enlarging it beyond its source pixels. Small or missing logos fall back to text. Large viewports request the original backdrop, with series artwork preferred over episode thumbnails.
+
 ## 0.1.376 — 2026-12-06
 
 ### TV
