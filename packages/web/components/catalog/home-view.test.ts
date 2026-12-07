@@ -59,10 +59,10 @@ describe("TV Home shelf order", () => {
       .toEqual(["Fresh from your library", "Favorites"]);
   });
 
-  it("uses the same wide card proportions across all TV Home media shelves", () => {
+  it("uses the portrait posters across all TV Home media shelves", () => {
     const { cardLayouts } = renderHome(home);
     expect(cardLayouts).toHaveLength(6); // Three titles and their See All cards.
-    expect(new Set(cardLayouts)).toEqual(new Set(["landscape"]));
+    expect(new Set(cardLayouts)).toEqual(new Set(["row", "poster"]));
   });
 
   it("requests the series logo only when the spotlight is a next episode", () => {

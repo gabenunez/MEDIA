@@ -63,10 +63,10 @@ it("uses spare landing space for the hero while leaving the first media shelf wh
   } finally { stop(); }
 });
 
-it("hides incomplete shelves and tiles without slicing the visible shelf", () => {
+it.each(["", "data-tv-home-shelf"])("keeps shelves whole and applies the edge treatment for %j", (homeShelf) => {
   const main = viewport(`
     <section data-tv-shelf>Cut-off shelf</section>
-    <section data-tv-shelf><div data-tv-scroll-row><a></a><a></a><a></a></div></section>`);
+    <section data-tv-shelf ${homeShelf}><div data-tv-scroll-row><a></a><a></a><a></a></div></section>`);
   const [cutoff, visible] = main.querySelectorAll("section");
   place(cutoff, 0, -100, 500, 160);
   place(visible, 0, 80, 500, 160);
@@ -81,7 +81,7 @@ it("hides incomplete shelves and tiles without slicing the visible shelf", () =>
   try {
     expect(cutoff.hasAttribute("data-tv-awaiting-room")).toBe(true);
     expect(visible.hasAttribute("data-tv-awaiting-room")).toBe(false);
-    expect([...carousel.children].map((tile) => tile.hasAttribute("data-tv-awaiting-room"))).toEqual([true, false, true]);
+    expect([...carousel.children].map((tile) => tile.hasAttribute("data-tv-awaiting-room"))).toEqual([!homeShelf, false, !homeShelf]);
   } finally { stop(); }
 });
 
@@ -99,6 +99,22 @@ it("keeps all tiles in a grid row offscreen until its tallest tile fits", () => 
     expect([...grid.children].map((tile) => tile.hasAttribute("data-tv-awaiting-room"))).toEqual([false, false, true, true]);
   } finally { stop(); }
 });
+
+it.each([[420, false], [472, true], [-40, true]])(
+  "only previews Home shelves at the bottom when enough artwork fits (%d)",
+  (top, hidden) => {
+    const main = viewport(`<section data-tv-home-shelf data-tv-shelf>
+      <h2>Favorites</h2><div data-tv-scroll-row></div>
+    </section>`);
+    const shelf = main.querySelector("section")!;
+    place(shelf, 0, top, 500, 200);
+    place(shelf.querySelector("div")!, 0, top + 30, 500, 170);
+    const stop = installTvWholeRows(main);
+    try {
+      expect(shelf.hasAttribute("data-tv-awaiting-room")).toBe(hidden);
+    } finally { stop(); }
+  },
+);
 
 it("uses the open menu's scroll edges rather than the page edges", () => {
   const main = viewport(`<aside data-tv-scroll-viewport><ul data-tv-whole-list><li></li><li></li><li></li></ul></aside>`);

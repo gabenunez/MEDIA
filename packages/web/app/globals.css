@@ -531,6 +531,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   .tv-ui [data-tv-home-shelf] {
+    --tv-poster-width: min(clamp(4.5rem, 18vh, 11rem), calc(var(--tv-home-shelf-art-limit, 100vh) * 2 / 3));
     --tv-home-card-width: min(46vh, 58rem, calc(var(--tv-home-shelf-art-limit, 100vh) * 16 / 9), calc(
       (100vw - 2 * var(--tv-page-gutter) - (var(--tv-home-wide-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-wide-tiles)
     ));
@@ -541,7 +542,7 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     width: var(--tv-home-card-width);
   }
 
-  .tv-ui [data-tv-home-shelf] .tv-landscape-link .tv-poster-title {
+  .tv-ui [data-tv-home-shelf] .tv-poster-link .tv-poster-title {
     display: block;
     overflow: hidden;
     white-space: nowrap;
@@ -598,8 +599,27 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
   }
 
   .tv-ui .tv-home-browse-shelf .tv-focus-card {
-    min-height: 6.25rem;
-    padding: 0.625rem 0.75rem;
+    display: grid;
+    width: max(13rem, var(--tv-home-card-width));
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    column-gap: 0.5rem;
+    padding: 0.375rem 0.625rem;
+  }
+
+  .tv-ui .tv-home-browse-shelf .tv-focus-card:has(> div) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .tv-ui .tv-home-browse-shelf .tv-focus-card > div {
+    grid-row: span 2;
+    align-self: center;
+    margin: 0;
+  }
+
+  .tv-ui .tv-home-browse-shelf .tv-focus-card > .tv-catalog-meta {
+    margin-top: 0;
   }
 
   :is(.tv-ui, .catalog-ui) .tv-scroll-row {

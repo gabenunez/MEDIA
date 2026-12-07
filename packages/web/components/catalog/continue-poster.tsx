@@ -2,18 +2,19 @@ import { TvPoster } from "@/components/tv/tv-poster";
 import type { ContinueWatchingItem } from "@/lib/api";
 import { routes } from "@/lib/routes";
 
-export function ContinuePoster({ item, layout, priority }: {
+export function ContinuePoster({ item, layout, priority, inlineEpisode = false }: {
   item: ContinueWatchingItem;
   layout?: "row" | "grid" | "landscape";
   priority?: boolean;
+  inlineEpisode?: boolean;
 }) {
-  const inlineEpisode = layout === "landscape" && item.subtitle;
+  const episodeInTitle = (inlineEpisode || layout === "landscape") && item.subtitle;
   return (
     <TvPoster
       item={{
         id: item.mediaId,
         libraryId: 0,
-        title: inlineEpisode ? `${item.title} · ${item.subtitle}` : item.title,
+        title: episodeInTitle ? `${item.title} · ${item.subtitle}` : item.title,
         type: item.itemType === "movie" ? "movie" : "tv",
         year: item.year,
         posterPath: item.posterPath,
@@ -23,7 +24,7 @@ export function ContinuePoster({ item, layout, priority }: {
       layout={layout}
       priority={priority}
       progress={item.percent}
-      subtitle={inlineEpisode ? undefined : item.subtitle}
+      subtitle={episodeInTitle ? undefined : item.subtitle}
     />
   );
 }

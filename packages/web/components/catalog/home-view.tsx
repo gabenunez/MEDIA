@@ -164,11 +164,11 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       homeShelf
       seeAllHref={routes.recentlyAdded()}
       seeAllLabel="Recently Added"
-      seeAllLayout="landscape"
+      seeAllLayout={isTv ? "poster" : "landscape"}
       prefetchItems={freshTitles}
     >
       {freshTitles.map((item, index) => (
-        <TvPoster key={item.id} item={item} layout="landscape" priority={index < 3} />
+        <TvPoster key={item.id} item={item} layout={isTv ? "row" : "landscape"} priority={index < 3} />
       ))}
     </TvRow>
   ) : null;
@@ -180,7 +180,6 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       homeShelf
       seeAllHref={routes.continueWatching()}
       seeAllLabel="Continue Watching"
-      seeAllLayout={isTv ? "landscape" : undefined}
       prefetchItems={moreToContinue.map((item) => ({
         id: item.mediaId,
         posterPath: item.posterPath,
@@ -188,7 +187,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       }))}
     >
       {moreToContinue.map((item) => (
-        <ContinuePoster key={item.id} item={item} layout={isTv ? "landscape" : undefined} />
+        <ContinuePoster key={item.id} item={item} inlineEpisode={isTv} />
       ))}
     </TvRow>
   ) : null;
@@ -227,11 +226,10 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
           homeShelf
           seeAllHref={routes.favorites()}
           seeAllLabel="Favorites"
-          seeAllLayout={isTv ? "landscape" : undefined}
-          prefetchItems={favoriteTitles}
+              prefetchItems={favoriteTitles}
         >
           {favoriteTitles.map((item) => (
-            <TvPoster key={item.id} item={item} layout={isTv ? "landscape" : undefined} />
+            <TvPoster key={item.id} item={item} />
           ))}
         </TvRow>
       )}

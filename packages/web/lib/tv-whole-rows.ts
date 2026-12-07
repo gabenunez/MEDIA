@@ -73,6 +73,14 @@ function crossesEdge({ start, end }: Span, view: Span) {
     (start < view.start - TOLERANCE || end > view.end + TOLERANCE);
 }
 
+function showsHomeShelfPreview(element: HTMLElement, rect: DOMRect, view: ReturnType<typeof tvViewportEdges>) {
+  if (!element.hasAttribute("data-tv-home-shelf") || rect.top < view.top ||
+      element.contains(element.ownerDocument.activeElement)) return false;
+  const row = element.querySelector(":scope > [data-tv-scroll-row]");
+  // Keep enough room for the heading and a useful strip of the next shelf.
+  return !!row && view.bottom - row.getBoundingClientRect().top >= 24;
+}
+
 function* rows(children: HTMLCollection, horizontal: boolean, grid: boolean) {
   let row: { span: Span; items: Element[] } | undefined;
   for (const child of children) {
@@ -110,7 +118,8 @@ export function installTvWholeRows(root: HTMLElement) {
       const rect = element.getBoundingClientRect();
       if (rect.bottom <= view.top || rect.top >= view.bottom) continue;
       if (!list) {
-        if (crossesEdge({ start: rect.top, end: rect.bottom }, { start: view.top, end: view.bottom })) next.add(element);
+        if (crossesEdge({ start: rect.top, end: rect.bottom }, { start: view.top, end: view.bottom }) &&
+          !showsHomeShelfPreview(element, rect, view)) next.add(element);
         continue;
       }
       const bounds = horizontal ? { start: view.left, end: view.right } : { start: view.top, end: view.bottom };
@@ -149,6 +158,8 @@ export function installTvWholeRows(root: HTMLElement) {
     homeLanding = nextLanding;
     for (const element of root.querySelectorAll<HTMLElement>(`${ATOMIC}, ${LIST}, ${CAROUSEL}`)) {
       const horizontal = element.matches(CAROUSEL) && !element.matches(LIST);
+      // Home poster shelves use a peek at the edge to signal more titles.
+      if (horizontal && element.closest("[data-tv-home-shelf]:not(.tv-home-browse-shelf)")) continue;
       const viewport = horizontal ? element : element.closest<HTMLElement>(VIEWPORT);
       if (!viewport) continue;
       groups.push({ element, viewport, list: horizontal || element.matches(LIST), horizontal });
