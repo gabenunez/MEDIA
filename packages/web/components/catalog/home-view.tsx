@@ -156,19 +156,26 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     }
   }
 
+  const continueFirst = data?.tvShelfPriority === "continueWatching";
+  const previewShelf = isTv
+    ? moreToContinue.length && (continueFirst || !freshTitles.length) ? "continue"
+      : freshTitles.length ? "fresh" : "favorites"
+    : null;
+
   const freshShelf = freshTitles.length > 0 ? (
     <TvRow
       key="fresh"
       title="Fresh from your library"
       icon={<Sparkles />}
       homeShelf
+      className={previewShelf === "fresh" ? "tv-home-preview-shelf" : undefined}
       seeAllHref={routes.recentlyAdded()}
       seeAllLabel="Recently Added"
-      seeAllLayout={isTv ? "poster" : "landscape"}
+      seeAllLayout={isTv && previewShelf !== "fresh" ? "poster" : "landscape"}
       prefetchItems={freshTitles}
     >
       {freshTitles.map((item, index) => (
-        <TvPoster key={item.id} item={item} layout={isTv ? "row" : "landscape"} priority={index < 3} />
+        <TvPoster key={item.id} item={item} layout={isTv && previewShelf !== "fresh" ? "row" : "landscape"} priority={index < 3} />
       ))}
     </TvRow>
   ) : null;
@@ -178,8 +185,10 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       title="Continue Watching"
       icon={<History />}
       homeShelf
+      className={previewShelf === "continue" ? "tv-home-preview-shelf" : undefined}
       seeAllHref={routes.continueWatching()}
       seeAllLabel="Continue Watching"
+      seeAllLayout={previewShelf === "continue" ? "landscape" : "poster"}
       prefetchItems={moreToContinue.map((item) => ({
         id: item.mediaId,
         posterPath: item.posterPath,
@@ -187,7 +196,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       }))}
     >
       {moreToContinue.map((item) => (
-        <ContinuePoster key={item.id} item={item} inlineEpisode={isTv} />
+        <ContinuePoster key={item.id} item={item} layout={previewShelf === "continue" ? "landscape" : "row"} inlineEpisode={isTv} />
       ))}
     </TvRow>
   ) : null;
@@ -215,7 +224,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
         </div>
       )}
 
-      {data?.tvShelfPriority === "continueWatching"
+      {continueFirst
         ? [continueShelf, freshShelf]
         : [freshShelf, continueShelf]}
 
@@ -224,12 +233,14 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
           title="Favorites"
           icon={<Heart className="fill-current" />}
           homeShelf
+          className={previewShelf === "favorites" ? "tv-home-preview-shelf" : undefined}
           seeAllHref={routes.favorites()}
           seeAllLabel="Favorites"
-              prefetchItems={favoriteTitles}
+          seeAllLayout={previewShelf === "favorites" ? "landscape" : "poster"}
+          prefetchItems={favoriteTitles}
         >
           {favoriteTitles.map((item) => (
-            <TvPoster key={item.id} item={item} />
+            <TvPoster key={item.id} item={item} layout={previewShelf === "favorites" ? "landscape" : "row"} />
           ))}
         </TvRow>
       )}

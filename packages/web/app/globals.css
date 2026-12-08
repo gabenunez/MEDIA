@@ -542,6 +542,13 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     width: var(--tv-home-card-width);
   }
 
+  .tv-ui .tv-home-preview-shelf {
+    --tv-home-card-width: min(
+      calc((100vw - var(--tv-page-gutter) - 4 * var(--tv-home-tile-gap)) / 4.5),
+      calc(var(--tv-home-shelf-art-limit, 100vh) * 16 / 9)
+    );
+  }
+
   .tv-ui [data-tv-home-shelf] .tv-poster-link .tv-poster-title {
     display: block;
     overflow: hidden;
