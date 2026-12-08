@@ -6,6 +6,7 @@ const LIST = "[data-tv-grid], [data-tv-whole-list]";
 const CAROUSEL = "[data-tv-scroll-row]:not([data-tv-vertical])";
 const HIDDEN = "data-tv-awaiting-room";
 const TOLERANCE = 1;
+const MIN_PREVIEW_PX = 24;
 const HOME_ART_LIMIT = "--tv-home-shelf-art-limit";
 const HOME_HERO_HEIGHT = "--tv-home-landing-hero-height";
 const HOME_HERO_EXTRA = "--tv-home-hero-extra";
@@ -78,7 +79,7 @@ function showsHomeShelfPreview(element: HTMLElement, rect: DOMRect, view: Return
       element.contains(element.ownerDocument.activeElement)) return false;
   const row = element.querySelector(":scope > [data-tv-scroll-row]");
   // Keep enough room for the heading and a useful strip of the next shelf.
-  return !!row && view.bottom - row.getBoundingClientRect().top >= 24;
+  return !!row && view.bottom - row.getBoundingClientRect().top >= MIN_PREVIEW_PX;
 }
 
 function* rows(children: HTMLCollection, horizontal: boolean, grid: boolean) {
@@ -99,8 +100,7 @@ function* rows(children: HTMLCollection, horizontal: boolean, grid: boolean) {
   if (row) yield row;
 }
 
-/** Paint each shelf, grid row, and menu choice as a unit. Keep its layout box
- * and focus target intact so the next remote press can bring it into view. */
+/** Keep rows intact for focus navigation and show previews at browsing edges. */
 export function installTvWholeRows(root: HTMLElement) {
   let frame = 0;
   let groups: Array<{ element: HTMLElement; viewport: HTMLElement; list: boolean; horizontal: boolean }> = [];
@@ -112,6 +112,7 @@ export function installTvWholeRows(root: HTMLElement) {
     frame = 0;
     const next = new Set<Element>();
     const edges = new Map<HTMLElement, ReturnType<typeof tvViewportEdges>>();
+    const focused = root.ownerDocument.activeElement;
     for (const { element, viewport, list, horizontal } of groups) {
       if (!edges.has(viewport)) edges.set(viewport, tvViewportEdges(viewport));
       const view = edges.get(viewport)!;
@@ -124,9 +125,15 @@ export function installTvWholeRows(root: HTMLElement) {
       }
       const bounds = horizontal ? { start: view.left, end: view.right } : { start: view.top, end: view.bottom };
       if (horizontal && element.scrollWidth <= element.clientWidth) continue;
-      for (const { span, items } of rows(element.children, horizontal, element.hasAttribute("data-tv-grid"))) {
+      const grid = element.hasAttribute("data-tv-grid");
+      for (const { span, items } of rows(element.children, horizontal, grid)) {
         if (span.start >= bounds.end) break;
-        if (crossesEdge(span, bounds)) for (const item of items) next.add(item);
+        if (!crossesEdge(span, bounds)) continue;
+        const browsing = grid || items[0].hasAttribute("data-tv-episode-row");
+        if (!horizontal && browsing && span.start >= bounds.start &&
+          bounds.end - span.start >= MIN_PREVIEW_PX &&
+          !items.some((item) => item.contains(focused))) continue;
+        for (const item of items) next.add(item);
       }
     }
     for (const element of hidden) if (!next.has(element)) element.removeAttribute(HIDDEN);

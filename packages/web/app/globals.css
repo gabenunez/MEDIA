@@ -671,6 +671,32 @@ html.tv-mode:not([data-native-video="true"]):not([data-tv-watch-active]) [data-t
     margin-bottom: 0.75rem;
   }
 
+  @media (min-width: 600px) {
+    .tv-ui .tv-collection-page:has(> .tv-collection-filters) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 1rem;
+    }
+
+    .tv-ui .tv-collection-page:has(> .tv-collection-filters) > :not(header, .tv-collection-filters) {
+      grid-column: 1 / -1;
+    }
+
+    .tv-ui .tv-collection-page:has(> .tv-collection-filters) > header,
+    .tv-ui .tv-collection-page > .tv-collection-filters {
+      margin-bottom: 0.25rem;
+    }
+
+    .tv-ui .tv-collection-page > .tv-collection-filters {
+      padding-block: 0;
+    }
+
+    .tv-ui .tv-collection-filters > [data-tv-item] {
+      padding-block: 0.375rem;
+    }
+  }
+
   .tv-ui .tv-empty-state {
     min-height: 0;
     align-items: flex-start;

@@ -85,20 +85,24 @@ it.each(["", "data-tv-home-shelf"])("keeps shelves whole and applies the edge tr
   } finally { stop(); }
 });
 
-it("keeps all tiles in a grid row offscreen until its tallest tile fits", () => {
-  const main = viewport(`<div data-tv-grid><div></div><div></div><div></div><div></div></div>`);
-  const grid = main.querySelector<HTMLElement>("[data-tv-grid]")!;
-  place(grid, 20, 80, 460, 500);
-  place(grid.children[0], 20, 80, 220, 190);
-  place(grid.children[1], 260, 80, 220, 200);
-  place(grid.children[2], 20, 300, 220, 195);
-  place(grid.children[3], 260, 300, 220, 220);
+it.each([[300, false, false], [300, true, true], [490, false, true]])(
+  "previews a grid row only with room and without focus (%d, %s)",
+  (top, focused, hidden) => {
+    const main = viewport(`<div data-tv-grid><div></div><div></div><div><button>Title</button></div><div></div></div>`);
+    const grid = main.querySelector<HTMLElement>("[data-tv-grid]")!;
+    place(grid, 20, 80, 460, 500);
+    place(grid.children[0], 20, 80, 220, 190);
+    place(grid.children[1], 260, 80, 220, 200);
+    place(grid.children[2], 20, top, 220, 195);
+    place(grid.children[3], 260, top, 220, 220);
+    if (focused) grid.querySelector("button")!.focus();
 
-  const stop = installTvWholeRows(main);
-  try {
-    expect([...grid.children].map((tile) => tile.hasAttribute("data-tv-awaiting-room"))).toEqual([false, false, true, true]);
-  } finally { stop(); }
-});
+    const stop = installTvWholeRows(main);
+    try {
+      expect([...grid.children].map((tile) => tile.hasAttribute("data-tv-awaiting-room"))).toEqual([false, false, hidden, hidden]);
+    } finally { stop(); }
+  },
+);
 
 it.each([[420, false], [472, true], [-40, true]])(
   "only previews Home shelves at the bottom when enough artwork fits (%d)",
