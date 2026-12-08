@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.382 — 2026-12-08
+
+### TV
+
+- The first Home shelf shows four widescreen previews with the next card peeking in from the right. Lower shelves keep their portrait posters.
+
 ## 0.1.381 — 2026-12-07
 
 ### TV
