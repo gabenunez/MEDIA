@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.381 — 2026-12-07
+
+### TV
+
+- Collection grids, Search results, and episode lists preview the next row at the bottom when there is room. Moving focus brings the full row into view.
+- Favorites puts the filters beside the heading on TV, leaving room for two full poster rows on a 1080p landing screen.
+
 ## 0.1.380 — 2026-12-07
 
 ### TV
