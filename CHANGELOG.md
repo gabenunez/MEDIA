@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.383 — 2026-12-15
+
+### TV
+
+- Direct playback now continues across download chunks without treating each boundary as the end of the file. Repeated skips no longer trigger unnecessary stream restarts.
+- Android TV prefers an exact refresh rate for film and video when the display supports it. On TVs with uneven HEVC playback, the HD workaround now also covers files that need audio conversion. 4K and Dolby Vision keep their original video.
+- Launcher updates and hidden playback controls do less work during playback. Playback logs now report dropped video frames and audio underruns.
+- Update both the server and the Android TV app (APK 1.5.35) for all fixes.
+
 ## 0.1.382 — 2026-12-08
 
 ### TV
