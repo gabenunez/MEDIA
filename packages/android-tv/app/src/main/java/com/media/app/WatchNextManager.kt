@@ -12,6 +12,7 @@ import androidx.tvprovider.media.tv.TvContractCompat
 import androidx.tvprovider.media.tv.TvContractCompat.PreviewPrograms
 import androidx.tvprovider.media.tv.TvContractCompat.WatchNextPrograms
 import androidx.tvprovider.media.tv.WatchNextProgram
+import java.util.concurrent.Executors
 
 /**
  * Publishes continue-watching to the launcher.
@@ -32,6 +33,16 @@ class WatchNextManager(context: Context) {
 
     fun update(payload: PlaybackPayload, positionMs: Long, durationMs: Long, ended: Boolean = false) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        publisher.execute {
+            try {
+                publish(payload, positionMs, durationMs, ended)
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Launcher update failed", error)
+            }
+        }
+    }
+
+    private fun publish(payload: PlaybackPayload, positionMs: Long, durationMs: Long, ended: Boolean) {
         val contentId = WatchNextPolicy.contentId(payload.itemType, payload.fileId)
         if (WatchNextPolicy.shouldRemove(ended, positionMs, durationMs)) {
             remove(contentId)
@@ -235,6 +246,12 @@ class WatchNextManager(context: Context) {
     private fun prefKey(contentId: String) = "id:$contentId"
 
     companion object {
+        // Serialize provider calls across activity recreation so an older
+        // progress write can't resurrect a completed item. Only holds app context.
+        private val publisher = Executors.newSingleThreadExecutor { task ->
+            Thread(task, "WatchNext").apply { priority = Thread.MIN_PRIORITY }
+        }
+
         private const val TAG = "MediaWatchNext"
         private const val PREFS = "watch_next"
     }

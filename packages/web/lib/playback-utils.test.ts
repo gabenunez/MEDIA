@@ -481,7 +481,13 @@ describe("resolvePlaybackStream with native TV player", () => {
     });
   });
 
-  it("transcodes HEVC on a device with a juddery HEVC decoder", async () => {
+  it.each([
+    { audioCodec: "ac3", forceRemux: false },
+    { audioCodec: "opus", forceRemux: false },
+    { audioCodec: "flac", forceRemux: false },
+    { audioCodec: null, forceRemux: false },
+    { audioCodec: "aac", forceRemux: true },
+  ])("transcodes HD HEVC on affected TVs (audio=$audioCodec, recovery=$forceRemux)", async ({ audioCodec, forceRemux }) => {
     vi.doMock("./android-bridge.js", () => ({
       nativeTvPlayerAvailable: () => true,
       hasJudderyHevcDecoder: () => true,
@@ -496,14 +502,15 @@ describe("resolvePlaybackStream with native TV player", () => {
           fileName: "House.S01E01.1080p.mkv",
           mimeType: "video/x-matroska",
           videoCodec: "hevc",
-          audioCodec: "ac3",
+          audioCodec,
           height: 1080,
           width: 1920,
           availableQualities: ["original", "480p", "720p", "1080p"],
           transcodingEnabled: true,
         }),
-      ).usingHls,
-    ).toBe(true);
+        { forceRemux },
+      ).hlsQuality,
+    ).toBe("1080p");
   });
 
   it("keeps HEVC on direct play when the HEVC decoder is reliable", async () => {

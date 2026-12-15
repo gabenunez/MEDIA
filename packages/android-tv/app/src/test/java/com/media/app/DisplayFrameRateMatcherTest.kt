@@ -38,6 +38,25 @@ class DisplayFrameRateMatcherTest {
     }
 
     @Test
+    fun replacesApproximateCadenceWithExactFractionalOrIntegerCadence() {
+        val film = 24000f / 1001f
+        val ntsc = 60000f / 1001f
+        assertEquals(film, pickBestMode(film, w, h, 24f, modes(24f, film))!!.refreshRate)
+        assertEquals(24f, pickBestMode(24f, w, h, film, modes(film, 24f))!!.refreshRate)
+        assertEquals(ntsc, pickBestMode(29.97f, w, h, 60f, modes(60f, ntsc))!!.refreshRate)
+        assertEquals(119.88f, pickBestMode(film, w, h, 60f, modes(24f, 119.88f))!!.refreshRate)
+    }
+
+    @Test
+    fun avoidsUnnecessaryOrIncompatibleSwitches() {
+        assertNull(pickBestMode(23.976f, w, h, 24f, modes(24f, 48f)))
+        assertNull(pickBestMode(24f, w, h, 120f, modes(120f, 24f)))
+        assertNull(pickBestMode(24f, w, h, 60f, modes(23.5f, 60f)))
+        assertNull(pickBestMode(Float.NaN, w, h, 60f, modes(24f)))
+        assertNull(pickBestMode(24f, w, h, 60f, listOf(ModeInfo(1, 3840, 2160, 24f))))
+    }
+
+    @Test
     fun prefersLowestCleanMultipleOnTies() {
         // 24, 48, 120 are all clean multiples of 24; choose the lowest (24).
         val available = modes(120f, 48f, 24f, 60f)

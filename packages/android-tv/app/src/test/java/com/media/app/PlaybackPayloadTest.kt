@@ -1,6 +1,7 @@
 package com.media.app
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,6 +23,15 @@ class PlaybackPayloadTest {
             sourceHeight = height,
             sourceWidth = width,
         )
+
+    @Test
+    fun fallsBackToProbeOnlyWhenTheActiveTrackHasNoFrameRate() {
+        val film = payload(1080, 1920).copy(sourceFps = 23.976f)
+        assertEquals(23.976f, film.contentFrameRate(-1f))
+        assertEquals(23.976f, film.contentFrameRate(null))
+        assertEquals(25f, film.contentFrameRate(25f))
+        assertEquals(0f, payload(1080, 1920).contentFrameRate(Float.NaN))
+    }
 
     @Test
     fun treatsMissingDimensionsAsUhdSafe() {

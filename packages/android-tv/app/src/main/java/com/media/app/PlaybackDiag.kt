@@ -66,6 +66,11 @@ object PlaybackDiag {
         if (deltaBytes > 0L) liveTransferBytes += deltaBytes
     }
 
+    fun onHandoff(isHls: Boolean, mime: String?) {
+        this.isHls = isHls
+        event("HANDOFF", "mime" to mime)
+    }
+
     fun endSession(reason: String) {
         event(
             "SESSION_END",

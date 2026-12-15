@@ -26,6 +26,8 @@ export interface NativePlaybackRequest {
   sourceHeight?: number;
   /** Coded frame width when known. */
   sourceWidth?: number;
+  /** Fallback for containers where Media3 doesn't expose a frame rate. */
+  sourceFps?: number;
 }
 
 export interface NativePlaybackState {

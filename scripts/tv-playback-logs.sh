@@ -19,6 +19,14 @@ fi
 
 ADB="$(command -v adb || true)"
 if [[ -z "$ADB" ]]; then
+  for sdk in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/Library/Android/sdk" "$HOME/Android/Sdk"; do
+    if [[ -n "$sdk" && -x "$sdk/platform-tools/adb" ]]; then
+      ADB="$sdk/platform-tools/adb"
+      break
+    fi
+  done
+fi
+if [[ -z "$ADB" ]]; then
   echo "Error: adb not found on PATH" >&2
   exit 1
 fi
@@ -45,7 +53,7 @@ if [[ -n "$DEVICE" ]]; then
   ADB_ARGS=(-s "$DEVICE")
 fi
 
-TAGS='MediaPlaybackDiag:I MediaNativePlayer:W MediaNativePlayer:E ExoPlayerImpl:W *:S'
+TAGS='MediaPlaybackDiag:I MediaNativePlayer:W ExoPlayerImpl:W *:S'
 
 case "$MODE" in
   clear)

@@ -401,17 +401,6 @@ function effectiveOriginalPlaybackMode(
       dolbyVision: streamInfo.dynamicRange?.dolbyVision ?? false,
     });
 
-    if (
-      options?.forceRemux &&
-      nativeMode === "direct" &&
-      streamInfo.transcodingEnabled &&
-      isHlsVideoCopySupported(streamInfo.videoCodec) &&
-      // Never remux Dolby Vision — it strips the DV layer.
-      !streamInfo.dynamicRange?.dolbyVision
-    ) {
-      return "remux";
-    }
-
     // Some TV HEVC decoders deliver frames to the display unevenly — measured on
     // one MStar panel as ~62ms avg / ~418ms max flip gaps on 23.976fps HEVC
     // (vs a clean 41.7ms once transcoded to H.264). Remux does NOT help: it
@@ -426,7 +415,6 @@ function effectiveOriginalPlaybackMode(
     const isHevc = codec === "hevc" || codec === "h265";
     const is4K = is4KSource(streamInfo.height, streamInfo.width);
     if (
-      nativeMode === "direct" &&
       isHevc &&
       !is4K &&
       streamInfo.transcodingEnabled &&
@@ -435,6 +423,18 @@ function effectiveOriginalPlaybackMode(
       hasJudderyHevcDecoder()
     ) {
       return "transcode";
+    }
+
+    // Audio compatibility and recovery remuxes both copy video, so the
+    // decoder workaround above must take precedence over either path.
+    if (
+      options?.forceRemux &&
+      nativeMode === "direct" &&
+      streamInfo.transcodingEnabled &&
+      isHlsVideoCopySupported(streamInfo.videoCodec) &&
+      !streamInfo.dynamicRange?.dolbyVision
+    ) {
+      return "remux";
     }
 
     // Prefer progressive direct play on native TV. Defaulting SD/HD MKV to HLS

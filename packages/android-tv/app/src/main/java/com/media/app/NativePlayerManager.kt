@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
@@ -18,6 +19,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
 import androidx.media3.effect.Presentation
+import androidx.media3.exoplayer.DecoderCounters
+import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -81,6 +84,9 @@ class NativePlayerManager(
     private val subtitleExecutor = Executors.newSingleThreadExecutor()
     private var stagingPlayer: ExoPlayer? = null
     private var stagingPayload: PlaybackPayload? = null
+    private var stagingTransfers: DiagTransferListener? = null
+    private var videoCounters: DecoderCounters? = null
+    private var lastDroppedFrames = 0
     private var stagingLoadControl: TimeBandLoadControl? = null
     private var stagingTransferStallAheadMs = 60_000L
     private var handoffOriginPositionMs = 0L
@@ -95,7 +101,6 @@ class NativePlayerManager(
     private val progressRunnable = object : Runnable {
         override fun run() {
             emitState()
-            paintOverlayCues()
             val interval =
                 if (uiOverlayVisible) PROGRESS_INTERVAL_MS else PROGRESS_INTERVAL_HIDDEN_MS
             handler.postDelayed(this, interval)
@@ -104,6 +109,7 @@ class NativePlayerManager(
 
     private val cueRunnable = object : Runnable {
         override fun run() {
+            if (overlayCues.isEmpty()) return
             paintOverlayCues()
             handler.postDelayed(this, CUE_INTERVAL_MS)
         }
@@ -224,25 +230,53 @@ class NativePlayerManager(
             apkVersion = apkVersionName(),
         )
 
-        exoPlayer.addListener(
-            object : Player.Listener {
-                override fun onRenderedFirstFrame() {
-                    if (player !== exoPlayer) return
-                    revealPresentedVideoFrame()
-                }
-            },
-        )
+        attachPlaybackListeners(exoPlayer, payload)
         preparePlaybackSource(exoPlayer, payload)
         exoPlayer.playWhenReady = true
 
+        handler.removeCallbacks(progressRunnable)
+        handler.post(progressRunnable)
+        if (!payload.subtitleUrl.isNullOrBlank()) {
+            updateSubtitles(payload.subtitleUrl)
+        }
+        onScreenAwakeChanged()
+    }
+
+    private fun attachPlaybackListeners(exoPlayer: ExoPlayer, payload: PlaybackPayload) {
         exoPlayer.addAnalyticsListener(
             object : AnalyticsListener {
+                override fun onVideoInputFormatChanged(
+                    eventTime: AnalyticsListener.EventTime,
+                    format: Format,
+                    decoderReuseEvaluation: DecoderReuseEvaluation?,
+                ) {
+                    if (player !== exoPlayer) return
+                    updateContentFrameRate(exoPlayer, format)
+                }
+
+                override fun onAudioUnderrun(
+                    eventTime: AnalyticsListener.EventTime,
+                    bufferSize: Int,
+                    bufferSizeMs: Long,
+                    elapsedSinceLastFeedMs: Long,
+                ) {
+                    if (player !== exoPlayer) return
+                    PlaybackDiag.event(
+                        "AUDIO_UNDERRUN",
+                        "posMs" to eventTime.currentPlaybackPositionMs,
+                        "aheadMs" to bufferAheadMs(exoPlayer),
+                        "bufferMs" to bufferSizeMs,
+                        "lastFeedMs" to elapsedSinceLastFeedMs,
+                    )
+                }
+
                 override fun onBandwidthEstimate(
                     eventTime: AnalyticsListener.EventTime,
                     totalLoadTimeMs: Int,
                     totalBytesLoaded: Long,
                     bitrateEstimate: Long,
                 ) {
+                    if (player !== exoPlayer) return
                     lastBandwidthEstimate = bitrateEstimate
                 }
 
@@ -253,6 +287,7 @@ class NativePlayerManager(
                     error: java.io.IOException,
                     wasCanceled: Boolean,
                 ) {
+                    if (player !== exoPlayer) return
                     PlaybackDiag.onTransferError(
                         "${error.javaClass.simpleName}:${error.message ?: "-"} canceled=$wasCanceled",
                         loadEventInfo.bytesLoaded,
@@ -264,16 +299,24 @@ class NativePlayerManager(
 
         exoPlayer.addListener(
             object : Player.Listener {
+                override fun onRenderedFirstFrame() {
+                    if (player !== exoPlayer) return
+                    revealPresentedVideoFrame()
+                }
+
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (player !== exoPlayer) return
                     when (playbackState) {
                         Player.STATE_READY -> {
                             hasReachedReady = true
                             if (!payload.isHls && payload.startSeconds > 0 && !seekApplied) {
                                 val startMs = (payload.startSeconds * 1000).toLong()
                                 markPlaybackProgress(startMs)
-                                exoPlayer.seekTo(startMs)
+                                lastUserSeekAtMs = System.currentTimeMillis()
                                 seekApplied = true
+                                exoPlayer.seekTo(startMs)
                             }
+                            updateContentFrameRate(exoPlayer)
                             updateHdrOutput(exoPlayer)
                             applySdUpscaleEffect(exoPlayer)
                             applyDisplayMode()
@@ -294,10 +337,12 @@ class NativePlayerManager(
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (player !== exoPlayer) return
                     emitState()
                 }
 
                 override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                    if (player !== exoPlayer) return
                     playerView.subtitleView?.visibility = View.GONE
                     applyStoredSubtitleStyles()
                     paintOverlayCues()
@@ -305,6 +350,7 @@ class NativePlayerManager(
                 }
 
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
+                    if (player !== exoPlayer) return
                     updateHdrOutput(exoPlayer)
                     updateContentFrameRate(exoPlayer)
                     applySdUpscaleEffect(exoPlayer)
@@ -312,6 +358,7 @@ class NativePlayerManager(
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    if (player !== exoPlayer) return
                     Log.e(
                         TAG,
                         "ExoPlayer error code=${error.errorCode} (${error.errorCodeName}) url=${payload.url}",
@@ -335,15 +382,6 @@ class NativePlayerManager(
                 }
             },
         )
-
-        handler.removeCallbacks(progressRunnable)
-        handler.post(progressRunnable)
-        handler.removeCallbacks(cueRunnable)
-        handler.post(cueRunnable)
-        if (!payload.subtitleUrl.isNullOrBlank()) {
-            updateSubtitles(payload.subtitleUrl)
-        }
-        onScreenAwakeChanged()
     }
 
     private fun beginQualityHandoff(payload: PlaybackPayload) {
@@ -370,6 +408,7 @@ class NativePlayerManager(
                 .setLoadControl(loadControl)
                 .build()
         stagingPlayer = exoPlayer
+        stagingTransfers = diagTransfers
         stagingLoadControl = loadControl
         stagingTransferStallAheadMs = setup.transferStallAheadMs
         exoPlayer.volume = 0f
@@ -465,6 +504,9 @@ class NativePlayerManager(
         sdUpscaleApplied = false
         wasBuffering = false
         midRebufferAtMs.clear()
+        transferListener = stagingTransfers
+        stagingTransfers = null
+        lastBandwidthEstimate = 0L
         activeLoadControl = stagingLoadControl
         activeTransferStallAheadMs = stagingTransferStallAheadMs
         stagingLoadControl = null
@@ -489,10 +531,17 @@ class NativePlayerManager(
         }
         mediaSessionManager?.release()
         mediaSessionManager = PlaybackMediaSessionManager(playerView.context, incoming)
-        attachOutgoingPlaybackListeners(incoming, payload)
+        attachPlaybackListeners(incoming, payload)
+        // The incoming track and size events may have fired during staging.
+        updateContentFrameRate(incoming)
+        updateHdrOutput(incoming)
+        applySdUpscaleEffect(incoming)
+        applyDisplayMode()
+        PlaybackDiag.onHandoff(payload.isHls, incoming.videoFormat?.sampleMimeType)
         if (!payload.subtitleUrl.isNullOrBlank()) {
             updateSubtitles(payload.subtitleUrl)
         } else {
+            subtitleLoadGeneration++
             overlayCues = emptyList()
             lastOverlayTexts = emptyList()
             overlaySubtitleView?.setCues(emptyList())
@@ -501,78 +550,9 @@ class NativePlayerManager(
         emitState()
     }
 
-    private fun attachOutgoingPlaybackListeners(exoPlayer: ExoPlayer, payload: PlaybackPayload) {
-        exoPlayer.addListener(
-            object : Player.Listener {
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (exoPlayer !== player) return
-                    when (playbackState) {
-                        Player.STATE_READY -> {
-                            hasReachedReady = true
-                            updateHdrOutput(exoPlayer)
-                            applySdUpscaleEffect(exoPlayer)
-                            applyDisplayMode()
-                            applyStoredSubtitleStyles()
-                            playerView.subtitleView?.visibility = View.GONE
-                            emitState()
-                        }
-                        Player.STATE_ENDED -> {
-                            playbackEnded = true
-                            saveProgress(exoPlayer.duration, ended = true)
-                            emitJs("window.__mediaNativePlayer?.onEnded?.()")
-                            stop()
-                        }
-                        else -> emitState()
-                    }
-                }
-
-                override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (exoPlayer !== player) return
-                    emitState()
-                }
-
-                override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
-                    if (exoPlayer !== player) return
-                    playerView.subtitleView?.visibility = View.GONE
-                    applyStoredSubtitleStyles()
-                    paintOverlayCues()
-                    emitState()
-                }
-
-                override fun onVideoSizeChanged(videoSize: VideoSize) {
-                    if (exoPlayer !== player) return
-                    updateHdrOutput(exoPlayer)
-                    updateContentFrameRate(exoPlayer)
-                    applySdUpscaleEffect(exoPlayer)
-                    applyDisplayMode()
-                }
-
-                override fun onPlayerError(error: PlaybackException) {
-                    if (exoPlayer !== player) return
-                    Log.e(
-                        TAG,
-                        "ExoPlayer error code=${error.errorCode} (${error.errorCodeName}) url=${payload.url}",
-                        error,
-                    )
-                    PlaybackDiag.onPlayerError(
-                        error.errorCode,
-                        error.errorCodeName,
-                        error.message,
-                        bufferAheadMs(exoPlayer),
-                    )
-                    if (!isTransientPlaybackError(error) ||
-                        !schedulePlaybackRecovery(exoPlayer, "error", maxAttempts = 1)
-                    ) {
-                        reportPlaybackFailure("player-error:${error.errorCodeName}")
-                    }
-                    emitState()
-                }
-            },
-        )
-    }
-
     private fun cancelQualityHandoff() {
         cancelQualityHandoffCallbacks()
+        stagingTransfers = null
         val staging = stagingPlayer
         stagingPlayer = null
         stagingPayload = null
@@ -755,13 +735,11 @@ class NativePlayerManager(
 
         val generation = ++subtitleLoadGeneration
         subtitleExecutor.execute {
-            val text = fetchSubtitleText(normalizedUrl)
+            val text = fetchSubtitleText(normalizedUrl)?.takeIf { it.isNotBlank() } ?: return@execute
+            val parsed = WebVttCueParser.parse(text)
             handler.post {
                 if (generation != subtitleLoadGeneration) return@post
-                if (text.isNullOrBlank()) return@post
-                overlayCues = WebVttCueParser.parse(text)
-                lastOverlayTexts = emptyList()
-                paintOverlayCues()
+                setOverlayCues(parsed)
             }
         }
         return true
@@ -776,10 +754,15 @@ class NativePlayerManager(
             return false
         }
         subtitleLoadGeneration += 1
-        overlayCues = parsed
-        lastOverlayTexts = emptyList()
-        paintOverlayCues()
+        setOverlayCues(parsed)
         return true
+    }
+
+    private fun setOverlayCues(cues: List<WebVttCue>) {
+        overlayCues = cues
+        handler.removeCallbacks(cueRunnable)
+        paintOverlayCues()
+        if (cues.isNotEmpty()) handler.postDelayed(cueRunnable, CUE_INTERVAL_MS)
     }
 
     fun applySubtitleStyles(json: String): Boolean {
@@ -904,6 +887,7 @@ class NativePlayerManager(
     fun release() {
         handler.removeCallbacks(progressRunnable)
         handler.removeCallbacks(cueRunnable)
+        subtitleExecutor.shutdownNow()
         releasePlayer()
         playerView.visibility = View.GONE
     }
@@ -924,7 +908,10 @@ class NativePlayerManager(
 
     private fun releasePlayer() {
         cancelQualityHandoff()
+        subtitleLoadGeneration++
         resetContentFrameRate()
+        videoCounters = null
+        lastDroppedFrames = 0
         mediaSessionManager?.release()
         mediaSessionManager = null
         val exoPlayer = player
@@ -990,8 +977,8 @@ class NativePlayerManager(
 
     /** Report the active video's frame rate so the Activity can match the
      * display refresh rate (prevents 23.976/24fps judder on a 60Hz panel). */
-    private fun updateContentFrameRate(exoPlayer: ExoPlayer) {
-        val fps = exoPlayer.videoFormat?.frameRate ?: return
+    private fun updateContentFrameRate(exoPlayer: ExoPlayer, format: Format? = exoPlayer.videoFormat) {
+        val fps = currentPayload?.contentFrameRate(format?.frameRate) ?: return
         if (fps <= 0f) return
         if (kotlin.math.abs(fps - lastReportedFrameRate) < 0.01f) return
         lastReportedFrameRate = fps
@@ -1088,6 +1075,31 @@ class NativePlayerManager(
         }
     }
 
+    // Media3 batches dropped-frame callbacks. Read the counters on the existing
+    // progress tick so even an isolated hitch is visible without a per-frame listener.
+    private fun reportFrameDrops(exoPlayer: ExoPlayer, aheadMs: Long) {
+        val counters = exoPlayer.videoDecoderCounters ?: return
+        counters.ensureUpdated()
+        if (counters !== videoCounters) {
+            videoCounters = counters
+            lastDroppedFrames = 0
+        }
+        val total = counters.droppedBufferCount
+        if (total <= lastDroppedFrames) return
+        PlaybackDiag.event(
+            "VIDEO_DROPS",
+            "count" to total - lastDroppedFrames,
+            "total" to total,
+            "maxConsecutive" to counters.maxConsecutiveDroppedBufferCount,
+            "posMs" to exoPlayer.currentPosition,
+            "aheadMs" to aheadMs,
+            "mime" to exoPlayer.videoFormat?.sampleMimeType,
+            "fps" to lastReportedFrameRate,
+            "displayHz" to playerView.display?.refreshRate,
+        )
+        lastDroppedFrames = total
+    }
+
     private fun emitState() {
         val exoPlayer = player ?: return
         val now = System.currentTimeMillis()
@@ -1137,6 +1149,9 @@ class NativePlayerManager(
             hasReachedReady &&
             exoPlayer.playWhenReady &&
             buffering &&
+            // Media3 briefly buffers even on a fully cached seek. Three
+            // remote skips must not trigger an automatic stream restart.
+            (lastUserSeekAtMs == 0L || now - lastUserSeekAtMs >= SEEK_STALL_SUPPRESS_MS) &&
             !wasBuffering
         ) {
             val seekAgeMs =
@@ -1165,6 +1180,7 @@ class NativePlayerManager(
         wasBuffering = buffering
 
         if (hasReachedReady) {
+            reportFrameDrops(exoPlayer, aheadMs)
             maybeRecoverStalledTransfer(exoPlayer, now, aheadMs, buffering)
             PlaybackDiag.maybeHealth(
                 nowMs = now,
@@ -1196,11 +1212,11 @@ class NativePlayerManager(
             .put("ready", hasReachedReady)
             .put("playbackEpoch", playbackEpoch)
 
-        if (System.currentTimeMillis() - lastWatchNextUpdateMs >= WATCH_NEXT_UPDATE_INTERVAL_MS) {
+        if (exoPlayer.isPlaying && now - lastWatchNextUpdateMs >= WATCH_NEXT_UPDATE_INTERVAL_MS) {
             currentPayload?.let {
                 watchNextManager?.update(it, exoPlayer.currentPosition, durationMs)
             }
-            lastWatchNextUpdateMs = System.currentTimeMillis()
+            lastWatchNextUpdateMs = now
         }
 
         emitJs("window.__mediaNativePlayer?.onState?.($payload)")

@@ -2,32 +2,23 @@ package com.media.app
 
 import android.app.Activity
 import android.os.Build
-import android.util.Log
 import android.view.Display
-import android.view.WindowManager
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Switches the TV's display refresh rate to match the content frame rate so
  * 23.976/24/25 fps video isn't force-fit onto a 60 Hz panel.
  *
- * Why this matters: without matching, 23.976 fps content on a 60 Hz output is
- * shown with an uneven 3:2 cadence (some frames held 2 refreshes, some 3). That
- * produces a regular, recurring judder — visible as "stuttering" especially on
- * slow pans — that no amount of buffering can fix, because it's a display-timing
- * problem, not a data-delivery one.
- *
- * We pick a supported display mode at the CURRENT resolution whose refresh rate
- * is an exact multiple of the content fps (so 23.976 → 23.976/47.952/59.94, or
- * 24 → 24/48/120), falling back to the closest multiple, and restore the
- * original mode when playback stops.
+ * Stay at the current resolution. Prefer integer multiples of the actual
+ * rate (23.976 → 23.976/47.952/119.88), then the nearest NTSC equivalent.
  */
 class DisplayFrameRateMatcher(private val activity: Activity) {
-    private var originalModeId: Int? = null
+    private var originalPreference: Int? = null
 
     fun applyForContentFrameRate(frameRate: Float) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-        if (frameRate <= 0f) {
+        if (!frameRate.isFinite() || frameRate <= 0f) {
             reset()
             return
         }
@@ -48,22 +39,29 @@ class DisplayFrameRateMatcher(private val activity: Activity) {
                     },
             )
 
-        if (best == null || best.modeId == current.modeId) return
-
-        if (originalModeId == null) originalModeId = current.modeId
-        setPreferredModeId(best.modeId)
-        Log.i(
-            TAG,
-            "Matched display to content ${"%.3f".format(frameRate)}fps -> mode ${best.modeId} " +
-                "(${best.width}x${best.height}@${"%.3f".format(best.refreshRate)}Hz)",
+        PlaybackDiag.event(
+            "DISPLAY_RATE",
+            "fps" to frameRate,
+            "currentHz" to current.refreshRate,
+            "requestedHz" to best?.refreshRate,
         )
+        if (best == null && cadence(frameRate, current.refreshRate) == NO_MATCH) {
+            // A new format may not be compatible with the previous request.
+            reset()
+            return
+        }
+        val target = best?.modeId ?: current.modeId
+        if (target == current.modeId && originalPreference == null) return
+        // Restore the window's preference (often 0 = automatic), not a
+        // permanent pin to whichever mode happened to be active on entry.
+        if (originalPreference == null) originalPreference = activity.window.attributes.preferredDisplayModeId
+        setPreferredModeId(target)
     }
 
     fun reset() {
-        val restore = originalModeId ?: return
-        originalModeId = null
+        val restore = originalPreference ?: return
+        originalPreference = null
         setPreferredModeId(restore)
-        Log.i(TAG, "Restored display mode $restore")
     }
 
     @Suppress("DEPRECATION")
@@ -79,7 +77,8 @@ class DisplayFrameRateMatcher(private val activity: Activity) {
 
     private fun setPreferredModeId(modeId: Int) {
         activity.runOnUiThread {
-            val params: WindowManager.LayoutParams = activity.window.attributes
+            val params = activity.window.attributes
+            if (params.preferredDisplayModeId == modeId) return@runOnUiThread
             params.preferredDisplayModeId = modeId
             activity.window.attributes = params
         }
@@ -93,41 +92,26 @@ class DisplayFrameRateMatcher(private val activity: Activity) {
     )
 
     companion object {
-        private const val TAG = "MediaNativePlayer"
+        private const val NO_MATCH = 0
+        private const val NEAR = 1
+        private const val EXACT = 2
 
-        /** Max Hz a refresh rate may deviate from an exact integer multiple of
-         * the content fps to still count as a "clean" cadence. 1.0 Hz admits
-         * 23.976↔24 (and their 2×/3×) but rejects near-misses like 50 Hz for
-         * 24 fps (off by ~2 Hz), which would judder worse than the panel default. */
-        private const val CLEAN_MULTIPLE_TOLERANCE_HZ = 1.0f
-
-        /** How far [refreshRate] sits from the nearest integer multiple of
-         * [contentFps] (0 = perfect N× cadence). */
-        private fun cadenceError(contentFps: Float, refreshRate: Float): Float {
-            if (contentFps <= 0f || refreshRate <= 0f) return Float.MAX_VALUE
-            val ratio = refreshRate / contentFps
-            val nearestMultiple = ratio.roundToIntSafe()
-            if (nearestMultiple < 1) return Float.MAX_VALUE
-            // How far the refresh is from an exact N× of the content fps.
-            return abs(refreshRate - contentFps * nearestMultiple)
+        // Compare relative errors so 24 vs 23.976 and 120 vs 119.88 get
+        // the same rank. Allow small metadata rounding, but distinguish
+        // 1000/1001 rates from integer rates even at 1x.
+        private fun cadence(fps: Float, hz: Float): Int {
+            if (!fps.isFinite() || fps <= 0f || !hz.isFinite() || hz <= 0f) return NO_MATCH
+            val multiple = (hz / fps).roundToInt()
+            if (multiple < 1) return NO_MATCH
+            val error = abs(hz - fps * multiple) / hz
+            return when {
+                error <= 0.0001f -> EXACT
+                error <= 0.0012f -> NEAR
+                else -> NO_MATCH
+            }
         }
 
-        private fun isCleanMultiple(contentFps: Float, refreshRate: Float): Boolean =
-            cadenceError(contentFps, refreshRate) <= CLEAN_MULTIPLE_TOLERANCE_HZ
-
-        private fun Float.roundToIntSafe(): Int = (this + 0.5f).toInt()
-
-        /**
-         * Choose the best mode at the current resolution for [contentFps].
-         * Pure function so the selection logic is unit-testable.
-         *
-         * We ONLY switch to a refresh rate that is a genuinely clean integer
-         * multiple of the content fps. If no such mode exists (e.g. a panel that
-         * only offers 50/60 Hz for 24 fps film), we return null and leave the
-         * display alone — forcing a near-miss like 50 Hz would judder worse than
-         * the default. Among clean matches we prefer the lowest refresh rate
-         * (24 Hz over 48/120 Hz: same smoothness, less power/heat).
-         */
+        /** Only switch for a better cadence. Keep equivalent modes to avoid blackouts. */
         fun pickBestMode(
             contentFps: Float,
             currentWidth: Int,
@@ -135,27 +119,15 @@ class DisplayFrameRateMatcher(private val activity: Activity) {
             currentRefresh: Float,
             modes: List<ModeInfo>,
         ): ModeInfo? {
-            val sameRes =
-                modes.filter {
-                    it.width == currentWidth && it.height == currentHeight
-                }
-            val candidates = if (sameRes.isNotEmpty()) sameRes else modes
-            if (candidates.isEmpty()) return null
-
-            // Already on a clean cadence? Leave it.
-            if (isCleanMultiple(contentFps, currentRefresh)) return null
-
-            // Only clean integer-multiple refresh rates are acceptable targets.
-            val clean = candidates.filter { isCleanMultiple(contentFps, it.refreshRate) }
-            if (clean.isEmpty()) return null
-
-            val best =
-                clean.minWithOrNull(
-                    compareBy<ModeInfo> { cadenceError(contentFps, it.refreshRate) }
+            val current = cadence(contentFps, currentRefresh)
+            if (current == EXACT) return null
+            return modes
+                .filter { it.width == currentWidth && it.height == currentHeight }
+                .filter { cadence(contentFps, it.refreshRate) > current }
+                .minWithOrNull(
+                    compareByDescending<ModeInfo> { cadence(contentFps, it.refreshRate) }
                         .thenBy { it.refreshRate },
-                ) ?: return null
-
-            return if (best.refreshRate != currentRefresh) best else null
+                )
         }
     }
 }

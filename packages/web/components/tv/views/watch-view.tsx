@@ -345,7 +345,6 @@ export function TvWatchView() {
   const [hlsStartOffset, setHlsStartOffset] = useState(0);
   const pendingStreamStartRef = useRef<number | null>(null);
   const streamRestartTargetsRef = useRef<Map<number, number>>(new Map());
-  const playbackBufferedRangesRef = useRef<Array<{ start: number; end: number }>>([]);
   const [sourceDurationMs, setSourceDurationMs] = useState(0);
   const [streamGeneration, setStreamGeneration] = useState(0);
   const [forceRemux, setForceRemux] = useState(false);
@@ -781,6 +780,7 @@ export function TvWatchView() {
       cancelHoldScrub();
       if (skipFeedbackRef.current) clearSkipFeedback();
       controlsRevealedAtRef.current = Date.now();
+      const wasHidden = !showControlsRef.current;
       showControlsRef.current = true;
       setShowControls(true);
       if (usesNativePlayer) {
@@ -790,6 +790,7 @@ export function TvWatchView() {
         // and the overlay effect would never re-run. Re-assert z-order even
         // when last alpha is already 1 (next title after hide-chrome).
         raiseNativeWebOverlay();
+        if (wasHidden) syncNativePlaybackState();
       }
       if (focusPlay) {
         pendingRevealFocusRef.current = "play";
@@ -983,6 +984,7 @@ export function TvWatchView() {
         subtitleUrl,
         sourceHeight: info.height ?? 0,
         sourceWidth: info.width ?? 0,
+        sourceFps: info.fps ?? undefined,
       });
       // New titles reset playbackHasBegunRef in the fileId effect, so a stale
       // showControlsRef still raises the overlay. Mid-play restarts keep the
@@ -1192,8 +1194,8 @@ export function TvWatchView() {
         ) {
           void syncNativeSubtitles({ restartOnFailure: false });
         }
-        // Keep the scrubber buffer bar fresh even while chrome is hidden so
-        // revealing controls does not show a stale range that then "jumps".
+        // Keep seek decisions current, but don't repaint the hidden scrubber
+        // every time the playhead moves. Reveal requests a fresh snapshot.
         nativeBufferedEndRef.current = state.buffered;
         const offset = usingHlsRef.current ? hlsStartOffsetRef.current : 0;
         const bufferSeek = scrubberBufferSeekRef.current;
@@ -1210,14 +1212,11 @@ export function TvWatchView() {
           }
           scrubberBufferSeekRef.current = null;
         }
+        if (!controlsNeedPaint && !midBuffering) return;
         const relativeRanges =
           state.bufferedRanges && state.bufferedRanges.length > 0
             ? state.bufferedRanges
             : [{ start: 0, end: state.buffered }];
-        playbackBufferedRangesRef.current = relativeRanges.map((range) => ({
-          start: range.start + offset,
-          end: range.end + offset,
-        }));
         const scrubberRanges = getScrubberBufferedRanges(
           relativeRanges,
           state.currentTime,
@@ -1241,7 +1240,6 @@ export function TvWatchView() {
           lastBufferedRangesKeyRef.current = rangesKey;
           setBufferedRanges(absoluteRanges);
         }
-        if (!controlsNeedPaint) return;
       },
       onError: () => {
         failThroughNativePlaybackRef.current();
@@ -1286,7 +1284,6 @@ export function TvWatchView() {
     setStreamGeneration(0);
     pendingStreamStartRef.current = null;
     streamRestartTargetsRef.current.clear();
-    playbackBufferedRangesRef.current = [];
     nativeBufferedEndRef.current = 0;
     scrubberBufferSeekRef.current = null;
     lastBufferedRangesKeyRef.current = "";
@@ -1593,6 +1590,7 @@ export function TvWatchView() {
         handoff: qualityHandoff,
         sourceHeight: streamInfo.height ?? 0,
         sourceWidth: streamInfo.width ?? 0,
+        sourceFps: streamInfo.fps ?? undefined,
       });
       applyNativePlaybackOverlayAlpha();
 
@@ -1825,12 +1823,12 @@ export function TvWatchView() {
   // Steady-cadence buffer status refresh — buffer events are sparse and stop
   // while paused, so poll video.buffered directly to keep the bar consistent.
   useEffect(() => {
-    if (!fileId || Number.isNaN(fileId)) return;
+    if (usesNativePlayer || !fileId || Number.isNaN(fileId)) return;
     const interval = setInterval(() => {
       updateBufferedPositionRef.current();
     }, 500);
     return () => clearInterval(interval);
-  }, [fileId]);
+  }, [fileId, usesNativePlayer]);
 
   useEffect(() => {
     activeSubtitleRef.current = activeSubtitle;

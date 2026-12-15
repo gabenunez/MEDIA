@@ -20,7 +20,14 @@ data class PlaybackPayload(
     val sourceHeight: Int,
     /** Source coded width when known. */
     val sourceWidth: Int,
+    val sourceFps: Float = 0f,
 ) {
+    /** Media3 may omit frame rate on MKV and MPEG-TS. Prefer the active track when known. */
+    fun contentFrameRate(trackFps: Float?): Float =
+        trackFps?.takeIf { it.isFinite() && it > 0f }
+            ?: sourceFps.takeIf { it.isFinite() && it > 0f }
+            ?: 0f
+
     /**
      * Prefer the UHD mid-band buffer when coded size is UHD or still unknown.
      * Unknown defaults to the safe profile so an older web shell cannot ask
@@ -54,6 +61,7 @@ data class PlaybackPayload(
                     handoff = obj.optBoolean("handoff", false),
                     sourceHeight = obj.optInt("sourceHeight", 0),
                     sourceWidth = obj.optInt("sourceWidth", 0),
+                    sourceFps = obj.optDouble("sourceFps", 0.0).toFloat(),
                 )
             } catch (_: Exception) {
                 null
