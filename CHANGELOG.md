@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.386 — 2026-12-16
+
+### TV
+
+- Home, Browse, and the rest of the TV catalog use a solid dark background so artwork and the remote focus ring stand out.
+
 ## 0.1.385 — 2026-12-16
 
 ### TV
