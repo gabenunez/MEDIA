@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.385 — 2026-12-16
+
+### TV
+
+- Movie pages give Play and Resume more room, group related buttons on shorter screens, and load original backdrop artwork on 4K TVs.
+- Series pages keep Resume and the season picker in view while you browse episodes. Moving between columns remembers your episode, and a season only changes when you press OK.
+- Back from playback restores focus to the playback button. The layouts fit more complete episode rows at 720p and 1080p.
+- These changes come with the server update. The Android TV APK stays at 1.5.36.
+
 ## 0.1.384 — 2026-12-16
 
 ### TV
