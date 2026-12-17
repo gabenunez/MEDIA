@@ -36,10 +36,10 @@ import {
 import { spatialNavShouldHandleWatchArrow } from "@/lib/tv-watch-player";
 import {
   closeTvSideNav,
+  dismissTvSideNav,
   openTvSideNav,
   rememberTvContentFocus,
   syncTvSideNavToFocus,
-  takeTvContentFocus,
 } from "@/lib/tv-side-nav";
 import { useEffect, type ReactNode } from "react";
 
@@ -52,6 +52,7 @@ const CONTENT_ROWS_CACHE_MS = 48;
 let contentRowsCache: HTMLElement[] | null = null;
 let contentRowsCacheAt = 0;
 const mediaColumnFocus = new WeakMap<HTMLElement, { summary?: HTMLElement; episodes?: HTMLElement }>();
+const movieShelfReturn = new WeakMap<HTMLElement, HTMLElement>();
 
 function invalidateContentRowsCache() {
   contentRowsCache = null;
@@ -298,52 +299,8 @@ function focusNavFromContent(active: HTMLElement) {
   }
 
   rememberTvContentFocus(active);
-
-  const rect = active.getBoundingClientRect();
-  const verticalNav = navRow.hasAttribute("data-tv-vertical");
-  const activeCenter = verticalNav
-    ? rect.top + rect.height / 2
-    : rect.left + rect.width / 2;
-
-  let best = navItems[0];
-  let bestDist = Infinity;
-
-  for (const item of navItems) {
-    const r = item.getBoundingClientRect();
-    const itemCenter = verticalNav
-      ? r.top + r.height / 2
-      : r.left + r.width / 2;
-    const dist = Math.abs(itemCenter - activeCenter);
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = item;
-    }
-  }
-
-  focusItem(best);
+  focusItem(navItems.find((item) => item.hasAttribute("data-tv-nav-active")) ?? navItems[0]);
   return true;
-}
-
-function focusContentFromNav(_active: HTMLElement) {
-  const remembered = takeTvContentFocus();
-  if (remembered && isTvFocusable(remembered)) {
-    focusItem(remembered);
-    closeTvSideNav();
-    return true;
-  }
-
-  const contentRows = getContentRows();
-  if (!contentRows.length) return false;
-
-  for (const row of contentRows) {
-    const items = getRowItems(row);
-    if (!items.length) continue;
-    focusItem(items[0]);
-    closeTvSideNav();
-    return true;
-  }
-
-  return false;
 }
 
 function mediaSplitLayout(item: HTMLElement) {
@@ -393,7 +350,7 @@ function moveHorizontal(active: HTMLElement, direction: "left" | "right") {
   const inNav = row.hasAttribute("data-tv-nav-row");
 
   if (inNav && direction === "right" && row.hasAttribute("data-tv-vertical")) {
-    return focusContentFromNav(active);
+    return dismissTvSideNav();
   }
 
   if (!inNav && row.hasAttribute("data-tv-grid")) {
@@ -478,7 +435,7 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
       return true;
     }
     if (direction === "down" && !activeRow.hasAttribute("data-tv-vertical")) {
-      return focusContentFromNav(active);
+      return dismissTvSideNav();
     }
     return false;
   }
@@ -501,6 +458,7 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
 
   if (contentIndex < 0) return false;
   const revealHeader = direction === "up" && !watchMenu && !isWatchPlayerActive();
+  const moviePage = active.closest<HTMLElement>("[data-tv-movie-page]");
   const step = direction === "down" ? 1 : -1;
   for (let i = contentIndex + step; i >= 0 && i < contentRows.length; i += step) {
     const row = contentRows[i];
@@ -508,17 +466,22 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
     if (!items.length) continue;
     const split = activeRow.hasAttribute("data-tv-media-seasons") && direction === "down"
       ? mediaSplitLayout(active) : null;
-    const remembered = split ? mediaColumnFocus.get(split)?.episodes : null;
+    const remembered = split ? mediaColumnFocus.get(split)?.episodes
+      : moviePage && revealHeader && active.closest("[data-tv-movie-related]")
+        ? movieShelfReturn.get(moviePage) : null;
     const next = remembered && items.includes(remembered)
       ? remembered : itemEnteringRow(row, items, active, direction);
     if (!next) continue;
+    if (moviePage && direction === "down" && row.closest("[data-tv-movie-related]")) {
+      movieShelfReturn.set(moviePage, active);
+    }
     // Up from the season bar is an intentional return to the split page's start.
     if (revealHeader && activeRow.hasAttribute("data-tv-media-seasons") && mediaSplitLayout(active)) {
       const viewport = active.closest<HTMLElement>("[data-tv-scroll-viewport]");
       if (viewport) resetTvScrollPosition(viewport);
     }
     focusItem(next);
-    const isTopAction = items.length === 1 || row.closest(".tv-home-spotlight");
+    const isTopAction = items.length === 1 || row.closest(".tv-home-spotlight") || moviePage;
     if (revealHeader && isTopAction && !contentRows.slice(0, i).some((earlier) => getRowItems(earlier).length)) {
       revealTvContentStart(next);
     }
@@ -578,6 +541,11 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
     }
 
     function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && dismissTvSideNav()) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const isEnter =
         e.key === "Enter" || e.key === "NumpadEnter" || e.key === "Select";
       const isArrow =

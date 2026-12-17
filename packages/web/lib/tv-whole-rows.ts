@@ -53,14 +53,8 @@ function fitHomeLanding({ page, firstShelf, artwork, viewport, hero, copy }: Hom
   const shelfGap = shelf.top - heroBox.bottom;
   setPixels(page, HOME_ART_LIMIT, Math.max(64, Math.floor(available - naturalHeight - shelfGap - shelfChrome)));
 
-  // Use the new shelf dimensions after setting the shared card size. A tall
-  // viewport can show two complete shelves under the hero on the first screen.
-  const first = firstShelf.getBoundingClientRect();
-  const second = firstShelf.nextElementSibling;
-  const twoShelves = second?.matches("[data-tv-home-shelf]:not(.tv-home-browse-shelf)")
-    ? second.getBoundingClientRect().bottom - first.top : Infinity;
-  const room = available - naturalHeight - shelfGap;
-  const shelfHeight = twoShelves <= room ? twoShelves : first.height;
+  // Leave room for one complete shelf and give the rest to the featured title.
+  const shelfHeight = firstShelf.getBoundingClientRect().height;
   const heroHeight = Math.max(naturalHeight, Math.floor(available - shelfGap - shelfHeight));
   setPixels(page, HOME_HERO_HEIGHT, heroHeight);
   setPixels(page, HOME_HERO_EXTRA, heroHeight - naturalHeight);
@@ -167,8 +161,9 @@ export function installTvWholeRows(root: HTMLElement) {
     homeLanding = nextLanding;
     for (const element of root.querySelectorAll<HTMLElement>(`${ATOMIC}, ${LIST}, ${CAROUSEL}`)) {
       const horizontal = element.matches(CAROUSEL) && !element.matches(LIST);
-      // Home poster shelves use a peek at the edge to signal more titles.
-      if (horizontal && element.closest("[data-tv-home-shelf]:not(.tv-home-browse-shelf)")) continue;
+      // Secondary Home shelves can preview the next poster. The landing shelf
+      // shows complete cards even after the first horizontal move.
+      if (horizontal && element.closest("[data-tv-home-shelf]:not(.tv-home-browse-shelf, .tv-home-preview-shelf)")) continue;
       const viewport = horizontal ? element : element.closest<HTMLElement>(VIEWPORT);
       if (!viewport) continue;
       groups.push({ element, viewport, list: horizontal || element.matches(LIST), horizontal });

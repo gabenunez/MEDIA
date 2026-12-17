@@ -10,17 +10,20 @@ export function TvPlaybackOptions({
   mediaId,
   type = "episode",
   compact = false,
+  onNavigate,
 }: {
   fileId: number;
   mediaId: number;
   type?: "movie" | "episode";
-  /** Icon-only restart, for a list row. The words stay on the movie actions. */
+  /** Icon-only restart for compact rows. The title menu uses a text label. */
   compact?: boolean;
+  onNavigate?: () => void;
 }) {
   return (
     <TvFocusLink
       href={routes.watchFromStart(type, fileId, mediaId)}
       aria-label={START_FROM_BEGINNING_LABEL}
+      onNavigate={onNavigate}
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-lg font-semibold text-foreground",
         compact

@@ -117,7 +117,7 @@ describe("TV media detail layouts", () => {
     expect(mediaView).not.toMatch(/justify-end/);
     expect(mediaView).not.toMatch(/mt-3 flex gap-4/);
 
-    const movieHeader = extractCssBlock(css, ".tv-ui .tv-media-cinema > .tv-media-header {");
+    const movieHeader = extractCssBlock(css, ".tv-ui [data-tv-movie-page] .tv-media-cinema > .tv-media-header {");
     expect(parseVh(movieHeader.match(/min-height\s*:\s*([^;]+);/)?.[1])).toBe(
       TV_LIVING_ROOM_MEDIA.heroSectionMinHeightVh,
     );

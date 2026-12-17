@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { consumeTvRemoteBack } from "./tv-back";
 import {
   closeTvSideNav,
   isTvSideNavOpen,
@@ -28,7 +29,7 @@ describe("TV side nav overlay", () => {
         </nav>
       </aside>
       <main>
-        <a data-tv-item id="poster">Poster</a>
+        <a href="/media/1/" data-tv-item id="poster">Poster</a>
       </main>
     `;
   }
@@ -94,6 +95,21 @@ describe("TV side nav overlay", () => {
     poster.remove();
     expect(takeTvContentFocus()).toBeNull();
   });
+
+  it("consumes Back from the open rail on Home and restores the original card", () => {
+    mountRail();
+    const poster = document.getElementById("poster")!;
+    const home = document.getElementById("home")!;
+    rememberTvContentFocus(poster);
+    openTvSideNav();
+    home.tabIndex = 0;
+    home.focus();
+
+    expect(consumeTvRemoteBack({ pathname: "/" })).toBe(true);
+    expect(isTvSideNavOpen()).toBe(false);
+    expect(document.activeElement).toBe(poster);
+    expect(consumeTvRemoteBack({ pathname: "/" })).toBe(false);
+  });
 });
 
 describe("TV side nav — spatial nav wiring", () => {
@@ -112,7 +128,7 @@ describe("TV side nav — spatial nav wiring", () => {
     expect(spatialNav).toContain("openTvSideNav");
     const focusNav = spatialNav.slice(
       spatialNav.indexOf("function focusNavFromContent"),
-      spatialNav.indexOf("function focusContentFromNav"),
+      spatialNav.indexOf("function mediaSplitLayout"),
     );
     expect(focusNav.indexOf("openTvSideNav()")).toBeGreaterThan(-1);
     expect(focusNav.indexOf("openTvSideNav()")).toBeLessThan(
@@ -124,17 +140,6 @@ describe("TV side nav — spatial nav wiring", () => {
     expect(spatialNav).not.toContain(
       "if (direction === \"up\" && contentIndex === 0)",
     );
-  });
-
-  it("returns Right from the rail to the remembered catalog item, not a nav index", () => {
-    const focusContent = spatialNav.slice(
-      spatialNav.indexOf("function focusContentFromNav"),
-      spatialNav.indexOf("function moveHorizontal"),
-    );
-    expect(focusContent).toContain("takeTvContentFocus()");
-    expect(focusContent).toContain("items[0]");
-    expect(focusContent).not.toContain("navItems.indexOf(active)");
-    expect(spatialNav).toContain("rememberTvContentFocus(active)");
   });
 
   it("hides the rail with CSS until data-tv-nav-open", () => {

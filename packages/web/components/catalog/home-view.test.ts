@@ -21,7 +21,7 @@ vi.mock("@/components/navbar", () => ({ LibraryIcon: () => null }));
 const home = {
   continueWatching: [
     { id: 1, itemId: 11, itemType: "movie", mediaId: 101, title: "In the spotlight", positionMs: 180_000, durationMs: 600_000, percent: 30 },
-    { id: 2, itemId: 12, itemType: "episode", mediaId: 102, title: "Still watching", positionMs: 240_000, durationMs: 600_000, percent: 40 },
+    { id: 2, itemId: 12, itemType: "episode", mediaId: 102, title: "Still watching", subtitle: "S2E5 · The Crossing", positionMs: 240_000, durationMs: 600_000, percent: 40 },
   ],
   recentlyAdded: [{ id: 103, libraryId: 1, type: "movie", title: "New arrival" }],
   favorites: [{ id: 104, libraryId: 1, type: "movie", title: "Favorite" }],
@@ -41,30 +41,32 @@ function renderHome(data: HomeData) {
     backdrop: container.querySelector(".tv-home-spotlight-image img")?.getAttribute("src"),
     largeBackdrop: container.querySelector(".tv-home-spotlight-image source")?.getAttribute("srcset"),
     titles: Array.from(container.querySelectorAll("[data-tv-home-shelf] .tv-poster-title"), (title) => title.textContent),
+    firstCaption: container.querySelector(".tv-home-preview-shelf .tv-poster-subtitle")?.textContent,
     cardLayouts: Array.from(container.querySelectorAll("[data-tv-home-shelf] [data-tv-poster-layout]"), (card) => card.getAttribute("data-tv-poster-layout")),
   };
 }
 
 describe("TV Home shelf order", () => {
-  it("moves the shelf for the latest activity to the top without moving Favorites or the spotlight", () => {
+  it("keeps Continue Watching first even after a new import, without repeating the featured title", () => {
     const afterPlayback = renderHome({ ...home, tvShelfPriority: "continueWatching" });
     const afterImport = renderHome({ ...home, tvShelfPriority: "recentlyAdded" });
 
     expect(afterPlayback.shelves).toEqual(["Continue Watching", "Fresh from your library", "Favorites"]);
-    expect(afterImport.shelves).toEqual(["Fresh from your library", "Continue Watching", "Favorites"]);
+    expect(afterImport.shelves).toEqual(afterPlayback.shelves);
     expect(afterPlayback.featured).toBe("In the spotlight");
     expect(afterPlayback.titles).not.toContain("In the spotlight");
   });
 
-  it("falls back to the existing order for older responses and skips empty shelves", () => {
-    expect(renderHome(home).shelves[0]).toBe("Fresh from your library");
+  it("starts with Continue Watching for older responses and skips the shelf when the hero is the only watch", () => {
+    expect(renderHome(home).shelves[0]).toBe("Continue Watching");
     expect(renderHome({ ...home, tvShelfPriority: "continueWatching", continueWatching: home.continueWatching.slice(0, 1) }).shelves)
       .toEqual(["Fresh from your library", "Favorites"]);
   });
 
-  it.each(["recentlyAdded", "continueWatching"] as const)("uses wide previews only on the lead shelf for %s", (tvShelfPriority) => {
-    const { cardLayouts } = renderHome({ ...home, tvShelfPriority });
+  it("shows the episode and time remaining on the wide Continue Watching cards", () => {
+    const { cardLayouts, firstCaption } = renderHome(home);
     expect(cardLayouts).toEqual(["landscape", "landscape", "row", "poster", "row", "poster"]);
+    expect(firstCaption).toBe("S2E5 · 6 min left");
   });
 
   it("keeps the title readable on TV when the Home response has no inline logo", () => {

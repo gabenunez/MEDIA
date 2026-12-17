@@ -1,5 +1,7 @@
 /** Overlay side rail on TV — hidden until Left has nowhere else to go. */
 
+import { focusPrimaryContentItem, syncTvFocusedAttribute } from "./tv-focus";
+
 export const TV_NAV_OPEN_ATTR = "data-tv-nav-open";
 export const TV_RAIL_SELECTOR = "[data-tv-rail]";
 
@@ -22,7 +24,7 @@ export function isTvWatchActive() {
 }
 
 export function isTvSideNavOpen() {
-  return document.documentElement.hasAttribute(TV_NAV_OPEN_ATTR);
+  return typeof document !== "undefined" && document.documentElement.hasAttribute(TV_NAV_OPEN_ATTR);
 }
 
 export function openTvSideNav(): boolean {
@@ -40,6 +42,24 @@ export function closeTvSideNav() {
 
   document.documentElement.removeAttribute(TV_NAV_OPEN_ATTR);
   document.querySelector<HTMLElement>(TV_RAIL_SELECTOR)?.setAttribute("inert", "");
+  lastContentFocus = null;
+}
+
+/** Right and Back close the overlay without scrolling the page underneath it. */
+export function dismissTvSideNav(): boolean {
+  if (!isTvSideNavOpen()) return false;
+
+  const previous = takeTvContentFocus();
+  closeTvSideNav();
+  if (previous?.closest("main") && !previous.closest("[inert]")) {
+    previous.focus({ preventScroll: true });
+    if (document.activeElement === previous) {
+      syncTvFocusedAttribute(previous);
+      return true;
+    }
+  }
+  focusPrimaryContentItem();
+  return true;
 }
 
 /** Keep the rail visible only while focus is on a nav item. */

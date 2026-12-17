@@ -157,17 +157,16 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     }
   }
 
-  const continueFirst = data?.tvShelfPriority === "continueWatching";
-  const previewShelf = isTv
-    ? moreToContinue.length && (continueFirst || !freshTitles.length) ? "continue"
-      : freshTitles.length ? "fresh" : "favorites"
-    : null;
+  // Keep the first TV shelf stable when a scan adds titles. The hero already
+  // covers the most recent watch, so only show the shelf if there is more.
+  const continueFirst = isTv ? moreToContinue.length > 0 : data?.tvShelfPriority === "continueWatching";
+  const previewShelf = !isTv ? null : moreToContinue.length ? "continue" : freshTitles.length ? "fresh" : "favorites";
 
   const freshShelf = freshTitles.length > 0 ? (
     <TvRow
       key="fresh"
       title="Fresh from your library"
-      icon={<Sparkles />}
+      icon={isTv ? undefined : <Sparkles />}
       homeShelf
       className={previewShelf === "fresh" ? "tv-home-preview-shelf" : undefined}
       seeAllHref={routes.recentlyAdded()}
@@ -184,7 +183,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     <TvRow
       key="continue"
       title="Continue Watching"
-      icon={<History />}
+      icon={isTv ? undefined : <History />}
       homeShelf
       className={previewShelf === "continue" ? "tv-home-preview-shelf" : undefined}
       seeAllHref={routes.continueWatching()}
@@ -197,7 +196,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       }))}
     >
       {moreToContinue.map((item) => (
-        <ContinuePoster key={item.id} item={item} layout={previewShelf === "continue" ? "landscape" : "row"} inlineEpisode={isTv} homeShelf />
+        <ContinuePoster key={item.id} item={item} layout={isTv ? "landscape" : "row"} showTimeLeft={isTv} homeShelf />
       ))}
     </TvRow>
   ) : null;
@@ -232,7 +231,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       {favoriteTitles.length > 0 && (
         <TvRow
           title="Favorites"
-          icon={<Heart className="fill-current" />}
+          icon={isTv ? undefined : <Heart className="fill-current" />}
           homeShelf
           className={previewShelf === "favorites" ? "tv-home-preview-shelf" : undefined}
           seeAllHref={routes.favorites()}

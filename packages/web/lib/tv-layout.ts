@@ -28,7 +28,7 @@ export const TV_LIVING_ROOM_MEDIA = {
   posterWidthRem: 7,
   episodeStillWidthRem: 8,
   titleMaxRem: 3.4,
-  heroSectionMinHeightVh: 50,
+  heroSectionMinHeightVh: 100,
 } as const;
 
 export function parseRem(value: string | undefined): number | null {

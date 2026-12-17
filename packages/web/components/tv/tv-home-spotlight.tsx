@@ -47,12 +47,10 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
         )}
       </div>
       <div data-tv-whole-row="" className="tv-home-spotlight-copy">
-        <p className="tv-home-spotlight-wordmark">
-          MEDIA<MediaBang />
-        </p>
+        {!tv && <p className="tv-home-spotlight-wordmark">MEDIA<MediaBang /></p>}
         <p className="tv-home-spotlight-eyebrow">
-          <EyeIcon aria-hidden="true" />
-          {featured.heading}
+          {!tv && <EyeIcon aria-hidden="true" />}
+          {tv && featured.progress ? "Pick up where you left off" : featured.heading}
         </p>
         <MediaTitle
           key={`${featured.mediaId}:${featured.heading}:${tv}`}
@@ -72,7 +70,7 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
             {featured.progress && <strong>{featured.progress.timeLeft}</strong>}
           </p>
         </div>
-        {featured.progress && (
+        {!tv && featured.progress && (
           <progress
             className="tv-home-spotlight-progress"
             value={featured.progress.percent}
@@ -83,7 +81,7 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
         <div data-tv-row="" data-tv-content-row="" data-tv-wrap-nav="" className="tv-home-spotlight-actions">
           <TvFocusLink
             href={featured.href}
-            className="tv-home-spotlight-action bg-primary text-primary-foreground"
+            className={cn("tv-home-spotlight-action", tv ? "tv-home-primary-action" : "bg-primary text-primary-foreground")}
             data-tv-video-item=""
             aria-label={`${featured.action}: ${featured.title}`}
           >
@@ -92,6 +90,7 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
           </TvFocusLink>
           {featured.detailsHref && (
             <TvFocusLink href={featured.detailsHref} className="tv-home-spotlight-action">
+              {tv && <Info aria-hidden="true" />}
               Details
             </TvFocusLink>
           )}

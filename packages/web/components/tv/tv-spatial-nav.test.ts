@@ -109,6 +109,49 @@ it("moves Down to a wrapped title action before leaving for the next shelf", () 
   }
 });
 
+it("reveals the whole movie shelf on Down and restores the originating control on Up", () => {
+  document.body.innerHTML = `<div id="nav"></div><main data-tv-scroll-viewport>
+    <div data-tv-movie-page>
+      <div data-tv-whole-row>
+        <div data-tv-row data-tv-content-row data-tv-wrap-nav>
+          <button data-tv-item>Resume</button><button data-tv-item>More</button>
+        </div>
+      </div>
+      <div data-tv-movie-related><section data-tv-shelf>
+        <div data-tv-row data-tv-content-row><button data-tv-item>Related title</button></div>
+      </section></div>
+    </div>
+  </main>`;
+  const root = createRoot(document.querySelector("#nav")!);
+  let time = 100;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => (time += 100));
+  try {
+    flushSync(() => root.render(createElement(TvSpatialNav, { children: null })));
+    const main = document.querySelector("main")!;
+    const [resume, more, related] = document.querySelectorAll("button");
+    Object.defineProperty(main, "clientHeight", { value: 480 });
+    main.getBoundingClientRect = () => new DOMRect(0, 0, 854, 480);
+    main.querySelector("[data-tv-whole-row]")!.getBoundingClientRect = () => new DOMRect(48, 80 - main.scrollTop, 380, 220);
+    main.querySelector("section")!.getBoundingClientRect = () => new DOMRect(0, 490 - main.scrollTop, 854, 190);
+    resume.getBoundingClientRect = () => new DOMRect(48, 200 - main.scrollTop, 110, 44);
+    more.getBoundingClientRect = () => new DOMRect(296, 200 - main.scrollTop, 86, 44);
+    related.getBoundingClientRect = () => new DOMRect(48, 527 - main.scrollTop, 200, 140);
+
+    focusTvItem(more);
+    expect(main.scrollTop).toBe(0);
+    more.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement).toBe(related);
+    expect(main.scrollTop).toBe(200);
+    related.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(document.activeElement).toBe(more);
+    expect(main.scrollTop).toBe(0);
+  } finally {
+    root.unmount();
+    clock.mockRestore();
+    document.body.replaceChildren();
+  }
+});
+
 it("crosses the split view without losing the episode or changing seasons on focus", () => {
   document.body.innerHTML = `<div id="nav"></div><main data-tv-scroll-viewport>
     <div data-tv-media-split style="display:grid">

@@ -1,15 +1,21 @@
 import { TvPoster } from "@/components/tv/tv-poster";
 import type { ContinueWatchingItem } from "@/lib/api";
 import { routes } from "@/lib/routes";
+import { canResumePlayback, formatWatchLength } from "@/lib/utils";
 
-export function ContinuePoster({ item, layout, priority, inlineEpisode = false, homeShelf = false }: {
+export function ContinuePoster({ item, layout, priority, homeShelf = false, showTimeLeft = false }: {
   item: ContinueWatchingItem;
   layout?: "row" | "grid" | "landscape";
   priority?: boolean;
-  inlineEpisode?: boolean;
   homeShelf?: boolean;
+  showTimeLeft?: boolean;
 }) {
-  const episodeInTitle = (inlineEpisode || layout === "landscape") && item.subtitle;
+  const episodeInTitle = !showTimeLeft && layout === "landscape" && item.subtitle;
+  const timeLeft = showTimeLeft && canResumePlayback(item.positionMs, item.durationMs) && item.durationMs
+    ? `${formatWatchLength(item.durationMs - item.positionMs)} left`
+    : undefined;
+  const episode = timeLeft ? item.subtitle?.split(" · ")[0] : item.subtitle;
+  const caption = showTimeLeft ? [episode, timeLeft].filter(Boolean).join(" · ") || undefined : item.subtitle;
   return (
     <TvPoster
       item={{
@@ -26,7 +32,7 @@ export function ContinuePoster({ item, layout, priority, inlineEpisode = false, 
       homeShelf={homeShelf}
       priority={priority}
       progress={item.percent}
-      subtitle={episodeInTitle ? undefined : item.subtitle}
+      subtitle={episodeInTitle ? undefined : caption}
     />
   );
 }

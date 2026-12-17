@@ -1,6 +1,7 @@
 import { stripBasePath } from "@/lib/base-path";
 import { routes } from "@/lib/routes";
 import { tvAppLocation } from "@/lib/tv-navigation";
+import { dismissTvSideNav } from "@/lib/tv-side-nav";
 
 let catalogDialogBack: (() => void) | null = null;
 
@@ -80,6 +81,7 @@ export function consumeTvRemoteBack(options: TvRemoteBackOptions = {}): boolean 
     catalogDialogBack();
     return true;
   }
+  if (dismissTvSideNav()) return true;
   const pathname = options.pathname ??
     (typeof window !== "undefined" ? window.location.pathname : "/");
   const watch =

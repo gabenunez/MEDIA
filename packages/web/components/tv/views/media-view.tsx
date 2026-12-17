@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMediaRouteId } from "@/lib/use-route-params";
 import { useIsClient } from "@/lib/use-browser-pathname";
-import { Check, Play, ScanSearch } from "lucide-react";
+import { ArrowLeft, Check, Ellipsis, Play, ScanSearch } from "lucide-react";
 import { TV_HERO_IMAGE_QUALITY, TV_LIST_IMAGE_QUALITY, TV_UHD_HERO_MEDIA, tvImageUrl } from "@/lib/tv-image";
 import { routes } from "@/lib/routes";
 import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
 import { TvFavoriteButton } from "@/components/tv/tv-favorite-button";
 import { TvWatchedButton } from "@/components/tv/tv-watched-button";
+import { TvWatchMenuList, TvWatchSideSheet } from "@/components/tv/tv-watch-settings-menu";
 import { TvPlaybackOptions } from "@/components/tv/tv-playback-options";
 import { TvEpisodeActions } from "@/components/tv/tv-episode-actions";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
@@ -16,7 +17,7 @@ import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow, tvScrollRowClassName } from "@/components/tv/tv-row";
 import { ThemeMusicProvider, ThemeMusicWaveform } from "@/components/theme-music-player";
 import { FixMatchDialog } from "@/components/fix-match-dialog";
-import { episodeStatusLabel, formatWatchLength, getPlaybackButtonLabel, canResumePlayback } from "@/lib/utils";
+import { episodeStatusLabel, formatWatchLength, canResumePlayback } from "@/lib/utils";
 import { isWatchCompleted } from "@media-app/shared";
 import { resolveNextEpisodeTarget } from "@/lib/playback-utils";
 import { useDocumentTitle } from "@/lib/use-document-title";
@@ -33,6 +34,7 @@ import { useMediaPageData } from "@/lib/use-media-page-data";
 import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { TvMediaPageSkeleton } from "@/lib/route-loading";
+import { registerTvCatalogDialogBack } from "@/lib/tv-back";
 
 export function TvMediaView({
   media: mediaProp,
@@ -143,14 +145,28 @@ function TvMediaViewContent({
   const seasonSwitchRef = useRef<HTMLButtonElement | null>(null);
   const [nativeUhd, setNativeUhd] = useState(false);
   useLayoutEffect(() => setNativeUhd(hasAndroidUhdDisplay()), []);
-  const [fixMatchOpen, setFixMatchOpen] = useState(false);
-  const matchButton = useRef<HTMLButtonElement>(null);
-  const closeFixMatch = useCallback(() => {
-    setFixMatchOpen(false);
+  const [titleMenu, setTitleMenu] = useState<"more" | "match" | null>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const moreMenu = useRef<HTMLElement>(null);
+  const refocusMatch = useRef(false);
+  const closeMore = useCallback(() => {
+    setTitleMenu(null);
     requestAnimationFrame(() => {
-      if (matchButton.current?.isConnected) focusTvItem(matchButton.current);
+      if (moreButton.current?.isConnected) focusTvItem(moreButton.current);
     });
   }, []);
+  const closeFixMatch = useCallback(() => {
+    refocusMatch.current = true;
+    setTitleMenu("more");
+  }, []);
+  useLayoutEffect(() => {
+    if (titleMenu !== "more") return;
+    const selector = refocusMatch.current ? "[data-tv-match-title]" : "[data-tv-item]";
+    refocusMatch.current = false;
+    const item = moreMenu.current?.querySelector<HTMLElement>(selector);
+    if (item) focusTvItem(item);
+    return registerTvCatalogDialogBack(closeMore);
+  }, [closeMore, titleMenu]);
   const [watchedOverride, setWatchedOverride] = useState<boolean | null>(null);
   const [savingWatched, setSavingWatched] = useState(false);
   const [watchedSaveError, setWatchedSaveError] = useState(false);
@@ -247,7 +263,7 @@ function TvMediaViewContent({
   const backdropUrl = tvImageUrl(media.backdropPath, { hd: true });
   const posterUrl = tvImageUrl(media.posterPath, { hd: true });
   const backdrop = backdropUrl ?? (showSeasons ? posterUrl : null);
-  const originalBackdrop = !showSeasons ? api.imageUrl(media.backdropPath, { hd: "original" }) : null;
+  const originalBackdrop = api.imageUrl(media.backdropPath, { hd: "original" });
   const episodes = season?.episodes ?? [];
   const watchedEpisodeCount = episodes.filter((ep) =>
     episodeWatchedOverrides[ep.id] ?? isWatchCompleted(
@@ -255,70 +271,73 @@ function TvMediaViewContent({
       ep.watchProgress?.durationMs ?? ep.durationMs,
     ),
   ).length;
-  const moviePlaybackLabel = movieFile
-    ? getPlaybackButtonLabel(
-        watched ? null : media.watchProgress?.positionMs,
-        media.watchProgress?.durationMs ?? movieFile.durationMs,
-      )
-    : "Play";
+  const movieDuration = media.watchProgress?.durationMs ?? movieFile?.durationMs;
+  const moviePosition = media.watchProgress?.positionMs;
   const movieCanResume = Boolean(
     movieFile &&
       canResumePlayback(
-        watched ? null : media.watchProgress?.positionMs,
-        media.watchProgress?.durationMs ?? movieFile?.durationMs,
+        watched ? null : moviePosition,
+        movieDuration,
       ),
   );
-  const seriesLabel = seasons.length === 0 ? "Series" : `${seasons.length} ${seasons.length === 1 ? "season" : "seasons"}`;
+  const isMovie = media.type === "movie";
+  const seriesLabel = seasons.length > 0 ? `${seasons.length} ${seasons.length === 1 ? "season" : "seasons"}` : null;
   const metaLabel = [
-    media.type === "movie" ? "Movie" : seriesLabel,
     media.year,
-    movieFile?.durationMs ? formatWatchLength(movieFile.durationMs) : null,
+    isMovie && movieFile?.durationMs ? formatWatchLength(movieFile.durationMs) : seriesLabel,
   ].filter(Boolean).join(" · ");
+  const nextDuration = nextEpisode?.watchProgress?.durationMs ?? nextEpisode?.durationMs;
   const episodeCanResume = nextEpisode && canResumePlayback(
     nextEpisode.watchProgress?.positionMs,
-    nextEpisode.watchProgress?.durationMs ?? nextEpisode.durationMs,
+    nextDuration,
   );
   const showRelated = !serverShell && related.length > 0;
   const showThemeWaveform = media.hasThemeMusic && (includeTheme || serverShell);
   const needsMatch = Boolean(media.needsMatch) || !media.tmdbId;
 
+  const movieProgress = movieCanResume && moviePosition && movieDuration
+    ? { percent: moviePosition / movieDuration * 100, label: episodeStatusLabel(moviePosition, movieDuration, true) }
+    : null;
+  const artwork = (
+    <div className="tv-media-hero" data-tv-media-poster-art={!backdropUrl && backdrop ? "" : undefined} aria-hidden="true">
+      {backdrop && originalBackdrop && originalBackdrop !== backdrop ? (
+        <picture>
+          <source media={nativeUhd ? undefined : TV_UHD_HERO_MEDIA} srcSet={originalBackdrop} />
+          {/* The artwork endpoint serves the original without resizing. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={backdrop} alt="" fetchPriority="high" className="tv-media-background absolute inset-0 h-full w-full object-cover" />
+        </picture>
+      ) : backdrop ? (
+        <MediaImage
+          src={backdrop}
+          alt=""
+          fill
+          priority
+          quality={TV_HERO_IMAGE_QUALITY}
+          sizes={backdropUrl ? "100vw" : "48vw"}
+          className="tv-media-background object-cover"
+        />
+      ) : null}
+      <div className="tv-media-scrim absolute inset-0" />
+      {showThemeWaveform && (
+        <ThemeMusicWaveform
+          showPeakMarks={false}
+          className="absolute inset-x-0 bottom-0 h-16 w-full [mask-image:linear-gradient(to_top,black_15%,transparent)]"
+        />
+      )}
+    </div>
+  );
+
   const page = (
-    <div className="tv-media-page">
-      <div className={showSeasons ? "tv-media-split" : "tv-media-cinema"} data-tv-media-split={showSeasons ? "" : undefined}>
+    <div className="tv-media-page" data-tv-movie-page={isMovie ? "" : undefined}>
+      <div className={showSeasons ? "tv-media-split" : "tv-media-cinema"} data-tv-media-split={showSeasons ? "" : undefined} inert={titleMenu != null}>
+        {showSeasons && artwork}
         <section
           className="tv-media-header"
           data-tv-media-summary={showSeasons ? "" : undefined}
           data-tv-media-no-backdrop={backdrop ? undefined : ""}
         >
-          <div className="tv-media-hero" aria-hidden="true">
-            {backdrop && originalBackdrop && originalBackdrop !== backdrop ? (
-              <picture>
-                <source media={nativeUhd ? undefined : TV_UHD_HERO_MEDIA} srcSet={originalBackdrop} />
-                {/* The artwork endpoint serves the original without resizing. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={backdrop} alt="" fetchPriority="high" className="tv-media-background absolute inset-0 h-full w-full object-cover" />
-              </picture>
-            ) : backdrop ? (
-              <MediaImage
-                src={backdrop}
-                alt=""
-                fill
-                priority
-                quality={TV_HERO_IMAGE_QUALITY}
-                sizes={showSeasons ? "(min-width: 1200px) and (min-height: 275px) 25rem, (min-width: 600px) and (min-height: 275px) 36vw, 100vw" : "100vw"}
-                className="tv-media-background object-cover"
-              />
-            ) : (
-              <div className="signal-grid absolute inset-0" />
-            )}
-            <div className="tv-media-scrim absolute inset-0" />
-            {showThemeWaveform && (
-              <ThemeMusicWaveform
-                showPeakMarks={false}
-                className="absolute inset-x-0 bottom-0 h-16 w-full [mask-image:linear-gradient(to_top,black_15%,transparent)]"
-              />
-            )}
-          </div>
+          {!showSeasons && artwork}
 
           <div data-tv-whole-row="" className="tv-media-header-copy relative z-10">
             <div className="tv-media-identity flex items-start gap-4">
@@ -338,9 +357,7 @@ function TvMediaViewContent({
               )}
 
               <div className="flex min-w-0 flex-1 flex-col">
-                <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-primary">
-                  {metaLabel}
-                </p>
+                <p className="tv-media-eyebrow">{isMovie ? "Movie" : "Series"}</p>
                 <MediaTitle
                   key={`${media.id}:${media.tmdbId ?? ""}`}
                   title={media.title}
@@ -350,6 +367,7 @@ function TvMediaViewContent({
                   textClassName="line-clamp-2"
                   logoSlotClassName="[--title-logo-height:var(--tv-media-logo-height)] [--title-logo-width:100%]"
                 />
+                {metaLabel && <p className="tv-media-facts">{metaLabel}</p>}
                 {media.overview && (
                   <p className="tv-media-overview mb-3">
                     {media.overview}
@@ -358,75 +376,63 @@ function TvMediaViewContent({
 
                 {needsMatch && (
                   <p className="mb-2 text-xs text-amber-100/85">
-                    Unmatched — pick the correct listing below.
+                    Unmatched — choose Match title in More.
                   </p>
                 )}
               </div>
             </div>
+            {nextEpisode && nextSeason && (
+              <p className="tv-media-next">
+                <strong>{nextEpisode.title || `Episode ${nextEpisode.episodeNumber}`}</strong>
+                <span>S{nextSeason.seasonNumber} E{nextEpisode.episodeNumber}
+                  {nextDuration ? ` · ${episodeStatusLabel(nextEpisode.watchProgress?.positionMs, nextDuration, Boolean(episodeCanResume))}` : ""}
+                </span>
+              </p>
+            )}
             <div
               data-tv-row=""
               data-tv-content-row=""
               data-tv-wrap-nav=""
               className="tv-media-actions"
             >
-              {media.type === "movie" && movieFile && (
-                <div className="tv-media-playback-actions">
-                  <TvFocusLink
-                    href={routes.watch("movie", movieFile.id, media.id)}
-                    data-tv-media-play=""
-                    className="tv-media-play inline-flex items-center gap-2 bg-primary text-primary-foreground"
-                  >
-                    <Play className="h-4 w-4 fill-current" />
-                    {watched ? "Play again" : moviePlaybackLabel}
-                  </TvFocusLink>
-                  {movieCanResume && !watched && (
-                    <TvPlaybackOptions
-                      type="movie"
-                      fileId={movieFile.id}
-                      mediaId={media.id}
-                    />
-                  )}
-                </div>
+              {isMovie && movieFile && (
+                <TvFocusLink
+                  href={routes.watch("movie", movieFile.id, media.id)}
+                  data-tv-media-play=""
+                  className="tv-media-play inline-flex items-center gap-2"
+                >
+                  <Play aria-hidden="true" className="h-4 w-4 fill-current" />
+                  {watched ? "Play again" : movieCanResume ? "Resume" : "Play"}
+                </TvFocusLink>
               )}
               {nextEpisode && nextSeason && (
                 <TvFocusLink
                   href={routes.watch("episode", nextEpisode.id, media.id)}
                   data-tv-media-play=""
                   aria-label={`${episodeCanResume ? "Resume" : "Play"} season ${nextSeason.seasonNumber}, episode ${nextEpisode.episodeNumber}`}
-                  className="tv-media-play inline-flex items-center gap-2 bg-primary text-primary-foreground"
+                  className="tv-media-play inline-flex items-center gap-2"
                 >
                   <Play aria-hidden="true" className="h-4 w-4 shrink-0 fill-current" />
-                  {episodeCanResume ? "Resume" : "Play"} S{nextSeason.seasonNumber} E{nextEpisode.episodeNumber}
+                  {episodeCanResume ? "Resume" : "Play"}
                 </TvFocusLink>
               )}
-              <div className="tv-media-secondary-actions">
-                <TvFavoriteButton
-                  mediaId={media.id}
-                  initialFavorite={media.isFavorite}
-                  compact={showSeasons}
-                />
-                <TvWatchedButton
-                  watched={watched}
-                  saving={savingWatched}
-                  onToggle={() => void toggleWatched()}
-                  compact={showSeasons}
-                />
-                <TvFocusButton
-                  ref={matchButton}
-                  onClick={() => setFixMatchOpen(true)}
-                  aria-label={needsMatch ? "Match title" : "Wrong match?"}
-                  title={showSeasons ? (needsMatch ? "Match title" : "Wrong match?") : undefined}
-                  className="inline-flex items-center justify-center text-muted-foreground"
-                >
-                  {showSeasons ? (
-                    <><ScanSearch aria-hidden="true" className="h-5 w-5" /> Match</>
-                  ) : needsMatch ? "Match title" : "Wrong match?"}
-                </TvFocusButton>
-              </div>
+              <TvFavoriteButton mediaId={media.id} initialFavorite={media.isFavorite} />
+              <TvFocusButton
+                ref={moreButton}
+                onClick={() => setTitleMenu("more")}
+                aria-haspopup="dialog"
+                aria-expanded={titleMenu === "more"}
+                className="inline-flex items-center justify-center gap-2"
+              >
+                <Ellipsis aria-hidden="true" className="size-5" /> More
+              </TvFocusButton>
             </div>
-            <p role="status" className={watchedSaveError ? "mt-2 text-sm text-amber-100" : "sr-only"}>
-              {watchedSaveError && "Couldn’t update watched status. Try again."}
-            </p>
+            {movieProgress && (
+              <div className="tv-media-progress">
+                <progress max={100} value={movieProgress.percent} aria-label="Playback progress" />
+                <span>{movieProgress.label}</span>
+              </div>
+            )}
           </div>
         </section>
 
@@ -437,7 +443,7 @@ function TvMediaViewContent({
                 id="tv-media-episode-heading"
                 meta={episodes.length > 0 ? (
                   <>
-                    {season?.name ?? `Season ${season?.seasonNumber}`} · {episodes.length} total
+                    {episodes.length} {episodes.length === 1 ? "episode" : "episodes"}
                     {watchedEpisodeCount > 0 ? (
                       <span className="text-accent">
                         {watchedEpisodeCount === episodes.length
@@ -502,13 +508,9 @@ function TvMediaViewContent({
                   const episodeWatched =
                     episodeWatchedOverrides[ep.id] ??
                     isWatchCompleted(ep.watchProgress?.positionMs, episodeDurationMs);
-                  const statusLabel = episodeWatched
-                    ? "Watched"
-                    : episodeStatusLabel(
-                        ep.watchProgress?.positionMs,
-                        episodeDurationMs,
-                        episodeCanResume,
-                      );
+                  const timeLeft = episodeCanResume && !episodeWatched
+                    ? episodeStatusLabel(ep.watchProgress?.positionMs, episodeDurationMs, true)
+                    : null;
 
                   return (
                     <div
@@ -544,42 +546,25 @@ function TvMediaViewContent({
                             {String(ep.episodeNumber).padStart(2, "0")}
                           </div>
                         )}
-                        {episodeWatched ? (
-                          <div className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-accent-foreground shadow">
-                            <Check className="h-4 w-4" strokeWidth={3} />
+                        {!episodeWatched && progressPct > 0 && (
+                          <div className="absolute inset-x-0 bottom-0 h-1 bg-black/55" aria-hidden="true">
+                            <div className="h-full bg-primary" style={{ width: `${progressPct}%` }} />
                           </div>
-                        ) : (
-                          progressPct > 0 && (
-                            <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/55">
-                              <div className="h-full bg-accent" style={{ width: `${progressPct}%` }} />
-                            </div>
-                          )
                         )}
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <p
-                          className={cn(
-                            "tv-media-episode-title truncate",
-                            episodeWatched && "text-muted-foreground",
-                          )}
-                        >
-                          <span className="mr-2 font-mono text-primary">
-                            E{String(ep.episodeNumber).padStart(2, "0")}
-                          </span>
-                          {ep.title ?? `Episode ${ep.episodeNumber}`}
-                        </p>
-                        <p
-                          className={cn(
-                            "tv-media-episode-meta",
-                            episodeCanResume || episodeWatched
-                              ? "text-accent"
-                              : "text-muted-foreground",
-                          )}
-                        >
-                          {statusLabel}
+                        <p className="tv-media-episode-title truncate">{ep.title ?? `Episode ${ep.episodeNumber}`}</p>
+                        <p className="tv-media-episode-meta text-muted-foreground">
+                          E{String(ep.episodeNumber).padStart(2, "0")}
+                          {episodeDurationMs ? ` · ${formatWatchLength(episodeDurationMs)}` : ""}
                         </p>
                       </div>
+                      {(episodeWatched || timeLeft) && (
+                        <span className="tv-media-episode-status">
+                          {episodeWatched ? <><Check aria-hidden="true" /> Watched</> : timeLeft}
+                        </span>
+                      )}
                     </TvFocusLink>
                     <TvEpisodeActions
                       fileId={ep.id}
@@ -600,23 +585,49 @@ function TvMediaViewContent({
       </div>
 
       {showRelated && (
-        <TvRow
-          title={
-            media.type === "movie"
-              ? "More films in your library"
-              : "More series in your library"
-          }
-          className="mt-4"
-          prefetchItems={related}
-        >
-          {related.map((item) => (
-            <TvPoster key={item.id} item={item} />
-          ))}
-        </TvRow>
+        <div className="tv-media-related" data-tv-movie-related={isMovie ? "" : undefined} inert={titleMenu != null}>
+          <TvRow title={isMovie ? "More from your library" : "More series in your library"} prefetchItems={related}>
+            {related.map((item) => (
+              <TvPoster key={item.id} item={item} layout={isMovie ? "landscape" : "row"} />
+            ))}
+          </TvRow>
+        </div>
       )}
 
+      {titleMenu === "more" && (
+        <TvWatchSideSheet className="tv-media-more-sheet">
+          <aside
+            ref={moreMenu}
+            data-tv-watch-menu=""
+            role="dialog"
+            aria-modal="true"
+            aria-label="More options"
+            className="tv-media-more flex h-full min-h-0 flex-col"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") { event.preventDefault(); closeMore(); }
+            }}
+          >
+            <h2 className="tv-media-more-title">More options</h2>
+            <div data-tv-scroll-viewport="" className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-4">
+              <TvWatchMenuList className="gap-2">
+                {movieCanResume && movieFile && (
+                  <TvPlaybackOptions type="movie" fileId={movieFile.id} mediaId={media.id} onNavigate={() => setTitleMenu(null)} />
+                )}
+                <TvWatchedButton watched={watched} saving={savingWatched} onToggle={() => void toggleWatched()} />
+                <TvFocusButton data-tv-match-title="" onClick={() => setTitleMenu("match")}>
+                  <ScanSearch aria-hidden="true" className="size-5" /> Match title
+                </TvFocusButton>
+                <TvFocusButton onClick={closeMore}>
+                  <ArrowLeft aria-hidden="true" className="size-5" /> Back
+                </TvFocusButton>
+              </TvWatchMenuList>
+              {watchedSaveError && <p role="status" className="mt-2 text-sm text-amber-100">Couldn’t update watched status. Try again.</p>}
+            </div>
+          </aside>
+        </TvWatchSideSheet>
+      )}
       <FixMatchDialog
-        open={fixMatchOpen}
+        open={titleMenu === "match"}
         onClose={closeFixMatch}
         mediaId={media.id}
         mediaType={media.type}

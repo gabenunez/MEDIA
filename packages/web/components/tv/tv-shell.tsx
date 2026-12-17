@@ -5,9 +5,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useBrowserPathname } from "@/lib/use-browser-pathname";
 import type { ReactNode } from "react";
-import { Home, Heart, LogOut, Search, Settings } from "lucide-react";
+import { Home, Heart, LibraryBig, LogOut, Search, Settings } from "lucide-react";
 import { useAuth } from "@/components/auth-gate";
-import { MediaIcon } from "@/components/media-icon";
+import { MediaBang } from "@/components/media-icon";
 import { TvSpatialNav } from "@/components/tv/tv-spatial-nav";
 import { tvNavItemClassName, TvFocusButton } from "@/components/tv/tv-focus-link";
 import {
@@ -19,7 +19,7 @@ import {
 import { prefetchCatalogHref } from "@/lib/prefetch-artwork";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { closeTvSideNav } from "@/lib/tv-side-nav";
+import { closeTvSideNav, dismissTvSideNav } from "@/lib/tv-side-nav";
 import { resetTvScrollPosition } from "@/lib/tv-focus";
 import { installTvWholeRows } from "@/lib/tv-whole-rows";
 import { installTvNativeNavigation } from "@/lib/tv-navigation";
@@ -46,21 +46,22 @@ function TvNavButton({
       data-tv-item=""
       tabIndex={0}
       aria-current={active ? "page" : undefined}
-      aria-label={label}
-      title={label}
       prefetch={false}
+      onClick={(event) => {
+        if (event.currentTarget.href === window.location.href) {
+          event.preventDefault();
+          dismissTvSideNav();
+        }
+      }}
       onFocus={() => {
         prefetchCatalogHref(href);
         router.prefetch(href);
       }}
       {...(active ? { "data-tv-nav-active": "" as const } : {})}
-      className={cn(
-        "flex h-11 w-11 items-center justify-center",
-        tvNavItemClassName,
-        !active && "text-muted-foreground",
-      )}
+      className={tvNavItemClassName}
     >
       {children}
+      <span>{label}</span>
     </Link>
   );
 }
@@ -69,12 +70,10 @@ function TvLogoutButton({ onLogout }: { onLogout: () => void }) {
   return (
     <TvFocusButton
       variant="nav"
-      title="Sign out"
-      aria-label="Sign out"
       onClick={onLogout}
-      className="flex h-11 w-11 items-center justify-center text-muted-foreground"
     >
-      <LogOut className="h-5 w-5" />
+      <LogOut aria-hidden="true" />
+      <span>Sign out</span>
     </TvFocusButton>
   );
 }
@@ -90,6 +89,7 @@ export function TvShell({ children }: { children: React.ReactNode }) {
   const homeActive = pathname === "/" || pathname === "";
   const favoritesActive = pathname.startsWith("/favorites");
   const searchActive = pathname.startsWith("/search");
+  const libraryActive = /^\/(?:browse|library|deck)(?:\/|$)/.test(pathname);
   const showLogout = required && authenticated;
 
   useEffect(() => {
@@ -97,6 +97,7 @@ export function TvShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useLayoutEffect(() => {
+    closeTvSideNav();
     if (mainRef.current) resetTvScrollPosition(mainRef.current);
   }, [pathname]);
 
@@ -167,59 +168,36 @@ export function TvShell({ children }: { children: React.ReactNode }) {
         */}
         <aside
           data-tv-rail=""
-          className={cn(
-            "flex w-[4.25rem] flex-col items-center border-r border-border bg-background py-5",
-            onWatch && "pointer-events-none",
-          )}
+          className={cn("flex flex-col", onWatch && "pointer-events-none")}
+          inert
           aria-hidden={onWatch || undefined}
         >
-            <div
-              data-tv-logo=""
-              className="mb-5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-2 border-transparent"
-              aria-hidden="true"
-            >
-              <MediaIcon background={false} combined className="h-11 w-11" />
-            </div>
-
-            <nav
-              data-tv-row=""
-              data-tv-nav-row=""
-              data-tv-vertical=""
-              className="flex flex-col items-center gap-2"
-            >
-              <TvNavButton href={routes.home()} label="Home" active={homeActive}>
-                <Home className="h-5 w-5" />
-              </TvNavButton>
-              <TvNavButton
-                href={routes.favorites()}
-                label="Favorites"
-                active={favoritesActive}
-              >
-                <Heart className="h-5 w-5" />
-              </TvNavButton>
-              <TvNavButton href={routes.search()} label="Search" active={searchActive}>
-                <Search className="h-5 w-5" />
-              </TvNavButton>
-              {/* Keep mounted so unlock doesn't reshuffle nav focus targets. */}
-              {openAccountMenu ? (
-                <TvFocusButton
-                  variant="nav"
-                  title="Server settings"
-                  aria-label="Server settings"
-                  onClick={openAccountMenu}
-                  className="flex h-11 w-11 items-center justify-center text-muted-foreground"
-                >
-                  <Settings className="h-5 w-5" />
-                </TvFocusButton>
-              ) : required ? (
-                <div
-                  className={showLogout ? undefined : "hidden"}
-                  aria-hidden={showLogout ? undefined : true}
-                >
-                  <TvLogoutButton onLogout={handleLogout} />
-                </div>
-              ) : null}
-            </nav>
+          <div className="tv-rail-brand" aria-hidden="true">MEDIA<MediaBang /></div>
+          <nav data-tv-row="" data-tv-nav-row="" data-tv-vertical="" aria-label="TV navigation">
+            <TvNavButton href={routes.home()} label="Home" active={homeActive}>
+              <Home aria-hidden="true" />
+            </TvNavButton>
+            <TvNavButton href={routes.search()} label="Search" active={searchActive}>
+              <Search aria-hidden="true" />
+            </TvNavButton>
+            <TvNavButton href={routes.browse()} label="Library" active={libraryActive}>
+              <LibraryBig aria-hidden="true" />
+            </TvNavButton>
+            <TvNavButton href={routes.favorites()} label="Favorites" active={favoritesActive}>
+              <Heart aria-hidden="true" />
+            </TvNavButton>
+            {/* Keep mounted so unlock doesn't reshuffle nav focus targets. */}
+            {openAccountMenu ? (
+              <TvFocusButton variant="nav" onClick={openAccountMenu} aria-label="Server settings">
+                <Settings aria-hidden="true" />
+                <span>Settings</span>
+              </TvFocusButton>
+            ) : required ? (
+              <div className={showLogout ? undefined : "hidden"} aria-hidden={showLogout ? undefined : true}>
+                <TvLogoutButton onLogout={handleLogout} />
+              </div>
+            ) : null}
+          </nav>
         </aside>
 
         <main
