@@ -16,11 +16,8 @@ function RouteLoading({ children }: { children: ReactNode }) {
   }, []);
 
   if (isTvMode) {
-    // Opaque full-bleed fill — never a bordered loading chip. Back (and other
-    // soft nav) can flash loading.tsx briefly before the destination paints;
-    // cover the whole viewport with solid paint so the body/signal-grid pattern
-    // can never bleed through. min-h-screen alone leaves a gap if the previous
-    // view was taller, so pin to the scroll host height.
+    // Match the TV canvas during navigation. Pin to the scroll host so the
+    // fill covers the whole viewport even after leaving a taller page.
     return (
       <div
         data-tv-route-loading=""

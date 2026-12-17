@@ -90,8 +90,6 @@ export function TvShell({ children }: { children: React.ReactNode }) {
   const homeActive = pathname === "/" || pathname === "";
   const favoritesActive = pathname.startsWith("/favorites");
   const searchActive = pathname.startsWith("/search");
-  const catalogBackdrop = homeActive ||
-    /^\/(?:browse|continue|deck|favorites|library|recent|search)(?:\/|$)/.test(pathname);
   const showLogout = required && authenticated;
 
   useEffect(() => {
@@ -228,7 +226,6 @@ export function TvShell({ children }: { children: React.ReactNode }) {
           ref={mainRef}
           data-tv-scroll-viewport={onWatch ? undefined : ""}
           className="relative min-w-0 flex-1 overflow-y-auto bg-background"
-          data-tv-catalog-backdrop={catalogBackdrop ? "" : undefined}
         >
           {children}
         </main>
