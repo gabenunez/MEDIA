@@ -5,18 +5,10 @@ import { MediaImage } from "@/components/media-image";
 import { MediaTitle } from "@/components/media-title";
 import { TvFocusLink } from "@/components/tv/tv-focus-link";
 import type { TvHomeSpotlightData } from "@/lib/tv-home-spotlight";
-import { TV_HERO_IMAGE_QUALITY } from "@/lib/tv-image";
+import { TV_HERO_IMAGE_QUALITY, TV_UHD_HERO_MEDIA } from "@/lib/tv-image";
 import { api } from "@/lib/api";
 import { hasAndroidUhdDisplay } from "@/lib/android-bridge";
 import { cn } from "@/lib/utils";
-
-// At about 2560 device pixels across, the 76%-wide image already exceeds the HD backdrop tier.
-const UHD_HERO_MEDIA = [
-  "(min-width: 2560px)",
-  "(min-width: 1700px) and (min-resolution: 1.5dppx)",
-  "(min-width: 1280px) and (min-resolution: 2dppx)",
-  "(min-width: 850px) and (min-resolution: 3dppx)",
-].join(", ");
 
 export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightData; tv: boolean }) {
   const [nativeUhd, setNativeUhd] = useState(false);
@@ -36,7 +28,7 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
           <div className={cn("tv-home-spotlight-image", !backdropPath && "tv-home-spotlight-poster")}>
             {tv ? (
               <picture>
-                {original !== art && original && <source media={nativeUhd ? undefined : UHD_HERO_MEDIA} srcSet={original} />}
+                {original !== art && original && <source media={nativeUhd ? undefined : TV_UHD_HERO_MEDIA} srcSet={original} />}
                 {/* The local artwork route supplies the requested resolution directly. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={art} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />

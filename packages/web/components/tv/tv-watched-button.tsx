@@ -8,10 +8,12 @@ export function TvWatchedButton({
   watched,
   saving,
   onToggle,
+  compact = false,
 }: {
   watched: boolean;
   saving: boolean;
   onToggle: () => void;
+  compact?: boolean;
 }) {
   return (
     <TvFocusButton
@@ -21,7 +23,11 @@ export function TvWatchedButton({
       onClick={onToggle}
       aria-pressed={watched}
       aria-label="Watched"
-      className="inline-flex min-w-40 items-center whitespace-nowrap !gap-2 !px-4 !py-2 !text-sm"
+      title={compact ? (watched ? "Mark as unwatched" : "Mark as watched") : undefined}
+      className={cn(
+        "inline-flex items-center whitespace-nowrap !gap-2 !text-sm",
+        compact ? "justify-center" : "min-w-40 !px-4 !py-2",
+      )}
     >
       <span
         aria-hidden="true"
@@ -35,7 +41,7 @@ export function TvWatchedButton({
           ? <Check className="size-3.5" strokeWidth={3} />
           : <EyeOff className="size-5" />}
       </span>
-      {saving ? "Saving…" : watched ? "Watched" : "Mark watched"}
+      {saving ? "Saving…" : compact || watched ? "Watched" : "Mark watched"}
     </TvFocusButton>
   );
 }

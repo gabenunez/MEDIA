@@ -108,3 +108,65 @@ it("moves Down to a wrapped title action before leaving for the next shelf", () 
     document.body.replaceChildren();
   }
 });
+
+it("crosses the split view without losing the episode or changing seasons on focus", () => {
+  document.body.innerHTML = `<div id="nav"></div><main data-tv-scroll-viewport>
+    <div data-tv-media-split style="display:grid">
+      <section data-tv-media-summary data-tv-row data-tv-content-row data-tv-wrap-nav>
+        <button data-tv-item data-tv-media-play>Resume</button>
+      </section>
+      <section data-tv-media-episodes>
+        <div data-tv-row data-tv-content-row data-tv-scroll-row data-tv-media-seasons>
+          <button data-tv-item>Season 1</button><button data-tv-item data-tv-selected>Season 2</button>
+        </div>
+        <div data-tv-row data-tv-content-row data-tv-vertical>
+          <div data-tv-episode-row><button data-tv-item data-tv-episode-play data-tv-episode-next>Episode 1</button></div>
+          <div data-tv-episode-row>
+            <button data-tv-item data-tv-episode-play>Episode 2</button>
+            <button data-tv-item data-tv-episode-action tabindex="-1" aria-hidden="true">Watched</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>`;
+  const root = createRoot(document.querySelector("#nav")!);
+  let time = 100;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => (time += 100));
+  try {
+    flushSync(() => root.render(createElement(TvSpatialNav, { children: null })));
+    const [resume, season1, season2, first, second, watched] = document.querySelectorAll("button");
+    const main = document.querySelector("main")!;
+    const input = (key: string) => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    resume.focus();
+    input("ArrowRight");
+    expect(document.activeElement).toBe(first);
+    input("ArrowDown");
+    expect(document.activeElement).toBe(second);
+    input("ArrowRight");
+    expect(document.activeElement).toBe(watched);
+    input("ArrowLeft");
+    expect(document.activeElement).toBe(second);
+    input("ArrowLeft");
+    expect(document.activeElement).toBe(resume);
+    input("ArrowRight");
+    expect(document.activeElement).toBe(second);
+    main.scrollTop = 180;
+    input("ArrowLeft");
+    input("ArrowUp");
+    expect(document.activeElement).toBe(season2);
+    expect(main.scrollTop).toBe(180);
+    input("ArrowDown");
+    expect(document.activeElement).toBe(second);
+    input("ArrowUp");
+    input("ArrowUp");
+    expect(document.activeElement).toBe(season2);
+    input("ArrowLeft");
+    expect(document.activeElement).toBe(season1);
+    expect(season2.hasAttribute("data-tv-selected")).toBe(true);
+    expect(document.querySelectorAll("[data-tv-focused]")).toHaveLength(1);
+  } finally {
+    root.unmount();
+    clock.mockRestore();
+    document.body.replaceChildren();
+  }
+});

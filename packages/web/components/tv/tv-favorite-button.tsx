@@ -10,12 +10,14 @@ interface TvFavoriteButtonProps {
   mediaId: number;
   initialFavorite?: boolean;
   className?: string;
+  compact?: boolean;
 }
 
 export function TvFavoriteButton({
   mediaId,
   initialFavorite = false,
   className,
+  compact = false,
 }: TvFavoriteButtonProps) {
   const [favorite, setFavorite] = useState(initialFavorite);
   const [loading, setLoading] = useState(false);
@@ -47,13 +49,15 @@ export function TvFavoriteButton({
       onClick={() => void toggle()}
       aria-pressed={favorite}
       aria-label="Favorite"
+      title={compact ? (favorite ? "Remove from Favorites" : "Add to Favorites") : undefined}
       className={cn(
-        "inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-base font-semibold",
+        "inline-flex items-center gap-2 rounded-lg text-base font-semibold",
+        compact ? "justify-center" : "px-4 py-2.5",
         className,
       )}
     >
       <Heart aria-hidden="true" className={cn("h-5 w-5", favorite && "fill-current text-accent")} />
-      {favorite ? "Favorited" : "Favorite"}
+      {compact ? (favorite ? "Saved" : "Favorite") : (favorite ? "Favorited" : "Favorite")}
     </TvFocusButton>
   );
 }

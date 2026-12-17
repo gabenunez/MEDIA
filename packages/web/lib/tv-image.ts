@@ -7,6 +7,14 @@ export const TV_LIST_IMAGE_QUALITY = 75;
 /** Hero / detail imagery — must stay on Next's `images.qualities` allowlist. */
 export const TV_HERO_IMAGE_QUALITY = 80;
 
+/** At roughly 2560 device pixels wide, use the original for large hero artwork. */
+export const TV_UHD_HERO_MEDIA = [
+  "(min-width: 2560px)",
+  "(min-width: 1700px) and (min-resolution: 1.5dppx)",
+  "(min-width: 1280px) and (min-resolution: 2dppx)",
+  "(min-width: 850px) and (min-resolution: 3dppx)",
+].join(", ");
+
 /** True when SD source is upscaled on a 4K TV WebView (not native ExoPlayer). */
 export function needsTvSdUpscaleSoftening(
   sourceHeight?: number | null,

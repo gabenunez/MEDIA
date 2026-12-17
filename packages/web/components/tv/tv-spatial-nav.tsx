@@ -7,6 +7,7 @@ import {
   focusLoginGateItem,
   focusTvItem,
   getLastTvFocus,
+  resetTvScrollPosition,
   revealTvContentStart,
   revealTvItem,
   syncTvFocusedAttribute,
@@ -50,6 +51,7 @@ const CONTENT_ROWS_CACHE_MS = 48;
 
 let contentRowsCache: HTMLElement[] | null = null;
 let contentRowsCacheAt = 0;
+const mediaColumnFocus = new WeakMap<HTMLElement, { summary?: HTMLElement; episodes?: HTMLElement }>();
 
 function invalidateContentRowsCache() {
   contentRowsCache = null;
@@ -344,6 +346,45 @@ function focusContentFromNav(_active: HTMLElement) {
   return false;
 }
 
+function mediaSplitLayout(item: HTMLElement) {
+  const split = item.closest<HTMLElement>("[data-tv-media-split]");
+  return split && getComputedStyle(split).display === "grid" ? split : null;
+}
+
+function rememberMediaColumnFocus(item: HTMLElement) {
+  const split = item.closest<HTMLElement>("[data-tv-media-split]");
+  if (!split) return;
+  const memory = mediaColumnFocus.get(split) ?? {};
+  if (item.closest("[data-tv-media-summary]")) memory.summary = item;
+  if (item.hasAttribute("data-tv-episode-play")) {
+    memory.episodes = item;
+  }
+  mediaColumnFocus.set(split, memory);
+}
+
+function moveBetweenMediaColumns(active: HTMLElement, direction: "left" | "right") {
+  const split = mediaSplitLayout(active);
+  if (!split) return false;
+  const summary = split.querySelector<HTMLElement>("[data-tv-media-summary]");
+  const episodes = split.querySelector<HTMLElement>("[data-tv-media-episodes]");
+  if (!summary || !episodes) return false;
+  if (direction === "left" && !episodes.contains(active)) return false;
+  if (direction === "right" && !summary.contains(active)) return false;
+
+  const memory = mediaColumnFocus.get(split);
+  const targetPanel = direction === "left" ? summary : episodes;
+  const candidates = direction === "left"
+    ? [memory?.summary, summary.querySelector<HTMLElement>("[data-tv-media-play]")]
+    : [memory?.episodes, episodes.querySelector<HTMLElement>("[data-tv-episode-next]"),
+      episodes.querySelector<HTMLElement>("[data-tv-episode-play]"),
+      episodes.querySelector<HTMLElement>("[data-tv-media-seasons] [data-tv-selected]")];
+  const target = candidates.find((item) => item && targetPanel.contains(item) && isTvFocusable(item)) ??
+    getRowItems(targetPanel)[0];
+  if (!target) return false;
+  focusItem(target);
+  return true;
+}
+
 function moveHorizontal(active: HTMLElement, direction: "left" | "right") {
   const row = active.closest("[data-tv-row]");
   if (!row) return false;
@@ -362,15 +403,20 @@ function moveHorizontal(active: HTMLElement, direction: "left" | "right") {
 
   if (!inNav && isScrollRow(row)) {
     if (moveInScrollRow(active, direction)) return true;
+    if (moveBetweenMediaColumns(active, direction)) return true;
     if (direction === "left" && !inWatchMenu) return focusNavFromContent(active);
     return false;
   }
 
+  if (direction === "left" && active.hasAttribute("data-tv-episode-play") &&
+      moveBetweenMediaColumns(active, direction)) return true;
   const next = findNextByGeometry(active, direction);
   if (next) {
     focusItem(next);
     return true;
   }
+
+  if (moveBetweenMediaColumns(active, direction)) return true;
 
   if (!inNav && direction === "left" && !inWatchMenu) {
     return focusNavFromContent(active);
@@ -380,6 +426,9 @@ function moveHorizontal(active: HTMLElement, direction: "left" | "right") {
 }
 
 function itemEnteringRow(row: HTMLElement, items: HTMLElement[], active: HTMLElement, direction: "up" | "down") {
+  if (row.hasAttribute("data-tv-media-seasons")) {
+    return items.find((item) => item.hasAttribute("data-tv-selected")) ?? items[0];
+  }
   if (row.hasAttribute("data-tv-grid")) {
     return tvGridEdgeRowItem(items, active, direction === "down" ? "first" : "last");
   }
@@ -457,8 +506,17 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
     const row = contentRows[i];
     const items = getRowItems(row);
     if (!items.length) continue;
-    const next = itemEnteringRow(row, items, active, direction);
+    const split = activeRow.hasAttribute("data-tv-media-seasons") && direction === "down"
+      ? mediaSplitLayout(active) : null;
+    const remembered = split ? mediaColumnFocus.get(split)?.episodes : null;
+    const next = remembered && items.includes(remembered)
+      ? remembered : itemEnteringRow(row, items, active, direction);
     if (!next) continue;
+    // Up from the season bar is an intentional return to the split page's start.
+    if (revealHeader && activeRow.hasAttribute("data-tv-media-seasons") && mediaSplitLayout(active)) {
+      const viewport = active.closest<HTMLElement>("[data-tv-scroll-viewport]");
+      if (viewport) resetTvScrollPosition(viewport);
+    }
     focusItem(next);
     const isTopAction = items.length === 1 || row.closest(".tv-home-spotlight");
     if (revealHeader && isTopAction && !contentRows.slice(0, i).some((earlier) => getRowItems(earlier).length)) {
@@ -467,6 +525,21 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
     return true;
   }
 
+  const split = revealHeader && active.closest("[data-tv-media-summary]") ? mediaSplitLayout(active) : null;
+  if (split) {
+    const viewport = active.closest<HTMLElement>("[data-tv-scroll-viewport]");
+    if (viewport?.scrollTop) {
+      // From a deep episode, Left then Up reaches the pinned season picker.
+      const selected = split.querySelector<HTMLElement>("[data-tv-media-seasons] [data-tv-selected]");
+      if (selected && isTvFocusable(selected)) {
+        focusItem(selected);
+        return true;
+      }
+      resetTvScrollPosition(viewport);
+      revealTvItem(active);
+      return true;
+    }
+  }
   return revealHeader && revealTvContentStart(active);
 }
 
@@ -701,6 +774,7 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
         return;
       }
       syncTvFocusedAttribute(target);
+      rememberMediaColumnFocus(target);
       syncTvSideNavToFocus(target);
     }
 

@@ -1,4 +1,4 @@
-import { tvViewportEdges } from "./tv-focus";
+import { tvContentViewportEdges, tvViewportEdges } from "./tv-focus";
 
 const VIEWPORT = "[data-tv-scroll-viewport]";
 const ATOMIC = "[data-tv-whole-row], [data-tv-shelf], [data-tv-scroll-anchor], [data-tv-pagination]";
@@ -115,7 +115,8 @@ export function installTvWholeRows(root: HTMLElement) {
     const focused = root.ownerDocument.activeElement;
     for (const { element, viewport, list, horizontal } of groups) {
       if (!edges.has(viewport)) edges.set(viewport, tvViewportEdges(viewport));
-      const view = edges.get(viewport)!;
+      const rawEdges = edges.get(viewport)!;
+      const view = horizontal ? rawEdges : tvContentViewportEdges(viewport, element, rawEdges);
       const rect = element.getBoundingClientRect();
       if (rect.bottom <= view.top || rect.top >= view.bottom) continue;
       if (!list) {
@@ -129,7 +130,8 @@ export function installTvWholeRows(root: HTMLElement) {
       for (const { span, items } of rows(element.children, horizontal, grid)) {
         if (span.start >= bounds.end) break;
         if (!crossesEdge(span, bounds)) continue;
-        const browsing = grid || items[0].hasAttribute("data-tv-episode-row");
+        const browsing = grid || (items[0].hasAttribute("data-tv-episode-row") &&
+          !element.closest("[data-tv-sticky-region]"));
         if (!horizontal && browsing && span.start >= bounds.start &&
           bounds.end - span.start >= MIN_PREVIEW_PX &&
           !items.some((item) => item.contains(focused))) continue;

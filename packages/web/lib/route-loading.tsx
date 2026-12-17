@@ -138,24 +138,26 @@ export function TvMediaPageSkeleton() {
       role="status"
       aria-label="Loading"
     >
-      <section className="relative mb-4 overflow-hidden">
-        <div className="tv-media-hero bg-muted/40" aria-hidden />
-        <div className="relative z-10 tv-media-gutter">
-          <div className="flex items-start gap-4">
-            <Skeleton className="tv-media-poster aspect-[2/3] shrink-0 shadow-none" />
-            <div className="flex min-w-0 flex-1 flex-col gap-2 pt-1">
-              <Skeleton className="h-3 w-24 shadow-none" />
-              <Skeleton className="h-8 w-2/3 max-w-md shadow-none" />
-              <Skeleton className="h-4 w-full max-w-xl shadow-none" />
-              <Skeleton className="h-4 w-4/5 max-w-lg shadow-none" />
-              <div className="mt-2 flex gap-2">
-                <Skeleton className="h-10 w-28 shadow-none" />
-                <Skeleton className="h-10 w-28 shadow-none" />
+      <div className="tv-media-cinema">
+        <section className="tv-media-header">
+          <div className="tv-media-hero bg-muted/40" aria-hidden />
+          <div className="tv-media-header-copy relative z-10">
+            <div className="flex items-start gap-4">
+              <Skeleton className="tv-media-poster aspect-[2/3] shrink-0 shadow-none" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2 pt-1">
+                <Skeleton className="h-3 w-24 shadow-none" />
+                <Skeleton className="h-8 w-2/3 max-w-md shadow-none" />
+                <Skeleton className="h-4 w-full max-w-xl shadow-none" />
+                <Skeleton className="h-4 w-4/5 max-w-lg shadow-none" />
+                <div className="mt-2 flex gap-2">
+                  <Skeleton className="h-10 w-28 shadow-none" />
+                  <Skeleton className="h-10 w-28 shadow-none" />
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
       <div className="tv-media-gutter flex flex-col gap-2">
         <Skeleton className="h-4 w-24 shadow-none" />
         {Array.from({ length: 4 }).map((_, index) => (

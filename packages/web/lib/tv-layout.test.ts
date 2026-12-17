@@ -40,9 +40,12 @@ describe("TV living-room catalog scale", () => {
     );
     expect(scrollRow).toMatch(/overflow-y:\s*hidden/);
     const main = extractCssBlock(css, ".tv-ui > main {");
+    expect(parseRem(readCssCustomProps(main)["--tv-main-padding-top"])).toBe(
+      TV_LIVING_ROOM_LAYOUT.mainPadTopRem,
+    );
     expect(main).toMatch(
       new RegExp(
-        `padding-block:\\s*${TV_LIVING_ROOM_LAYOUT.mainPadTopRem}rem ${TV_LIVING_ROOM_LAYOUT.mainPadBottomRem}rem`,
+        `padding-block:\\s*var\\(--tv-main-padding-top\\) ${TV_LIVING_ROOM_LAYOUT.mainPadBottomRem}rem`,
       ),
     );
   });
@@ -91,7 +94,7 @@ describe("TV living-room catalog scale", () => {
   });
 });
 
-describe("TV living-room series title page", () => {
+describe("TV media detail layouts", () => {
   const css = readTvGlobalsCss(webRoot);
   const tvUi = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));
   const mediaView = readFileSync(
@@ -99,12 +102,10 @@ describe("TV living-room series title page", () => {
     "utf8",
   );
 
-  it("keeps the series hero and episode stills at living-room size", () => {
+  it("keeps a cinematic movie header and widescreen episode stills", () => {
     expect(parseRem(tvUi["--tv-media-poster-width"])).toBe(
       TV_LIVING_ROOM_MEDIA.posterWidthRem,
     );
-    const series = readCssCustomProps(extractCssBlock(css, ".tv-ui .tv-media-page[data-tv-series] {"));
-    expect(parseClampMaxRem(series["--tv-media-poster-width"])).toBe(TV_LIVING_ROOM_MEDIA.posterWidthRem);
     const still = extractCssBlock(css, ".tv-ui .tv-episode-still {");
     expect(still).toMatch(/aspect-ratio:\s*16\s*\/\s*9/);
     expect(parseClampMaxRem(still.match(/width:\s*([^;]+);/)?.[1])).toBe(TV_LIVING_ROOM_MEDIA.episodeStillWidthRem);
@@ -116,35 +117,23 @@ describe("TV living-room series title page", () => {
     expect(mediaView).not.toMatch(/justify-end/);
     expect(mediaView).not.toMatch(/mt-3 flex gap-4/);
 
-    // Movies reserve backdrop space. The series header follows its content.
-    const heroSection = extractCssBlock(
-      css,
-      ".tv-ui .tv-media-page > section:first-child {",
+    const movieHeader = extractCssBlock(css, ".tv-ui .tv-media-cinema > .tv-media-header {");
+    expect(parseVh(movieHeader.match(/min-height\s*:\s*([^;]+);/)?.[1])).toBe(
+      TV_LIVING_ROOM_MEDIA.heroSectionMinHeightVh,
     );
-    expect(parseVh(heroSection.match(/min-height\s*:\s*([^;]+);/)?.[1])).toBe(
-      TV_LIVING_ROOM_MEDIA.movieHeroMinHeightVh,
-    );
-    expect(heroSection).toMatch(/justify-content:\s*flex-end/);
-    expect(extractCssBlock(css, ".tv-ui .tv-media-page[data-tv-series] > section:first-child {"))
+    expect(extractCssBlock(css, ".tv-ui .tv-media-split > [data-tv-media-no-backdrop] {"))
       .toMatch(/min-height:\s*0;/);
-
     const title = extractCssBlock(css, ".tv-ui .tv-media-title {");
     expect(parseClampMaxRem(title.match(/font-size\s*:\s*([^;]+);/)?.[1])).toBe(
       TV_LIVING_ROOM_MEDIA.titleMaxRem,
     );
   });
 
-  it("does not keep the 10-foot series markup", () => {
-    expect(mediaView).not.toMatch(/w-\[10\.5rem\]/);
-    expect(mediaView).not.toMatch(/-mt-\[7\.5rem\]/);
-    expect(mediaView).not.toMatch(/px-6 py-3 text-lg/);
-    expect(mediaView).not.toMatch(/line-clamp-3 max-w-4xl/);
-    expect(mediaView).toMatch(/px-4 py-2 text-sm/);
+  it("shows episode names and progress without fetching episode overviews", () => {
     expect(mediaView).toMatch(/tv-media-episode-title/);
     expect(mediaView).toMatch(/tv-media-episode-meta/);
     expect(mediaView).toMatch(/episodeStatusLabel/);
     expect(mediaView).not.toMatch(/ep\.overview/);
-    expect(mediaView).not.toMatch(/line-clamp-1/);
   });
 
   it("does not let tv-4k inflate the series hero", () => {

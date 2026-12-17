@@ -93,6 +93,27 @@ it.each([360, 540])("checks the last episode before restoring the title at %d CS
   expect(document.activeElement).toBe(season);
 });
 
+it.each([360, 540])("reveals an episode below the pinned season picker at %d CSS pixels", (height) => {
+  const main = mount(`<main data-tv-scroll-viewport style="padding-top: 9px">
+    <section data-tv-sticky-region>
+      <header data-tv-sticky-header data-tv-scroll-anchor style="position: sticky"><button>Season 2</button></header>
+      <div data-tv-whole-list><div data-tv-episode-row><button>Episode</button></div></div>
+    </section>
+  </main>`);
+  screen(main, height, 900);
+  place(main.querySelector("header")!, () => [9, 84]);
+  place(main.querySelector("[data-tv-episode-row]")!, () => [200 - main.scrollTop, 54]);
+  const [season, episode] = main.querySelectorAll("button");
+  main.scrollTop = 150;
+
+  focusTvItem(season);
+  expect(main.scrollTop).toBe(150);
+  focusTvItem(episode);
+  expect(main.scrollTop).toBe(98);
+  focusTvItem(episode);
+  expect(main.scrollTop).toBe(98);
+});
+
 it("packs complete Home shelves together without skipping the shelf focus came from", () => {
   const main = mount(`<main data-tv-scroll-viewport><div class="tv-home-page">
     <header class="tv-home-spotlight"></header>

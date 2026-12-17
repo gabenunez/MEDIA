@@ -33,6 +33,24 @@ export function tvViewportEdges(viewport: HTMLElement) {
   return { top, bottom: top + viewport.clientHeight, left, right: left + viewport.clientWidth };
 }
 
+/** A sticky season picker covers episode rows, but only in its own column. */
+export function tvContentViewportEdges(
+  viewport: HTMLElement,
+  content: HTMLElement,
+  edges = tvViewportEdges(viewport),
+) {
+  const header = content.closest("[data-tv-sticky-region]")
+    ?.querySelector<HTMLElement>(":scope > [data-tv-sticky-header]");
+  if (!header || header.contains(content) || header.closest(VIEWPORT) !== viewport) return edges;
+  const style = getComputedStyle(header);
+  if (style.position !== "sticky") return edges;
+
+  const { top, bottom } = header.getBoundingClientRect();
+  const pinnedTop = edges.top + (parseFloat(getComputedStyle(viewport).paddingTop) || 0) + (parseFloat(style.top) || 0);
+  if (top > pinnedTop + PIXEL_TOLERANCE || bottom <= edges.top || bottom >= edges.bottom) return edges;
+  return { ...edges, top: bottom };
+}
+
 function gridTile(el: HTMLElement, grid: HTMLElement) {
   let tile = el;
   while (tile.parentElement && tile.parentElement !== grid) tile = tile.parentElement;
@@ -165,12 +183,12 @@ function homeShelfScroll(
 
 function alignTvVerticalRow(el: HTMLElement, viewport: HTMLElement) {
   if (!viewport.clientHeight) return;
-  const view = tvViewportEdges(viewport);
+  const view = tvContentViewportEdges(viewport, el);
   const grid = el.closest<HTMLElement>("[data-tv-grid]");
   const gridRow = grid && gridRowBounds(gridTile(el, grid));
   let row = gridRow ?? verticalRowBounds(el);
   // A shelf or grid row can be taller than a small/zoomed viewport.
-  if (row.bottom - row.top > viewport.clientHeight) row = el.getBoundingClientRect();
+  if (row.bottom - row.top > view.bottom - view.top) row = el.getBoundingClientRect();
   const style = getComputedStyle(viewport);
   const inset = parseFloat(row.top < view.top ? style.paddingTop : style.paddingBottom) || 0;
   const offset = revealOffset(row.top, row.bottom, view.top, view.bottom, inset);
