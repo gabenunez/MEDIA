@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.387 — 2026-12-16
+
+### TV
+
+- Series pages show larger widescreen episode previews while keeping the focused episode fully visible as you scroll.
+- Home shows fewer, larger cards per row and uses higher-resolution artwork where available on 4K TVs.
+- When Home features a next episode, its cached title logo arrives with the page and is visible on the first frame without a separate download. If no usable logo is cached, the title text appears instead.
+- These changes come with the server update. The Android TV APK stays at 1.5.36.
+
 ## 0.1.386 — 2026-12-16
 
 ### TV
