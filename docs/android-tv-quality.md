@@ -22,7 +22,7 @@ Game controls, ads, Live-tab feeds, audio-only background playback, and Picture-
 
 ## Play artifact verification
 
-The tested App Bundle is `com.media.app` version `1.5.35` (51), SHA-256 `b249259bc52f9fe333a1a74cd55e4b010522921b9fa488dd46945aa828c7e4fe`. Bundletool validated it and extracted the same APK for `armeabi-v7a`, `x86`, `arm64-v8a`, and `x86_64`. It contains no app native libraries. The extracted APKs used a local test signature; the AAB is unsigned.
+The pre-release verification used `com.media.app` version `1.5.35` (51), App Bundle SHA-256 `b249259bc52f9fe333a1a74cd55e4b010522921b9fa488dd46945aa828c7e4fe`. Bundletool validated it and extracted the same APK for `armeabi-v7a`, `x86`, `arm64-v8a`, and `x86_64`. It contains no app native libraries. The extracted APKs used a local test signature; the AAB was unsigned.
 
 - **Android TV, 1080p:** Installed the APK extracted from the bundle. Android lists its Leanback launcher entry. D-pad reached the privacy notice, and entering a plain HTTP server address produced the HTTPS error without connecting. Captured an unaltered 1920 × 1080 setup screenshot.
 - **16 KB runtime:** Installed the same APK on Google's ARM64 Android 16 handset image. `getconf PAGE_SIZE` reported `16384`. HTTPS sign-in and native video playback both worked against the fixture server. Its test CA was trusted by that emulator only and was not packaged in the app.

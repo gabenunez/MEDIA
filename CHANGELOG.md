@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.384 — 2026-12-16
+
+### TV
+
+- The remote can move between setup fields, open Server settings from the left rail, and return to the Android TV launcher with Back.
+- Playback pauses when you switch away. Home loads original hero artwork on 4K TVs even when Android draws the app at 1080p.
+- Android TV APK 1.5.36 supports HTTP servers and phone pairing when sideloaded. The separate Google Play bundle uses HTTPS and includes an in-app privacy notice.
+- Update both the server and the Android TV app to get all the changes.
+
 ## 0.1.383 — 2026-12-15
 
 ### TV
