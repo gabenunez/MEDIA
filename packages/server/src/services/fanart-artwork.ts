@@ -170,6 +170,7 @@ export class FanartArtworkService {
   private readonly cacheDir: string;
   private readonly imagesDir: string;
   private readonly inFlight = new Map<string, Promise<ArtworkSyncResult>>();
+  private readonly inlineInFlight = new Map<string, Promise<Buffer | null>>();
   private readonly misses = new Map<string, { retryAfter: number; outcome: MissOutcome }>();
   private readonly downloads = new PQueue({ concurrency: 4 });
 
@@ -235,7 +236,7 @@ export class FanartArtworkService {
     if (old) return old;
 
     // Until the next scan, existing artwork without a rejection can still be
-    // served directly. Never redownload or process an image during page load.
+    // served directly from disk, without a remote lookup.
     const trimmed = this.trimmedPath(key);
     const [hasTrimmed, ...rejections] = await Promise.all([
       this.isCached(trimmed), ...legacy.map((file) => this.isCached(`${file}.rejected`)),
@@ -243,13 +244,33 @@ export class FanartArtworkService {
     return hasTrimmed && !rejections.some(Boolean) ? trimmed : null;
   }
 
-  async cachedLogo(item: ArtworkItem): Promise<{ dataUrl: string | null } | null> {
+  async cachedLogo(item: ArtworkItem, options?: { prepareInline?: boolean }) {
     const file = await this.cachedLogoFile(item);
     if (!file) return null;
-    const compact = await fs.readFile(this.inlineLogoPath(file)).catch(() => null);
+    const inlinePath = this.inlineLogoPath(file);
+    let compact: Buffer | null = await fs.readFile(inlinePath).catch(() => null);
+    if (!compact && options?.prepareInline) {
+      // Existing libraries may have the full logo but no compact copy. Repair
+      // the single Home logo from the local cache, never from Fanart on load.
+      let pending = this.inlineInFlight.get(file);
+      if (!pending) {
+        pending = this.syncInlineLogo(file)
+          .then(() => fs.readFile(inlinePath))
+          .catch(() => null)
+          .finally(() => this.inlineInFlight.delete(file));
+        this.inlineInFlight.set(file, pending);
+      }
+      compact = await pending;
+    }
+    if (!compact?.length || compact.length > MAX_INLINE_LOGO_BYTES) return { dataUrl: null, inlineSize: null };
+    const inlineSize = options?.prepareInline
+      ? await sharp(compact, { limitInputPixels: MAX_LOGO_PIXELS }).metadata()
+        .then(({ format, width, height }) => format === "webp" && width && height ? { width, height } : null)
+        .catch(() => null)
+      : null;
     return {
-      dataUrl: compact?.length && compact.length <= MAX_INLINE_LOGO_BYTES
-        ? `data:image/webp;base64,${compact.toString("base64")}` : null,
+      dataUrl: !options?.prepareInline || inlineSize ? `data:image/webp;base64,${compact.toString("base64")}` : null,
+      inlineSize,
     };
   }
 

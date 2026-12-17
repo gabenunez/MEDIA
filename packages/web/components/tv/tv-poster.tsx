@@ -14,6 +14,8 @@ import { useTvMode } from "@/lib/tv-mode";
 import { MediaImage } from "@/components/media-image";
 import { measurePosterTitleMarquee, PosterTitle } from "@/components/poster-title";
 import { measureTvMarqueeShift } from "@/lib/tv-marquee";
+import { hasAndroidUhdDisplay } from "@/lib/android-bridge";
+import { isTv4KClient } from "@/lib/tv-mode-detect";
 
 interface TvPosterProps {
   item: MediaItem;
@@ -25,6 +27,7 @@ interface TvPosterProps {
   priority?: boolean;
   /** Catalog grids use larger posters; the home spotlight shelf uses wide artwork. */
   layout?: "row" | "grid" | "landscape";
+  homeShelf?: boolean;
   onOpen?: (mediaId: number) => void;
 }
 
@@ -36,13 +39,19 @@ export const TvPoster = memo(function TvPoster({
   subtitle,
   priority = false,
   layout = "row",
+  homeShelf = false,
   onOpen,
 }: TvPosterProps) {
   const router = useRouter();
   const landscape = layout === "landscape";
-  const imageUrl = tvImageUrl(landscape ? item.backdropPath ?? item.posterPath : item.posterPath);
   const linkHref = href ?? routes.media(item.id);
   const onTv = useTvMode();
+  const onTvHome = onTv && homeShelf;
+  // On UHD, even a 1080p WebView surface is enlarged by the display. Wide
+  // cards that use a poster or still also need more pixels for the crop.
+  const hd = onTvHome && (hasAndroidUhdDisplay() || isTv4KClient() ||
+    (landscape && (!item.backdropPath || item.backdropPath === item.posterPath)));
+  const imageUrl = tvImageUrl(landscape ? item.backdropPath ?? item.posterPath : item.posterPath, { hd });
   const inGrid = layout === "grid";
   const useTitleMarquee = onTv || item.type === "movie";
   const detail = subtitle ?? (inGrid
@@ -114,6 +123,8 @@ export const TvPoster = memo(function TvPoster({
                   ? landscape
                     ? "(max-width: 704px) 11rem, (max-width: 1216px) 25vw, 19rem"
                     : "(max-width: 640px) 42vw, 10rem"
+                  : onTvHome
+                  ? landscape ? "(max-width: 500px) 44vw, 31vw" : "(max-width: 500px) 24vw, 20vw"
                   : landscape
                   ? "(min-width: 3570px) 58rem, (min-width: 740px) 26vw, 12rem"
                   : inGrid

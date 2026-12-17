@@ -8,6 +8,7 @@ export function selectTvHomeSpotlight(
   favorite: MediaItem | undefined,
   nextEpisodeLogoPath?: string | null,
   nextEpisodeLogoDataUrl?: string | null,
+  nextEpisodeLogoSize?: { width: number; height: number } | null,
 ) {
   if (inProgress) {
     const episode = inProgress.itemType === "episode";
@@ -30,6 +31,7 @@ export function selectTvHomeSpotlight(
       seriesBackdropPath: inProgress.seriesBackdropPath,
       logoPath: nextEpisode ? nextEpisodeLogoPath : null,
       logoDataUrl: nextEpisode ? nextEpisodeLogoDataUrl : null,
+      logoSize: nextEpisode ? nextEpisodeLogoSize : null,
       subtitle: inProgress.subtitle,
       kind: episode ? "Series" : "Movie",
       heading: nextEpisode ? "Next episode" : "Continue watching",
@@ -51,6 +53,7 @@ export function selectTvHomeSpotlight(
     seriesBackdropPath: null,
     logoPath: null,
     logoDataUrl: null,
+    logoSize: null,
     subtitle: null,
     kind: item.type === "tv" ? "Series" : "Movie",
     heading: latest ? "Recently added" : "From your favorites",

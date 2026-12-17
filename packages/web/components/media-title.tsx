@@ -4,11 +4,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { titleLogoSources } from "@/lib/title-logo";
 import { cn } from "@/lib/utils";
 
+function deviceFittedLogoWidth(source: { width: number; height: number }) {
+  if (typeof window === "undefined") return null;
+  const scale = window.devicePixelRatio || 1;
+  const width = Math.floor(source.width / scale);
+  const height = Math.floor(source.height / scale);
+  // Tiny logos aren't readable at couch distance. The text stays sharp at any DPI.
+  return width >= 144 && height >= 28 ? width : null;
+}
+
 export function MediaTitle({
   id,
   title,
   logoPath,
   logoDataUrl,
+  logoSize,
   fitLogoToDevicePixels = false,
   className,
   logoSlotClassName,
@@ -18,6 +28,7 @@ export function MediaTitle({
   title: string;
   logoPath?: string | null;
   logoDataUrl?: string | null;
+  logoSize?: { width: number; height: number } | null;
   fitLogoToDevicePixels?: boolean;
   className?: string;
   logoSlotClassName?: string;
@@ -25,7 +36,7 @@ export function MediaTitle({
 }) {
   // A live catalog refresh can finish a scan while this page is open. Keep the
   // heading chosen for this visit; the next visit uses the updated artwork.
-  const [artwork] = useState(() => titleLogoSources(logoPath, fitLogoToDevicePixels ? undefined : logoDataUrl));
+  const [artwork] = useState(() => titleLogoSources(logoPath, logoDataUrl));
   const text = <span className={cn("media-title-text", textClassName)}>{title}</span>;
 
   return (
@@ -34,6 +45,7 @@ export function MediaTitle({
         <MediaTitleArtwork
           src={artwork.src}
           fallback={artwork.fallback}
+          inlineSize={logoSize}
           fitToDevicePixels={fitLogoToDevicePixels}
           className={logoSlotClassName}
         >
@@ -46,26 +58,25 @@ export function MediaTitle({
   );
 }
 
-function MediaTitleArtwork({ src: firstSrc, fallback, fitToDevicePixels, className, children }: {
+function MediaTitleArtwork({ src: firstSrc, fallback, inlineSize, fitToDevicePixels, className, children }: {
   src: string;
   fallback: string | null;
+  inlineSize?: { width: number; height: number } | null;
   fitToDevicePixels: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   const [src, setSrc] = useState<string | null>(firstSrc);
-  const [maxLogoWidth, setMaxLogoWidth] = useState<number | null>(null);
+  const [maxLogoWidth, setMaxLogoWidth] = useState(() =>
+    fitToDevicePixels && inlineSize && firstSrc.startsWith("data:") ? deviceFittedLogoWidth(inlineSize) : null,
+  );
   const imageRef = useRef<HTMLImageElement | null>(null);
   const handleError = useCallback((failedSrc: string) => {
     setSrc((current) => current !== failedSrc ? current : failedSrc === firstSrc ? fallback : null);
   }, [firstSrc, fallback]);
   const measureLogo = useCallback((image: HTMLImageElement) => {
     if (!fitToDevicePixels || !image.naturalWidth) return;
-    const scale = window.devicePixelRatio || 1;
-    const width = Math.floor(image.naturalWidth / scale);
-    const height = Math.floor(image.naturalHeight / scale);
-    // Tiny logos aren't readable at couch distance. The text stays sharp at any DPI.
-    setMaxLogoWidth(width >= 144 && height >= 28 ? width : null);
+    setMaxLogoWidth(deviceFittedLogoWidth({ width: image.naturalWidth, height: image.naturalHeight }));
   }, [fitToDevicePixels]);
 
   const attachImage = useCallback((image: HTMLImageElement | null) => {

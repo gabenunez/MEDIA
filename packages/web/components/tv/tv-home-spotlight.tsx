@@ -58,8 +58,9 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
           key={`${featured.mediaId}:${featured.heading}:${tv}`}
           id="tv-home-spotlight-title"
           title={featured.title}
-          logoPath={featured.logoPath}
+          logoPath={tv ? undefined : featured.logoPath}
           logoDataUrl={featured.logoDataUrl}
+          logoSize={featured.logoSize}
           fitLogoToDevicePixels={tv}
           logoSlotClassName="[--title-logo-height:clamp(5rem,13vh,12rem)] [--title-logo-width:32rem]"
         />

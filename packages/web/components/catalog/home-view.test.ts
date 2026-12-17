@@ -67,14 +67,14 @@ describe("TV Home shelf order", () => {
     expect(cardLayouts).toEqual(["landscape", "landscape", "row", "poster", "row", "poster"]);
   });
 
-  it("requests the series logo only when the spotlight is a next episode", () => {
+  it("keeps the title readable on TV when the Home response has no inline logo", () => {
     const episode = home.continueWatching[1];
     const nextEpisodeLogoPath = "/api/media/102/logo";
     expect(renderHome({
       ...home,
       continueWatching: [{ ...episode, positionMs: 0, percent: 0 }],
       nextEpisodeLogoPath,
-    })).toMatchObject({ featured: episode.title, featuredLogo: nextEpisodeLogoPath });
+    })).toMatchObject({ featured: episode.title, featuredLogo: undefined });
     expect(renderHome({
       ...home,
       continueWatching: [episode],
@@ -82,7 +82,7 @@ describe("TV Home shelf order", () => {
     }).featuredLogo).toBeUndefined();
   });
 
-  it("uses the lossless logo and a separate large-screen backdrop source on TV Home", () => {
+  it("includes the inline logo and a separate large-screen backdrop source on TV Home", () => {
     const hero = renderHome({
       ...home,
       continueWatching: [{
@@ -93,7 +93,7 @@ describe("TV Home shelf order", () => {
       nextEpisodeLogoDataUrl: "data:image/webp;base64,UklGRg==",
     });
     expect(hero).toMatchObject({
-      featuredLogo: "/api/media/102/logo",
+      featuredLogo: "data:image/webp;base64,UklGRg==",
       backdrop: "/api/images/w1280_hero.jpg?hd=1",
       largeBackdrop: "/api/images/w1280_hero.jpg?hd=original",
     });

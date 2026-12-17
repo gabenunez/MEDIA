@@ -275,6 +275,7 @@ export interface HomeData {
   recentPlay: HomePlayTarget | null;
   nextEpisodeLogoPath?: string | null;
   nextEpisodeLogoDataUrl?: string | null;
+  nextEpisodeLogoSize?: { width: number; height: number } | null;
   /** Older servers and cached home responses may omit this. */
   tvShelfPriority?: "recentlyAdded" | "continueWatching";
 }

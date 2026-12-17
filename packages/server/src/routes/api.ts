@@ -481,7 +481,7 @@ export async function apiRoutes(
           where: eq(mediaItems.id, latestContinue.mediaId),
         })
       : null;
-    const logo = spotlightShow ? await logoFor(spotlightShow) : null;
+    const logo = spotlightShow ? await fanart.cachedLogo(spotlightShow, { prepareInline: true }) : null;
 
     return {
       continueWatching: continueItems,
@@ -491,8 +491,9 @@ export async function apiRoutes(
       decks,
       tmdbConfigured: metadata.isConfigured(),
       recentPlay,
-      nextEpisodeLogoPath: logo?.logoPath ?? null,
-      nextEpisodeLogoDataUrl: logo?.logoDataUrl ?? null,
+      nextEpisodeLogoPath: logo && spotlightShow ? `/api/media/${spotlightShow.id}/logo` : null,
+      nextEpisodeLogoDataUrl: logo?.dataUrl ?? null,
+      nextEpisodeLogoSize: logo?.inlineSize ?? null,
       tvShelfPriority: getTvHomeShelfPriority(db),
     };
   });

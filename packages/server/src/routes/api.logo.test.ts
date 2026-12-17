@@ -539,13 +539,24 @@ describe("Fanart artwork", () => {
       .toEqual([tvUrl, asset("series-legacy"), asset("series-logo"), asset("series-background")].sort());
   });
 
-  it("serves previously trimmed TV logos before the next scan, without a network request", async () => {
+  it("embeds a previously trimmed Home logo without waiting for a scan or contacting Fanart", async () => {
     const cacheDir = path.join(config.data_dir, "cache", "logos");
     await fs.mkdir(cacheDir, { recursive: true });
     await fs.writeFile(path.join(cacheDir, "v2-tv-733-fr-trimmed.png"), png);
 
-    expect((await app.inject("/api/media/2?slim=1")).json().logoPath).toBe("/api/media/2/logo");
-    expect((await app.inject("/api/home")).json().nextEpisodeLogoPath).toBe("/api/media/2/logo");
+    expect((await app.inject("/api/media/2?slim=1")).json()).toMatchObject({
+      logoPath: "/api/media/2/logo", logoDataUrl: null,
+    });
+    const [first, second] = await Promise.all([app.inject("/api/home"), app.inject("/api/home")]);
+    const home = first.json();
+    expect(home.nextEpisodeLogoPath).toBe("/api/media/2/logo");
+    expect(home.nextEpisodeLogoDataUrl).toMatch(/^data:image\/webp;base64,/);
+    expect(second.json().nextEpisodeLogoDataUrl).toBe(home.nextEpisodeLogoDataUrl);
+    const compact = Buffer.from(home.nextEpisodeLogoDataUrl.split(",")[1], "base64");
+    expect(compact.length).toBeLessThanOrEqual(32 * 1024);
+    const { format, width, height } = await sharp(compact).metadata();
+    expect(format).toBe("webp");
+    expect(home.nextEpisodeLogoSize).toEqual({ width, height });
     const response = await app.inject("/api/media/2/logo");
     expect(response.statusCode).toBe(200);
     expect(response.rawPayload).toEqual(png);

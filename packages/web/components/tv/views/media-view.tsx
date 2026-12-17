@@ -345,7 +345,6 @@ function TvMediaViewContent({
                   key={`${media.id}:${media.tmdbId ?? ""}`}
                   title={media.title}
                   logoPath={media.logoPath}
-                  logoDataUrl={media.logoDataUrl}
                   fitLogoToDevicePixels
                   className="tv-media-title mb-2"
                   textClassName="line-clamp-2"
@@ -537,7 +536,7 @@ function TvMediaViewContent({
                             priority={episodeIndex < 5}
                             loading={episodeIndex < 5 ? "eager" : "lazy"}
                             quality={TV_LIST_IMAGE_QUALITY}
-                            sizes="clamp(4.5rem, 14vh, 7rem)"
+                            sizes="(min-width: 1200px) and (min-height: 675px) clamp(8rem, 22vh, 10rem), clamp(5.5rem, 29vh, 8rem)"
                             className="object-cover"
                           />
                         ) : (

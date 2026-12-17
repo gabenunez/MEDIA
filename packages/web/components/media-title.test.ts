@@ -81,12 +81,14 @@ it("keeps the TV hero title readable while loading and never stretches the logo 
       title: "Example Show",
       logoPath,
       logoDataUrl: "data:image/webp;base64,UklGRg==",
+      logoSize: { width: 640, height: 200 },
       fitLogoToDevicePixels: true,
     })));
     const slot = container.querySelector<HTMLElement>("[data-logo-state]")!;
     const image = slot.querySelector("img")!;
-    expect(image.getAttribute("src")).toBe(logoPath);
-    expect(slot.dataset.logoState).toBe("text");
+    expect(image.getAttribute("src")).toBe("data:image/webp;base64,UklGRg==");
+    expect(slot.dataset.logoState).toBe("logo");
+    expect(image.style.maxWidth).toBe("320px");
     Object.defineProperties(image, { naturalWidth: { value: 640 }, naturalHeight: { value: 200 } });
     await act(() => { image.dispatchEvent(new Event("load")); });
     expect(slot.dataset.logoState).toBe("logo");

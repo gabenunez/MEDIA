@@ -321,6 +321,8 @@
     --tv-home-shelf-gap: clamp(0.65rem, 1.3vh, 1.35rem);
     --tv-home-tile-gap: clamp(0.625rem, 0.8vw, 1.25rem);
     --tv-home-wide-tiles: 5;
+    --tv-home-portrait-tiles: 5;
+    --tv-home-preview-tiles: 3.25;
   }
 
   .tv-ui .tv-home-empty {
@@ -521,7 +523,9 @@
   }
 
   .tv-ui [data-tv-home-shelf] {
-    --tv-poster-width: min(clamp(4.5rem, 18vh, 11rem), calc(var(--tv-home-shelf-art-limit, 100vh) * 2 / 3));
+    --tv-poster-width: min(32vh, calc(
+      (100vw - 2 * var(--tv-page-gutter) - (var(--tv-home-portrait-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-portrait-tiles)
+    ));
     --tv-home-card-width: min(46vh, 58rem, calc(var(--tv-home-shelf-art-limit, 100vh) * 16 / 9), calc(
       (100vw - 2 * var(--tv-page-gutter) - (var(--tv-home-wide-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-wide-tiles)
     ));
@@ -534,7 +538,7 @@
 
   .tv-ui .tv-home-preview-shelf {
     --tv-home-card-width: min(
-      calc((100vw - var(--tv-page-gutter) - 4 * var(--tv-home-tile-gap)) / 4.5),
+      calc((100vw - var(--tv-page-gutter) - (var(--tv-home-preview-tiles) - 0.25) * var(--tv-home-tile-gap)) / var(--tv-home-preview-tiles)),
       calc(var(--tv-home-shelf-art-limit, 100vh) * 16 / 9)
     );
   }
@@ -551,7 +555,11 @@
   }
 
   @media (max-width: 500px) {
-    .tv-ui .tv-home-page { --tv-home-wide-tiles: 2; }
+    .tv-ui .tv-home-page {
+      --tv-home-wide-tiles: 2;
+      --tv-home-portrait-tiles: 4;
+      --tv-home-preview-tiles: 2.25;
+    }
   }
 
   /* Some 720p TVs expose only 360 CSS pixels at a device scale of 2. */
@@ -1506,14 +1514,20 @@
 
   .tv-ui .tv-episode-still {
     aspect-ratio: 16 / 9;
-    width: clamp(4.5rem, 14vh, 7rem);
+    width: clamp(5.5rem, 29vh, 8rem);
+  }
+
+  @media (min-width: 1200px) and (min-height: 675px) {
+    .tv-ui .tv-episode-still {
+      width: clamp(8rem, 22vh, 10rem);
+    }
   }
 
   .tv-ui [data-tv-vertical] [data-tv-item].tv-media-episode {
     margin-block: 0;
     min-height: 3.2rem;
     gap: clamp(0.5rem, 1.4vw, 1rem);
-    padding: 0.25rem clamp(0.45rem, 1vw, 0.85rem);
+    padding: 0.125rem clamp(0.45rem, 1vw, 0.85rem);
     background-color: hsl(var(--card));
   }
 
@@ -2639,7 +2653,7 @@
   /* A full UHD CSS viewport needs larger controls. A 1920px WebView at DPR 2
      already rasterizes these vectors at double density with the normal layout. */
   @media (min-width: 3200px) and (min-height: 1600px) {
-    .tv-ui [data-tv-shelf] {
+    .tv-ui [data-tv-shelf]:not([data-tv-home-shelf]) {
       --tv-poster-width: clamp(9rem, 4.5vw, 11rem);
     }
 

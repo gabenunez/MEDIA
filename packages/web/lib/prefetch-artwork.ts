@@ -101,7 +101,7 @@ function warmHomeArtwork(data: {
   continueWatching: Array<{ mediaId: number; posterPath?: string | null }>;
 }): void {
   const tv = isTvClient();
-  preloadTitleLogo(data.nextEpisodeLogoPath, tv ? undefined : data.nextEpisodeLogoDataUrl);
+  preloadTitleLogo(tv ? undefined : data.nextEpisodeLogoPath, data.nextEpisodeLogoDataUrl);
   if (!tv) {
     const featured = data.recentlyAdded[0];
     preloadImageUrl(

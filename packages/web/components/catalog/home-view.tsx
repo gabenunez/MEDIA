@@ -47,6 +47,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const resume = continueWatching[0];
   const spotlight = selectTvHomeSpotlight(
     resume, recentlyAdded[0], favorites[0], data?.nextEpisodeLogoPath, data?.nextEpisodeLogoDataUrl,
+    data?.nextEpisodeLogoSize,
   );
   const freshTitles = recentlyAdded.filter((item) => item.id !== spotlight?.mediaId);
   const moreToContinue = continueWatching.slice(1);
@@ -175,7 +176,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       prefetchItems={freshTitles}
     >
       {freshTitles.map((item, index) => (
-        <TvPoster key={item.id} item={item} layout={isTv && previewShelf !== "fresh" ? "row" : "landscape"} priority={index < 3} />
+        <TvPoster key={item.id} item={item} layout={isTv && previewShelf !== "fresh" ? "row" : "landscape"} priority={index < 3} homeShelf />
       ))}
     </TvRow>
   ) : null;
@@ -196,7 +197,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       }))}
     >
       {moreToContinue.map((item) => (
-        <ContinuePoster key={item.id} item={item} layout={previewShelf === "continue" ? "landscape" : "row"} inlineEpisode={isTv} />
+        <ContinuePoster key={item.id} item={item} layout={previewShelf === "continue" ? "landscape" : "row"} inlineEpisode={isTv} homeShelf />
       ))}
     </TvRow>
   ) : null;
@@ -240,7 +241,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
           prefetchItems={favoriteTitles}
         >
           {favoriteTitles.map((item) => (
-            <TvPoster key={item.id} item={item} layout={previewShelf === "favorites" ? "landscape" : "row"} />
+            <TvPoster key={item.id} item={item} layout={previewShelf === "favorites" ? "landscape" : "row"} homeShelf />
           ))}
         </TvRow>
       )}
