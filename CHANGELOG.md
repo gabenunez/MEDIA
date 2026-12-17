@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.388 — 2026-12-17
+
+### TV
+
+- Home opens on a featured title and a full first shelf. The left sidebar stays hidden until you press Left.
+- Movie pages keep related titles below the first screen. Press Down when you want to browse them.
+- Across the TV app, focused artwork grows slightly and brightens while captions stay in place. Buttons and menus use a brighter fill, and moving focus leaves your selected season or setting in place.
+- The server update brings the new TV interface. Android TV APK 1.5.37 adds the matching focus style to setup.
+
 ## 0.1.387 — 2026-12-16
 
 ### TV
