@@ -149,7 +149,7 @@
     --tv-scroll-pad-top: 0.25rem;
     --tv-scroll-pad-bottom: 0.3rem;
     --tv-media-poster-width: 7rem;
-    /* The focus ring tracks the remote. A separate mark shows the chosen value. */
+    /* Space for desktop focus rings and TV control padding. */
     --tv-focus-border-width: 2px;
     --tv-focus-border: var(--tv-focus-border-width) solid hsl(var(--primary));
     --tv-selected-border: var(--tv-focus-border-width) solid hsl(var(--primary) / 0.5);
@@ -481,7 +481,7 @@
     font-weight: 650;
   }
 
-  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-actions [data-tv-item].tv-home-spotlight-action.bg-primary[data-tv-focused] {
+  .catalog-ui .tv-home-spotlight-actions [data-tv-item].tv-home-spotlight-action.bg-primary[data-tv-focused] {
     border-color: hsl(var(--foreground));
   }
 
@@ -541,20 +541,7 @@
   }
 
   .tv-ui [data-tv-item].tv-home-spotlight-action {
-    --tv-focus-border: var(--tv-focus-border-width) solid hsl(var(--foreground));
     border-radius: 0.5em;
-  }
-
-  .tv-ui .tv-home-spotlight [data-tv-item].tv-home-primary-action,
-  .tv-ui .tv-home-spotlight [data-tv-item].tv-home-primary-action[data-tv-focused] {
-    background: hsl(var(--foreground));
-    color: hsl(var(--background));
-    border-color: transparent;
-  }
-
-  .tv-ui [data-tv-item].tv-home-primary-action[data-tv-focused] {
-    outline: var(--tv-focus-border);
-    outline-offset: var(--tv-focus-border-width);
   }
 
   .tv-ui .tv-home-page [data-tv-home-shelf] > .tv-section-heading {
@@ -582,10 +569,6 @@
       calc((100vw - 2 * var(--tv-page-gutter) - (var(--tv-home-preview-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-preview-tiles)),
       calc(var(--tv-home-shelf-art-limit, 100vh) * 16 / 9)
     );
-  }
-
-  .tv-ui .tv-home-preview-shelf a.tv-poster-link[data-tv-focused] .tv-poster-art {
-    border-color: hsl(var(--foreground));
   }
 
   .tv-ui [data-tv-home-shelf] .tv-poster-link .tv-poster-title {
@@ -1068,8 +1051,6 @@
   }
 
   .tv-ui [data-tv-rail] [data-tv-item] {
-    --tv-focus-border: var(--tv-focus-border-width) solid hsl(var(--foreground));
-    --tv-interactive-transition: background-color 90ms ease-out, color 90ms ease-out;
     display: flex;
     align-items: center;
     gap: 0.6em;
@@ -1205,11 +1186,11 @@
     pointer-events: none;
   }
 
-  /* Focus adds a solid ring, regardless of the current value. */
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-nav[data-tv-focused],
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button[data-tv-focused],
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-chip[data-tv-focused],
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-card[data-tv-focused] {
+  /* Keep the desktop catalog focus treatment. */
+  .catalog-ui [data-tv-item].tv-focus-nav[data-tv-focused],
+  .catalog-ui [data-tv-item].tv-focus-button[data-tv-focused],
+  .catalog-ui [data-tv-item].tv-focus-chip[data-tv-focused],
+  .catalog-ui [data-tv-item].tv-focus-card[data-tv-focused] {
     background-color: var(--tv-focused-bg);
     color: hsl(var(--foreground));
     border: var(--tv-focus-border);
@@ -1217,8 +1198,8 @@
     transform: none;
   }
 
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-chip[data-tv-focused],
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-nav[data-tv-focused] {
+  .catalog-ui [data-tv-item].tv-focus-chip[data-tv-focused],
+  .catalog-ui [data-tv-item].tv-focus-nav[data-tv-focused] {
     font-weight: 600;
   }
 
@@ -1243,15 +1224,15 @@
     margin-block: 0.1875rem;
   }
 
-  /* Primary CTAs keep filled chrome; focus adds a light rim for contrast */
+  /* Primary CTAs keep their filled surface. */
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button.bg-primary,
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-card.bg-primary {
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
   }
 
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button.bg-primary[data-tv-focused],
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-card.bg-primary[data-tv-focused] {
+  .catalog-ui [data-tv-item].tv-focus-button.bg-primary[data-tv-focused],
+  .catalog-ui [data-tv-item].tv-focus-card.bg-primary[data-tv-focused] {
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
     border-color: hsl(var(--primary-foreground) / 0.85);
@@ -1338,13 +1319,18 @@
     aspect-ratio: 2 / 3;
     /* Android TV WebView can ignore aspect-ratio on fill images and inflate the row. */
     height: calc(var(--tv-poster-width, 7rem) * 1.5);
-    /* Solid border focus — inset box-shadow rings render poorly on Android TV WebView. */
+  }
+
+  .catalog-ui .tv-poster-art {
     border: var(--tv-focus-border-width) solid transparent;
   }
 
   :is(.tv-ui, .catalog-ui) .tv-see-all-art {
-    border-color: hsl(var(--primary) / 0.35);
     background: hsl(var(--primary) / 0.08);
+  }
+
+  .catalog-ui .tv-see-all-art {
+    border-color: hsl(var(--primary) / 0.35);
   }
 
   :is(.tv-ui, .catalog-ui) [data-tv-poster-layout="grid"] .tv-poster-art {
@@ -1379,7 +1365,7 @@
     font-size: clamp(0.95rem, 1.15vw, 2rem);
   }
 
-  :is(.tv-ui, .catalog-ui) a.tv-poster-link[data-tv-focused] .tv-poster-art,
+  .catalog-ui a.tv-poster-link[data-tv-focused] .tv-poster-art,
   .catalog-ui a.tv-poster-link:focus-visible .tv-poster-art {
     border-color: hsl(var(--primary));
     box-shadow: none;
@@ -1395,15 +1381,15 @@
     }
   }
 
-  :is(.tv-ui, .catalog-ui) a.tv-poster-link,
-  :is(.tv-ui, .catalog-ui) a.tv-poster-link:focus,
-  :is(.tv-ui, .catalog-ui) a.tv-poster-link:focus-visible,
-  :is(.tv-ui, .catalog-ui) a.tv-poster-link[data-tv-focused] {
+  .catalog-ui a.tv-poster-link,
+  .catalog-ui a.tv-poster-link:focus,
+  .catalog-ui a.tv-poster-link:focus-visible,
+  .catalog-ui a.tv-poster-link[data-tv-focused] {
     outline: none !important;
     box-shadow: none !important;
   }
 
-  :is(.tv-ui, .catalog-ui) a.tv-poster-link[data-tv-focused] .tv-poster-title,
+  .catalog-ui a.tv-poster-link[data-tv-focused] .tv-poster-title,
   .catalog-ui a.tv-poster-link:focus-visible .tv-poster-title {
     color: hsl(var(--foreground));
     font-weight: 600;
@@ -1567,7 +1553,6 @@
   }
 
   .tv-ui .tv-media-actions [data-tv-item] {
-    --tv-focus-border: var(--tv-focus-border-width) solid hsl(var(--foreground));
     min-height: 2.5rem;
     padding: 0.45em 0.8em;
     font-size: clamp(0.88rem, 1.3vw, 1.65rem);
@@ -1575,17 +1560,8 @@
     border-radius: 0.5rem;
   }
 
-  .tv-ui .tv-media-actions [data-tv-item].tv-media-play,
-  .tv-ui .tv-media-actions [data-tv-item].tv-media-play[data-tv-focused] {
-    background: hsl(var(--foreground));
-    color: hsl(var(--background));
-    border-color: transparent;
+  .tv-ui .tv-media-actions [data-tv-item].tv-media-play {
     padding-inline: 1em;
-  }
-
-  .tv-ui .tv-media-actions .tv-media-play[data-tv-focused] {
-    outline: var(--tv-focus-border);
-    outline-offset: var(--tv-focus-border-width);
   }
 
   .tv-ui .tv-media-cinema .tv-media-actions [data-tv-item] {
@@ -1686,11 +1662,6 @@
     background-color: hsl(var(--card));
   }
 
-  .tv-ui [data-tv-item].tv-media-episode[data-tv-focused] {
-    background-color: var(--tv-focused-bg);
-    border-color: hsl(var(--foreground));
-  }
-
   .tv-ui .tv-media-episode-title {
     font-size: clamp(1rem, 1.75vw, 1.2rem);
     font-weight: 600;
@@ -1748,7 +1719,6 @@
   }
 
   .tv-ui .tv-media-more[data-tv-watch-menu] [data-tv-item] {
-    --tv-focus-border: var(--tv-focus-border-width) solid hsl(var(--foreground));
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -1817,34 +1787,6 @@
     }
   }
 
-  .tv-ui .tv-media-episode-options {
-    width: 2.75rem;
-    overflow: hidden;
-    outline: none;
-  }
-
-  .tv-ui .tv-media-episode-options svg {
-    display: block;
-    flex-shrink: 0;
-    overflow: visible;
-  }
-
-  .tv-ui .tv-media-episode-options-label {
-    display: none;
-  }
-
-  .tv-ui .tv-media-episode-options[data-tv-focused] {
-    width: auto;
-    gap: 0.45rem;
-    padding-inline: 0.7rem;
-  }
-
-  .tv-ui .tv-media-episode-options[data-tv-focused] .tv-media-episode-options-label {
-    display: inline;
-    font-size: 0.95rem;
-    white-space: nowrap;
-  }
-
   /* Per-episode action group (restart / mark watched), revealed with Right.
      Small, icon-only buttons. */
   .tv-ui .tv-episode-action {
@@ -1857,10 +1799,6 @@
     background: hsl(var(--muted) / 0.6);
     color: hsl(var(--muted-foreground));
     outline: none;
-    transition:
-      background-color 0.1s ease-out,
-      color 0.1s ease-out,
-      transform 0.1s ease-out;
   }
 
   .tv-ui .tv-episode-action-icon {
@@ -1871,11 +1809,6 @@
 
   .tv-ui [data-tv-item].tv-episode-action.is-watched {
     color: hsl(var(--accent));
-  }
-
-  .tv-ui [data-tv-item].tv-episode-action[data-tv-focused] {
-    background: var(--tv-focused-bg);
-    border: var(--tv-focus-border);
   }
 
   /* Action buttons stay out of the Up/Down flow until the row is revealed with
@@ -2891,8 +2824,6 @@
       --tv-watch-track-size: 12px;
       --tv-watch-playhead-size: 36px;
       --tv-focus-border-width: 4px;
-      --tv-focus-border: var(--tv-focus-border-width) solid hsl(var(--primary));
-      --tv-selected-border: var(--tv-focus-border-width) solid hsl(var(--primary) / 0.5);
     }
   }
 
@@ -2924,7 +2855,7 @@
     min-width: var(--tv-watch-button-size) !important;
     margin: 0 !important;
     padding: 0 !important;
-    border: var(--tv-focus-border-width) solid rgb(255 255 255 / 0.24) !important;
+    border: var(--tv-focus-border-width) solid transparent !important;
     border-radius: 9999px !important;
     background-color: rgb(0 0 0 / 0.68) !important;
     color: #fff !important;
@@ -2933,9 +2864,7 @@
     outline: none !important;
     box-shadow: none !important;
     transform: none !important;
-    transition:
-      background-color 90ms ease-out,
-      border-color 90ms ease-out !important;
+    transition: var(--tv-control-transition) !important;
   }
 
   .tv-ui [data-tv-watch-controls] [data-tv-item].watch-control-btn.watch-control-btn--label {
@@ -2972,11 +2901,7 @@
   }
 
   .tv-ui [data-tv-watch-controls] [data-tv-item].watch-control-btn[data-tv-focused] {
-    background-color: var(--tv-focused-bg) !important;
-    color: #fff !important;
-    border: var(--tv-focus-border) !important;
-    box-shadow: none !important;
-    transform: none !important;
+    background-color: var(--tv-control-focus-bg) !important;
   }
 
   .tv-ui [data-tv-watch-controls] .watch-control-btn[data-tv-selected] {
@@ -3014,11 +2939,7 @@
     height: var(--tv-watch-scrub-size);
   }
 
-  .tv-ui [data-tv-watch-controls] [data-tv-watch-scrub],
-  .tv-ui [data-tv-watch-controls] [data-tv-item][data-tv-watch-scrub],
-  .tv-ui [data-tv-watch-controls] [data-tv-item][data-tv-watch-scrub][data-tv-focused],
-  .tv-ui [data-tv-watch-scrub].tv-focus-nav[data-tv-focused],
-  .tv-ui [data-tv-watch-scrub].tv-focus-button[data-tv-focused] {
+  .tv-ui [data-tv-watch-controls] [data-tv-item][data-tv-watch-scrub] {
     display: block !important;
     background-color: transparent !important;
     border-color: transparent !important;
@@ -3035,19 +2956,9 @@
   .tv-ui [data-tv-watch-scrub-row] .watch-scrub-track {
     height: var(--tv-watch-track-size);
     background-color: rgb(255 255 255 / 0.25);
+    transition: var(--tv-scrub-transition);
     /* Solid rail only — inset shadows composite poorly in Android TV WebView. */
     box-shadow: none;
-  }
-
-  .tv-ui .tv-watch-scrub-slot:has([data-tv-watch-scrub][data-tv-focused]) {
-    outline: var(--tv-focus-border);
-    outline-offset: 0.15rem;
-    border-radius: 9999px;
-  }
-
-  .tv-ui [data-tv-watch-scrub-row]:has([data-tv-watch-scrub][data-tv-focused]) .watch-scrub-track {
-    height: calc(var(--tv-watch-track-size) * 1.5);
-    background-color: rgb(255 255 255 / 0.35);
   }
 
   .tv-ui [data-tv-watch-scrub-row] .watch-scrub-playhead {
@@ -3069,6 +2980,11 @@
 
   .tv-ui [data-tv-watch-scrub-row] .watch-scrub-track--buffering {
     background-color: rgb(255 255 255 / 0.18);
+  }
+
+  .tv-ui .tv-watch-scrub-slot:has([data-tv-watch-scrub][data-tv-focused]) .watch-scrub-track {
+    height: calc(var(--tv-watch-track-size) * var(--tv-scrub-focus-growth));
+    background-color: rgb(255 255 255 / 0.65);
   }
 
   .tv-ui .watch-scrub-time {
@@ -3099,15 +3015,6 @@
     border: var(--tv-focus-border-width) solid transparent;
     border-radius: 0.5rem;
     box-shadow: none;
-    transition: var(--tv-interactive-transition);
-  }
-
-  .tv-ui [data-tv-watch-menu] [data-tv-item][data-tv-focused] {
-    background-color: var(--tv-focused-bg);
-    border: var(--tv-focus-border);
-    color: #fff;
-    box-shadow: none;
-    transform: none;
   }
 
   .tv-ui [data-tv-subtitle-track-row]:not([data-tv-subtitle-actions-visible]) [data-tv-subtitle-remove] {
@@ -3129,22 +3036,11 @@
     letter-spacing: 0.04em;
   }
 
-  .tv-ui [data-tv-watch-menu] > div:first-child [data-tv-item].tv-focus-nav[data-tv-focused] {
-    border: var(--tv-focus-border);
-    box-shadow: none;
-    transform: none;
-  }
-
   .tv-ui [data-tv-watch-menu] [data-tv-item].tv-focus-card {
     background-color: hsl(var(--muted) / 0.35);
     color: white;
     border: var(--tv-focus-border-width) solid transparent;
     box-shadow: none;
-  }
-
-  .tv-ui [data-tv-watch-menu] [data-tv-item].tv-focus-card[data-tv-focused] {
-    background-color: var(--tv-focused-bg);
-    border: var(--tv-focus-border);
   }
 
   html[data-native-video="true"],
@@ -3241,32 +3137,6 @@
     font-size: 1.05rem;
   }
 
-  .tv-ui [data-tv-watch-next-episode] [data-tv-next-play].tv-focus-button {
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border: 2px solid transparent;
-  }
-
-  .tv-ui [data-tv-watch-next-episode] [data-tv-next-play][data-tv-focused] {
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border-color: hsl(var(--primary-foreground) / 0.85);
-    box-shadow: none;
-    transform: none;
-  }
-
-  .tv-ui [data-tv-watch-next-episode] [data-tv-next-cancel].tv-focus-button {
-    background-color: rgb(0 0 0 / 0.82);
-    border: 2px solid rgb(255 255 255 / 0.22);
-  }
-
-  .tv-ui [data-tv-watch-next-episode] [data-tv-next-cancel][data-tv-focused] {
-    background-color: var(--tv-focused-bg);
-    border: var(--tv-focus-border);
-    box-shadow: none;
-    transform: none;
-  }
-
   html.tv-mode.tv-4k .tv-ui [data-tv-watch-next-episode] {
     width: min(26rem, 30vw);
   }
@@ -3318,5 +3188,100 @@
   /* WebView fallback — very light soften when SD is upscaled to 4K */
   html.tv-mode.tv-4k .tv-sd-upscale-soften {
     filter: blur(0.45px) contrast(1.03);
+  }
+
+  /* TV focus: keep the full artwork frame in flow and animate only its paint.
+     Focus fills that frame, so the remote target and its caption stay put. */
+  .tv-ui {
+    --tv-art-rest-scale: 0.935;
+    --tv-control-rest-scale: 0.96;
+    --tv-scrub-focus-growth: 1.5;
+    --tv-art-transition: scale 140ms ease-out, filter 140ms ease-out;
+    --tv-control-transition: background-color 100ms ease-out, color 100ms ease-out;
+    --tv-scrub-transition: height 100ms ease-out, background-color 100ms ease-out;
+    --tv-interactive-transition: var(--tv-control-transition);
+    --tv-control-focus-bg: hsl(190 8% 29%);
+    --tv-control-focus-text: hsl(var(--foreground));
+  }
+
+  .tv-ui [data-tv-item] :is(.tv-poster-art, .tv-episode-still) {
+    scale: var(--tv-art-rest-scale);
+    filter: brightness(0.91);
+    transition: var(--tv-art-transition);
+  }
+
+  .tv-ui [data-tv-item][data-tv-focused] :is(.tv-poster-art, .tv-episode-still) {
+    scale: 1;
+    filter: brightness(1.12);
+  }
+
+  .tv-ui [data-tv-item][data-tv-focused] .tv-see-all-art {
+    background-color: var(--tv-control-focus-bg);
+  }
+
+  .tv-ui [data-tv-item]:not(:where(.tv-poster-link, .tv-media-episode, [data-tv-watch-scrub], input, textarea)) {
+    scale: var(--tv-control-rest-scale);
+    transition: var(--tv-control-transition);
+  }
+
+  .tv-ui [data-tv-item][data-tv-focused]:not(:where(.tv-poster-link, .tv-media-episode, [data-tv-watch-scrub], input, textarea)) {
+    /* Set the final size immediately so the D-pad reveal uses that size. */
+    scale: 1;
+  }
+
+  .tv-ui [data-tv-item][data-tv-focused]:is(.tv-focus-nav, .tv-focus-button, .tv-focus-chip, .tv-focus-card, .tv-episode-action):not(:where(.tv-media-episode, [data-tv-watch-scrub])) {
+    background-color: var(--tv-control-focus-bg);
+    color: var(--tv-control-focus-text);
+  }
+
+  .tv-ui [data-tv-item].tv-episode-action.is-watched {
+    --tv-control-focus-text: hsl(var(--accent));
+  }
+
+  .tv-ui [data-tv-item].bg-primary {
+    --tv-control-focus-bg: hsl(174 84% 71%);
+    --tv-control-focus-text: hsl(var(--primary-foreground));
+  }
+
+  .tv-ui [data-tv-item]:is(.tv-home-primary-action, .tv-media-play) {
+    --tv-control-focus-bg: #fff;
+    --tv-control-focus-text: hsl(var(--background));
+  }
+
+  .tv-ui [data-tv-item]:is(.tv-home-primary-action, .tv-media-play):not([data-tv-focused]) {
+    background-color: hsl(var(--foreground) / 0.76);
+    color: var(--tv-control-focus-text);
+  }
+
+  .tv-ui :is(input, textarea)[data-tv-item]:focus {
+    border-color: transparent !important;
+    background-color: var(--tv-control-focus-bg);
+  }
+
+  .tv-ui :is(input, textarea)[data-tv-item]:focus::placeholder {
+    color: hsl(var(--foreground) / 0.8);
+  }
+
+  .tv-ui [data-tv-item]:is(:focus, [data-tv-focused]) {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tv-ui {
+      --tv-art-rest-scale: 1;
+      --tv-control-rest-scale: 1;
+      --tv-scrub-focus-growth: 1;
+      --tv-art-transition: none;
+      --tv-control-transition: none;
+      --tv-scrub-transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .tv-ui [data-tv-item]:is(:focus-visible, [data-tv-focused]) {
+      outline: 2px solid Highlight !important;
+      outline-offset: -2px;
+    }
   }
 }

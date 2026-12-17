@@ -27,16 +27,12 @@ export function TvPlaybackOptions({
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-lg font-semibold text-foreground",
         compact
-          ? "tv-media-episode-options h-11 w-11"
+          ? "h-11 w-11"
           : "h-10 gap-2 px-4 text-sm",
       )}
     >
       <RotateCcw className={compact ? "h-5 w-5 text-primary" : "h-4 w-4 text-primary"} />
-      {compact ? (
-        <span className="tv-media-episode-options-label">{START_FROM_BEGINNING_LABEL}</span>
-      ) : (
-        START_FROM_BEGINNING_LABEL
-      )}
+      {!compact && START_FROM_BEGINNING_LABEL}
     </TvFocusLink>
   );
 }
