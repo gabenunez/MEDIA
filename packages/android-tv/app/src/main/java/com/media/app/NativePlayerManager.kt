@@ -42,16 +42,19 @@ class NativePlayerManager(
     /** Last fps we told the Activity about, so we don't re-apply every tick. */
     private var lastReportedFrameRate: Float = 0f
     private val handler = Handler(Looper.getMainLooper())
+    private val allowCleartextServer = playerView.resources.getBoolean(R.bool.allow_cleartext_server)
     private var player: ExoPlayer? = null
     private var seekApplied = false
     private var serverUrl: String = ""
     private var sessionToken: String? = null
     private var currentPayload: PlaybackPayload? = null
     private var mediaSessionManager: PlaybackMediaSessionManager? = null
+    private var inForeground = false
     private var displayMode: String = "fit"
     private var hdrContentActive = false
     private var subtitleStylesJson: String? = null
-    private var lastWatchNextUpdateMs = 0L
+    private var watchNextPausePublish: Runnable? = null
+    private var watchNextEngagedAtMs: Long? = null
     private var playbackEnded = false
     private var lastPlaybackPositionMs = 0L
     private var lastPlaybackProgressAtMs = 0L
@@ -142,7 +145,7 @@ class NativePlayerManager(
         this.sessionToken = sessionToken
         currentPayload = payload
         seekApplied = false
-        lastWatchNextUpdateMs = 0L
+        watchNextEngagedAtMs = null
         playbackEnded = false
         lastPlaybackPositionMs = 0L
         lastPlaybackProgressAtMs = System.currentTimeMillis()
@@ -184,6 +187,7 @@ class NativePlayerManager(
                 sessionToken = sessionToken,
                 transferListener = diagTransfers,
                 chunkBytes = setup.progressiveChunkBytes,
+                allowCleartext = allowCleartextServer,
             )
         // Time-band LoadControl (see TimeBandLoadControl): fill to max, pause
         // until min, refill. DefaultLoadControl also stops when the byte target
@@ -218,8 +222,7 @@ class NativePlayerManager(
         if (payload.isHdr || payload.dolbyVision) {
             setHdrContentActive(true)
         }
-        mediaSessionManager?.release()
-        mediaSessionManager = PlaybackMediaSessionManager(playerView.context, exoPlayer)
+        refreshMediaSession()
 
         PlaybackDiag.beginSession(
             fileId = payload.fileId,
@@ -232,7 +235,7 @@ class NativePlayerManager(
 
         attachPlaybackListeners(exoPlayer, payload)
         preparePlaybackSource(exoPlayer, payload)
-        exoPlayer.playWhenReady = true
+        exoPlayer.playWhenReady = inForeground
 
         handler.removeCallbacks(progressRunnable)
         handler.post(progressRunnable)
@@ -341,6 +344,21 @@ class NativePlayerManager(
                     emitState()
                 }
 
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    if (player !== exoPlayer) return
+                    cancelWatchNextPausePublish()
+                    if (playWhenReady) {
+                        watchNextEngagedAtMs = null
+                    } else if (hasReachedReady && !playbackEnded) {
+                        watchNextEngagedAtMs = System.currentTimeMillis()
+                        if (inForeground) {
+                            val publish = Runnable { publishWatchNext() }
+                            watchNextPausePublish = publish
+                            handler.postDelayed(publish, WATCH_NEXT_PAUSE_DELAY_MS)
+                        }
+                    }
+                }
+
                 override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                     if (player !== exoPlayer) return
                     playerView.subtitleView?.visibility = View.GONE
@@ -400,6 +418,7 @@ class NativePlayerManager(
                 sessionToken = sessionToken,
                 transferListener = diagTransfers,
                 chunkBytes = setup.progressiveChunkBytes,
+                allowCleartext = allowCleartextServer,
             )
         val loadControl = setup.loadControl
         val exoPlayer =
@@ -412,7 +431,7 @@ class NativePlayerManager(
         stagingLoadControl = loadControl
         stagingTransferStallAheadMs = setup.transferStallAheadMs
         exoPlayer.volume = 0f
-        exoPlayer.playWhenReady = true
+        exoPlayer.playWhenReady = inForeground
         exoPlayer.trackSelectionParameters =
             exoPlayer.trackSelectionParameters
                 .buildUpon()
@@ -515,7 +534,7 @@ class NativePlayerManager(
         transferStallSinceMs = 0L
 
         incoming.volume = 1f
-        incoming.playWhenReady = outgoing?.playWhenReady != false
+        incoming.playWhenReady = inForeground && outgoing?.playWhenReady != false
         // Same title — keep the current picture. A new episode stays hidden
         // until its own first frame (playImmediate).
         revealPresentedVideoFrame()
@@ -529,8 +548,7 @@ class NativePlayerManager(
         if (payload.isHdr || payload.dolbyVision) {
             setHdrContentActive(true)
         }
-        mediaSessionManager?.release()
-        mediaSessionManager = PlaybackMediaSessionManager(playerView.context, incoming)
+        refreshMediaSession()
         attachPlaybackListeners(incoming, payload)
         // The incoming track and size events may have fired during staging.
         updateContentFrameRate(incoming)
@@ -641,7 +659,26 @@ class NativePlayerManager(
         exoPlayer.release()
     }
 
+    fun setForeground(foreground: Boolean) {
+        if (inForeground == foreground) return
+        inForeground = foreground
+        if (!foreground) {
+            stagingPlayer?.pause()
+            cancelWatchNextPausePublish()
+            publishWatchNext()
+        }
+        refreshMediaSession()
+    }
+
+    private fun refreshMediaSession() {
+        mediaSessionManager?.release()
+        mediaSessionManager = if (inForeground) player?.let {
+            PlaybackMediaSessionManager(playerView.context, it)
+        } else null
+    }
+
     fun pause() {
+        cancelStallRecovery()
         player?.pause()
         lastPlaybackProgressAtMs = System.currentTimeMillis()
         emitState()
@@ -709,7 +746,7 @@ class NativePlayerManager(
         )
         markPlaybackProgress(targetMs)
         exoPlayer.seekTo(targetMs)
-        exoPlayer.playWhenReady = true
+        exoPlayer.playWhenReady = inForeground
         emitState()
     }
 
@@ -907,6 +944,7 @@ class NativePlayerManager(
     }
 
     private fun releasePlayer() {
+        cancelWatchNextPausePublish()
         cancelQualityHandoff()
         subtitleLoadGeneration++
         resetContentFrameRate()
@@ -1017,6 +1055,7 @@ class NativePlayerManager(
     }
 
     private fun fetchSubtitleText(url: String): String? {
+        if (!ServerPreferences.isAllowedServerUrl(url, allowCleartextServer)) return null
         return try {
             val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
             connection.connectTimeout = 20_000
@@ -1212,13 +1251,6 @@ class NativePlayerManager(
             .put("ready", hasReachedReady)
             .put("playbackEpoch", playbackEpoch)
 
-        if (exoPlayer.isPlaying && now - lastWatchNextUpdateMs >= WATCH_NEXT_UPDATE_INTERVAL_MS) {
-            currentPayload?.let {
-                watchNextManager?.update(it, exoPlayer.currentPosition, durationMs)
-            }
-            lastWatchNextUpdateMs = now
-        }
-
         emitJs("window.__mediaNativePlayer?.onState?.($payload)")
         onScreenAwakeChanged()
     }
@@ -1359,7 +1391,7 @@ class NativePlayerManager(
         PlaybackDiag.onRecovery(reason, stallRecoveryAttempts, positionMs, aheadMs)
         val runnable = Runnable {
             stallRecoveryRunnable = null
-            if (exoPlayer !== player || playbackEnded) {
+            if (exoPlayer !== player || playbackEnded || !exoPlayer.playWhenReady) {
                 stallRecoveryPending = false
                 return@Runnable
             }
@@ -1487,7 +1519,7 @@ class NativePlayerManager(
             player?.duration?.takeIf { it > 0 } ?: return
         }
 
-        watchNextManager?.update(payload, positionMs, durationMs, ended)
+        publishWatchNext(ended)
 
         ServerConnector.saveProgress(
             serverUrl = serverUrl,
@@ -1499,6 +1531,22 @@ class NativePlayerManager(
         )
     }
 
+    private fun cancelWatchNextPausePublish() {
+        watchNextPausePublish?.let { handler.removeCallbacks(it) }
+        watchNextPausePublish = null
+    }
+
+    private fun publishWatchNext(ended: Boolean = false) {
+        val exoPlayer = player ?: return
+        val payload = currentPayload ?: return
+        if (!hasReachedReady && !ended) return
+        val durationMs = payload.durationMs.takeIf { it > 0 } ?: exoPlayer.duration
+        watchNextManager?.update(
+            payload, exoPlayer.currentPosition, durationMs, ended,
+            watchNextEngagedAtMs ?: System.currentTimeMillis(),
+        )
+    }
+
     companion object {
         private const val TAG = "MediaNativePlayer"
         private const val PROGRESS_INTERVAL_MS = 500L
@@ -1506,7 +1554,7 @@ class NativePlayerManager(
         private const val CUE_INTERVAL_MS = 80L
         /** While watch chrome is hidden, keep progress warm without thrashing React. */
         private const val PROGRESS_INTERVAL_HIDDEN_MS = 1500L
-        private const val WATCH_NEXT_UPDATE_INTERVAL_MS = 15_000L
+        private const val WATCH_NEXT_PAUSE_DELAY_MS = 5 * 60_000L
         /** After first READY: soft recover, then fail through — never sit for 45s. */
         private const val MID_PLAY_SOFT_RECOVERY_MS = 8_000L
         private const val MID_PLAY_STALL_TIMEOUT_MS = 16_000L

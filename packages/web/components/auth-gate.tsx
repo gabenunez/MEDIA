@@ -20,6 +20,7 @@ import { stripBasePath, withBasePath } from "@/lib/base-path";
 import { routes } from "@/lib/routes";
 import {
   androidTvShellSupportsLogout,
+  getAndroidTvAccountAction,
   notifyAndroidLogout,
 } from "@/lib/android-bridge";
 import { isTvClient, isTvUserAgent } from "@/lib/tv-mode-detect";
@@ -167,6 +168,7 @@ function LoginGate({
   const [submitting, setSubmitting] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
   const onTv = isTvClient();
+  const openAccountMenu = onTv ? getAndroidTvAccountAction() : undefined;
 
   useLayoutEffect(() => {
     // Reveal the TV shell only once the opaque gate is mounted — never while
@@ -282,6 +284,17 @@ function LoginGate({
               "Unlock"
             )}
           </Button>
+          {openAccountMenu ? (
+            <Button
+              type="button"
+              variant="outline"
+              data-tv-item=""
+              onClick={openAccountMenu}
+              className={cn(tvFocusRingClassName, "h-14 w-full text-lg")}
+            >
+              Server settings
+            </Button>
+          ) : null}
         </form>
       </div>
     </div>

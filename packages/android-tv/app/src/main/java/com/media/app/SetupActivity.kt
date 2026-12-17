@@ -11,9 +11,12 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import fi.iki.elonen.NanoHTTPD
 import java.util.concurrent.Executors
 
@@ -32,6 +35,7 @@ class SetupActivity : AppCompatActivity() {
 
     private var pairingServer: PairingServer? = null
     private var pairingToken: String = ""
+    private val allowCleartextServer by lazy { resources.getBoolean(R.bool.allow_cleartext_server) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -93,7 +97,20 @@ class SetupActivity : AppCompatActivity() {
         })
         syncPortFieldVisibility()
 
-        startPairingServer()
+        if (allowCleartextServer) {
+            startPairingServer()
+        } else {
+            findViewById<View>(R.id.qrSetup).visibility = View.GONE
+            findViewById<View>(R.id.manualSetupHeading).visibility = View.GONE
+            findViewById<TextView>(R.id.setupSubheading).setText(R.string.setup_https_subheading)
+            val manualSetup = findViewById<View>(R.id.manualSetup)
+            manualSetup.layoutParams = (manualSetup.layoutParams as LinearLayout.LayoutParams).apply { marginStart = 0 }
+            hostInput.setHint(R.string.host_https_hint)
+            findViewById<View>(R.id.privacyButton).apply {
+                visibility = View.VISIBLE
+                setOnClickListener { showPrivacyNotice(this@SetupActivity) }
+            }
+        }
         connectButton.post { connectButton.requestFocus() }
     }
 
@@ -104,9 +121,9 @@ class SetupActivity : AppCompatActivity() {
     }
 
     private fun syncPortFieldVisibility() {
-        val absolute = hostLooksLikeAbsoluteUrl(hostInput.text.toString())
-        portField.visibility = if (absolute) View.GONE else View.VISIBLE
-        if (absolute) {
+        val hidePort = !allowCleartextServer || hostLooksLikeAbsoluteUrl(hostInput.text.toString())
+        portField.visibility = if (hidePort) View.GONE else View.VISIBLE
+        if (hidePort) {
             portInput.text = null
         }
     }
@@ -127,14 +144,29 @@ class SetupActivity : AppCompatActivity() {
         }
         field.setOnClickListener { openKeyboard() }
         field.setOnKeyListener { _, keyCode, event ->
-            if (
-                event.action == KeyEvent.ACTION_DOWN &&
-                (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
-            ) {
-                openKeyboard()
-                true
-            } else {
-                false
+            if (ViewCompat.getRootWindowInsets(field)?.isVisible(WindowInsetsCompat.Type.ime()) == true) {
+                return@setOnKeyListener false
+            }
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                    // Let the opening press finish before the keyboard can receive it.
+                    if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) openKeyboard()
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        val direction = when (keyCode) {
+                            KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
+                            KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
+                            KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
+                            else -> View.FOCUS_RIGHT
+                        }
+                        field.focusSearch(direction)?.requestFocus(direction)
+                    }
+                    true
+                }
+                else -> false
             }
         }
     }
@@ -187,6 +219,12 @@ class SetupActivity : AppCompatActivity() {
             statusText.setText(R.string.invalid_host)
             return
         }
+        if (!ServerPreferences.isAllowedServerUrl(serverUrl, allowCleartextServer)) {
+            statusText.setTextColor(ContextCompat.getColor(this, R.color.media_error))
+            statusText.setText(R.string.https_address_required)
+            hostInput.requestFocus()
+            return
+        }
 
         setManualConnecting(true)
         statusText.setTextColor(ContextCompat.getColor(this, R.color.media_text_muted))
@@ -223,6 +261,7 @@ class SetupActivity : AppCompatActivity() {
 
     private fun showPasswordField(focus: Boolean) {
         passwordField.visibility = View.VISIBLE
+        connectButton.nextFocusUpId = passwordInput.id
         if (focus) {
             passwordInput.post { passwordInput.requestFocus() }
         }
@@ -233,6 +272,7 @@ class SetupActivity : AppCompatActivity() {
         sessionToken: String?,
         fromPairing: Boolean,
     ) {
+        if (isFinishing || isDestroyed) return
         ServerPreferences.saveServerUrl(this, serverUrl)
         SessionPreferences.saveSessionToken(this, sessionToken)
 

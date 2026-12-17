@@ -353,8 +353,8 @@ build_apk() {
   # Accept "release", "yes", or "--release" from callers.
   case "${1:-}" in
     release|yes|--release)
-      variant=release
-      task=assembleRelease
+      variant=sideload
+      task=assembleSideload
       ;;
   esac
   # Progress/gradle go to stderr so command substitution only captures the path.

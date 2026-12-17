@@ -12,7 +12,13 @@ object ServerPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_SERVER_URL, null)
             ?.trim()
-            ?.takeIf { it.isNotEmpty() }
+            ?.takeIf { isAllowedServerUrl(it, context.resources.getBoolean(R.bool.allow_cleartext_server)) }
+    }
+
+    internal fun isAllowedServerUrl(url: String, allowCleartext: Boolean): Boolean {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return false
+        return uri.host != null && (uri.scheme.equals("https", ignoreCase = true) ||
+            (allowCleartext && uri.scheme.equals("http", ignoreCase = true)))
     }
 
     fun saveServerUrl(context: Context, url: String) {

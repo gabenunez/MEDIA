@@ -18,13 +18,14 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
+            android:layout_marginBottom="@dimen/tv_setup_field_gap"
             android:text="@string/setup_heading"
             android:textColor="@color/media_text"
             android:textSize="32sp"
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/setupSubheading"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/tv_setup_gap"
@@ -40,6 +41,7 @@
             android:orientation="horizontal">
 
             <LinearLayout
+                android:id="@+id/qrSetup"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -77,6 +79,7 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/manualSetup"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/tv_setup_gap"
@@ -84,9 +87,10 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:id="@+id/manualSetupHeading"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
+                    android:layout_marginBottom="@dimen/tv_setup_field_gap"
                     android:text="@string/manual_setup_heading"
                     android:textColor="@color/media_text"
                     android:textSize="20sp"
@@ -95,7 +99,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
+                    android:layout_marginBottom="@dimen/tv_setup_field_gap"
                     android:orientation="horizontal">
 
                     <LinearLayout
@@ -108,7 +112,8 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="8dp"
+                            android:layout_marginBottom="@dimen/tv_setup_field_gap"
+                            android:labelFor="@id/hostInput"
                             android:text="@string/host_label"
                             android:textColor="@color/media_text_muted"
                             android:textSize="14sp" />
@@ -117,7 +122,7 @@
                             android:id="@+id/hostInput"
                             android:layout_width="match_parent"
                             android:layout_height="@dimen/tv_setup_control_height"
-                            android:background="@color/media_surface"
+                            android:background="@drawable/tv_setup_input_background"
                             android:hint="@string/host_hint"
                             android:imeOptions="actionNext"
                             android:inputType="textUri"
@@ -136,7 +141,8 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="8dp"
+                            android:layout_marginBottom="@dimen/tv_setup_field_gap"
+                            android:labelFor="@id/portInput"
                             android:text="@string/port_label"
                             android:textColor="@color/media_text_muted"
                             android:textSize="14sp" />
@@ -145,7 +151,7 @@
                             android:id="@+id/portInput"
                             android:layout_width="match_parent"
                             android:layout_height="@dimen/tv_setup_control_height"
-                            android:background="@color/media_surface"
+                            android:background="@drawable/tv_setup_input_background"
                             android:hint="@string/port_hint"
                             android:imeOptions="actionDone"
                             android:inputType="number"
@@ -160,14 +166,15 @@
                     android:id="@+id/passwordField"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
+                    android:layout_marginBottom="@dimen/tv_setup_field_gap"
                     android:orientation="vertical"
                     android:visibility="gone">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
+                        android:layout_marginBottom="@dimen/tv_setup_field_gap"
+                        android:labelFor="@id/passwordInput"
                         android:text="@string/password_label"
                         android:textColor="@color/media_text_muted"
                         android:textSize="14sp" />
@@ -176,7 +183,7 @@
                         android:id="@+id/passwordInput"
                         android:layout_width="match_parent"
                         android:layout_height="@dimen/tv_setup_control_height"
-                        android:background="@color/media_surface"
+                        android:background="@drawable/tv_setup_input_background"
                         android:hint="@string/password_hint"
                         android:imeOptions="actionDone"
                         android:importantForAutofill="no"
@@ -189,9 +196,10 @@
 
                 <TextView
                     android:id="@+id/statusText"
+                    android:accessibilityLiveRegion="polite"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
+                    android:layout_marginBottom="@dimen/tv_setup_field_gap"
                     android:minHeight="24dp"
                     android:textColor="@color/media_error"
                     android:textSize="15sp" />
@@ -200,11 +208,23 @@
                     android:id="@+id/connectButton"
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/tv_setup_control_height"
-                    android:backgroundTint="@color/media_primary"
+                    android:background="@drawable/tv_setup_connect_background"
+                    android:nextFocusUp="@id/hostInput"
                     android:text="@string/connect"
                     android:textColor="@color/media_on_primary"
                     android:textSize="18sp"
                     android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/privacyButton"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:text="@string/privacy_policy"
+                    android:textAllCaps="false"
+                    android:textColor="@color/media_text"
+                    android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

@@ -5,6 +5,7 @@ import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -18,7 +19,6 @@ import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -31,6 +31,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.DisplayCompat
 import androidx.media3.ui.PlayerView
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -43,10 +44,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var nativePlayerView: PlayerView
     private lateinit var splashOverlay: View
     private lateinit var nativePlayer: NativePlayerManager
-    private lateinit var watchNextManager: WatchNextManager
     private val frameRateMatcher by lazy { DisplayFrameRateMatcher(this) }
+    private val allowCleartextServer by lazy { resources.getBoolean(R.bool.allow_cleartext_server) }
     private var serverUrl: String = ""
-    private var keepScreenOn = false
+    private var playbackInForeground = false
+    private var webVideoPlaying = false
     private var tvCastPoller: TvCastPoller? = null
     private var splashDismissed = false
     private val splashHandler = Handler(Looper.getMainLooper())
@@ -90,7 +92,6 @@ class MainActivity : AppCompatActivity() {
             isFocusableInTouchMode = false
             isClickable = false
         }
-        watchNextManager = WatchNextManager(this)
         nativePlayer = NativePlayerManager(
             nativePlayerView,
             emitJs = { script ->
@@ -108,21 +109,24 @@ class MainActivity : AppCompatActivity() {
             onScreenAwakeChanged = {
                 runOnUiThread { updateKeepScreenOn() }
             },
-            watchNextManager = watchNextManager,
+            watchNextManager = if (resources.getBoolean(R.bool.publish_launcher_watch_next)) {
+                WatchNextManager(this)
+            } else null,
         )
 
         configureWebView()
         configureBackNavigation()
         applySessionCookie()
         val deepLink = handleWatchNextIntent(intent) ?: searchIntentUrl(intent)
-        startTvCastPoller()
         webView.loadUrl(deepLink ?: buildLaunchUrl(serverUrl))
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        (handleWatchNextIntent(intent) ?: searchIntentUrl(intent))?.let(::navigateWebView)
+        if (::webView.isInitialized) {
+            (handleWatchNextIntent(intent) ?: searchIntentUrl(intent))?.let(::navigateWebView)
+        }
     }
 
     private fun handleWatchNextIntent(intent: Intent): String? {
@@ -154,27 +158,19 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             loadWithOverviewMode = true
             textZoom = 100
+            if (!allowCleartextServer) mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
 
-        val bridge = MediaAndroidBridge()
+        val bridge = MediaAndroidBridge(hasUhdDisplay())
         webView.addJavascriptInterface(bridge, "MediaAndroid")
         webView.addJavascriptInterface(bridge, "ReelAndroid")
 
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-                keepScreenOn = true
-                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                super.onShowCustomView(view, callback)
-            }
-
-            override fun onHideCustomView() {
-                keepScreenOn = false
-                updateKeepScreenOn()
-                super.onHideCustomView()
-            }
-        }
-
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                webVideoPlaying = false
+                updateKeepScreenOn()
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 scheduleSplashDismissWatch()
             }
@@ -186,15 +182,12 @@ class MainActivity : AppCompatActivity() {
                 val target = request?.url ?: return false
                 if (!request.isForMainFrame) return false
 
-                val scheme = target.scheme?.lowercase()
-                if (scheme != "http" && scheme != "https") {
-                    return true
-                }
-
-                val host = target.host ?: return true
-                val allowedHost = serverHost()
-                return !host.equals(allowedHost, ignoreCase = true)
+                return shouldBlockNavigation(target)
             }
+
+            @Deprecated("Compatibility with API 21–23 WebViews")
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean =
+                url == null || shouldBlockNavigation(Uri.parse(url))
 
             override fun onReceivedError(
                 view: WebView?,
@@ -203,11 +196,13 @@ class MainActivity : AppCompatActivity() {
             ) {
                 if (request?.isForMainFrame == true) {
                     dismissSplash()
-                    Toast.makeText(
-                        this@MainActivity,
-                        getString(R.string.connection_failed),
-                        Toast.LENGTH_LONG,
-                    ).show()
+                    if (!isFinishing && !isDestroyed) {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setMessage(R.string.connection_failed)
+                            .setPositiveButton(R.string.retry) { _, _ -> view?.reload() }
+                            .setNeutralButton(R.string.change_server) { _, _ -> changeServer() }
+                            .show()
+                    }
                 }
             }
         }
@@ -244,7 +239,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun performDefaultBackNavigation() {
+        val currentPath = webView.url?.let { Uri.parse(it).encodedPath }?.trimEnd('/')
+        val homePath = Uri.parse(serverUrl).encodedPath.orEmpty().trimEnd('/')
         when {
+            !nativePlayer.isActive() && currentPath == homePath -> finishAffinity()
             nativePlayer.isActive() && webView.canGoBack() -> {
                 stopNativeVideoPlayback()
                 webView.goBack()
@@ -346,18 +344,27 @@ class MainActivity : AppCompatActivity() {
         executor.execute {
             ServerConnector.logout(url, sessionToken)
             runOnUiThread {
-                // Forget the saved server entirely — TV must re-enter address/password.
-                clearSessionCookie()
-                openSetup(resetServer = true)
+                if (!isFinishing && !isDestroyed) changeServer()
             }
         }
     }
 
+    private fun changeServer() {
+        clearSessionCookie()
+        openSetup(resetServer = true)
+    }
+
     private fun showAccountMenu() {
+        val items = mutableListOf(getString(R.string.change_server), getString(R.string.log_out))
+        if (!allowCleartextServer) items += getString(R.string.privacy_policy)
         AlertDialog.Builder(this)
             .setTitle(R.string.account_menu_title)
-            .setItems(arrayOf(getString(R.string.log_out))) { _, _ ->
-                performLogout()
+            .setItems(items.toTypedArray()) { _, choice ->
+                when (choice) {
+                    0 -> changeServer()
+                    1 -> performLogout()
+                    2 -> showPrivacyNotice(this)
+                }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -433,6 +440,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun hasUhdDisplay(): Boolean {
+        val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display
+        } else {
+            windowManager.defaultDisplay
+        } ?: return false
+        val mode = DisplayCompat.getMode(this, activeDisplay)
+        // Android TV can use a 1080p app surface while outputting UHD.
+        return mode.physicalWidth >= 3840 && mode.physicalHeight >= 2160
+    }
+
     private fun serverHost(): String {
         return try {
             java.net.URI(serverUrl).host ?: ""
@@ -441,11 +460,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun shouldBlockNavigation(target: Uri): Boolean =
+        !ServerPreferences.isAllowedServerUrl(target.toString(), allowCleartextServer) ||
+            !target.host.equals(serverHost(), ignoreCase = true)
+
     private fun pauseAllPlayback() {
         if (nativePlayer.isActive()) {
             nativePlayer.pause()
         }
         pauseWebPlayback()
+        webVideoPlaying = false
         updateKeepScreenOn()
     }
 
@@ -480,7 +504,7 @@ class MainActivity : AppCompatActivity() {
         // Hold the display for the whole play request. isPlaying is false while
         // buffering and in the instant after resume; clearing the flag then lets
         // Android TV ambient mode start mid-title (about ten minutes later).
-        val shouldKeepOn = keepScreenOn || nativePlayer.shouldKeepScreenOn()
+        val shouldKeepOn = playbackInForeground && (webVideoPlaying || nativePlayer.shouldKeepScreenOn())
         nativePlayerView.keepScreenOn = shouldKeepOn
         if (shouldKeepOn) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -491,19 +515,29 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!::webView.isInitialized) return
+        playbackInForeground = true
         webView.onResume()
+        nativePlayer.setForeground(true)
+        startTvCastPoller()
         if (nativePlayer.isActive()) {
             nativePlayer.syncPlaybackState()
         }
     }
 
     override fun onPause() {
-        // Capture a cookie upgraded by the web page before the app goes idle.
-        if (::webView.isInitialized) AuthSession.resolveSessionToken(this, serverUrl)
-        pendingSearchConfirmKeys.clear()
-        cancelPendingHorizontalKeys()
-        pauseAllPlayback()
-        webView.onPause()
+        playbackInForeground = false
+        tvCastPoller?.shutdown()
+        tvCastPoller = null
+        if (::webView.isInitialized) {
+            // Capture a cookie upgraded by the web page before the app goes idle.
+            AuthSession.resolveSessionToken(this, serverUrl)
+            pendingSearchConfirmKeys.clear()
+            cancelPendingHorizontalKeys()
+            nativePlayer.setForeground(false)
+            pauseAllPlayback()
+            webView.onPause()
+        }
         super.onPause()
     }
 
@@ -522,6 +556,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!::webView.isInitialized) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_UP) {
             if (pendingSearchConfirmKeys.remove(event.keyCode)) {
                 if (!event.isCanceled) dispatchWebKey("Enter")
@@ -539,7 +574,7 @@ class MainActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_MEDIA_PLAY,
                 KeyEvent.KEYCODE_MEDIA_PAUSE,
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                    dispatchMediaKeyToWeb(event.keyCode)
+                    if (event.repeatCount == 0) dispatchMediaKeyToWeb(event.keyCode)
                     return true
                 }
                 KeyEvent.KEYCODE_SEARCH -> {
@@ -574,8 +609,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_MENU) {
-            showAccountMenu()
+        if (keyCode == KeyEvent.KEYCODE_MENU && ::webView.isInitialized) {
+            if (event?.repeatCount == 0) showAccountMenu()
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -648,6 +683,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleTvCast(pending: JSONObject) {
+        if (!playbackInForeground || isFinishing) return
         val type = pending.optString("type")
         val fileId = pending.optInt("fileId", 0)
         if (fileId <= 0 || (type != "movie" && type != "episode")) return
@@ -665,7 +701,24 @@ class MainActivity : AppCompatActivity() {
         navigateWebView("${serverUrl.trimEnd('/')}/watch/$type/$fileId/?$params")
     }
 
-    private inner class MediaAndroidBridge {
+    private inner class MediaAndroidBridge(private val uhdDisplay: Boolean) {
+        @JavascriptInterface
+        fun hasUhdDisplay(): Boolean = uhdDisplay
+
+        @JavascriptInterface
+        fun openAccountMenu() {
+            runOnUiThread { if (playbackInForeground && !isFinishing) showAccountMenu() }
+        }
+
+        @JavascriptInterface
+        fun setWebVideoPlaying(playing: Boolean) {
+            runOnUiThread {
+                webVideoPlaying = playing && playbackInForeground
+                if (playing && !playbackInForeground) pauseWebPlayback()
+                updateKeepScreenOn()
+            }
+        }
+
         @JavascriptInterface
         fun notifyTvBootReady() {
             runOnUiThread { dismissSplash() }
@@ -714,16 +767,6 @@ class MainActivity : AppCompatActivity() {
         fun play(payload: String) {
             runOnUiThread {
                 val sessionToken = AuthSession.resolveSessionToken(this@MainActivity, serverUrl)
-                if (sessionToken.isNullOrBlank()) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        R.string.playback_auth_required,
-                        Toast.LENGTH_LONG,
-                    ).show()
-                    webView.evaluateJavascript("window.__mediaNativePlayer?.onError?.()", null)
-                    return@runOnUiThread
-                }
-
                 val parsed = PlaybackPayload.parse(payload)
                 if (parsed == null) {
                     webView.evaluateJavascript("window.__mediaNativePlayer?.onError?.()", null)
@@ -747,7 +790,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun resume() {
             runOnUiThread {
-                nativePlayer.resume()
+                if (playbackInForeground) nativePlayer.resume()
                 updateKeepScreenOn()
             }
         }
@@ -818,6 +861,6 @@ class MainActivity : AppCompatActivity() {
         private const val SPLASH_POLL_MS = 300L
         private const val SPLASH_FADE_MS = 250L
         private const val PAUSE_WEB_PLAYBACK_JS =
-            "(function(){var video=document.querySelector('video');if(video&&!video.paused){video.pause();}})();"
+            "(function(){document.querySelectorAll('video, audio').forEach(function(media){media.pause();});})();"
     }
 }

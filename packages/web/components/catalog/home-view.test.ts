@@ -1,7 +1,10 @@
-import { createElement } from "react";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { HomeData } from "@/lib/api";
+import { selectTvHomeSpotlight } from "@/lib/tv-home-spotlight";
+import { TvHomeSpotlight } from "@/components/tv/tv-home-spotlight";
 import { HomeView } from "./home-view";
 
 const mode = vi.hoisted(() => ({ tv: true }));
@@ -94,6 +97,25 @@ describe("TV Home shelf order", () => {
       backdrop: "/api/images/w1280_hero.jpg?hd=1",
       largeBackdrop: "/api/images/w1280_hero.jpg?hd=original",
     });
+  });
+
+  it("requests the original backdrop on a UHD TV even when Android uses a 1080p app surface", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("MediaAndroid", { hasUhdDisplay: () => true });
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const featured = selectTvHomeSpotlight(undefined, {
+      ...home.recentlyAdded[0], backdropPath: "/api/images/w1280_hero.jpg",
+    }, undefined)!;
+    try {
+      await act(async () => root.render(createElement(TvHomeSpotlight, { tv: true, featured })));
+      const source = container.querySelector("picture source");
+      expect(source?.getAttribute("srcset")).toBe("/api/images/w1280_hero.jpg?hd=original");
+      expect(source?.hasAttribute("media")).toBe(false);
+    } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
   });
 });
 

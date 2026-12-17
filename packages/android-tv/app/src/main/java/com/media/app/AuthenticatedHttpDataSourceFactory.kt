@@ -2,16 +2,19 @@ package com.media.app
 
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.IOException
 
 /** Injects session cookie on every HTTP request (manifest + HLS segments). */
 class AuthenticatedHttpDataSourceFactory(
     private val sessionToken: String?,
     private val transferListener: DiagTransferListener? = null,
     private val readTimeoutMs: Int = 120_000,
+    allowCleartext: Boolean = true,
 ) : HttpDataSource.Factory {
     private val upstream = DefaultHttpDataSource.Factory()
-        .setAllowCrossProtocolRedirects(true)
+        .setAllowCrossProtocolRedirects(allowCleartext)
         .setConnectTimeoutMs(30_000)
         .setReadTimeoutMs(readTimeoutMs)
         .setUserAgent("MediaAndroidTV/1.1 ExoPlayer")
@@ -49,13 +52,19 @@ fun authenticatedMediaSourceFactory(
     transferListener: DiagTransferListener? = null,
     chunkBytes: Long = 0L,
     readTimeoutMs: Int = if (chunkBytes > 0L) 45_000 else 120_000,
+    allowCleartext: Boolean = true,
 ): DefaultMediaSourceFactory {
-    val authed = AuthenticatedHttpDataSourceFactory(sessionToken, transferListener, readTimeoutMs)
+    val authed = AuthenticatedHttpDataSourceFactory(sessionToken, transferListener, readTimeoutMs, allowCleartext)
     val factory: HttpDataSource.Factory =
         if (chunkBytes > 0L) {
             ChunkedHttpDataSourceFactory(authed, chunkBytes)
         } else {
             authed
         }
-    return DefaultMediaSourceFactory(factory)
+    val secured = if (allowCleartext) factory else ResolvingDataSource.Factory(factory) { spec ->
+        // Also check each HLS segment, which can name an absolute URL.
+        if (!spec.uri.scheme.equals("https", ignoreCase = true)) throw IOException("HTTPS is required for playback")
+        spec
+    }
+    return DefaultMediaSourceFactory(secured)
 }

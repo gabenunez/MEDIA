@@ -31,24 +31,36 @@ class WatchNextManager(context: Context) {
         appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val homeChannel = HomeChannelManager(appContext)
 
-    fun update(payload: PlaybackPayload, positionMs: Long, durationMs: Long, ended: Boolean = false) {
+    fun update(
+        payload: PlaybackPayload,
+        positionMs: Long,
+        durationMs: Long,
+        ended: Boolean = false,
+        engagedAtMs: Long = System.currentTimeMillis(),
+    ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         publisher.execute {
             try {
-                publish(payload, positionMs, durationMs, ended)
+                publish(payload, positionMs, durationMs, ended, engagedAtMs)
             } catch (error: RuntimeException) {
                 Log.w(TAG, "Launcher update failed", error)
             }
         }
     }
 
-    private fun publish(payload: PlaybackPayload, positionMs: Long, durationMs: Long, ended: Boolean) {
+    private fun publish(
+        payload: PlaybackPayload,
+        positionMs: Long,
+        durationMs: Long,
+        ended: Boolean,
+        engagedAtMs: Long,
+    ) {
         val contentId = WatchNextPolicy.contentId(payload.itemType, payload.fileId)
         if (WatchNextPolicy.shouldRemove(ended, positionMs, durationMs)) {
             remove(contentId)
             return
         }
-        if (durationMs <= 0L) return
+        if (!WatchNextPolicy.hasStarted(payload.itemType, positionMs, durationMs)) return
 
         val launch = playbackLaunchIntent(payload)
         val intentUri = playbackIntent(payload)
@@ -71,7 +83,7 @@ class WatchNextManager(context: Context) {
                     .coerceAtMost(Int.MAX_VALUE.toLong())
                     .toInt(),
             )
-            .setLastEngagementTimeUtcMillis(System.currentTimeMillis())
+            .setLastEngagementTimeUtcMillis(engagedAtMs)
             .setPosterArtAspectRatio(PreviewPrograms.ASPECT_RATIO_MOVIE_POSTER)
             .setIntent(launch)
             .apply {

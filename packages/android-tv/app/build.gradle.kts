@@ -13,6 +13,8 @@ android {
         targetSdk = 34
         versionCode = 51
         versionName = "1.5.35"
+        resValue("bool", "publish_launcher_watch_next", "true")
+        resValue("bool", "allow_cleartext_server", "true")
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
         }
@@ -21,13 +23,20 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Sideload-only app — sign release with the debug keystore so
-            // `deploy-android-tv.sh --release` installs cleanly over adb.
-            signingConfig = signingConfigs.getByName("debug")
+            // Play Next requires cross-device and series updates we don't yet publish.
+            resValue("bool", "publish_launcher_watch_next", "false")
+            resValue("bool", "allow_cleartext_server", "false")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+        create("sideload") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            resValue("bool", "publish_launcher_watch_next", "true")
+            resValue("bool", "allow_cleartext_server", "true")
+            matchingFallbacks += "release"
         }
     }
 

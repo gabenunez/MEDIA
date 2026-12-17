@@ -101,12 +101,16 @@ APK output: `packages/android-tv/app/build/outputs/apk/debug/app-debug.apk`
 
 **Sideload on Android TV**
 
+If your server uses `http://`, use the sideload APK and enter its full address, including the port if it uses one (for example, `http://192.168.1.50:8096`). Build and install it with `pnpm tv-deploy:release`, or follow the ADB steps below with the debug APK.
+
 1. Enable developer options and USB/network debugging on the TV (or use `adb connect TV_IP`).
 2. Install: `adb install packages/android-tv/app/build/outputs/apk/debug/app-debug.apk`
 3. Open **MEDIA!** from the Android TV launcher.
 4. Enter your server address (e.g. `192.168.1.50` port `8096`).
 
-The app validates the connection via `/api/status`, then opens your server at `/?tv=1` with D-pad-friendly navigation. Press **Menu** on the remote to change servers. Native **ExoPlayer** handles video behind the web UI; voice search is supported on Google TV / Android TV.
+Pair from your phone using the QR code, or enter the address and password with the remote. To switch servers after setup, open the left navigation rail and select **Server settings → Change server**. Native **ExoPlayer** handles video behind the web UI; voice search is available when the device has a system speech recognizer.
+
+Use `pnpm android:bundle` to build the unsigned Android App Bundle for Google Play. The Play build takes a server URL over HTTPS and includes its privacy notice in setup and Server settings. `pnpm android:build:release` still builds an APK signed with the debug key for sideloading, with LAN HTTP and QR pairing. See the [Android TV quality checklist](docs/android-tv-quality.md) for verification and Play submission steps.
 
 ## License
 

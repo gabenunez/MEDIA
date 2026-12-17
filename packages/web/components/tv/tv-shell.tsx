@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useBrowserPathname } from "@/lib/use-browser-pathname";
 import type { ReactNode } from "react";
-import { Home, Heart, LogOut, Search } from "lucide-react";
+import { Home, Heart, LogOut, Search, Settings } from "lucide-react";
 import { useAuth } from "@/components/auth-gate";
 import { MediaIcon } from "@/components/media-icon";
 import { TvSpatialNav } from "@/components/tv/tv-spatial-nav";
 import { tvNavItemClassName, TvFocusButton } from "@/components/tv/tv-focus-link";
 import {
+  getAndroidTvAccountAction,
   nativeTvPlayerAvailable,
   raiseNativeWebOverlay,
   stopNativePlayback,
@@ -83,6 +84,7 @@ export function TvShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const wasOnWatchRef = useRef(false);
   const mainRef = useRef<HTMLElement>(null);
+  const [openAccountMenu, setOpenAccountMenu] = useState<(() => void) | undefined>();
   const { required, authenticated, logout } = useAuth();
   const onWatch = pathname.startsWith("/watch");
   const homeActive = pathname === "/" || pathname === "";
@@ -91,6 +93,10 @@ export function TvShell({ children }: { children: React.ReactNode }) {
   const catalogBackdrop = homeActive ||
     /^\/(?:browse|continue|deck|favorites|library|recent|search)(?:\/|$)/.test(pathname);
   const showLogout = required && authenticated;
+
+  useEffect(() => {
+    setOpenAccountMenu(() => getAndroidTvAccountAction());
+  }, []);
 
   useLayoutEffect(() => {
     if (mainRef.current) resetTvScrollPosition(mainRef.current);
@@ -197,7 +203,17 @@ export function TvShell({ children }: { children: React.ReactNode }) {
                 <Search className="h-5 w-5" />
               </TvNavButton>
               {/* Keep mounted so unlock doesn't reshuffle nav focus targets. */}
-              {required ? (
+              {openAccountMenu ? (
+                <TvFocusButton
+                  variant="nav"
+                  title="Server settings"
+                  aria-label="Server settings"
+                  onClick={openAccountMenu}
+                  className="flex h-11 w-11 items-center justify-center text-muted-foreground"
+                >
+                  <Settings className="h-5 w-5" />
+                </TvFocusButton>
+              ) : required ? (
                 <div
                   className={showLogout ? undefined : "hidden"}
                   aria-hidden={showLogout ? undefined : true}

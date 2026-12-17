@@ -16,7 +16,8 @@
     "test": "turbo test",
     "test:watch": "turbo test -- --watch",
     "android:build": "cd packages/android-tv && ./gradlew assembleDebug",
-    "android:build:release": "cd packages/android-tv && ./gradlew assembleRelease",
+    "android:build:release": "cd packages/android-tv && ./gradlew assembleSideload",
+    "android:bundle": "cd packages/android-tv && ./gradlew bundleRelease",
     "tv-deploy": "bash scripts/deploy-android-tv.sh",
     "tv-deploy:release": "bash scripts/deploy-android-tv.sh --release"
   },

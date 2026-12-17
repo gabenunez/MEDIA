@@ -10,7 +10,7 @@ class TvCastPoller(
     private val onCast: (JSONObject) -> Unit,
 ) {
     private val executor = Executors.newSingleThreadExecutor()
-    private var running = false
+    @Volatile private var running = false
 
     fun start() {
         if (running) return
@@ -58,7 +58,7 @@ class TvCastPoller(
         val response =
             ServerConnector.getJson("$serverUrl/api/cast/tv/pending", token) ?: return
         val pending = response.optJSONObject("pending") ?: return
-        onCast(pending)
+        if (running) onCast(pending)
     }
 
     companion object {

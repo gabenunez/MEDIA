@@ -70,6 +70,19 @@ export function androidTvShellSupportsLogout(): boolean {
   return typeof getAndroidBridge()?.logout === "function";
 }
 
+export function getAndroidTvAccountAction(): (() => void) | undefined {
+  const bridge = getAndroidBridge();
+  if (typeof bridge?.openAccountMenu === "function") return () => bridge.openAccountMenu?.();
+}
+
+export function setAndroidWebVideoPlaying(playing: boolean): void {
+  getAndroidBridge()?.setWebVideoPlaying?.(playing);
+}
+
+export function hasAndroidUhdDisplay(): boolean {
+  return getAndroidBridge()?.hasUhdDisplay?.() === true;
+}
+
 export function setAndroidSearchKeyboardVisible(visible: boolean): void {
   getAndroidBridge()?.setSearchKeyboardVisible?.(visible);
 }
@@ -257,6 +270,9 @@ declare global {
   interface Window {
     MediaAndroid?: {
       logout: () => void;
+      openAccountMenu?: () => void;
+      setWebVideoPlaying?: (playing: boolean) => void;
+      hasUhdDisplay?: () => boolean;
       hevcDirectPlayReliable?: () => boolean;
       prepareNativeVideo?: () => void;
       play: (payload: string) => void;

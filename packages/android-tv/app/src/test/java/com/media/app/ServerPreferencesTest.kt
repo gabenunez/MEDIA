@@ -8,6 +8,14 @@ import org.junit.Test
 
 class ServerPreferencesTest {
     @Test
+    fun playBuildRejectsCleartextServerAddresses() {
+        assertFalse(ServerPreferences.isAllowedServerUrl("http://media.example.com", allowCleartext = false))
+        assertTrue(ServerPreferences.isAllowedServerUrl("https://media.example.com:8443/reel", allowCleartext = false))
+        assertTrue(ServerPreferences.isAllowedServerUrl("http://192.168.1.10:8096", allowCleartext = true))
+        assertFalse(ServerPreferences.isAllowedServerUrl("https://", allowCleartext = false))
+    }
+
+    @Test
     fun normalize_keepsHttpsUrlWithoutPortAndWithPath() {
         assertEquals(
             "https://media.example.com/reel",

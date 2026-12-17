@@ -98,6 +98,7 @@ import {
   syncNativePlaybackState,
   setNativeWebOverlayAlpha,
   raiseNativeWebOverlay,
+  setAndroidWebVideoPlaying,
   toAbsoluteMediaUrl,
   applyNativeSubtitleTrack,
 } from "@/lib/android-bridge";
@@ -1486,6 +1487,25 @@ export function TvWatchView() {
     videoRef.current =
       activeVideoSlot === "a" ? videoARef.current : stagingVideoRef.current;
   }, [activeVideoSlot]);
+
+  useEffect(() => {
+    if (usesNativePlayer) return;
+    const videos = [videoARef.current, stagingVideoRef.current];
+    const events = ["play", "pause", "ended", "emptied", "error"];
+    const syncActivity = () => setAndroidWebVideoPlaying(videos.some((video) => (
+      video && !video.paused && !video.ended && !video.error
+    )));
+    for (const video of videos) {
+      for (const event of events) video?.addEventListener(event, syncActivity);
+    }
+    syncActivity();
+    return () => {
+      for (const video of videos) {
+        for (const event of events) video?.removeEventListener(event, syncActivity);
+      }
+      setAndroidWebVideoPlaying(false);
+    };
+  }, [usesNativePlayer]);
 
   useEffect(() => {
     if (!fileId || Number.isNaN(fileId) || initialResumeSeconds === null || !streamInfo) {

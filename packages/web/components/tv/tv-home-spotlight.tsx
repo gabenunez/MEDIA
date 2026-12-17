@@ -1,4 +1,5 @@
 import { History, Info, Play, Sparkles } from "lucide-react";
+import { useLayoutEffect, useState } from "react";
 import { MediaBang } from "@/components/media-icon";
 import { MediaImage } from "@/components/media-image";
 import { MediaTitle } from "@/components/media-title";
@@ -6,6 +7,7 @@ import { TvFocusLink } from "@/components/tv/tv-focus-link";
 import type { TvHomeSpotlightData } from "@/lib/tv-home-spotlight";
 import { TV_HERO_IMAGE_QUALITY } from "@/lib/tv-image";
 import { api } from "@/lib/api";
+import { hasAndroidUhdDisplay } from "@/lib/android-bridge";
 import { cn } from "@/lib/utils";
 
 // At about 2560 device pixels across, the 76%-wide image already exceeds the HD backdrop tier.
@@ -17,6 +19,9 @@ const UHD_HERO_MEDIA = [
 ].join(", ");
 
 export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightData; tv: boolean }) {
+  const [nativeUhd, setNativeUhd] = useState(false);
+  useLayoutEffect(() => setNativeUhd(tv && hasAndroidUhdDisplay()), [tv]);
+
   const backdropPath = (tv && featured.seriesBackdropPath) || featured.backdropPath;
   const path = backdropPath || featured.posterPath;
   const art = api.imageUrl(path, { hd: tv });
@@ -31,7 +36,7 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
           <div className={cn("tv-home-spotlight-image", !backdropPath && "tv-home-spotlight-poster")}>
             {tv ? (
               <picture>
-                {original !== art && original && <source media={UHD_HERO_MEDIA} srcSet={original} />}
+                {original !== art && original && <source media={nativeUhd ? undefined : UHD_HERO_MEDIA} srcSet={original} />}
                 {/* The local artwork route supplies the requested resolution directly. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={art} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
