@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.389 — 2026-12-18
+
+### TV
+
+- Home keeps comfortable spacing as you move farther down the shelves. Rows now scroll away naturally instead of jumping or leaving a blank gap above the active shelf.
+- Series pages keep their backdrop and title fixed while the episode list scrolls independently. Episode rows keep consistent spacing and bottom clearance, and the episode heading no longer shows a solid background color.
+- The next-episode card flies in from the right and settles into its corner. With reduced motion enabled, it uses a short fade instead.
+- These changes come with the server update. The Android TV APK stays at 1.5.37.
+
 ## 0.1.388 — 2026-12-17
 
 ### TV
