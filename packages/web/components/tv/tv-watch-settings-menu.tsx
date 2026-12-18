@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Check } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
 import { TvFocusButton } from "@/components/tv/tv-focus-link";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +16,7 @@ export function TvWatchSideSheet({
 }) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/55" aria-hidden onClick={onDismiss} />
+      <div data-tv-watch-side-scrim="" className="absolute inset-0 bg-black/55" aria-hidden onClick={onDismiss} />
       <div
         data-tv-watch-side-sheet=""
         className={cn(
@@ -27,6 +28,108 @@ export function TvWatchSideSheet({
         {children}
       </div>
     </div>
+  );
+}
+
+export interface TvWatchDrawerTab {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  selected: boolean;
+  onSelect: () => void;
+}
+
+/** Full-height player menu used for audio, subtitles, appearance, and quality. */
+export function TvWatchDrawer({
+  title,
+  description,
+  currentLabel,
+  backHint = "Back to close",
+  tabs,
+  leading,
+  footer,
+  children,
+  className,
+  onDismiss,
+}: {
+  title: string;
+  description?: ReactNode;
+  currentLabel?: ReactNode;
+  backHint?: string;
+  tabs?: TvWatchDrawerTab[];
+  leading?: ReactNode;
+  footer?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  onDismiss?: () => void;
+}) {
+  return (
+    <TvWatchSideSheet className={cn("tv-watch-drawer", className)} onDismiss={onDismiss}>
+      <aside
+        data-tv-watch-menu=""
+        data-tv-prefer-selected=""
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="tv-watch-drawer-panel flex h-full min-h-0 flex-col"
+      >
+        <header data-tv-watch-menu-header="" className="tv-watch-drawer-header">
+          <div className="min-w-0">
+            <h2>{title}</h2>
+            {description ? <p>{description}</p> : null}
+          </div>
+          <div className="tv-watch-drawer-header-meta">
+            {currentLabel ? (
+              <span className="tv-watch-drawer-current">
+                <span className="tv-watch-drawer-current-dot" aria-hidden="true" />
+                <span>{currentLabel}</span>
+              </span>
+            ) : null}
+            <span className="tv-watch-drawer-back-hint">{backHint}</span>
+          </div>
+        </header>
+        {tabs && tabs.length > 0 ? (
+          <nav
+            data-tv-row=""
+            data-tv-content-row=""
+            data-tv-wrap-nav=""
+            aria-label={`${title} sections`}
+            className="tv-watch-drawer-tabs"
+          >
+            {tabs.map((tab) => (
+              <TvFocusButton
+                key={tab.id}
+                variant="default"
+                aria-current={tab.selected ? "page" : undefined}
+                data-tv-watch-tab-active={tab.selected ? "" : undefined}
+                onClick={tab.onSelect}
+                className={cn("tv-watch-drawer-tab", tab.selected && "is-active")}
+              >
+                {tab.icon ? <span className="tv-watch-drawer-tab-icon" aria-hidden>{tab.icon}</span> : null}
+                <span>{tab.label}</span>
+                {tab.selected ? (
+                  <Check className="tv-watch-drawer-tab-check" strokeWidth={2.5} aria-hidden="true" />
+                ) : null}
+              </TvFocusButton>
+            ))}
+          </nav>
+        ) : null}
+        {leading ? <div className="tv-watch-drawer-leading">{leading}</div> : null}
+        <div data-tv-scroll-viewport="" className="tv-watch-drawer-scroll">
+          {children}
+        </div>
+        {footer ? (
+          <footer
+            data-tv-row=""
+            data-tv-content-row=""
+            data-tv-wrap-nav=""
+            className="tv-watch-drawer-footer"
+          >
+            {footer}
+          </footer>
+        ) : null}
+      </aside>
+    </TvWatchSideSheet>
   );
 }
 
@@ -92,31 +195,38 @@ export function TvWatchMenuList({
   );
 }
 
-/** Compact popover anchored inside the TV transport row's viewport insets. */
-export function TvWatchPopover({
-  label,
-  children,
+type TvWatchOptionProps = Omit<ComponentProps<typeof TvFocusButton>, "children"> & {
+  code?: ReactNode;
+  title: ReactNode;
+  detail?: ReactNode;
+  badge?: ReactNode;
+};
+
+/** Shared language/menu row: code tile, title, role badge, detail, checkmark. */
+export function TvWatchOption({
+  code,
+  title,
+  detail,
+  badge,
   className,
-}: {
-  label: string;
-  children: ReactNode;
-  className?: string;
-}) {
+  variant = "default",
+  ...props
+}: TvWatchOptionProps) {
   return (
-    <div
-      role="dialog"
-      aria-label={label}
-      data-tv-watch-menu=""
-      data-tv-watch-popover=""
-      data-tv-prefer-selected=""
-      data-tv-scroll-viewport=""
-      className={cn(
-        "absolute bottom-full right-0 z-50 mb-2.5 max-w-full overflow-y-auto overscroll-contain rounded-xl border-2 border-white/15 bg-[rgb(8_14_16)] p-1.5 shadow-xl",
-        className,
-      )}
+    <TvFocusButton
+      variant={variant}
+      className={cn("tv-watch-option", className)}
+      {...props}
     >
-      {children}
-    </div>
+      {code != null ? <span className="tv-watch-option-code" aria-hidden="true">{code}</span> : null}
+      <span className="tv-watch-option-copy">
+        <span className="tv-watch-option-heading">
+          <span className="tv-watch-option-title">{title}</span>
+          {badge ? <span className="tv-watch-option-badge">{badge}</span> : null}
+        </span>
+        {detail ? <span className="tv-watch-option-detail">{detail}</span> : null}
+      </span>
+    </TvFocusButton>
   );
 }
 
@@ -124,21 +234,18 @@ export function tvWatchMenuOptionClassName(extra?: string) {
   return cn("w-full rounded-xl px-4 py-3 text-left text-base", extra);
 }
 
-export function tvWatchPopoverOptionClassName(...extra: Array<string | false | null | undefined>) {
-  return cn(
-    "min-h-10 w-full whitespace-normal break-words rounded-lg px-3 py-2.5 text-left text-sm leading-snug",
-    ...extra,
-  );
-}
-
 export function TvSubtitleTrackRow({
-  label,
+  code,
+  title,
+  detail,
   selected,
   removable,
   onSelect,
   onRemove,
 }: {
-  label: string;
+  code: string;
+  title: string;
+  detail: string;
   selected: boolean;
   removable: boolean;
   onSelect: () => void;
@@ -148,17 +255,17 @@ export function TvSubtitleTrackRow({
     <div
       data-tv-row=""
       data-tv-subtitle-track-row=""
-      className="flex items-center gap-1 rounded px-1 py-0.5"
+      className="tv-watch-track-row"
     >
-      <TvFocusButton
-        variant="default"
+      <TvWatchOption
         selected={selected}
         onClick={onSelect}
         data-tv-subtitle-track=""
-        className={tvWatchPopoverOptionClassName("min-w-0 flex-1")}
-      >
-        {label}
-      </TvFocusButton>
+        code={code}
+        title={title}
+        detail={detail}
+        className="min-w-0 flex-1"
+      />
       {removable ? (
         <TvFocusButton
           variant="default"
@@ -166,7 +273,7 @@ export function TvSubtitleTrackRow({
           data-tv-subtitle-remove=""
           tabIndex={-1}
           aria-hidden="true"
-          className="tv-subtitle-track-remove mt-1 shrink-0 rounded px-2 py-1 text-xs text-muted-foreground"
+          className="tv-subtitle-track-remove shrink-0"
         >
           Remove
         </TvFocusButton>

@@ -131,3 +131,18 @@ export interface MediaChapter {
   startMs: number;
   title: string;
 }
+
+/** One selectable audio stream reported by ffprobe. */
+export interface MediaAudioTrack {
+  /** 0-based position among the file's audio streams. */
+  index: number;
+  /** Absolute container stream index used by ffmpeg's `-map 0:<index>`. */
+  streamIndex: number;
+  language?: string | null;
+  title?: string | null;
+  codec?: string | null;
+  channels?: number | null;
+  channelLayout?: string | null;
+  isDefault?: boolean;
+  isOriginal?: boolean;
+}

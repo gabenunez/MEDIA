@@ -801,6 +801,23 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun setAudioTrack(index: Int): Boolean {
+            if (index < 0 || !nativePlayer.isActive()) return false
+            val selected = java.util.concurrent.atomic.AtomicBoolean(false)
+            val latch = java.util.concurrent.CountDownLatch(1)
+            runOnUiThread {
+                selected.set(nativePlayer.selectAudioTrack(index))
+                latch.countDown()
+            }
+            return try {
+                latch.await(500, java.util.concurrent.TimeUnit.MILLISECONDS) && selected.get()
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                false
+            }
+        }
+
+        @JavascriptInterface
         fun stop() {
             runOnUiThread { stopNativeVideoPlayback() }
         }

@@ -2322,9 +2322,13 @@
 
   .watch-chapters-panel--tv {
     inset: 0 0 0 auto;
-    width: min(32rem, 54vw);
+    width: min(100%, clamp(22rem, 39.8vw, 26rem));
     max-height: none;
     border-radius: 0;
+    border-width: 0 0 0 1px;
+    border-left-color: rgb(168 255 244 / 0.17);
+    background: linear-gradient(180deg, rgb(15 35 37), rgb(8 20 22));
+    box-shadow: -1.5rem 0 3.875rem rgb(0 0 0 / 0.54);
   }
 
   .watch-chapters-header {
@@ -3035,14 +3039,6 @@
     scroll-padding-block: 0.75rem;
   }
 
-  .tv-ui [data-tv-watch-popover] {
-    max-height: min(70vh, 32rem, calc(100vh - var(--tv-watch-transport-height) - var(--tv-watch-bottom-inset) - 1.25rem));
-    border: 2px solid var(--watch-glass-panel-rim);
-    background: var(--watch-glass-panel);
-    border-radius: 0.75rem;
-    box-shadow: 0 2px 12px rgb(0 0 0 / 0.55);
-  }
-
   .tv-ui [data-tv-watch-menu] [data-tv-item] {
     background-color: transparent;
     color: rgb(255 255 255 / 0.92);
@@ -3075,6 +3071,475 @@
     color: white;
     border: var(--tv-focus-border-width) solid transparent;
     box-shadow: none;
+  }
+
+  /* Option B: player menus use one full-height right drawer with a stable
+     header, tabs, whole track rows, and pinned actions. */
+  .tv-ui [data-tv-watch-side-sheet].tv-watch-drawer,
+  .tv-ui [data-tv-watch-side-sheet].tv-subtitle-search-sheet {
+    width: min(100%, clamp(22rem, 39.8vw, 26rem));
+    min-width: 0;
+    border-left: 1px solid rgb(168 255 244 / 0.17);
+    background: linear-gradient(180deg, rgb(15 35 37), rgb(8 20 22));
+    box-shadow: -1.5rem 0 3.875rem rgb(0 0 0 / 0.54);
+  }
+
+  .tv-ui [data-tv-watch-side-scrim] {
+    background-color: transparent;
+    background-image: linear-gradient(90deg, rgb(0 0 0 / 0.52), rgb(0 0 0 / 0.42) 58%, rgb(0 0 0 / 0.6));
+  }
+
+  .tv-ui .tv-watch-drawer-header {
+    min-height: 5.125rem;
+    flex: none;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1.0625rem 1.125rem 0.875rem 1.25rem;
+  }
+
+  .tv-ui .tv-watch-drawer-header h2 {
+    margin: 0;
+    color: #f4f4ef;
+    font-size: 1.375rem;
+    font-weight: 740;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+  }
+
+  .tv-ui .tv-watch-drawer-header p {
+    margin: 0.3125rem 0 0;
+    color: #95a4a5;
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
+  .tv-ui .tv-watch-drawer-header-meta {
+    max-width: 55%;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.3125rem;
+  }
+
+  .tv-ui .tv-watch-drawer-current {
+    max-width: 100%;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.3125rem 0.5625rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.06);
+    color: #e7ebe7;
+    font-size: 0.6875rem;
+    font-weight: 650;
+    line-height: 1.2;
+  }
+
+  .tv-ui .tv-watch-drawer-current > span:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tv-ui .tv-watch-drawer-current-dot {
+    width: 0.375rem;
+    height: 0.375rem;
+    flex: none;
+    border-radius: 50%;
+    background: hsl(var(--accent));
+  }
+
+  .tv-ui .tv-watch-drawer-back-hint {
+    color: rgb(255 255 255 / 0.43);
+    font-size: 0.625rem;
+    line-height: 1.2;
+  }
+
+  .tv-ui .tv-watch-drawer-tabs {
+    flex: none;
+    display: flex;
+    gap: 0.3125rem;
+    padding: 0.3125rem 0.75rem 0.4375rem;
+    border-top: 1px solid rgb(255 255 255 / 0.06);
+    border-bottom: 1px solid rgb(255 255 255 / 0.09);
+    background: rgb(0 0 0 / 0.11);
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-drawer-tab {
+    min-width: 0;
+    height: 2.75rem;
+    flex: 1 1 0%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4375rem;
+    margin: 0;
+    padding: 0 0.5rem;
+    border-radius: 0.625rem;
+    background-color: transparent;
+    color: #9ba7a8;
+    font-size: 0.8125rem;
+    font-weight: 620;
+    white-space: nowrap;
+  }
+
+  .tv-ui .tv-watch-drawer-tab-icon {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tv-ui .tv-watch-drawer-tab-icon svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .tv-ui .tv-watch-drawer-tab-aa {
+    font-size: 0.875rem;
+    font-weight: 750;
+    line-height: 1;
+  }
+
+  .tv-ui .tv-watch-drawer-tab-check {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    flex: none;
+    color: hsl(var(--accent));
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-drawer-tab.is-active {
+    background-color: rgb(255 255 255 / 0.065);
+    color: #f1f3ef;
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-drawer-tab.is-active .tv-watch-drawer-tab-icon {
+    color: hsl(var(--primary));
+  }
+
+  .tv-ui .tv-watch-drawer-scroll {
+    min-height: 0;
+    flex: 1 1 0%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.5rem 0.75rem;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .tv-ui .tv-watch-drawer-leading {
+    flex: none;
+    padding: 0.75rem 0.75rem 0.25rem;
+  }
+
+  .tv-ui .tv-watch-drawer-leading > div {
+    border-radius: 0.75rem;
+  }
+
+  .tv-ui .tv-watch-drawer-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tv-ui .tv-watch-drawer-list {
+    gap: 0.3125rem;
+    padding-block: 0.25rem;
+  }
+
+  .tv-ui .tv-watch-drawer-footer {
+    flex: none;
+    padding: 0.5rem 0.75rem 0.625rem;
+    border-top: 1px solid rgb(255 255 255 / 0.09);
+    background: rgb(0 0 0 / 0.13);
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-drawer-action {
+    width: 100%;
+    height: 2.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0 0.75rem;
+    border-radius: 0.625rem;
+    background-color: rgb(255 255 255 / 0.045);
+    color: #dde3e0;
+    font-size: 0.8125rem;
+    font-weight: 630;
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-drawer-action svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    color: hsl(var(--primary));
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-track-row {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-option {
+    position: relative;
+    width: 100%;
+    min-height: 3.625rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6875rem;
+    margin: 0;
+    padding: 0.35rem 2.2rem 0.35rem 0.625rem;
+    border-radius: 0.75rem;
+    background-color: transparent;
+    color: #f4f4ef;
+    text-align: left;
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-option[data-tv-selected]:not([data-tv-focused]) {
+    background-color: rgb(255 255 255 / 0.035);
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-option:disabled {
+    opacity: 0.4;
+  }
+
+  .tv-ui .tv-watch-option-code {
+    width: 2.125rem;
+    height: 2.125rem;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 0.625rem;
+    background: rgb(255 255 255 / 0.055);
+    color: #c8d2d1;
+    font-size: 0.6875rem;
+    font-weight: 750;
+    letter-spacing: 0.03em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .tv-ui .tv-watch-option-copy {
+    min-width: 0;
+    flex: 1 1 0%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .tv-ui .tv-watch-option-heading {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+  }
+
+  .tv-ui .tv-watch-option-title {
+    min-width: 0;
+    overflow: hidden;
+    color: #edf0ec;
+    font-size: 0.875rem;
+    font-weight: 630;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tv-ui .tv-watch-option-badge {
+    flex: none;
+    padding: 0.125rem 0.375rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.065);
+    color: #bfc9c7;
+    font-size: 0.59375rem;
+    font-weight: 700;
+    letter-spacing: 0.025em;
+    line-height: 1.25;
+    text-transform: uppercase;
+  }
+
+  .tv-ui .tv-watch-option-detail {
+    overflow: hidden;
+    color: #95a4a5;
+    font-size: 0.71875rem;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-option[data-tv-selected] .tv-watch-option-title {
+    color: #fff;
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-option[data-tv-focused] .tv-watch-option-code {
+    background: rgb(255 255 255 / 0.12);
+    color: #fff;
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-option[data-tv-focused] .tv-watch-option-title {
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-option[data-tv-focused] .tv-watch-option-detail {
+    color: rgb(255 255 255 / 0.68);
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-option[data-tv-focused] .tv-watch-option-badge {
+    background: rgb(255 255 255 / 0.15);
+    color: #fff;
+  }
+
+  .tv-ui [data-tv-subtitle-track-row][data-tv-subtitle-actions-visible] [data-tv-subtitle-remove] {
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.75rem;
+    border-radius: 0.625rem;
+    background: rgb(255 255 255 / 0.055);
+    color: #dbe2df;
+    font-size: 0.75rem;
+    font-weight: 650;
+  }
+
+  .tv-ui .tv-watch-appearance {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-block: 0.25rem;
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-appearance-option {
+    position: relative;
+    width: 100%;
+    min-height: 2.875rem;
+    margin: 0;
+    padding: 0.5rem 2.25rem 0.5rem 0.875rem;
+    border-radius: 0.625rem;
+    background-color: rgb(255 255 255 / 0.035);
+    color: #edf0ec;
+    font-size: 0.8125rem;
+    font-weight: 620;
+    line-height: 1.2;
+    text-align: left;
+  }
+
+  .tv-ui [data-tv-watch-menu] .tv-watch-appearance-option[data-tv-selected]:not([data-tv-focused]) {
+    background-color: rgb(255 255 255 / 0.055);
+  }
+
+  .tv-ui .tv-watch-appearance-list .tv-watch-menu-section-label {
+    margin: 0;
+    padding: 0.5rem 0.25rem 0.125rem;
+    color: #95a4a5;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+  }
+
+  .tv-ui [data-tv-watch-menu] [data-tv-subtitle-sync] {
+    min-height: 3.125rem;
+    margin-top: 0.125rem;
+    border-radius: 0.75rem;
+    background-color: rgb(255 255 255 / 0.035);
+  }
+
+  .tv-ui .tv-watch-drawer-note {
+    margin: 0.25rem 0.25rem 0;
+    padding: 0.375rem 0.25rem;
+    color: #95a4a5;
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .tv-ui .tv-watch-drawer-error {
+    margin: 0.25rem;
+    padding: 0.5rem;
+    border-radius: 0.625rem;
+    background: rgb(127 29 29 / 0.22);
+    color: #fecaca;
+    font-size: 0.8125rem;
+  }
+
+  @media (max-height: 330px) {
+    .tv-ui .tv-watch-drawer-header {
+      min-height: 0;
+      padding: 0.55rem 0.75rem 0.5rem 1rem;
+    }
+
+    .tv-ui .tv-watch-drawer-header h2 {
+      font-size: 1.15rem;
+    }
+
+    .tv-ui .tv-watch-drawer-header p,
+    .tv-ui .tv-watch-drawer-back-hint {
+      display: none;
+    }
+
+    .tv-ui .tv-watch-drawer-current {
+      padding: 0.25rem 0.5rem;
+      font-size: 0.625rem;
+    }
+
+    .tv-ui .tv-watch-drawer-tabs {
+      gap: 0.25rem;
+      padding: 0.25rem 0.5rem 0.3125rem;
+    }
+
+    .tv-ui [data-tv-watch-menu] .tv-watch-drawer-tab {
+      height: 2.25rem;
+      gap: 0.3125rem;
+      padding-inline: 0.35rem;
+      font-size: 0.75rem;
+    }
+
+    .tv-ui .tv-watch-drawer-scroll {
+      padding: 0.375rem 0.5rem;
+    }
+
+    .tv-ui .tv-watch-drawer-leading {
+      padding: 0.375rem 0.5rem 0.125rem;
+    }
+
+    .tv-ui [data-tv-watch-menu] .tv-watch-option {
+      min-height: 3.25rem;
+      gap: 0.5rem;
+      padding: 0.25rem 2rem 0.25rem 0.45rem;
+    }
+
+    .tv-ui .tv-watch-option-code {
+      width: 1.875rem;
+      height: 1.875rem;
+      border-radius: 0.5rem;
+      font-size: 0.625rem;
+    }
+
+    .tv-ui .tv-watch-drawer-footer {
+      padding: 0.3125rem 0.5rem 0.375rem;
+    }
+
+    .tv-ui [data-tv-watch-menu] .tv-watch-drawer-action {
+      height: 2.25rem;
+      font-size: 0.75rem;
+    }
+
+    .tv-ui .tv-watch-appearance {
+      gap: 0.5rem;
+      padding-block: 0;
+    }
+
+    .tv-ui [data-tv-watch-menu] .tv-watch-appearance-option {
+      min-height: 2.5rem;
+      padding-block: 0.35rem;
+    }
   }
 
   html[data-native-video="true"],

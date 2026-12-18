@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useWatchRouteParams } from "@/lib/use-route-params";
 import { useIsClient } from "@/lib/use-browser-pathname";
 import type Hls from "hls.js";
-import { Loader2 } from "lucide-react";
+import { AudioLines, Captions, Loader2, Search } from "lucide-react";
 import type { MediaChapter } from "@media-app/shared";
 import { api, type StreamInfo, type StreamQuality } from "@/lib/api";
 import { routes } from "@/lib/routes";
@@ -55,12 +55,25 @@ import {
   qualityLabel,
   resolveFallbackQuality,
   shouldScheduleWatchChromeHide,
+  subtitleTrackCode,
+  subtitleTrackDetail,
+  subtitleTrackTitle,
   WATCH_CONTROLS_IDLE_MS,
 } from "@/lib/watch-helpers";
+import {
+  audioTrackCode,
+  audioTrackRole,
+  formatAudioTrackDetail,
+  formatAudioTrackLanguage,
+  formatAudioTrackShortLabel,
+} from "@/lib/audio-tracks";
 import { persistPlaybackQuality } from "@/lib/quality-selection-storage";
 import { isHlsVideoCopySupported, needsHdrToneMap } from "@media-app/shared";
 import { SubtitleSearchDialog } from "@/components/subtitle-search-dialog";
-import { TvSubtitleAppearancePanel } from "@/components/subtitle-style-settings";
+import {
+  TvSubtitleAppearancePanel,
+  TvSubtitleAppearancePreview,
+} from "@/components/subtitle-style-settings";
 import { NextEpisodeCountdownOverlay } from "@/components/next-episode-countdown";
 import { PlaybackPosterBackdrop } from "@/components/playback-poster-backdrop";
 import { PlaybackStartupOverlay } from "@/components/playback-startup-overlay";
@@ -73,9 +86,10 @@ import { activeWatchChapterIndex } from "@/lib/watch-chapters";
 import { TvFocusButton } from "@/components/tv/tv-focus-link";
 import {
   TvSubtitleTrackRow,
+  TvWatchDrawer,
+  type TvWatchDrawerTab,
   TvWatchMenuList,
-  TvWatchPopover,
-  tvWatchPopoverOptionClassName,
+  TvWatchOption,
 } from "@/components/tv/tv-watch-settings-menu";
 import { focusFirstWatchMenuItem, focusTvItem } from "@/lib/tv-focus";
 import { collapseSubtitleTrackActions } from "@/lib/tv-subtitle-track-row";
@@ -92,6 +106,7 @@ import {
   registerWatchBackHandler,
   resumeNativePlayback,
   seekNativePlayback,
+  selectNativeAudioTrack,
   startNativePlayback,
   stopNativePlayback,
   setNativeVideoDisplayMode,
@@ -399,12 +414,22 @@ export function TvWatchView() {
   const [mediaDetail, setMediaDetail] = useState<PlaybackMediaDetail | null>(null);
   const [streamInfo, setStreamInfo] = useState<StreamInfo | null>(null);
   const [initialResumeSeconds, setInitialResumeSeconds] = useState<number | null>(null);
+  const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [subtitleMenuOpen, setSubtitleMenuOpen] = useState(false);
   const [subtitleAppearanceOpen, setSubtitleAppearanceOpen] = useState(false);
   const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
   const [chapterMenuOpen, setChapterMenuOpen] = useState(false);
   const [subtitleSearchOpen, setSubtitleSearchOpen] = useState(false);
-  const panelOpen = subtitleMenuOpen || qualityMenuOpen || chapterMenuOpen || subtitleSearchOpen;
+  const [selectedAudioTrackIndex, setSelectedAudioTrackIndex] = useState<number | null>(null);
+  const [playbackAudioTrackIndex, setPlaybackAudioTrackIndex] = useState<number | null>(null);
+  const [audioRemuxRequired, setAudioRemuxRequired] = useState(false);
+  const panelOpen =
+    audioMenuOpen ||
+    subtitleMenuOpen ||
+    subtitleAppearanceOpen ||
+    qualityMenuOpen ||
+    chapterMenuOpen ||
+    subtitleSearchOpen;
   const [playbackHasBegun, setPlaybackHasBegun] = useState(false);
   const [scrubPreview, setScrubPreview] = useState<number | null>(null);
   const scrubPreviewRef = useRef<number | null>(null);
@@ -438,10 +463,25 @@ export function TvWatchView() {
     Boolean(fileId && !Number.isNaN(fileId)),
   );
 
-  const playbackStream = useMemo(
-    () => resolvePlaybackStream(quality, streamInfo, { forceRemux }),
-    [quality, streamInfo, forceRemux],
+  const audioTracks = useMemo(() => streamInfo?.audioTracks ?? [], [streamInfo?.audioTracks]);
+  const defaultAudioTrack = audioTracks.find((track) => track.streamIndex === streamInfo?.audioStreamIndex) ??
+    audioTracks.find((track) => track.isDefault) ?? audioTracks[0] ?? null;
+  const activeAudioTrack = audioTracks.find((track) => track.index === selectedAudioTrackIndex) ?? defaultAudioTrack;
+  const hasAlternateAudio = audioTracks.length > 1;
+  const alternateAudioActive = Boolean(
+    activeAudioTrack && defaultAudioTrack && activeAudioTrack.index !== defaultAudioTrack.index,
   );
+  const canSwitchAudio = usesNativePlayer || Boolean(
+    streamInfo?.transcodingEnabled && isHlsVideoCopySupported(streamInfo.videoCodec),
+  );
+  const playbackStream = useMemo(() => {
+    const resolved = resolvePlaybackStream(quality, streamInfo, { forceRemux });
+    if (!audioRemuxRequired || resolved.usingHls) return resolved;
+    if (!streamInfo?.transcodingEnabled || !isHlsVideoCopySupported(streamInfo.videoCodec)) {
+      return resolved;
+    }
+    return { usingHls: true, hlsQuality: "remux" as const, audioCompatNotice: null };
+  }, [quality, streamInfo, forceRemux, audioRemuxRequired]);
   const usingHlsPlayback = playbackStream.usingHls;
   const watchItemKey = `${type}:${fileId}`;
   if (boundWatchItemKey === watchItemKey && initialResumeSeconds !== null &&
@@ -669,6 +709,7 @@ export function TvWatchView() {
     ) {
       nativeRemuxFallbackRef.current = true;
       setForceRemux(true);
+      setPlaybackAudioTrackIndex(selectedAudioTrackIndex);
       requestStreamRestartAt(restartAt);
       return;
     }
@@ -684,7 +725,12 @@ export function TvWatchView() {
     setError(
       "Playback failed. Try Original again or pick a lower quality from the settings menu.",
     );
-  }, [captureStreamRestartPosition, requestStreamRestartAt, restartNativeHlsAtCurrentPosition]);
+  }, [
+    captureStreamRestartPosition,
+    requestStreamRestartAt,
+    restartNativeHlsAtCurrentPosition,
+    selectedAudioTrackIndex,
+  ]);
 
   const failThroughNativePlaybackRef = useRef(failThroughNativePlayback);
   failThroughNativePlaybackRef.current = failThroughNativePlayback;
@@ -699,11 +745,19 @@ export function TvWatchView() {
   }, [panelOpen]);
 
   const closeMenus = useCallback(() => {
+    setAudioMenuOpen(false);
     setSubtitleMenuOpen(false);
     setSubtitleAppearanceOpen(false);
     setQualityMenuOpen(false);
     setChapterMenuOpen(false);
 
+  }, []);
+
+  const showWatchDrawerTab = useCallback((tab: "audio" | "subtitles" | "appearance") => {
+    setAudioMenuOpen(tab === "audio");
+    setSubtitleMenuOpen(tab === "subtitles");
+    setSubtitleAppearanceOpen(tab === "appearance");
+    setQualityMenuOpen(false);
   }, []);
 
   const focusPlayControl = useCallback(() => {
@@ -891,6 +945,10 @@ export function TvWatchView() {
       pendingStreamStartRef.current = absoluteTime;
       lastStableAbsoluteSecondsRef.current = absoluteTime;
       requestStreamRestartAt(absoluteTime);
+      const selectedIsAlternate = selectedAudioTrackIndex != null && defaultAudioTrack != null &&
+        selectedAudioTrackIndex !== defaultAudioTrack.index;
+      setPlaybackAudioTrackIndex(selectedAudioTrackIndex);
+      setAudioRemuxRequired((current) => selectedIsAlternate && (current || !usesNativePlayer));
       qualityHandoffRef.current = playbackHasBegunRef.current;
       qualityHandoffInFlightRef.current = qualityHandoffRef.current;
       setQuality(nextQuality);
@@ -906,7 +964,77 @@ export function TvWatchView() {
       setError(null);
       revealControls(true);
     },
-    [closeMenus, fileId, revealControls, type, usesNativePlayer, currentTime, requestStreamRestartAt],
+    [
+      closeMenus,
+      defaultAudioTrack,
+      fileId,
+      revealControls,
+      selectedAudioTrackIndex,
+      type,
+      usesNativePlayer,
+      currentTime,
+      requestStreamRestartAt,
+    ],
+  );
+
+  const changeAudioTrack = useCallback(
+    (trackIndex: number) => {
+      const track = audioTracks.find((option) => option.index === trackIndex);
+      if (!track) return;
+      if (selectedAudioTrackIndex === trackIndex) {
+        closeMenus();
+        revealControls(true);
+        return;
+      }
+
+      if (
+        usesNativePlayer &&
+        !usingHlsRef.current &&
+        selectNativeAudioTrack(trackIndex)
+      ) {
+        setSelectedAudioTrackIndex(trackIndex);
+        closeMenus();
+        revealControls(true);
+        return;
+      }
+
+      const info = streamInfoRef.current;
+      const canRemuxAudio = Boolean(
+        info?.transcodingEnabled && isHlsVideoCopySupported(info.videoCodec),
+      );
+      if (!usingHlsRef.current && !canRemuxAudio) return;
+
+      const relativeSeconds = usesNativePlayer
+        ? currentTime
+        : videoRef.current?.currentTime ?? currentTime;
+      const absoluteTime = getPlaybackRestartSeconds({
+        usingHls: usingHlsRef.current,
+        hlsStartOffset: hlsStartOffsetRef.current,
+        relativeSeconds,
+        stableAbsoluteSeconds: lastStableAbsoluteSecondsRef.current,
+      });
+      pendingStreamStartRef.current = absoluteTime;
+      lastStableAbsoluteSecondsRef.current = absoluteTime;
+      qualityHandoffRef.current = playbackHasBegunRef.current;
+      qualityHandoffInFlightRef.current = qualityHandoffRef.current;
+      requestStreamRestartAt(absoluteTime);
+      setSelectedAudioTrackIndex(trackIndex);
+      setPlaybackAudioTrackIndex(trackIndex);
+      setAudioRemuxRequired(trackIndex !== defaultAudioTrack?.index);
+      closeMenus();
+      setError(null);
+      revealControls(true);
+    },
+    [
+      audioTracks,
+      closeMenus,
+      currentTime,
+      defaultAudioTrack,
+      requestStreamRestartAt,
+      revealControls,
+      selectedAudioTrackIndex,
+      usesNativePlayer,
+    ],
   );
 
   const syncNativeSubtitles = useCallback(
@@ -916,7 +1044,7 @@ export function TvWatchView() {
       if (!info || initialResumeSeconds === null || !fileId) return false;
 
       const subtitleId = activeSubtitleRef.current;
-      const stream = resolvePlaybackStream(quality, info, { forceRemux });
+      const stream = playbackStream;
       const usingHls = stream.usingHls;
       const syncDelay = subtitleSync.offsetSeconds;
       const subtitleOffset = usingHls ? hlsStartOffsetRef.current : 0;
@@ -965,6 +1093,7 @@ export function TvWatchView() {
         usingHls ? absoluteTime : undefined,
         streamGeneration,
         stream.hlsQuality,
+        selectedAudioTrackIndex,
       );
 
       nativePlaySessionRef.current += 1;
@@ -986,6 +1115,7 @@ export function TvWatchView() {
         sourceHeight: info.height ?? 0,
         sourceWidth: info.width ?? 0,
         sourceFps: info.fps ?? undefined,
+        audioTrackIndex: selectedAudioTrackIndex ?? undefined,
       });
       // New titles reset playbackHasBegunRef in the fileId effect, so a stale
       // showControlsRef still raises the overlay. Mid-play restarts keep the
@@ -1002,9 +1132,9 @@ export function TvWatchView() {
       usesNativePlayer,
       fileId,
       type,
-      quality,
-      forceRemux,
+      playbackStream,
       streamGeneration,
+      selectedAudioTrackIndex,
       sourceDurationMs,
       initialResumeSeconds,
       subtitleSync.offsetSeconds,
@@ -1305,11 +1435,15 @@ export function TvWatchView() {
     nativeSubtitlesSyncedSessionRef.current = -1;
     activeSubtitleRef.current = null;
     menuReturnFocusRef.current = null;
+    setAudioMenuOpen(false);
     setSubtitleMenuOpen(false);
     setSubtitleAppearanceOpen(false);
     setQualityMenuOpen(false);
     setSubtitleSearchOpen(false);
     setChapterMenuOpen(false);
+    setSelectedAudioTrackIndex(null);
+    setPlaybackAudioTrackIndex(null);
+    setAudioRemuxRequired(false);
     panelOpenRef.current = false;
     clearSkipFeedback();
     setIsPlaying(false);
@@ -1409,6 +1543,12 @@ export function TvWatchView() {
         setSourceWidth(info.width ?? null);
         setSourceDurationMs(info.durationMs ?? 0);
         setTranscodingEnabled(info.transcodingEnabled);
+        const tracks = info.audioTracks ?? [];
+        const preferredAudio = tracks.find((track) => track.streamIndex === info.audioStreamIndex) ??
+          tracks.find((track) => track.isDefault) ?? tracks[0] ?? null;
+        setSelectedAudioTrackIndex(preferredAudio?.index ?? null);
+        setPlaybackAudioTrackIndex(preferredAudio?.index ?? null);
+        setAudioRemuxRequired(false);
 
         const itemType = type === "movie" ? "movie" : "episode";
         const session = resolveWatchSessionQuality(
@@ -1518,7 +1658,7 @@ export function TvWatchView() {
       return;
     }
 
-    const playback = resolvePlaybackStream(quality, streamInfo, { forceRemux });
+    const playback = playbackStream;
     if (!playback.usingHls && playback.audioCompatNotice) {
       return;
     }
@@ -1541,7 +1681,7 @@ export function TvWatchView() {
       relativeSeconds: currentTimeRef.current,
       stableAbsoluteSeconds: lastStableAbsoluteSecondsRef.current,
     });
-    const stream = resolvePlaybackStream(quality, streamInfo, { forceRemux });
+    const stream = playbackStream;
     const usingHls = stream.usingHls;
     const qualityHandoff = qualityHandoffRef.current;
     qualityHandoffRef.current = false;
@@ -1580,6 +1720,7 @@ export function TvWatchView() {
         usingHls ? startAt : undefined,
         streamGeneration,
         stream.hlsQuality,
+        playbackAudioTrackIndex,
       );
 
       nativePlaySessionRef.current += 1;
@@ -1611,6 +1752,7 @@ export function TvWatchView() {
         sourceHeight: streamInfo.height ?? 0,
         sourceWidth: streamInfo.width ?? 0,
         sourceFps: streamInfo.fps ?? undefined,
+        audioTrackIndex: playbackAudioTrackIndex ?? undefined,
       });
       applyNativePlaybackOverlayAlpha();
 
@@ -1639,6 +1781,7 @@ export function TvWatchView() {
       usingHls ? startAt : undefined,
       streamGeneration,
       stream.hlsQuality,
+      playbackAudioTrackIndex,
     );
 
     const sessionGen = streamGeneration;
@@ -1825,11 +1968,13 @@ export function TvWatchView() {
     fileId,
     type,
     quality,
+    playbackAudioTrackIndex,
     streamGeneration,
     initialResumeSeconds,
     streamInfo,
     usesNativePlayer,
     forceRemux,
+    playbackStream,
     applyNativePlaybackOverlayAlpha,
     updateOptimisticSeek,
   ]);
@@ -2374,10 +2519,10 @@ export function TvWatchView() {
   }, [countdown?.episode.id]);
 
   useEffect(() => {
-    if (!subtitleMenuOpen && !subtitleAppearanceOpen && !qualityMenuOpen) return;
+    if (!audioMenuOpen && !subtitleMenuOpen && !subtitleAppearanceOpen && !qualityMenuOpen) return;
     const frame = requestAnimationFrame(() => focusFirstWatchMenuItem());
     return () => cancelAnimationFrame(frame);
-  }, [subtitleMenuOpen, subtitleAppearanceOpen, qualityMenuOpen]);
+  }, [audioMenuOpen, subtitleMenuOpen, subtitleAppearanceOpen, qualityMenuOpen]);
 
   useEffect(() => {
     if (!subtitleSearchOpen) return;
@@ -2409,12 +2554,13 @@ export function TvWatchView() {
   useEffect(() => {
     if (!blockingOverlayVisible) return;
     setShowControls(false);
-    setChapterMenuOpen(false);
+    closeMenus();
+    setSubtitleSearchOpen(false);
     cancelHoldScrub();
     clearPendingSkip();
     clearSkipFeedback();
     releaseWatchFocus();
-  }, [blockingOverlayVisible, releaseWatchFocus, clearPendingSkip, clearSkipFeedback, cancelHoldScrub]);
+  }, [blockingOverlayVisible, releaseWatchFocus, clearPendingSkip, clearSkipFeedback, cancelHoldScrub, closeMenus]);
 
   useEffect(() => {
     if (!skipFeedback) return;
@@ -2485,6 +2631,44 @@ export function TvWatchView() {
   const controlLabelButtonClassName = "watch-control-btn watch-control-btn--label shrink-0";
   const selectedSubtitle = subtitles.find((track) => track.id === activeSubtitle);
   const subtitleStatus = selectedSubtitle ? formatSubtitleLabel(selectedSubtitle) : activeSubtitle === null ? "Off" : "On";
+  const audioStatus = activeAudioTrack ? formatAudioTrackShortLabel(activeAudioTrack) : "Audio";
+  const watchDrawerOpen = audioMenuOpen || subtitleMenuOpen || subtitleAppearanceOpen;
+  const watchDrawerTitle = audioMenuOpen ? "Audio" : subtitleAppearanceOpen ? "Appearance" : "Subtitles";
+  const watchDrawerDescription = audioMenuOpen
+    ? `${audioTracks.length} available ${audioTracks.length === 1 ? "mix" : "mixes"}`
+    : subtitleAppearanceOpen
+      ? "Subtitle style"
+      : subtitles.length > 0
+        ? `${subtitles.length} available ${subtitles.length === 1 ? "track" : "tracks"}`
+        : "Choose a track";
+  const watchDrawerCurrent = audioMenuOpen
+    ? audioStatus
+    : subtitleAppearanceOpen
+      ? undefined
+      : subtitleStatus;
+  const watchDrawerTabs: TvWatchDrawerTab[] = [
+    ...(hasAlternateAudio ? [{
+      id: "audio",
+      label: "Audio",
+      icon: <AudioLines />,
+      selected: audioMenuOpen,
+      onSelect: () => showWatchDrawerTab("audio"),
+    }] : []),
+    {
+      id: "subtitles",
+      label: "Subtitles",
+      icon: <Captions />,
+      selected: subtitleMenuOpen,
+      onSelect: () => showWatchDrawerTab("subtitles"),
+    },
+    {
+      id: "appearance",
+      label: "Appearance",
+      icon: <span className="tv-watch-drawer-tab-aa">Aa</span>,
+      selected: subtitleAppearanceOpen,
+      onSelect: () => showWatchDrawerTab("appearance"),
+    },
+  ];
   const skipBackSeconds = -watchSkipDeltaSeconds("skip-back");
   const skipForwardSeconds = watchSkipDeltaSeconds("skip-forward");
 
@@ -2505,11 +2689,7 @@ export function TvWatchView() {
     if (action === "search-to-menu") {
       // Return to the subtitle menu — not the bare video.
       setSubtitleSearchOpen(false);
-      setSubtitleMenuOpen(true);
-      return true;
-    }
-    if (action === "appearance-to-menu") {
-      setSubtitleAppearanceOpen(false);
+      setAudioMenuOpen(false);
       setSubtitleMenuOpen(true);
       return true;
     }
@@ -2863,6 +3043,7 @@ export function TvWatchView() {
       {/* Video stage — full-screen picture; controls overlay top/bottom */}
       <div
         data-tv-watch-video-stage=""
+        inert={panelOpen}
         className="relative h-full w-full bg-transparent"
       >
         <PlaybackPosterBackdrop
@@ -3225,9 +3406,7 @@ export function TvWatchView() {
                       className={controlLabelButtonClassName}
                       onClick={(event) => {
                         menuReturnFocusRef.current = event.currentTarget;
-                        setSubtitleMenuOpen(false);
-                        setSubtitleAppearanceOpen(false);
-                        setQualityMenuOpen(false);
+                        closeMenus();
                         setChapterMenuOpen(true);
                         revealControls(false);
                       }}
@@ -3246,6 +3425,29 @@ export function TvWatchView() {
                     className={controlIconButtonClassName}
                   />
 
+                  {hasAlternateAudio && (
+                    <TvFocusButton
+                      variant="watch"
+                      selected={alternateAudioActive}
+                      aria-label={`Audio: ${audioStatus}`}
+                      aria-haspopup="dialog"
+                      aria-expanded={audioMenuOpen}
+                      onClick={(event) => {
+                        if (audioMenuOpen) {
+                          closeMenus();
+                        } else {
+                          menuReturnFocusRef.current = event.currentTarget;
+                          closeMenus();
+                          setAudioMenuOpen(true);
+                        }
+                        revealControls(false);
+                      }}
+                      className={controlIconButtonClassName}
+                    >
+                      <TvWatchIcon icon="audio" />
+                    </TvFocusButton>
+                  )}
+
                   <div>
                     <TvFocusButton
                       variant="watch"
@@ -3254,11 +3456,11 @@ export function TvWatchView() {
                       aria-haspopup="dialog"
                       aria-expanded={subtitleMenuOpen}
                       onClick={(event) => {
-                        setQualityMenuOpen(false);
-                        setSubtitleAppearanceOpen(false);
-                        if (subtitleMenuOpen) closeMenus();
-                        else {
+                        if (subtitleMenuOpen) {
+                          closeMenus();
+                        } else {
                           menuReturnFocusRef.current = event.currentTarget;
+                          closeMenus();
                           setSubtitleMenuOpen(true);
                         }
                         revealControls(false);
@@ -3267,84 +3469,6 @@ export function TvWatchView() {
                     >
                       <TvWatchIcon icon="subtitles" />
                     </TvFocusButton>
-                    {subtitleMenuOpen && (
-                      <TvWatchPopover className="w-[32rem]" label={subtitleAppearanceOpen ? "Subtitle appearance" : "Subtitles"}>
-                        {subtitleAppearanceOpen ? (
-                          <TvSubtitleAppearancePanel nativePlayback={usesNativePlayer} />
-                        ) : (
-                          <TvWatchMenuList>
-                            {subtitleListError ? (
-                              <p className="px-3 py-1.5 text-sm text-red-400">{subtitleListError}</p>
-                            ) : subtitles.length === 0 ? (
-                              <p className="px-3 py-1.5 text-sm text-muted-foreground">
-                                None available
-                              </p>
-                            ) : (
-                              <TvFocusButton
-                                variant="default"
-                                selected={activeSubtitle === null}
-                                onClick={() => {
-                                  selectSubtitleOnNative(null);
-                                  closeMenus();
-                                  revealControls(false);
-                                }}
-                                className={tvWatchPopoverOptionClassName()}
-                              >
-                                Off
-                              </TvFocusButton>
-                            )}
-                            {subtitles.map((sub) => (
-                              <TvSubtitleTrackRow
-                                key={sub.id}
-                                label={formatSubtitleLabel(sub)}
-                                selected={activeSubtitle === sub.id}
-                                removable={isOnlineSubtitleSource(sub.source)}
-                                onSelect={() => {
-                                  selectSubtitleOnNative(sub.id);
-                                  closeMenus();
-                                  revealControls(false);
-                                }}
-                                onRemove={() => {
-                                  void removeSubtitleTrack(sub.id);
-                                }}
-                              />
-                            ))}
-                            {subtitleSync.enabled ? (
-                              <SubtitleSyncControls
-                                tv
-                                enabled
-                                offsetSeconds={subtitleSync.offsetSeconds}
-                                onAdjust={subtitleSync.adjust}
-                                onReset={subtitleSync.reset}
-                              />
-                            ) : null}
-                            <div className="my-1 border-t border-border" />
-                            <TvFocusButton
-                              variant="default"
-                              onClick={() => setSubtitleAppearanceOpen(true)}
-                              className={tvWatchPopoverOptionClassName()}
-                            >
-                              Customize appearance…
-                            </TvFocusButton>
-                            <div className="my-1 border-t border-border" />
-                            {opensubtitlesConfigured || wyzieConfigured ? (
-                              <TvFocusButton
-                                variant="default"
-                                onClick={() => {
-                                  setSubtitleMenuOpen(false);
-                                  setSubtitleAppearanceOpen(false);
-                                  setQualityMenuOpen(false);
-                                  setSubtitleSearchOpen(true);
-                                }}
-                                className={tvWatchPopoverOptionClassName()}
-                              >
-                                Search online…
-                              </TvFocusButton>
-                            ) : null}
-                          </TvWatchMenuList>
-                        )}
-                      </TvWatchPopover>
-                    )}
                   </div>
 
                   <div>
@@ -3354,11 +3478,11 @@ export function TvWatchView() {
                       aria-haspopup="dialog"
                       aria-expanded={qualityMenuOpen}
                       onClick={(event) => {
-                        setSubtitleMenuOpen(false);
-                        setSubtitleAppearanceOpen(false);
-                        if (qualityMenuOpen) closeMenus();
-                        else {
+                        if (qualityMenuOpen) {
+                          closeMenus();
+                        } else {
                           menuReturnFocusRef.current = event.currentTarget;
+                          closeMenus();
                           setQualityMenuOpen(true);
                         }
                         revealControls(false);
@@ -3371,35 +3495,6 @@ export function TvWatchView() {
                         {qualityLabel(quality, sourceHeight, sourceWidth)}
                       </span>
                     </TvFocusButton>
-                    {qualityMenuOpen && (
-                      <TvWatchPopover className="w-[20rem]" label="Quality">
-                        <TvWatchMenuList>
-                          {availableQualities.map((option) => (
-                            <TvFocusButton
-                              key={option}
-                              variant="default"
-                              selected={quality === option}
-                              disabled={option !== "original" && !transcodingEnabled}
-                              onClick={() => {
-                                if (option === quality) {
-                                  closeMenus();
-                                  revealControls(false);
-                                } else {
-                                  changeQuality(option);
-                                }
-                              }}
-                              className={tvWatchPopoverOptionClassName(
-                                option !== "original" &&
-                                  !transcodingEnabled &&
-                                  "cursor-not-allowed opacity-50",
-                              )}
-                            >
-                              {qualityLabel(option, sourceHeight, sourceWidth)}
-                            </TvFocusButton>
-                          ))}
-                        </TvWatchMenuList>
-                      </TvWatchPopover>
-                    )}
                   </div>
                 </div>
               </div>
@@ -3407,6 +3502,150 @@ export function TvWatchView() {
           </div>
         )}
       </div>
+
+      {watchDrawerOpen && (
+        <TvWatchDrawer
+          title={watchDrawerTitle}
+          description={watchDrawerDescription}
+          currentLabel={watchDrawerCurrent}
+          tabs={watchDrawerTabs}
+          leading={subtitleAppearanceOpen ? (
+            <TvSubtitleAppearancePreview nativePlayback={usesNativePlayer} />
+          ) : undefined}
+          onDismiss={closeMenus}
+          footer={subtitleMenuOpen && (opensubtitlesConfigured || wyzieConfigured) ? (
+            <TvFocusButton
+              variant="default"
+              onClick={() => {
+                closeMenus();
+                setSubtitleSearchOpen(true);
+              }}
+              className="tv-watch-drawer-action"
+            >
+              <Search aria-hidden="true" />
+              <span>Search subtitles online</span>
+            </TvFocusButton>
+          ) : undefined}
+        >
+          {audioMenuOpen ? (
+            <TvWatchMenuList className="tv-watch-drawer-list">
+              {audioTracks.map((track) => {
+                const selected = activeAudioTrack?.index === track.index;
+                return (
+                  <TvWatchOption
+                    key={track.index}
+                    code={audioTrackCode(track)}
+                    title={formatAudioTrackLanguage(track)}
+                    detail={formatAudioTrackDetail(track)}
+                    badge={audioTrackRole(track) ?? undefined}
+                    selected={selected}
+                    disabled={!canSwitchAudio && !selected}
+                    onClick={() => changeAudioTrack(track.index)}
+                  />
+                );
+              })}
+              {!canSwitchAudio ? (
+                <p className="tv-watch-drawer-note">
+                  Enable transcoding to switch between audio tracks.
+                </p>
+              ) : null}
+            </TvWatchMenuList>
+          ) : subtitleAppearanceOpen ? (
+            <TvSubtitleAppearancePanel nativePlayback={usesNativePlayer} hidePreview />
+          ) : (
+            <TvWatchMenuList className="tv-watch-drawer-list">
+              {subtitleListError ? (
+                <p className="tv-watch-drawer-error">{subtitleListError}</p>
+              ) : (
+                <>
+                  <TvWatchOption
+                    code="CC"
+                    title="Off"
+                    detail="Hide subtitles"
+                    selected={activeSubtitle === null}
+                    onClick={() => {
+                      selectSubtitleOnNative(null);
+                      closeMenus();
+                      revealControls(false);
+                    }}
+                  />
+                  {subtitles.map((sub) => (
+                    <TvSubtitleTrackRow
+                      key={sub.id}
+                      code={subtitleTrackCode(sub)}
+                      title={subtitleTrackTitle(sub)}
+                      detail={subtitleTrackDetail(sub)}
+                      selected={activeSubtitle === sub.id}
+                      removable={isOnlineSubtitleSource(sub.source)}
+                      onSelect={() => {
+                        selectSubtitleOnNative(sub.id);
+                        closeMenus();
+                        revealControls(false);
+                      }}
+                      onRemove={() => {
+                        void removeSubtitleTrack(sub.id);
+                      }}
+                    />
+                  ))}
+                  {subtitles.length === 0 ? (
+                    <p className="tv-watch-drawer-note">No subtitle files available.</p>
+                  ) : null}
+                  {subtitleSync.enabled ? (
+                    <SubtitleSyncControls
+                      tv
+                      enabled
+                      offsetSeconds={subtitleSync.offsetSeconds}
+                      onAdjust={subtitleSync.adjust}
+                      onReset={subtitleSync.reset}
+                    />
+                  ) : null}
+                </>
+              )}
+            </TvWatchMenuList>
+          )}
+        </TvWatchDrawer>
+      )}
+
+      {qualityMenuOpen && (
+        <TvWatchDrawer
+          title="Quality"
+          description="Video stream"
+          currentLabel={qualityLabel(quality, sourceHeight, sourceWidth)}
+          onDismiss={closeMenus}
+        >
+          <TvWatchMenuList className="tv-watch-drawer-list">
+            {availableQualities.map((option) => {
+              const code = option === "original"
+                ? "SRC"
+                : option === "2160p"
+                  ? "4K"
+                  : option === "1080p"
+                    ? "FHD"
+                    : option === "720p"
+                      ? "HD"
+                      : "SD";
+              return (
+                <TvWatchOption
+                  key={option}
+                  code={code}
+                  title={qualityLabel(option, sourceHeight, sourceWidth)}
+                  detail={option === "original" ? "Source file" : "Transcode"}
+                  selected={quality === option}
+                  disabled={option !== "original" && !transcodingEnabled}
+                  onClick={() => {
+                    if (option === quality) {
+                      closeMenus();
+                      revealControls(false);
+                    } else {
+                      changeQuality(option);
+                    }
+                  }}
+                />
+              );
+            })}
+          </TvWatchMenuList>
+        </TvWatchDrawer>
+      )}
 
       {chapterMenuOpen && canOpenChapters && (
         <WatchChaptersPanel

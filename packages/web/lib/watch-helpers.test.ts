@@ -8,6 +8,9 @@ import {
   watchMenuOpen,
   nextFallbackQuality,
   resolveFallbackQuality,
+  subtitleTrackCode,
+  subtitleTrackDetail,
+  subtitleTrackTitle,
 } from "./watch-helpers.js";
 
 const webRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -69,6 +72,7 @@ describe("watch chrome idle", () => {
   });
 
   it("treats subtitle and quality menus as open panels", () => {
+    expect(watchMenuOpen({ audioMenuOpen: true })).toBe(true);
     expect(watchMenuOpen({ subtitleMenuOpen: true })).toBe(true);
     expect(watchMenuOpen({ qualityMenuOpen: true })).toBe(true);
     expect(watchMenuOpen({ volumeMenuOpen: true })).toBe(true);
@@ -134,5 +138,21 @@ describe("watch chrome idle", () => {
     );
     expect(reveal).not.toContain("setSubtitleMenuOpen(false)");
     expect(reveal).not.toContain("setQualityMenuOpen(false)");
+  });
+});
+
+describe("subtitle row labels", () => {
+  it("gives the drawer a compact code, title, and detail", () => {
+    const sub = { id: 1, language: "French", label: "Français", source: "opensubtitles" as const };
+    expect(subtitleTrackCode(sub)).toBe("FR");
+    expect(subtitleTrackTitle(sub)).toBe("French");
+    expect(subtitleTrackDetail(sub)).toBe("Français");
+  });
+
+  it("uses a readable fallback for untagged embedded subtitles", () => {
+    const sub = { id: 2, language: "", source: "embedded" as const };
+    expect(subtitleTrackCode(sub)).toBe("CC");
+    expect(subtitleTrackTitle(sub)).toBe("Subtitle");
+    expect(subtitleTrackDetail(sub)).toBe("Embedded");
   });
 });

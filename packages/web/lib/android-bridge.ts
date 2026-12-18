@@ -28,6 +28,8 @@ export interface NativePlaybackRequest {
   sourceWidth?: number;
   /** Fallback for containers where Media3 doesn't expose a frame rate. */
   sourceFps?: number;
+  /** Zero-based audio stream ordinal selected in the server probe. */
+  audioTrackIndex?: number;
 }
 
 export interface NativePlaybackState {
@@ -130,6 +132,17 @@ export function resumeNativePlayback(): void {
 
 export function seekNativePlayback(positionMs: number): void {
   getAndroidBridge()?.seekTo?.(positionMs);
+}
+
+/** Switch audio inside a direct-play native session without rebuilding the stream. */
+export function selectNativeAudioTrack(index: number): boolean {
+  const bridge = getAndroidBridge();
+  if (typeof bridge?.setAudioTrack !== "function" || index < 0) return false;
+  try {
+    return bridge.setAudioTrack(index) === true;
+  } catch {
+    return false;
+  }
 }
 
 export function stopNativePlayback(): void {
@@ -279,6 +292,7 @@ declare global {
       pause: () => void;
       resume: () => void;
       seekTo: (positionMs: number) => void;
+      setAudioTrack?: (index: number) => boolean;
       stop: () => void;
       setSubtitles?: (subtitleUrl: string) => boolean;
       setSubtitleVtt?: (vtt: string) => boolean;

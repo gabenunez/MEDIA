@@ -6,10 +6,12 @@ import {
   Settings2,
   StretchHorizontal,
   Subtitles,
+  Volume2,
 } from "lucide-react";
 
 const outlineIcons = {
   buffering: Loader2,
+  audio: Volume2,
   chapters: ListVideo,
   fit: Proportions,
   fill: Expand,

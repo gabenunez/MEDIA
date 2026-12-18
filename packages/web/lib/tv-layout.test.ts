@@ -147,6 +147,24 @@ describe("TV media detail layouts", () => {
     expect(css).toMatch(/\.tv-ui \.tv-subtitle-search-result\s*\{[^}]*padding-block:\s*0\.5rem/);
   });
 
+  it("uses full-height Option B drawers for every TV player menu", () => {
+    const watchView = readFileSync(
+      path.join(webRoot, "components/tv/views/watch-view.tsx"),
+      "utf8",
+    );
+    const watchMenu = readFileSync(
+      path.join(webRoot, "components/tv/tv-watch-settings-menu.tsx"),
+      "utf8",
+    );
+    expect(watchView).toContain("TvWatchDrawer");
+    expect(watchView).toContain("TvWatchOption");
+    expect(watchView).not.toContain("TvWatchPopover");
+    expect(watchView).toContain("hasAlternateAudio &&");
+    expect(watchMenu).not.toContain("data-tv-watch-popover");
+    expect(css).toMatch(/\.tv-ui \[data-tv-watch-side-sheet\]\.tv-watch-drawer[\s\S]*?width:\s*min\(100%,\s*clamp\(22rem,\s*39\.8vw,\s*26rem\)\)/);
+    expect(css).toContain(".tv-ui .tv-watch-drawer-leading");
+  });
+
   it("keeps the series backdrop still while its episode list scrolls", () => {
     const hero = extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-split > .tv-media-hero {");
     expect(hero).toMatch(/position:\s*fixed/);

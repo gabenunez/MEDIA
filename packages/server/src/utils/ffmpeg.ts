@@ -2,7 +2,7 @@ import { execFile, execSync, spawn, type ChildProcess } from "node:child_process
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { HlsQuality, MediaChapter, TranscodeQuality } from "@media-app/shared";
+import type { HlsQuality, MediaAudioTrack, MediaChapter, TranscodeQuality } from "@media-app/shared";
 import {
   TRANSCODE_PRESETS,
   effectiveTranscodeHeight,
@@ -41,6 +41,7 @@ export interface ProbeResult {
   videoCodec?: string;
   audioCodec?: string;
   audioStreamIndex?: number;
+  audioTracks: MediaAudioTrack[];
   width?: number;
   height?: number;
   bitrate?: number;
@@ -68,6 +69,8 @@ type FfprobeStream = {
   color_transfer?: string;
   color_primaries?: string;
   disposition?: { default?: number; original?: number };
+  channels?: number;
+  channel_layout?: string;
   tags?: { language?: string; title?: string };
   side_data_list?: Array<{
     side_data_type?: string;
@@ -157,6 +160,25 @@ function pickAudioStream(
   )[0];
 }
 
+export function normalizeAudioTracks(
+  streams: FfprobeStream[] | undefined,
+): MediaAudioTrack[] {
+  return (streams ?? [])
+    .map((stream, listIndex) => ({ stream, containerIndex: stream.index ?? listIndex }))
+    .filter(({ stream }) => stream.codec_type === "audio")
+    .map(({ stream, containerIndex }, audioIndex) => ({
+      index: audioIndex,
+      streamIndex: containerIndex,
+      language: stream.tags?.language?.trim() || null,
+      title: stream.tags?.title?.trim() || null,
+      codec: stream.codec_name?.trim() || null,
+      channels: Number.isFinite(stream.channels) ? stream.channels ?? null : null,
+      channelLayout: stream.channel_layout?.trim() || null,
+      isDefault: Boolean(stream.disposition?.default),
+      isOriginal: Boolean(stream.disposition?.original),
+    }));
+}
+
 function audioMapArgs(audioStreamIndex?: number | null): string[] {
   if (audioStreamIndex != null && audioStreamIndex >= 0) {
     return ["-map", `0:${audioStreamIndex}`];
@@ -231,6 +253,7 @@ export async function probeFile(
 
     const videoStream = data.streams?.find((s) => s.codec_type === "video");
     const display = displayDimensionsFromStream(videoStream);
+    const audioTracks = normalizeAudioTracks(data.streams);
     const audioStream = pickAudioStream(data.streams);
     const subtitleStreams =
       data.streams
@@ -250,6 +273,7 @@ export async function probeFile(
       videoCodec: videoStream?.codec_name,
       audioCodec: audioStream?.codec_name,
       audioStreamIndex: audioStream?.index,
+      audioTracks,
       width: display.width,
       height: display.height,
       bitrate: data.format?.bit_rate

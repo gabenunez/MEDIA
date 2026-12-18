@@ -51,6 +51,13 @@ const SUBTITLE_SWATCH_COLORS: Record<SubtitleColor, string> = {
   black: "#000000",
 };
 
+const COMPACT_PREVIEW_SIZE: Record<SubtitleSize, string> = {
+  small: "0.72rem",
+  medium: "0.84rem",
+  large: "0.98rem",
+  "extra-large": "1.12rem",
+};
+
 const SIZE_SEGMENTS: Array<{ value: SubtitleSize; label: string }> = [
   { value: "small", label: "S" },
   { value: "medium", label: "M" },
@@ -224,7 +231,7 @@ function SubtitleStylePreview({
           style={{
             color: appearance.color,
             backgroundColor: appearance.backgroundColor,
-            fontSize: appearance.fontSize,
+            fontSize: compact ? COMPACT_PREVIEW_SIZE[styles.size] : appearance.fontSize,
             fontFamily: appearance.fontFamily,
             textShadow: appearance.textShadow,
             lineHeight: appearance.lineHeight,
@@ -376,7 +383,7 @@ function TvSubtitleVerticalOptions<T extends string>({
           selected={value === option.value}
           disabled={disabled}
           onClick={() => onChange(option.value)}
-          className={tvWatchMenuOptionClassName()}
+          className="tv-watch-appearance-option"
         >
           {option.label}
         </TvFocusButton>
@@ -385,16 +392,23 @@ function TvSubtitleVerticalOptions<T extends string>({
   );
 }
 
+export function TvSubtitleAppearancePreview({ nativePlayback = false }: { nativePlayback?: boolean }) {
+  const { styles } = useSubtitleStyles();
+  return <SubtitleStylePreview styles={styles} nativePlayback={nativePlayback} compact />;
+}
+
 export function TvSubtitleAppearancePanel({
   nativePlayback = false,
+  hidePreview = false,
 }: {
   nativePlayback?: boolean;
+  hidePreview?: boolean;
 }) {
   const { styles, setStyles, updateStyle, resetStyles } = useSubtitleStyles();
 
   return (
-    <div className="space-y-4">
-      <SubtitleStylePreview styles={styles} nativePlayback={nativePlayback} />
+    <div className="tv-watch-appearance">
+      {!hidePreview ? <SubtitleStylePreview styles={styles} nativePlayback={nativePlayback} compact /> : null}
 
       {nativePlayback && !nativeSubtitleStylesAvailable() ? (
         <p className="px-1 text-sm leading-relaxed text-muted-foreground">
@@ -402,7 +416,7 @@ export function TvSubtitleAppearancePanel({
         </p>
       ) : null}
 
-      <TvWatchMenuList>
+      <TvWatchMenuList className="tv-watch-drawer-list tv-watch-appearance-list">
         <TvSubtitleVerticalOptions
           label="Text size"
           options={SUBTITLE_SIZE_OPTIONS}

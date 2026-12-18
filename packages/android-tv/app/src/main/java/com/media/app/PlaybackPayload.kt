@@ -21,6 +21,8 @@ data class PlaybackPayload(
     /** Source coded width when known. */
     val sourceWidth: Int,
     val sourceFps: Float = 0f,
+    /** Zero-based audio stream ordinal selected in the server probe, or -1. */
+    val audioTrackIndex: Int = -1,
 ) {
     /** Media3 may omit frame rate on MKV and MPEG-TS. Prefer the active track when known. */
     fun contentFrameRate(trackFps: Float?): Float =
@@ -62,6 +64,7 @@ data class PlaybackPayload(
                     sourceHeight = obj.optInt("sourceHeight", 0),
                     sourceWidth = obj.optInt("sourceWidth", 0),
                     sourceFps = obj.optDouble("sourceFps", 0.0).toFloat(),
+                    audioTrackIndex = obj.optInt("audioTrackIndex", -1),
                 )
             } catch (_: Exception) {
                 null

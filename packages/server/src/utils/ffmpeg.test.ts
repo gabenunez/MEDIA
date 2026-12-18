@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   generateHlsPlaylist,
   isTranscodeComplete,
+  normalizeAudioTracks,
   normalizeEmbeddedChapters,
   parseFfmpegPlaylist,
   prepareHlsResume,
@@ -31,6 +32,56 @@ describe("embedded chapters", () => {
       { startMs: 10725, title: "The heist" },
     ]);
     expect(normalizeEmbeddedChapters(undefined, 30_000)).toEqual([]);
+  });
+});
+
+describe("audio track probing", () => {
+  it("keeps every audio stream in file order with selectable metadata", () => {
+    expect(normalizeAudioTracks([
+      { index: 0, codec_type: "video", codec_name: "h264" },
+      {
+        index: 2,
+        codec_type: "audio",
+        codec_name: "eac3",
+        channels: 6,
+        channel_layout: "5.1(side)",
+        disposition: { default: 1, original: 1 },
+        tags: { language: "eng", title: "English 5.1" },
+      },
+      {
+        index: 4,
+        codec_type: "audio",
+        codec_name: "aac",
+        channels: 2,
+        channel_layout: "stereo",
+        tags: { language: "spa", title: "Comentario" },
+      },
+      { index: 5, codec_type: "subtitle" },
+    ])).toEqual([
+      {
+        index: 0,
+        streamIndex: 2,
+        language: "eng",
+        title: "English 5.1",
+        codec: "eac3",
+        channels: 6,
+        channelLayout: "5.1(side)",
+        isDefault: true,
+        isOriginal: true,
+      },
+      {
+        index: 1,
+        streamIndex: 4,
+        language: "spa",
+        title: "Comentario",
+        codec: "aac",
+        channels: 2,
+        channelLayout: "stereo",
+        isDefault: false,
+        isOriginal: false,
+      },
+    ]);
+    expect(normalizeAudioTracks(undefined)).toEqual([]);
   });
 });
 

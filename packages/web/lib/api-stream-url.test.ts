@@ -61,4 +61,9 @@ describe("api.streamUrl start offset", () => {
     expect(url).toContain("quality=remux");
     expect(startParam(url)).toBe("61.25");
   });
+
+  it("carries the selected audio track through HLS streams", () => {
+    const url = api.streamUrl(7, "episode", "original", 61.25, undefined, "remux", 2);
+    expect(new URLSearchParams(url.split("?")[1]).get("audio")).toBe("2");
+  });
 });

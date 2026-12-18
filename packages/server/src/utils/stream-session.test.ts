@@ -16,6 +16,12 @@ describe("createStreamSessionId", () => {
   it("clamps negative start times to zero", () => {
     expect(createStreamSessionId("movie", 1, "720p", -5)).toBe("movie-1-720p-0");
   });
+
+  it("isolates alternate audio selections", () => {
+    expect(createStreamSessionId("movie", 42, "remux", 90, 2)).toBe(
+      "movie-42-remux-90-audio2",
+    );
+  });
 });
 
 describe("createStreamSessionPrefix", () => {

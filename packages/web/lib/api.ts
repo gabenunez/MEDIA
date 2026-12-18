@@ -1,6 +1,6 @@
 import { cachedFetch, invalidateApiCache } from "./api-cache";
 import { withBasePath } from "./base-path";
-import type { LibraryScanResult, MediaChapter, ServerStatus } from "@media-app/shared";
+import type { LibraryScanResult, MediaAudioTrack, MediaChapter, ServerStatus } from "@media-app/shared";
 export type { ServerStatus } from "@media-app/shared";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -362,6 +362,10 @@ export interface StreamInfo {
   durationMs?: number | null;
   videoCodec?: string | null;
   audioCodec?: string | null;
+  /** Every audio stream reported by ffprobe; older servers omit this. */
+  audioTracks?: MediaAudioTrack[];
+  /** Absolute container stream index for the server's preferred mix. */
+  audioStreamIndex?: number | null;
   bitrate?: number | null;
   /** Reported source frame rate from ffprobe (avg/r). */
   fps?: number | null;
@@ -852,6 +856,7 @@ export const api = {
     startSeconds?: number,
     cacheKey?: number,
     hlsQuality?: StreamQuality | "remux",
+    audioTrackIndex?: number | null,
   ) => {
     if (quality === "original" && !hlsQuality) {
       return apiUrl(`/api/stream/${fileId}?type=${type}`);
@@ -863,6 +868,9 @@ export const api = {
     // float, so a resume/restart doesn't drop up to ~1s backward each time.
     const start = Math.max(0, startSeconds ?? 0);
     params.set("start", String(Math.round(start * 1000) / 1000));
+    if (audioTrackIndex != null && Number.isInteger(audioTrackIndex) && audioTrackIndex >= 0) {
+      params.set("audio", String(audioTrackIndex));
+    }
     if (cacheKey !== undefined) {
       params.set("_", String(cacheKey));
     }

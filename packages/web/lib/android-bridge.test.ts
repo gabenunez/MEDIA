@@ -169,3 +169,33 @@ describe("setNativeWebOverlayAlpha", () => {
     expect(setWebOverlayAlpha.mock.calls.map((call) => call[0])).toEqual([0, 1]);
   });
 });
+
+describe("selectNativeAudioTrack", () => {
+  afterEach(() => {
+    vi.resetModules();
+    // @ts-expect-error happy-dom window cleanup
+    delete globalThis.window;
+  });
+
+  it("uses the native direct-play track selector when the APK provides it", async () => {
+    const setAudioTrack = vi.fn((index: number) => index === 1);
+    globalThis.window = {
+      location: { origin: "https://media.example" },
+      MediaAndroid: {
+        logout: () => {},
+        play: () => {},
+        pause: () => {},
+        resume: () => {},
+        seekTo: () => {},
+        stop: () => {},
+        setAudioTrack,
+      },
+    } as unknown as Window & typeof globalThis;
+
+    const { selectNativeAudioTrack } = await import("./android-bridge");
+    expect(selectNativeAudioTrack(1)).toBe(true);
+    expect(selectNativeAudioTrack(2)).toBe(false);
+    expect(selectNativeAudioTrack(-1)).toBe(false);
+    expect(setAudioTrack).toHaveBeenCalledTimes(2);
+  });
+});

@@ -56,7 +56,6 @@ export function isWatchConfirmKey(key: string): boolean {
 export type WatchBackAction =
   | "cancel-countdown"
   | "search-to-menu"
-  | "appearance-to-menu"
   | "close-panel"
   | "hide-chrome"
   | "exit-watch";
@@ -71,8 +70,7 @@ export function resolveWatchBackAction(state: {
 }): WatchBackAction {
   if (state.countdown) return "cancel-countdown";
   if (state.subtitleSearchOpen) return "search-to-menu";
-  if (state.subtitleAppearanceOpen) return "appearance-to-menu";
-  if (state.panelOpen) return "close-panel";
+  if (state.panelOpen || state.subtitleAppearanceOpen) return "close-panel";
   if (state.controlsVisible) return "hide-chrome";
   return "exit-watch";
 }

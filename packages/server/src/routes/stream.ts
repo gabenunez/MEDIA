@@ -55,6 +55,7 @@ interface StreamQuery {
   type?: "movie" | "episode";
   transcode?: string;
   quality?: string;
+  audio?: string;
   cast?: string;
   base?: string;
   start?: string;
@@ -90,6 +91,12 @@ function parseStartSeconds(value?: string): number {
   const parsed = parseFloat(value);
   if (!Number.isFinite(parsed) || parsed < 0) return 0;
   return parsed;
+}
+
+function parseAudioTrackIndex(value?: string): number | null {
+  if (!value || !/^\d+$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
 function parseRangeNumber(value: string): number | null {
@@ -401,6 +408,8 @@ export async function streamRoutes(
         durationMs: metadata.durationMs,
         videoCodec: metadata.videoCodec,
         audioCodec: metadata.audioCodec,
+        audioStreamIndex: probe?.audioStreamIndex ?? null,
+        audioTracks: probe?.audioTracks ?? [],
         bitrate: metadata.bitrate ?? probe?.bitrate ?? null,
         fps: metadata.fps ?? probe?.fps ?? null,
         availableQualities: getAvailableQualities(metadata.height, metadata.width),
@@ -594,6 +603,7 @@ export async function streamRoutes(
       const fileId = parseInt(request.params.fileId, 10);
       const type = request.query.type ?? "movie";
       const hlsQuality = parseHlsQuality(request.query.quality) ?? "720p";
+      const requestedAudioTrack = parseAudioTrackIndex(request.query.audio);
       const file = await resolveFile(fileId, type);
 
       if (!file || !fs.existsSync(file.filePath)) {
@@ -604,6 +614,10 @@ export async function streamRoutes(
       const probe = await probeFile(file.filePath);
       const metadata = await resolveStreamMetadata(file, probe);
       const sourceHeight = file.height ?? probe?.height ?? null;
+      const selectedAudioStream = requestedAudioTrack != null
+        ? probe?.audioTracks.find((track) => track.index === requestedAudioTrack)
+        : undefined;
+      const audioStreamIndex = selectedAudioStream?.streamIndex ?? probe?.audioStreamIndex;
 
       if (hlsQuality !== "remux" && !parseTranscodeQuality(hlsQuality)) {
         return reply.status(400).send({
@@ -612,7 +626,13 @@ export async function streamRoutes(
       }
 
       const startSeconds = parseStartSeconds(request.query.start);
-      const sessionId = createStreamSessionId(type, fileId, hlsQuality, startSeconds);
+      const sessionId = createStreamSessionId(
+        type,
+        fileId,
+        hlsQuality,
+        startSeconds,
+        requestedAudioTrack,
+      );
       const outputDir = path.join(config.transcoding.cache_dir, sessionId);
 
       stopTranscodeSessionsForFile(
@@ -641,7 +661,7 @@ export async function streamRoutes(
               config.transcoding.hls_segment_duration,
               startSeconds,
               metadata.videoCodec,
-              probe?.audioStreamIndex,
+              audioStreamIndex,
               resume,
             )
           : startHlsTranscode(
@@ -652,7 +672,7 @@ export async function streamRoutes(
               hlsQuality,
               sourceHeight,
               startSeconds,
-              probe?.audioStreamIndex,
+              audioStreamIndex,
               probe?.dynamicRange,
               resume,
             );
@@ -742,11 +762,14 @@ export async function streamRoutes(
       const tokenSuffix = castToken
         ? `&castToken=${encodeURIComponent(castToken)}`
         : "";
+      const audioSuffix = requestedAudioTrack != null
+        ? `&audio=${requestedAudioTrack}`
+        : "";
 
       const rewritten = playlist.replace(
         /segment_\d+\.ts/g,
         (match) => {
-          const query = `type=${type}&quality=${hlsQuality}&start=${Math.floor(startSeconds)}${tokenSuffix}`;
+          const query = `type=${type}&quality=${hlsQuality}&start=${Math.floor(startSeconds)}${audioSuffix}${tokenSuffix}`;
           if (useAbsolute) {
             // castBase already includes public_prefix when configured.
             return toAbsoluteUrl(
@@ -783,7 +806,14 @@ export async function streamRoutes(
       const type = request.query.type ?? "movie";
       const quality = parseHlsQuality(request.query.quality) ?? "720p";
       const startSeconds = parseStartSeconds(request.query.start);
-      const sessionId = createStreamSessionId(type, fileId, quality, startSeconds);
+      const audioTrackIndex = parseAudioTrackIndex(request.query.audio);
+      const sessionId = createStreamSessionId(
+        type,
+        fileId,
+        quality,
+        startSeconds,
+        audioTrackIndex,
+      );
       const outputDir = path.join(config.transcoding.cache_dir, sessionId);
 
       const segmentName = request.params.segment;

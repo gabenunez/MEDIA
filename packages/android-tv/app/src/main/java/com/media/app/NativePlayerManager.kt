@@ -16,6 +16,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
 import androidx.media3.effect.Presentation
@@ -324,6 +325,7 @@ class NativePlayerManager(
                             applySdUpscaleEffect(exoPlayer)
                             applyDisplayMode()
                             applyStoredSubtitleStyles()
+                            applyRequestedAudioTrack(exoPlayer, currentPayload ?: payload)
                             playerView.subtitleView?.visibility = View.GONE
                             emitState()
                         }
@@ -361,6 +363,7 @@ class NativePlayerManager(
 
                 override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                     if (player !== exoPlayer) return
+                    applyRequestedAudioTrack(exoPlayer, currentPayload ?: payload)
                     playerView.subtitleView?.visibility = View.GONE
                     applyStoredSubtitleStyles()
                     paintOverlayCues()
@@ -445,6 +448,11 @@ class NativePlayerManager(
                     if (playbackState == Player.STATE_READY) {
                         scheduleQualityHandoffCheck()
                     }
+                }
+
+                override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                    if (exoPlayer !== stagingPlayer) return
+                    applyRequestedAudioTrack(exoPlayer, payload)
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -550,6 +558,7 @@ class NativePlayerManager(
         }
         refreshMediaSession()
         attachPlaybackListeners(incoming, payload)
+        applyRequestedAudioTrack(incoming, payload)
         // The incoming track and size events may have fired during staging.
         updateContentFrameRate(incoming)
         updateHdrOutput(incoming)
@@ -748,6 +757,14 @@ class NativePlayerManager(
         exoPlayer.seekTo(targetMs)
         exoPlayer.playWhenReady = inForeground
         emitState()
+    }
+
+    /** Switch alternate audio inside a direct-play container without restarting. */
+    fun selectAudioTrack(index: Int): Boolean {
+        val exoPlayer = player ?: return false
+        if (!selectAudioTrackOnPlayer(exoPlayer, index)) return false
+        currentPayload = currentPayload?.copy(audioTrackIndex = index)
+        return true
     }
 
     fun updateSubtitles(subtitleUrl: String?): Boolean {
@@ -1084,6 +1101,46 @@ class NativePlayerManager(
             exoPlayer.setMediaItem(mediaItem)
         }
         exoPlayer.prepare()
+    }
+
+    private fun applyRequestedAudioTrack(exoPlayer: ExoPlayer, payload: PlaybackPayload) {
+        if (payload.isHls || payload.audioTrackIndex < 0) return
+        if (selectedAudioTrackIndex(exoPlayer) == payload.audioTrackIndex) return
+        selectAudioTrackOnPlayer(exoPlayer, payload.audioTrackIndex)
+    }
+
+    private fun selectedAudioTrackIndex(exoPlayer: ExoPlayer): Int {
+        var ordinal = 0
+        for (group in exoPlayer.currentTracks.groups) {
+            if (group.type != C.TRACK_TYPE_AUDIO) continue
+            for (trackIndex in 0 until group.length) {
+                if (group.isTrackSelected(trackIndex)) return ordinal
+                ordinal += 1
+            }
+        }
+        return -1
+    }
+
+    private fun selectAudioTrackOnPlayer(exoPlayer: ExoPlayer, index: Int): Boolean {
+        if (index < 0) return false
+        var ordinal = 0
+        for (group in exoPlayer.currentTracks.groups) {
+            if (group.type != C.TRACK_TYPE_AUDIO) continue
+            for (trackIndex in 0 until group.length) {
+                if (ordinal == index) {
+                    val parameters = exoPlayer.trackSelectionParameters
+                        .buildUpon()
+                        .setOverrideForType(
+                            TrackSelectionOverride(group.mediaTrackGroup, trackIndex),
+                        )
+                        .build()
+                    exoPlayer.trackSelectionParameters = parameters
+                    return true
+                }
+                ordinal += 1
+            }
+        }
+        return false
     }
 
     private fun buildMediaItem(request: PlaybackPayload): MediaItem {

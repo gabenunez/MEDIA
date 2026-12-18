@@ -50,6 +50,7 @@ describe("Catalog changes when videos are replaced or removed", () => {
     vi.spyOn(themes, "syncThemesForLibrary").mockResolvedValue(undefined);
     vi.mocked(probeFile).mockResolvedValue({
       durationMs: 7200000, videoCodec: "hevc", audioCodec: "aac", width: 3840, height: 2160,
+      audioTracks: [],
       dynamicRange: { dolbyVision: false, dolbyVisionProfile: null, hdr10: false, hlg: false },
       subtitleStreams: [],
     });

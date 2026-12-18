@@ -102,7 +102,7 @@ describe("resolveWatchBackAction", () => {
       "search-to-menu",
     );
     expect(resolveWatchBackAction({ ...idle, subtitleAppearanceOpen: true })).toBe(
-      "appearance-to-menu",
+      "close-panel",
     );
     expect(resolveWatchBackAction({ ...idle, panelOpen: true })).toBe("close-panel");
     expect(resolveWatchBackAction({ ...idle, controlsVisible: true })).toBe(

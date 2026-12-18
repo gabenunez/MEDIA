@@ -1,5 +1,5 @@
 import { act, createElement } from "react";
-import type { MediaChapter } from "@media-app/shared";
+import type { MediaAudioTrack, MediaChapter } from "@media-app/shared";
 import { useRouter } from "next/navigation";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -27,14 +27,24 @@ vi.mock("@/lib/use-seek-thumbnails", () => ({
   }),
 }));
 
-function nativeWatchHarness(chapters?: MediaChapter[]) {
+function nativeWatchHarness(
+  chapters?: MediaChapter[],
+  overrides?: {
+    audioTracks?: MediaAudioTrack[];
+    subtitles?: Array<{ id: number; language: string; label?: string; source?: "external" | "embedded" | "opensubtitles" | "wyzie" }>;
+    opensubtitlesConfigured?: boolean;
+    wyzieConfigured?: boolean;
+    transcodingEnabled?: boolean;
+  },
+) {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const seekTo = vi.fn();
+  const setAudioTrack = vi.fn((index: number) => index >= 0);
   const setWebOverlayAlpha = vi.fn();
   const raiseWebOverlay = vi.fn();
   const play = vi.fn<(payload: string) => void>();
-  vi.stubGlobal("MediaAndroid", { play, seekTo, setWebOverlayAlpha, raiseWebOverlay });
+  vi.stubGlobal("MediaAndroid", { play, seekTo, setAudioTrack, setWebOverlayAlpha, raiseWebOverlay });
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
   vi.spyOn(api, "getStreamInfo").mockResolvedValue({
     id: 42,
@@ -47,14 +57,18 @@ function nativeWatchHarness(chapters?: MediaChapter[]) {
     videoCodec: "h264",
     audioCodec: "aac",
     availableQualities: ["original"],
-    transcodingEnabled: false,
+    transcodingEnabled: overrides?.transcodingEnabled ?? false,
     directPlayAudioSupported: true,
     originalPlaybackMode: "direct",
     nativeTvPlaybackMode: "direct",
     chapters,
+    audioTracks: overrides?.audioTracks ?? [],
+    audioStreamIndex: overrides?.audioTracks?.[0]?.streamIndex ?? null,
   });
   vi.spyOn(api, "listSubtitles").mockResolvedValue({
-    tracks: [], opensubtitlesConfigured: false, wyzieConfigured: false,
+    tracks: overrides?.subtitles ?? [],
+    opensubtitlesConfigured: overrides?.opensubtitlesConfigured ?? false,
+    wyzieConfigured: overrides?.wyzieConfigured ?? false,
   });
   const startingUrl = window.location.href;
   window.history.replaceState(null, "", "/watch/movie/42/");
@@ -96,7 +110,7 @@ function nativeWatchHarness(chapters?: MediaChapter[]) {
     vi.unstubAllGlobals();
     vi.useRealTimers();
   };
-  return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setWebOverlayAlpha, raiseWebOverlay, mount, dispose };
+  return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setAudioTrack, setWebOverlayAlpha, raiseWebOverlay, mount, dispose };
 }
 
 it.each([
@@ -393,6 +407,145 @@ it("lets Back and canceled releases discard a hold and clamps a rewind at zero",
     await advance(WATCH_HOLD_SCRUB_DELAY_MS);
     await remoteKey("keyup", "ArrowLeft");
     expect(seekTo.mock.calls).toEqual([[0]]);
+  } finally {
+    await dispose();
+  }
+});
+
+it("hides the audio control when the stream only exposes one track", async () => {
+  const { mount, dispose, container, report, advance } = nativeWatchHarness(undefined, {
+    audioTracks: [{
+      index: 0, streamIndex: 1, language: "eng", title: "English", codec: "aac",
+      channels: 2, channelLayout: "stereo", isDefault: true, isOriginal: true,
+    }],
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    expect(container.querySelector('[aria-label^="Audio:"]')).toBeNull();
+    expect(container.querySelector('[aria-label^="Subtitles:"]')).not.toBeNull();
+  } finally {
+    await dispose();
+  }
+});
+
+it("uses the Option B drawer for subtitles and quality", async () => {
+  const { mount, dispose, container, press, report, advance } = nativeWatchHarness(undefined, {
+    subtitles: [
+      { id: 1, language: "English", label: "English SDH", source: "external" },
+      { id: 2, language: "French", label: "Français", source: "opensubtitles" },
+    ],
+    opensubtitlesConfigured: true,
+    transcodingEnabled: true,
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Subtitles:"]')?.click();
+    });
+    await advance(60);
+    const subtitleDrawer = () => container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Subtitles"]');
+    expect(subtitleDrawer()).not.toBeNull();
+    expect(container.querySelector("[data-tv-watch-popover]")).toBeNull();
+    expect(subtitleDrawer()?.textContent).toContain("Search subtitles online");
+    expect(subtitleDrawer()?.textContent).toContain("English SDH");
+    expect(subtitleDrawer()?.textContent).toContain("FR");
+
+    await press("Escape");
+    await advance(60);
+    expect(subtitleDrawer()).toBeNull();
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Quality:"]')?.click();
+    });
+    await advance(60);
+    expect(container.querySelector('[data-tv-watch-menu][aria-label="Quality"]')).not.toBeNull();
+    expect(container.querySelector("[data-tv-watch-popover]")).toBeNull();
+  } finally {
+    await dispose();
+  }
+});
+
+it("shows alternate audio in the drawer and switches direct native playback", async () => {
+  const { mount, dispose, container, report, advance, setAudioTrack } = nativeWatchHarness(undefined, {
+    audioTracks: [
+      {
+        index: 0, streamIndex: 1, language: "eng", title: "English", codec: "eac3",
+        channels: 6, channelLayout: "5.1(side)", isDefault: true, isOriginal: true,
+      },
+      {
+        index: 1, streamIndex: 3, language: "spa", title: "Comentario", codec: "aac",
+        channels: 2, channelLayout: "stereo", isDefault: false, isOriginal: false,
+      },
+    ],
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Audio:"]')?.click();
+    });
+    await advance(60);
+    const audioDrawer = () => container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Audio"]');
+    expect(audioDrawer()).not.toBeNull();
+    expect(audioDrawer()?.textContent).toContain("Dolby Digital Plus 5.1");
+    expect(audioDrawer()?.textContent).toContain("Commentary");
+
+    const spanish = [...audioDrawer()!.querySelectorAll<HTMLButtonElement>("[data-tv-item]")]
+      .find((button) => button.textContent?.includes("Spanish"));
+    await act(async () => { spanish?.click(); });
+    await advance(60);
+    expect(setAudioTrack).toHaveBeenCalledWith(1);
+    expect(audioDrawer()).toBeNull();
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Audio:"]')?.click();
+    });
+    await advance(60);
+    expect(audioDrawer()?.querySelector("[data-tv-selected]")?.textContent).toContain("Spanish");
+  } finally {
+    await dispose();
+  }
+});
+
+it("restarts through HLS with the chosen audio when direct track selection is unavailable", async () => {
+  const { mount, dispose, container, report, advance, setAudioTrack, play } = nativeWatchHarness(undefined, {
+    transcodingEnabled: true,
+    audioTracks: [
+      {
+        index: 0, streamIndex: 1, language: "eng", title: "English", codec: "eac3",
+        channels: 6, channelLayout: "5.1(side)", isDefault: true, isOriginal: true,
+      },
+      {
+        index: 1, streamIndex: 3, language: "spa", title: "Español", codec: "eac3",
+        channels: 6, channelLayout: "5.1(side)", isDefault: false, isOriginal: false,
+      },
+    ],
+  });
+  setAudioTrack.mockReturnValue(false);
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Audio:"]')?.click();
+    });
+    await advance(60);
+    const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Audio"]');
+    const spanish = [...(drawer?.querySelectorAll<HTMLButtonElement>("[data-tv-item]") ?? [])]
+      .find((button) => button.textContent?.includes("Spanish"));
+    await act(async () => { spanish?.click(); });
+    await advance(120);
+    const payload = JSON.parse(String(play.mock.lastCall?.[0] ?? "{}"));
+    expect(payload.url).toContain("/hls/master.m3u8");
+    expect(payload.url).toContain("quality=remux");
+    expect(payload.url).toContain("audio=1");
+    expect(payload.isHls).toBe(true);
+    expect(payload.audioTrackIndex).toBe(1);
   } finally {
     await dispose();
   }

@@ -5,9 +5,13 @@ export function createStreamSessionId(
   fileId: number,
   quality: HlsQuality,
   startSeconds = 0,
+  audioTrackIndex: number | null = null,
 ): string {
   const start = Math.max(0, Math.floor(startSeconds));
-  return `${type}-${fileId}-${quality}-${start}`;
+  const audio = audioTrackIndex != null && Number.isFinite(audioTrackIndex)
+    ? `-audio${Math.max(0, Math.floor(audioTrackIndex))}`
+    : "";
+  return `${type}-${fileId}-${quality}-${start}${audio}`;
 }
 
 export function createStreamSessionPrefix(

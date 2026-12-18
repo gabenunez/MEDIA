@@ -32,6 +32,32 @@ export function formatSubtitleLabel(sub: SubtitleTrack): string {
   return `${sub.language} · ${detail}`;
 }
 
+const SUBTITLE_LANGUAGE_CODES: Record<string, string> = {
+  arabic: "AR", bengali: "BN", chinese: "ZH", czech: "CS", danish: "DA",
+  dutch: "NL", english: "EN", finnish: "FI", french: "FR", german: "DE",
+  greek: "EL", hebrew: "HE", hindi: "HI", hungarian: "HU", indonesian: "ID",
+  italian: "IT", japanese: "JA", korean: "KO", malay: "MS", norwegian: "NO",
+  polish: "PL", portuguese: "PT", russian: "RU", spanish: "ES", swedish: "SV",
+  tamil: "TA", telugu: "TE", thai: "TH", turkish: "TR", ukrainian: "UK",
+  vietnamese: "VI",
+};
+
+export function subtitleTrackCode(sub: SubtitleTrack): string {
+  const normalized = sub.language.trim().toLowerCase();
+  return SUBTITLE_LANGUAGE_CODES[normalized] ??
+    (normalized.replace(/[^a-z0-9]/g, "").slice(0, 2).toUpperCase() || "CC");
+}
+
+export function subtitleTrackTitle(sub: SubtitleTrack): string {
+  return sub.language.trim() || "Subtitle";
+}
+
+export function subtitleTrackDetail(sub: SubtitleTrack): string {
+  if (sub.label?.trim()) return sub.label.trim().slice(0, 48);
+  if (isOnlineSubtitleSource(sub.source)) return "Online";
+  return sub.source === "embedded" ? "Embedded" : "File";
+}
+
 export function qualityLabel(
   quality: StreamQuality,
   sourceHeight?: number | null,
@@ -88,6 +114,7 @@ export function resolveFallbackQuality(
 export const WATCH_CONTROLS_IDLE_MS = 3_000;
 
 export function watchMenuOpen(state: {
+  audioMenuOpen?: boolean;
   subtitleMenuOpen?: boolean;
   qualityMenuOpen?: boolean;
   volumeMenuOpen?: boolean;
@@ -96,7 +123,8 @@ export function watchMenuOpen(state: {
   subtitleSearchOpen?: boolean;
 }): boolean {
   return Boolean(
-    state.subtitleMenuOpen ||
+    state.audioMenuOpen ||
+      state.subtitleMenuOpen ||
       state.qualityMenuOpen ||
       state.volumeMenuOpen ||
       state.detailsOpen ||
