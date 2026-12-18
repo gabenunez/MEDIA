@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { AppConfig } from "@media-app/shared";
 import Fastify from "fastify";
 import sharp from "sharp";
+import { and, eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfigManager } from "../config.js";
 import { runMigrations, type DatabaseInstance } from "../db/index.js";
@@ -532,7 +533,10 @@ describe("Fanart artwork", () => {
         showbackground: [{ lang: "00", url: asset("series-background") }],
       });
     });
-    expect((await app.inject("/api/home")).json().nextEpisodeLogoPath).toBeNull();
+    expect((await app.inject("/api/home")).json()).toMatchObject({
+      nextEpisodeLogoPath: null,
+      spotlightLogoPath: null,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
     await scanner.scanLibrary(2);
     const home = (await app.inject("/api/home")).json();
@@ -541,6 +545,8 @@ describe("Fanart artwork", () => {
     expect(home.nextEpisodeLogoPath).toBe(detail.logoPath);
     expect(home.nextEpisodeLogoDataUrl).toMatch(/^data:image\/webp;base64,/);
     expect(home.nextEpisodeLogoDataUrl).toBe(detail.logoDataUrl);
+    expect(home.spotlightLogoPath).toBe(detail.logoPath);
+    expect(home.spotlightLogoDataUrl).toBe(detail.logoDataUrl);
     const image = await app.inject(home.nextEpisodeLogoPath);
     expect(image.statusCode).toBe(200);
     expect((await logoPixel(image.rawPayload, 31))[3]).toBe(0);
@@ -561,6 +567,34 @@ describe("Fanart artwork", () => {
       .toEqual([tvUrl, asset("series-legacy"), asset("series-logo"), asset("series-background")].sort());
   });
 
+  it("prepares a clear logo when the spotlight is a resumable episode", async () => {
+    const cacheDir = path.join(config.data_dir, "cache", "logos");
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(path.join(cacheDir, "v2-tv-733-fr-trimmed.png"), png);
+    db.update(watchProgress)
+      .set({ positionMs: 15 * 60_000 })
+      .where(and(eq(watchProgress.itemType, "episode"), eq(watchProgress.itemId, 21)))
+      .run();
+
+    const home = (await app.inject("/api/home")).json();
+
+    expect(home.continueWatching[0]).toMatchObject({
+      itemType: "episode",
+      mediaId: 2,
+      itemId: 21,
+      positionMs: 15 * 60_000,
+    });
+    expect(home.spotlightLogoPath).toBe("/api/media/2/logo");
+    expect(home.spotlightLogoDataUrl).toMatch(/^data:image\/webp;base64,/);
+    expect(home.spotlightLogoSize).toEqual(expect.objectContaining({
+      width: expect.any(Number),
+      height: expect.any(Number),
+    }));
+    expect(home.nextEpisodeLogoPath).toBeNull();
+    expect(home.nextEpisodeLogoDataUrl).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("embeds a previously trimmed Home logo without waiting for a scan or contacting Fanart", async () => {
     const cacheDir = path.join(config.data_dir, "cache", "logos");
     await fs.mkdir(cacheDir, { recursive: true });
@@ -574,6 +608,8 @@ describe("Fanart artwork", () => {
     expect(home.nextEpisodeLogoPath).toBe("/api/media/2/logo");
     expect(home.nextEpisodeLogoDataUrl).toMatch(/^data:image\/webp;base64,/);
     expect(second.json().nextEpisodeLogoDataUrl).toBe(home.nextEpisodeLogoDataUrl);
+    expect(home.spotlightLogoPath).toBe("/api/media/2/logo");
+    expect(home.spotlightLogoDataUrl).toBe(home.nextEpisodeLogoDataUrl);
     const compact = Buffer.from(home.nextEpisodeLogoDataUrl.split(",")[1], "base64");
     expect(compact.length).toBeLessThanOrEqual(32 * 1024);
     const { format, width, height } = await sharp(compact).metadata();

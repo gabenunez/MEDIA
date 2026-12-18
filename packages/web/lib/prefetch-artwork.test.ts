@@ -251,8 +251,8 @@ describe("prefetchPosterFocus", () => {
       decks: [],
       tmdbConfigured: true,
       recentPlay: null,
-      nextEpisodeLogoPath: "/api/media/9/logo",
-      nextEpisodeLogoDataUrl: "data:image/webp;base64,UklGRg==",
+      spotlightLogoPath: "/api/media/9/logo",
+      spotlightLogoDataUrl: "data:image/webp;base64,UklGRg==",
     });
     const { prefetchCatalogHref } = await import("./prefetch-artwork.js");
     prefetchCatalogHref("/");

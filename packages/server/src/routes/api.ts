@@ -480,14 +480,19 @@ export async function apiRoutes(
           mediaId: latestContinue.mediaId,
         }
       : null;
-    const spotlightShow = fanart.configured && latestContinue?.itemType === "episode" &&
-      !canResumePlayback(latestContinue.positionMs, latestContinue.durationMs)
+    const nextEpisodeSpotlight = latestContinue?.itemType === "episode" &&
+      !canResumePlayback(latestContinue.positionMs, latestContinue.durationMs);
+    const spotlightMediaId = latestContinue?.mediaId ?? recent[0]?.id ?? favoritesList[0]?.id ?? null;
+    const spotlightItem = fanart.configured && spotlightMediaId
       ? await db.query.mediaItems.findFirst({
           columns: { id: true, type: true, tmdbId: true },
-          where: eq(mediaItems.id, latestContinue.mediaId),
+          where: eq(mediaItems.id, spotlightMediaId),
         })
       : null;
-    const logo = spotlightShow ? await fanart.cachedLogo(spotlightShow, { prepareInline: true }) : null;
+    const logo = spotlightItem ? await fanart.cachedLogo(spotlightItem, { prepareInline: true }) : null;
+    const spotlightLogoPath = logo && spotlightItem ? `/api/media/${spotlightItem.id}/logo` : null;
+    const spotlightLogoDataUrl = logo?.dataUrl ?? null;
+    const spotlightLogoSize = logo?.inlineSize ?? null;
 
     return {
       continueWatching: continueItems,
@@ -497,9 +502,13 @@ export async function apiRoutes(
       decks,
       tmdbConfigured: metadata.isConfigured(),
       recentPlay,
-      nextEpisodeLogoPath: logo && spotlightShow ? `/api/media/${spotlightShow.id}/logo` : null,
-      nextEpisodeLogoDataUrl: logo?.dataUrl ?? null,
-      nextEpisodeLogoSize: logo?.inlineSize ?? null,
+      spotlightLogoPath,
+      spotlightLogoDataUrl,
+      spotlightLogoSize,
+      // Kept for older web clients during rolling updates.
+      nextEpisodeLogoPath: nextEpisodeSpotlight ? spotlightLogoPath : null,
+      nextEpisodeLogoDataUrl: nextEpisodeSpotlight ? spotlightLogoDataUrl : null,
+      nextEpisodeLogoSize: nextEpisodeSpotlight ? spotlightLogoSize : null,
       tvShelfPriority: getTvHomeShelfPriority(db),
     };
   });

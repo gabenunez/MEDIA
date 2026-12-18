@@ -273,6 +273,11 @@ export interface HomeData {
   decks: LibraryDeck[];
   tmdbConfigured: boolean;
   recentPlay: HomePlayTarget | null;
+  /** Prepared clear logo for whichever title Home features in the spotlight. */
+  spotlightLogoPath?: string | null;
+  spotlightLogoDataUrl?: string | null;
+  spotlightLogoSize?: { width: number; height: number } | null;
+  /** Legacy next-episode fields retained for older clients and cached payloads. */
   nextEpisodeLogoPath?: string | null;
   nextEpisodeLogoDataUrl?: string | null;
   nextEpisodeLogoSize?: { width: number; height: number } | null;

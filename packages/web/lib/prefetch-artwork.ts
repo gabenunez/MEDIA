@@ -94,6 +94,8 @@ export function prefetchPosterNavigation(item: PosterLike): void {
 }
 
 function warmHomeArtwork(data: {
+  spotlightLogoPath?: string | null;
+  spotlightLogoDataUrl?: string | null;
   nextEpisodeLogoPath?: string | null;
   nextEpisodeLogoDataUrl?: string | null;
   recentlyAdded: PosterLike[];
@@ -101,7 +103,9 @@ function warmHomeArtwork(data: {
   continueWatching: Array<{ mediaId: number; posterPath?: string | null }>;
 }): void {
   const tv = isTvClient();
-  preloadTitleLogo(tv ? undefined : data.nextEpisodeLogoPath, data.nextEpisodeLogoDataUrl);
+  const logoPath = data.spotlightLogoPath ?? data.nextEpisodeLogoPath;
+  const logoDataUrl = data.spotlightLogoDataUrl ?? data.nextEpisodeLogoDataUrl;
+  preloadTitleLogo(tv ? undefined : logoPath, logoDataUrl);
   if (!tv) {
     const featured = data.recentlyAdded[0];
     preloadImageUrl(

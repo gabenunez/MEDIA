@@ -121,6 +121,28 @@ describe("TV Home shelf order", () => {
   });
 });
 
+it("renders the prepared clear logo immediately on web for a resumable episode", () => {
+  mode.tv = false;
+  try {
+    const episode = home.continueWatching[1];
+    const data = {
+      ...home,
+      continueWatching: [episode],
+      spotlightLogoPath: "/api/media/102/logo",
+      spotlightLogoDataUrl: "data:image/webp;base64,UklGRg==",
+      spotlightLogoSize: { width: 640, height: 200 },
+    } satisfies HomeData;
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(createElement(HomeView, { initialData: data }));
+    const heroTitle = container.querySelector("h1")!;
+    expect(heroTitle.querySelector("img")?.getAttribute("src")).toBe(data.spotlightLogoDataUrl);
+    expect(heroTitle.querySelector("[data-logo-state]")?.getAttribute("data-logo-state")).toBe("logo");
+    expect(container.querySelector(".tv-home-spotlight-subtitle")?.textContent).toBe(episode.subtitle);
+  } finally {
+    mode.tv = true;
+  }
+});
+
 it("uses the same spotlight on web and exposes shelf and setup links without scrolling", () => {
   mode.tv = false;
   try {

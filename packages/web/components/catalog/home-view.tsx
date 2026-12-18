@@ -45,9 +45,12 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   });
   const decks = data?.decks ?? [];
   const resume = continueWatching[0];
+  const spotlightLogoPath = data?.spotlightLogoPath ?? data?.nextEpisodeLogoPath;
+  const spotlightLogoDataUrl = data?.spotlightLogoDataUrl ?? data?.nextEpisodeLogoDataUrl;
+  const spotlightLogoSize = data?.spotlightLogoSize ?? data?.nextEpisodeLogoSize;
   const spotlight = selectTvHomeSpotlight(
-    resume, recentlyAdded[0], favorites[0], data?.nextEpisodeLogoPath, data?.nextEpisodeLogoDataUrl,
-    data?.nextEpisodeLogoSize,
+    resume, recentlyAdded[0], favorites[0],
+    spotlightLogoPath, spotlightLogoDataUrl, spotlightLogoSize,
   );
   const freshTitles = recentlyAdded.filter((item) => item.id !== spotlight?.mediaId);
   const moreToContinue = continueWatching.slice(1);
