@@ -85,6 +85,58 @@ it.each(["", "data-tv-home-shelf"])("keeps shelves whole and applies the edge tr
   } finally { stop(); }
 });
 
+it("lets Home shelves leave through the top edge without hiding them", () => {
+  const main = viewport(`<div class="tv-home-page">
+    <section data-tv-home-shelf data-tv-shelf><h2>Fresh</h2></section>
+    <section data-tv-home-shelf data-tv-shelf><h2>Favorites</h2></section>
+    <section data-tv-home-shelf data-tv-shelf><h2>Browse</h2></section>
+  </div>`);
+  const [leaving, visible, entering] = main.querySelectorAll("section");
+  place(leaving, 0, -140, 500, 230);
+  place(visible, 0, 180, 500, 250);
+  place(entering, 0, 430, 500, 90);
+
+  const stop = installTvWholeRows(main);
+  try {
+    expect(leaving.hasAttribute("data-tv-awaiting-room")).toBe(false);
+    expect(visible.hasAttribute("data-tv-awaiting-room")).toBe(false);
+    expect(entering.hasAttribute("data-tv-awaiting-room")).toBe(true);
+  } finally { stop(); }
+});
+
+it("keeps a Home shelf visible while it contains focus", () => {
+  const main = viewport(`<div class="tv-home-page">
+    <section data-tv-home-shelf data-tv-shelf><button>Focused card</button></section>
+  </div>`);
+  const shelf = main.querySelector("section")!;
+  place(shelf, 0, 430, 500, 180);
+  shelf.querySelector("button")!.focus();
+
+  const stop = installTvWholeRows(main);
+  try {
+    expect(shelf.hasAttribute("data-tv-awaiting-room")).toBe(false);
+  } finally { stop(); }
+});
+
+it("keeps episode rows visible as they leave the top of their own scroll area", () => {
+  const main = viewport(`<div class="tv-media-episode-list" data-tv-scroll-viewport data-tv-row data-tv-content-row data-tv-vertical data-tv-whole-list>
+    <div data-tv-episode-row><button>Episode 1</button></div>
+    <div data-tv-episode-row><button>Episode 2</button></div>
+    <div data-tv-episode-row><button>Episode 3</button></div>
+  </div>`);
+  const list = main.querySelector<HTMLElement>(".tv-media-episode-list")!;
+  place(list, 0, 100, 500, 300);
+  const rows = [...list.querySelectorAll("[data-tv-episode-row]")];
+  place(rows[0], 0, 79, 490, 80);
+  place(rows[1], 0, 167, 490, 80);
+  place(rows[2], 0, 255, 490, 80);
+
+  const stop = installTvWholeRows(main);
+  try {
+    expect(rows.map((row) => row.hasAttribute("data-tv-awaiting-room"))).toEqual([false, false, false]);
+  } finally { stop(); }
+});
+
 it.each([[300, false, false], [300, true, true], [490, false, true]])(
   "previews a grid row only with room and without focus (%d, %s)",
   (top, focused, hidden) => {

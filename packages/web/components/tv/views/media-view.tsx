@@ -242,6 +242,7 @@ function TvMediaViewContent({
     const viewport = seasonButton.closest<HTMLElement>("[data-tv-scroll-viewport]");
     if (viewport && split && getComputedStyle(split).display === "grid") {
       resetTvScrollPosition(viewport);
+      if (episodeListRef.current) resetTvScrollPosition(episodeListRef.current);
       return;
     }
     const lastEpisode = episodeListRef.current?.lastElementChild as HTMLElement | null;
@@ -329,7 +330,12 @@ function TvMediaViewContent({
   );
 
   const page = (
-    <div className="tv-media-page" data-tv-movie-page={isMovie ? "" : undefined}>
+    <div
+      className="tv-media-page"
+      data-tv-movie-page={isMovie ? "" : undefined}
+      data-tv-series-page={showSeasons ? "" : undefined}
+      data-tv-series-related={showRelated ? "" : undefined}
+    >
       <div className={showSeasons ? "tv-media-split" : "tv-media-cinema"} data-tv-media-split={showSeasons ? "" : undefined} inert={titleMenu != null}>
         {showSeasons && artwork}
         <section
@@ -437,8 +443,8 @@ function TvMediaViewContent({
         </section>
 
         {showSeasons && (
-          <section className="tv-media-episodes" data-tv-media-episodes="" data-tv-sticky-region="" aria-labelledby="tv-media-episode-heading">
-            <header className="tv-media-episode-header" data-tv-sticky-header="" data-tv-scroll-anchor="">
+          <section className="tv-media-episodes" data-tv-media-episodes="" aria-labelledby="tv-media-episode-heading">
+            <header className="tv-media-episode-header">
               <TvSectionHeading
                 id="tv-media-episode-heading"
                 meta={episodes.length > 0 ? (
@@ -486,6 +492,7 @@ function TvMediaViewContent({
             {episodes.length ? (
               <div
                 ref={episodeListRef}
+                data-tv-scroll-viewport=""
                 data-tv-row=""
                 data-tv-content-row=""
                 data-tv-vertical=""

@@ -2,6 +2,7 @@
 
 const VIEWPORT = "[data-tv-scroll-viewport]";
 const PIXEL_TOLERANCE = 1;
+const HOME_FOCUS_BOTTOM_CLEARANCE = 8;
 
 let tvFocusedElement: HTMLElement | null = null;
 let lastTvFocus: HTMLElement | null = null;
@@ -129,8 +130,9 @@ function gridScrollOffset(
   return includesNeighbor ? Math.round((min + max) / 2) : offset;
 }
 
-/** Home hides partial shelves. When scrolling is needed, choose a view that
- * keeps the shelf we just came from if it fits and fills the remaining room. */
+/** If scrolling down would only trim a Home shelf's transparent bottom padding,
+ * keep the previous shelf at the leading inset instead. Never scroll farther
+ * than needed to reveal the focused control. */
 function homeShelfScroll(
   el: HTMLElement,
   viewport: HTMLElement,
@@ -138,47 +140,35 @@ function homeShelfScroll(
   offset: number,
   inset: number,
 ): number | null {
+  if (offset <= 0) return null;
   const shelf = el.closest<HTMLElement>("[data-tv-home-shelf]");
   const home = shelf?.parentElement;
   if (!shelf || !home?.classList.contains("tv-home-page")) return null;
 
-  const current = viewport.scrollTop;
-  const height = viewport.clientHeight;
-  const maxScroll = viewport.scrollHeight - height;
-  const shelves = Array.from(home.children)
-    .filter((child) => child.matches(".tv-home-spotlight, [data-tv-home-shelf]"))
-    .map((element) => {
-      const rect = element.getBoundingClientRect();
-      return { element, top: rect.top - viewTop + current, bottom: rect.bottom - viewTop + current };
-    })
-    .filter(({ top, bottom }) => bottom > top);
-  const index = shelves.findIndex(({ element }) => element === shelf);
-  if (index < 0) return null;
-  const target = shelves[index];
-  const min = Math.max(0, Math.ceil(target.bottom - height));
-  const max = Math.min(maxScroll, Math.floor(target.top));
-  if (min > max) return null;
+  const previous = shelf.previousElementSibling;
+  if (!(previous instanceof HTMLElement) || !previous.matches("[data-tv-home-shelf]")) return null;
 
-  const neighbor = shelves[index + (offset > 0 ? -1 : 1)];
-  const clamp = (top: number) => Math.max(min, Math.min(max, top));
-  const candidates = new Set([clamp(current + offset), min, max]);
-  for (const { top, bottom } of shelves) {
-    candidates.add(clamp(Math.floor(top - inset)));
-    candidates.add(clamp(Math.ceil(bottom - height)));
-  }
-  let best: { top: number; keepsNeighbor: number; occupied: number; leadingGap: number } | undefined;
-  for (const top of candidates) {
-    const full = shelves.filter((s) => s.top >= top - PIXEL_TOLERANCE && s.bottom <= top + height + PIXEL_TOLERANCE);
-    const keepsNeighbor = Number(full.includes(neighbor));
-    const occupied = full.reduce((sum, s) => sum + s.bottom - s.top, 0);
-    const leadingGap = Math.max(0, full[0].top - top - inset);
-    if (!best || keepsNeighbor > best.keepsNeighbor ||
-        (keepsNeighbor === best.keepsNeighbor && (occupied > best.occupied + PIXEL_TOLERANCE ||
-          (Math.abs(occupied - best.occupied) <= PIXEL_TOLERANCE && leadingGap < best.leadingGap - PIXEL_TOLERANCE)))) {
-      best = { top, keepsNeighbor, occupied, leadingGap };
-    }
-  }
-  return best?.top ?? null;
+  const current = viewport.scrollTop;
+  const previousTop = previous.getBoundingClientRect().top - viewTop + current;
+  const aligned = Math.max(current, Math.floor(previousTop - inset));
+  const normal = current + offset;
+  if (aligned >= normal) return null;
+
+  // The focused control must still be whole with comfortable space below it.
+  // Only the shelf's trailing padding may extend past that clearance.
+  const focus = el.getBoundingClientRect();
+  const focusTop = focus.top - viewTop + current;
+  const focusBottom = focus.bottom - viewTop + current;
+  const fitsWithClearance = (scroll: number) =>
+    focusTop >= scroll && focusBottom - scroll <= viewport.clientHeight - HOME_FOCUS_BOTTOM_CLEARANCE;
+  if (fitsWithClearance(aligned)) return aligned;
+
+  // On a short viewport, sacrificing a few pixels of the leading inset can
+  // preserve the focused control's bottom clearance without clipping the
+  // previous shelf's heading. Never use that compromise to overscroll.
+  const compromise = Math.min(normal, Math.ceil(focusBottom - (viewport.clientHeight - HOME_FOCUS_BOTTOM_CLEARANCE)));
+  if (compromise < normal && previousTop - compromise >= -PIXEL_TOLERANCE && fitsWithClearance(compromise)) return compromise;
+  return null;
 }
 
 function alignTvVerticalRow(el: HTMLElement, viewport: HTMLElement) {
@@ -231,11 +221,12 @@ export function revealTvItem(el: HTMLElement) {
   const horizontal = el.closest<HTMLElement>("[data-tv-scroll-row]:not([data-tv-vertical])");
   if (horizontal) alignTvHorizontalTile(el, horizontal);
 
-  const viewport = el.closest<HTMLElement>(VIEWPORT);
   const menu = el.closest("[data-tv-watch-menu]");
   // A menu may live inside main without having a scrollable body. Its
   // controls should never move the page underneath the overlay.
-  if (viewport && (!menu || menu.contains(viewport))) alignTvVerticalRow(el, viewport);
+  for (let viewport = el.closest<HTMLElement>(VIEWPORT); viewport; viewport = viewport.parentElement?.closest<HTMLElement>(VIEWPORT) ?? null) {
+    if (!menu || menu.contains(viewport)) alignTvVerticalRow(el, viewport);
+  }
 }
 
 export function focusTvItem(el: HTMLElement) {

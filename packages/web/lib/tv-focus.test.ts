@@ -114,48 +114,81 @@ it.each([360, 540])("reveals an episode below the pinned season picker at %d CSS
   expect(main.scrollTop).toBe(98);
 });
 
-it("packs complete Home shelves together without skipping the shelf focus came from", () => {
-  const main = mount(`<main data-tv-scroll-viewport><div class="tv-home-page">
-    <header class="tv-home-spotlight"></header>
+it("scrolls Home shelves only far enough to reveal the focused shelf", () => {
+  const main = mount(`<main data-tv-scroll-viewport style="padding-top: 9px; padding-bottom: 13px"><div class="tv-home-page">
     <section data-tv-home-shelf data-tv-shelf><button>Continue Watching</button></section>
     <section data-tv-home-shelf data-tv-shelf><button>Fresh from your library</button></section>
     <section data-tv-home-shelf data-tv-shelf><button>Favorites</button></section>
     <section data-tv-home-shelf data-tv-shelf><button>Browse</button></section>
   </div></main>`);
-  screen(main, 500, 1000);
-  const units = [...main.querySelector(".tv-home-page")!.children];
-  for (const [i, [top, height]] of [[0, 256], [266, 214], [490, 180], [680, 180], [870, 110]].entries()) {
-    place(units[i], () => [top - main.scrollTop, height]);
+  screen(main, 540, 1320);
+  const shelves = [...main.querySelectorAll("section")];
+  for (const [i, [top, height]] of [[319, 207], [539, 307], [859, 307], [1179, 90]].entries()) {
+    place(shelves[i], () => [top - main.scrollTop, height]);
   }
-  const [resume, fresh, favorites, browse] = main.querySelectorAll("button");
-  focusTvItem(resume);
+  const buttons = [...main.querySelectorAll("button")];
+  for (const [i, [top, height]] of [[349, 170], [569, 270], [889, 270], [1209, 60]].entries()) {
+    place(buttons[i], () => [top - main.scrollTop, height]);
+  }
+
+  focusTvItem(buttons[0]);
   expect(main.scrollTop).toBe(0);
-  focusTvItem(fresh);
-  expect(main.scrollTop).toBe(266);
-  focusTvItem(favorites);
-  expect(main.scrollTop).toBe(490);
-  focusTvItem(browse);
-  expect(main.scrollTop).toBe(490);
-  focusTvItem(fresh);
-  expect(main.scrollTop).toBe(490);
-  focusTvItem(resume);
-  expect(main.scrollTop).toBe(266);
+  // A small trim to the row's bottom padding leaves both shelves whole and
+  // keeps the first shelf at the same leading inset as the list.
+  focusTvItem(buttons[1]);
+  expect(main.scrollTop).toBe(310);
+  // Favorites cannot fit beside Fresh, so reveal just that shelf. Packing
+  // Browse in as well would pull the page much farther down than needed.
+  focusTvItem(buttons[2]);
+  expect(main.scrollTop).toBe(639);
+  focusTvItem(buttons[3]);
+  expect(main.scrollTop).toBe(742);
+
+  focusTvItem(buttons[2]);
+  expect(main.scrollTop).toBe(742);
+  focusTvItem(buttons[1]);
+  expect(main.scrollTop).toBe(530);
+  focusTvItem(buttons[0]);
+  expect(main.scrollTop).toBe(310);
 });
 
-it("uses the bottom edge of a complete Home shelf when the normal inset would hide it", () => {
-  const main = mount(`<main data-tv-scroll-viewport style="padding-top: 9px"><div class="tv-home-page">
-    <section data-tv-home-shelf data-tv-shelf><button>Continue Watching</button></section>
-    <section data-tv-home-shelf data-tv-shelf><button>Fresh from your library</button></section>
+it.each([[279, 316], [285, 319]])(
+  "balances Home leading inset and bottom clearance for a tall focused card (%d)",
+  (height, expectedScroll) => {
+    const main = mount(`<main data-tv-scroll-viewport style="padding-top: 9px; padding-bottom: 13px"><div class="tv-home-page">
+      <section data-tv-home-shelf data-tv-shelf><button>Continue Watching</button></section>
+      <section data-tv-home-shelf data-tv-shelf><button>Fresh from your library</button></section>
+    </div></main>`);
+    screen(main, 540, 1100);
+    const shelves = [...main.querySelectorAll("section")];
+    place(shelves[0], () => [319 - main.scrollTop, 207]);
+    place(shelves[1], () => [539 - main.scrollTop, 307]);
+    const fresh = main.querySelectorAll("button")[1];
+    place(fresh, () => [569 - main.scrollTop, height]);
+
+    focusTvItem(fresh);
+    expect(main.scrollTop).toBe(expectedScroll);
+    expect(fresh.getBoundingClientRect().bottom).toBeLessThanOrEqual(540);
+  },
+);
+
+it("keeps bottom clearance on a short Home viewport without clipping the previous heading", () => {
+  const main = mount(`<main data-tv-scroll-viewport style="padding-top: 8.8px; padding-bottom: 12.8px"><div class="tv-home-page">
     <section data-tv-home-shelf data-tv-shelf><button>Favorites</button></section>
     <section data-tv-home-shelf data-tv-shelf><button>Browse</button></section>
   </div></main>`);
-  screen(main, 540, 1087);
-  for (const [i, [top, height]] of [[265, 253], [528, 187], [725, 186], [922, 141]].entries()) {
-    place(main.querySelectorAll("section")[i], () => [top - main.scrollTop, height]);
-  }
-  main.scrollTop = 256; // Continue Watching and Fresh are both visible.
-  focusTvItem(main.querySelectorAll("button")[2]);
-  expect(main.scrollTop).toBe(523); // Fresh, Favorites, and Browse all fit.
+  screen(main, 304, 842);
+  const [favorites, browse] = main.querySelectorAll("section");
+  place(favorites, () => [515.84 - main.scrollTop, 199.08]);
+  place(browse, () => [727.72 - main.scrollTop, 88.88]);
+  const target = browse.querySelector("button")!;
+  place(target, () => [754.91 - main.scrollTop, 56.89]);
+  main.scrollTop = 424;
+
+  focusTvItem(target);
+  expect(main.scrollTop).toBe(516);
+  expect(favorites.getBoundingClientRect().top).toBeGreaterThanOrEqual(-1);
+  expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(296);
 });
 
 it("aligns the full grid row even when the focused card is shorter than its neighbors", () => {
@@ -238,6 +271,38 @@ it("reveals a clipped option in a long menu independently from the catalog", () 
   focusTvItem(close);
   expect(main.scrollTop).toBe(120);
   expect(options.scrollTop).toBe(15);
+});
+
+it("reveals an episode through both its list and the page when returning from related titles", () => {
+  const main = mount(`<main data-tv-scroll-viewport>
+    <div data-tv-scroll-viewport data-tv-row data-tv-vertical data-tv-whole-list>
+      <div data-tv-episode-row><button>Episode 1</button></div>
+      <div data-tv-episode-row><button>Episode 2</button></div>
+      <div data-tv-episode-row><button>Episode 3</button></div>
+      <div data-tv-episode-row><button>Episode 4</button></div>
+    </div>
+    <section data-tv-shelf><div data-tv-scroll-row><button>Related</button></div></section>
+  </main>`);
+  screen(main, 500, 900);
+  const episodes = main.querySelector<HTMLElement>("[data-tv-vertical]")!;
+  screen(episodes, 300, 600, 110);
+  place(episodes, () => [110 - main.scrollTop, 300]);
+  const rows = [...episodes.querySelectorAll("[data-tv-episode-row]")];
+  for (const [i, row] of rows.entries()) {
+    place(row, () => [110 + [10, 120, 230, 340][i] - episodes.scrollTop - main.scrollTop, 80]);
+  }
+  const buttons = [...episodes.querySelectorAll("button")];
+
+  focusTvItem(buttons[2]);
+  expect(episodes.scrollTop).toBe(10);
+  expect(main.scrollTop).toBe(0);
+
+  main.scrollTop = 350;
+  focusTvItem(buttons[3]);
+  expect(episodes.scrollTop).toBe(120);
+  expect(main.scrollTop).toBe(330);
+  expect(rows[3].getBoundingClientRect().top).toBe(0);
+  expect(rows[3].getBoundingClientRect().bottom).toBeLessThanOrEqual(500);
 });
 
 it("clamps to the content end on pagination and does not reset a deep target to the top", () => {

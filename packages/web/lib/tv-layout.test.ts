@@ -136,6 +136,20 @@ describe("TV media detail layouts", () => {
     expect(mediaView).not.toMatch(/ep\.overview/);
   });
 
+  it("keeps the series backdrop still while its episode list scrolls", () => {
+    const hero = extractCssBlock(css, ".tv-ui .tv-media-split > .tv-media-hero {");
+    expect(hero).toMatch(/position:\s*fixed/);
+    expect(hero).toMatch(/width:\s*100vw/);
+    expect(hero).toMatch(/height:\s*100dvh/);
+    const episodeHeader = extractCssBlock(css, ".tv-ui .tv-media-episode-header {");
+    expect(episodeHeader).toMatch(/background:\s*transparent/);
+    expect(episodeHeader).not.toMatch(/background:\s*hsl/);
+    expect(extractCssBlock(css, ".tv-ui .tv-media-episode-list {")).toMatch(/padding-bottom:\s*0\.75rem/);
+    expect(css).toMatch(/\.tv-media-split \.tv-media-episode-list\s*\{[^}]*overflow-y:\s*auto/);
+    expect(mediaView).toMatch(/data-tv-series-page=/);
+    expect(mediaView).toMatch(/ref=\{episodeListRef\}[\s\S]{0,80}data-tv-scroll-viewport/);
+  });
+
   it("does not let tv-4k inflate the series hero", () => {
     expect(extractCssBlock(css, "html.tv-mode.tv-4k .tv-media-hero {").trim()).toBe("");
   });
