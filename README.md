@@ -6,6 +6,15 @@ Self-hosted movies and TV. One Node app, SQLite, FFmpeg for transcoding.
 
 ![MEDIA! home screen — library stats, recently added, and continue watching](docs/screenshots/home.png)
 
+## Promotional website
+
+The marketing site lives in `packages/site` as a static Next.js export. It includes the product tour, installation guide, Plex migration walkthrough, searchable changelog, and real web and Android TV screenshots.
+
+```bash
+pnpm site:dev     # http://localhost:3001
+pnpm site:build   # static output in packages/site/out
+```
+
 ## Install
 
 **Docker (recommended)**

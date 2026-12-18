@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="7" fill="#0c1415"/>
+  <text
+    x="16"
+    y="24"
+    text-anchor="middle"
+    fill="#2fffe5"
+    font-size="19"
+    font-weight="900"
+    font-family="system-ui, -apple-system, sans-serif"
+  >M<tspan fill="#D9FF5C">!</tspan></text>
+</svg>

@@ -19,6 +19,7 @@ COPY pnpm-workspace.yaml pnpm-lock.yaml package.json turbo.json tsconfig.base.js
 COPY packages/shared/package.json packages/shared/
 COPY packages/server/package.json packages/server/
 COPY packages/web/package.json packages/web/
+COPY packages/site/package.json packages/site/
 RUN pnpm install --frozen-lockfile
 
 # Build shared → server → web (web prerender needs the server built first).

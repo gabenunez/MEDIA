@@ -18,6 +18,7 @@ const PACKAGE_JSON_PATHS = [
   "packages/web/package.json",
   "packages/server/package.json",
   "packages/shared/package.json",
+  "packages/site/package.json",
 ];
 
 const RELEASE_COMMIT_RE = /^Release v\d+\.\d+\.\d+/i;
