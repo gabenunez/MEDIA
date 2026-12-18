@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.391 — 2026-12-18
+
+### TV
+
+- Movies, episodes, and series still downloading now appear in a live status ribbon and Settings list. Status moves through Downloading, Unpacking, and Finishing and clears once the file is ready for the library.
+- Settings opens a compact scan dashboard with one remote-friendly path to scan every library or an individual one, with live progress, last-scan results, and missing-folder warnings.
+- First-install onboarding, phone pairing, server menus, and privacy dialogs now match the cyan, borderless TV design. Invalid setup addresses return focus to the server field.
+- Android TV APK 1.5.39 refreshes onboarding, native dialogs, and setup validation focus.
+
+### Web
+
+- Shared buttons, inputs, cards, dialogs, pickers, settings panels, downloads, search, updates, and warnings now use the same borderless rounded surfaces and cyan/lime palette as TV.
+- The first-library onboarding flow is condensed and aligned with the current design.
+
 ## 0.1.390 — 2026-12-18
 
 ### TV
