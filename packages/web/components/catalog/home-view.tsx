@@ -2,13 +2,13 @@
 
 import { useEffect, useLayoutEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { Heart, History, Layers, Loader2, Play, Sparkles } from "lucide-react";
+import { Heart, Layers, Loader2, Play, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth-gate";
 import { ScanProgressBanner } from "@/components/scan-progress";
 import { ContinuePoster } from "@/components/catalog/continue-poster";
 import { routes } from "@/lib/routes";
+import { HomeLoadingSkeleton } from "@/lib/route-loading";
 import { TvHomeSpotlight } from "@/components/tv/tv-home-spotlight";
-import { TvPageLoading } from "@/components/tv/tv-page-header";
 import { TvFocusLink } from "@/components/tv/tv-focus-link";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow } from "@/components/tv/tv-row";
@@ -119,7 +119,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   }, [isTv, loaded, unlocked]);
 
   if (!loaded) {
-    return <TvPageLoading />;
+    return <HomeLoadingSkeleton />;
   }
 
   const hasContent =
@@ -159,23 +159,22 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
 
   // Keep the first TV shelf stable when a scan adds titles. The hero already
   // covers the most recent watch, so only show the shelf if there is more.
-  const continueFirst = isTv ? moreToContinue.length > 0 : data?.tvShelfPriority === "continueWatching";
-  const previewShelf = !isTv ? null : moreToContinue.length ? "continue" : freshTitles.length ? "fresh" : "favorites";
+  const continueFirst = moreToContinue.length > 0;
+  const previewShelf = moreToContinue.length ? "continue" : freshTitles.length ? "fresh" : "favorites";
 
   const freshShelf = freshTitles.length > 0 ? (
     <TvRow
       key="fresh"
       title="Fresh from your library"
-      icon={isTv ? undefined : <Sparkles />}
       homeShelf
       className={previewShelf === "fresh" ? "tv-home-preview-shelf" : undefined}
       seeAllHref={routes.recentlyAdded()}
       seeAllLabel="Recently Added"
-      seeAllLayout={isTv && previewShelf !== "fresh" ? "poster" : "landscape"}
+      seeAllLayout={previewShelf !== "fresh" ? "poster" : "landscape"}
       prefetchItems={freshTitles}
     >
       {freshTitles.map((item, index) => (
-        <TvPoster key={item.id} item={item} layout={isTv && previewShelf !== "fresh" ? "row" : "landscape"} priority={index < 3} homeShelf />
+        <TvPoster key={item.id} item={item} layout={previewShelf !== "fresh" ? "row" : "landscape"} priority={index < 3} homeShelf />
       ))}
     </TvRow>
   ) : null;
@@ -183,7 +182,6 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     <TvRow
       key="continue"
       title="Continue Watching"
-      icon={isTv ? undefined : <History />}
       homeShelf
       className={previewShelf === "continue" ? "tv-home-preview-shelf" : undefined}
       seeAllHref={routes.continueWatching()}
@@ -196,7 +194,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       }))}
     >
       {moreToContinue.map((item) => (
-        <ContinuePoster key={item.id} item={item} layout={isTv ? "landscape" : "row"} showTimeLeft={isTv} homeShelf />
+        <ContinuePoster key={item.id} item={item} layout="landscape" showTimeLeft homeShelf />
       ))}
     </TvRow>
   ) : null;
@@ -231,7 +229,6 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       {favoriteTitles.length > 0 && (
         <TvRow
           title="Favorites"
-          icon={isTv ? undefined : <Heart className="fill-current" />}
           homeShelf
           className={previewShelf === "favorites" ? "tv-home-preview-shelf" : undefined}
           seeAllHref={routes.favorites()}

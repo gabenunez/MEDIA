@@ -19,6 +19,7 @@ export function TvEpisodeActions({
   mediaId,
   watched,
   canRestart = true,
+  interactive = false,
   onToggleWatched,
 }: {
   fileId: number;
@@ -26,8 +27,10 @@ export function TvEpisodeActions({
   watched: boolean;
   /** Only show "Start from beginning" when there's progress to restart from. */
   canRestart?: boolean;
+  interactive?: boolean;
   onToggleWatched: () => void;
 }) {
+  const hiddenProps = interactive ? {} : { tabIndex: -1, "aria-hidden": true as const };
   return (
     <div className="tv-episode-actions flex shrink-0 items-center gap-1">
       {canRestart && (
@@ -36,8 +39,7 @@ export function TvEpisodeActions({
           aria-label={START_FROM_BEGINNING_LABEL}
           title={START_FROM_BEGINNING_LABEL}
           data-tv-episode-action=""
-          tabIndex={-1}
-          aria-hidden
+          {...hiddenProps}
           className="tv-episode-action"
         >
           <RotateCcw className="tv-episode-action-icon" />
@@ -50,8 +52,7 @@ export function TvEpisodeActions({
         aria-label="Watched"
         title={watched ? "Mark as unwatched" : "Mark as watched"}
         data-tv-episode-action=""
-        tabIndex={-1}
-        aria-hidden
+        {...hiddenProps}
         className={cn("tv-episode-action", watched && "is-watched")}
       >
         <Check className="tv-episode-action-icon" strokeWidth={3} />

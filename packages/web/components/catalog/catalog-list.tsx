@@ -4,12 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import {
   TvEmptyState,
   TvPageHeader,
-  TvPageLoading,
   TvPageShell,
   TvPagination,
 } from "@/components/tv/tv-page-header";
 import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
 import { TvGrid } from "@/components/tv/tv-row";
+import { CatalogGridCardsSkeleton } from "@/lib/route-loading";
 import { useTvMode } from "@/lib/tv-mode";
 import { focusTvItem } from "@/lib/tv-focus";
 import { routes } from "@/lib/routes";
@@ -169,7 +169,9 @@ export function CatalogList<T extends { id: number }>({
       {before}
       <div ref={results} aria-busy={loading}>
         {loading ? (
-          <TvPageLoading />
+          <div role="status" aria-label="Loading titles">
+            <CatalogGridCardsSkeleton />
+          </div>
         ) : !data ? (
           <TvEmptyState action={
             <TvFocusButton className="min-h-11 px-4 font-semibold" onClick={() => setAttempt((count) => count + 1)}>

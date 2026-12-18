@@ -4,15 +4,15 @@ import { prefetchCatalogHref } from "@/lib/prefetch-artwork";
 import { cn } from "@/lib/utils";
 
 export const mainNavGroupClassName =
-  "flex items-center gap-0.5 rounded-lg border border-border/70 bg-muted/25 p-0.5";
+  "flex items-center gap-0.5 rounded-xl bg-card p-0.5";
 
 export function navTabClassName(active: boolean, compact = true) {
   return cn(
-    "relative flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-all outline-none",
+    "relative flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors outline-none",
     compact ? "h-9 w-9" : "h-9 px-3.5 sm:px-4",
     active
-      ? "bg-background text-primary shadow-sm ring-1 ring-primary/35"
-      : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
+      ? "bg-foreground/10 text-foreground"
+      : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
   );
 }
 

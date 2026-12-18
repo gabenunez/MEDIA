@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useLibraryRouteContext } from "@/lib/use-route-params";
 import { useIsClient } from "@/lib/use-browser-pathname";
 import { api } from "@/lib/api";
+import { PosterGridLoadingSkeleton } from "@/lib/route-loading";
 import { CatalogList } from "@/components/catalog/catalog-list";
-import { TvEmptyState, TvPageHeader, TvPageLoading, TvPageShell, tvPageMeta } from "@/components/tv/tv-page-header";
+import { TvEmptyState, TvPageHeader, TvPageShell, tvPageMeta } from "@/components/tv/tv-page-header";
 import { TvFocusLink } from "@/components/tv/tv-focus-link";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { useDocumentTitle } from "@/lib/use-document-title";
@@ -16,7 +17,7 @@ export function LibraryView() {
   const { libraryId, deckId } = useLibraryRouteContext();
   if (deckId > 0) return <Collection key={`deck:${deckId}`} kind="deck" id={deckId} />;
   if (libraryId > 0) return <Collection key={`library:${libraryId}`} kind="library" id={libraryId} />;
-  if (!isClient) return <TvPageLoading />;
+  if (!isClient) return <PosterGridLoadingSkeleton />;
   return (
     <TvPageShell>
       <TvPageHeader title="Collection not found" backHref={routes.browse()} />

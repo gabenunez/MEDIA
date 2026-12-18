@@ -2,13 +2,14 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { History, Loader2, Search, X } from "lucide-react";
+import { History, Search, X } from "lucide-react";
 import { TvFocusButton } from "@/components/tv/tv-focus-link";
 import { TvEmptyState, TvPageHeader, TvPageShell, TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvGrid } from "@/components/tv/tv-row";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { setAndroidSearchKeyboardVisible } from "@/lib/android-bridge";
 import { useDocumentTitle } from "@/lib/use-document-title";
+import { CatalogGridCardsSkeleton } from "@/lib/route-loading";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { focusTvItem } from "@/lib/tv-focus";
 import { useTvMode } from "@/lib/tv-mode";
@@ -205,7 +206,7 @@ export function SearchView() {
               </TvFocusButton>
             </div>
           ))}
-          <div data-tv-row="" data-tv-content-row="">
+          <div data-tv-row="" data-tv-content-row="" data-tv-whole-row="">
             <TvFocusButton
               className="mt-2 min-h-12 px-4 text-base"
               onClick={() => {
@@ -224,9 +225,9 @@ export function SearchView() {
       {query && (
         <section ref={resultsArea} aria-label="Search results" aria-busy={status === "loading"}>
           {status === "loading" && (
-            <div role="status" className="flex min-h-20 items-center gap-3 text-lg text-muted-foreground">
-              <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
-              Searching for “{query}”…
+            <div role="status" aria-label={`Searching for ${query}`}>
+              <span className="sr-only">Searching for “{query}”…</span>
+              <CatalogGridCardsSkeleton count={8} />
             </div>
           )}
           {status === "error" && (

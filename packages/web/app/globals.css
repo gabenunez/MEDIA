@@ -35,23 +35,8 @@
   body {
     @apply bg-background text-foreground antialiased;
     background-color: hsl(var(--background));
-    /* The grid is opt-in for confirmed web clients only (html.web-client). A TV
-       or not-yet-classified document stays solid so the grid can never flash on
-       Back. See TV_CRITICAL_CSS and the bootstrap in tv-mode-detect.ts. */
-    --web-body-grid:
-      linear-gradient(180deg, rgba(15, 43, 42, 0.82) 0%, rgba(7, 14, 15, 0) 36rem),
-      linear-gradient(90deg, rgba(47, 255, 229, 0.07) 1px, transparent 1px),
-      linear-gradient(0deg, rgba(220, 255, 96, 0.035) 1px, transparent 1px);
     background-image: none;
-    background-size:
-      100% 100%,
-      72px 72px,
-      72px 72px;
     min-height: 100vh;
-  }
-
-  html.web-client body {
-    background-image: var(--web-body-grid);
   }
 
   ::selection {
@@ -164,6 +149,8 @@
 
   .catalog-ui {
     --tv-page-gutter: var(--web-page-gutter);
+    --tv-main-padding-top: 0px;
+    --web-nav-height: 4rem;
     --tv-poster-width: clamp(7.5rem, 12vw, 10rem);
     --tv-grid-poster-min: clamp(7.5rem, 13vw, 10rem);
     --tv-browse-card-min: min(100%, 14rem);
@@ -317,7 +304,7 @@
     padding-inline: var(--tv-page-gutter);
   }
 
-  .tv-ui .tv-home-page {
+  :is(.tv-ui, .catalog-ui) .tv-home-page {
     --tv-page-gutter: clamp(1.125rem, 4vw, 6rem);
     --tv-home-shelf-gap: clamp(0.8rem, 2vh, 2rem);
     --tv-home-tile-gap: clamp(0.625rem, 1.1vw, 1.6rem);
@@ -326,15 +313,15 @@
     --tv-home-preview-tiles: 4;
   }
 
-  .tv-ui .tv-home-empty {
+  :is(.tv-ui, .catalog-ui) .tv-home-empty {
     padding-inline: var(--tv-page-gutter);
   }
 
-  .tv-ui .tv-home-spotlight {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight {
     min-height: var(--tv-home-landing-hero-height, clamp(14rem, 36vh, 52rem));
   }
 
-  .tv-ui .tv-home-spotlight[data-tv-spotlight-no-art] {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight[data-tv-spotlight-no-art] {
     min-height: var(--tv-home-landing-hero-height, 0px);
   }
 
@@ -377,14 +364,6 @@
       linear-gradient(90deg, hsl(var(--background)) 5%, hsl(var(--background) / 0.87) 29%, hsl(var(--background) / 0.16) 80%),
       linear-gradient(0deg, hsl(var(--background)), transparent 44%),
       linear-gradient(180deg, hsl(var(--background) / 0.45), transparent 35%);
-  }
-
-  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-wordmark {
-    margin-bottom: clamp(0.65rem, 1.4vh, 1.5rem);
-    color: var(--media-brand-cyan);
-    font-size: clamp(1.15rem, 1.5vw, 2.6rem);
-    font-weight: 850;
-    letter-spacing: -0.06em;
   }
 
   :is(.tv-ui, .catalog-ui) .tv-home-spotlight-copy {
@@ -443,27 +422,6 @@
     color: hsl(var(--foreground));
   }
 
-  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-progress {
-    display: block;
-    width: clamp(8.5rem, 18vw, 35rem);
-    height: clamp(0.2rem, 0.3vw, 0.6rem);
-    margin-top: 0.8rem;
-    appearance: none;
-    accent-color: hsl(var(--primary));
-    overflow: hidden;
-    border: 0;
-    border-radius: 999px;
-    background: hsl(var(--foreground) / 0.2);
-  }
-
-  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-progress::-webkit-progress-bar {
-    background: hsl(var(--foreground) / 0.2);
-  }
-
-  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-progress::-webkit-progress-value {
-    background: hsl(var(--primary));
-  }
-
   :is(.tv-ui, .catalog-ui) .tv-home-spotlight-actions {
     display: flex;
     flex-wrap: wrap;
@@ -481,76 +439,71 @@
     font-weight: 650;
   }
 
-  .catalog-ui .tv-home-spotlight-actions [data-tv-item].tv-home-spotlight-action.bg-primary[data-tv-focused] {
-    border-color: hsl(var(--foreground));
-  }
-
-  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-action svg,
-  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-eyebrow svg {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-action svg {
     width: 1.05em;
     height: 1.05em;
     flex-shrink: 0;
   }
 
   /* Budget the TV hero for a full shelf, even with a long title or subtitle. */
-  .tv-ui .tv-home-spotlight-copy h1 {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-copy h1 {
     font-size: clamp(1.5rem, min(5vw, 8vh), 7rem);
   }
 
-  .tv-ui .tv-home-spotlight-copy .media-title-text {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-copy .media-title-text {
     -webkit-line-clamp: 2;
   }
 
-  .tv-ui .tv-home-spotlight-subtitle {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-subtitle {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .tv-ui .tv-home-spotlight-context {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-context {
     display: flex;
     align-items: baseline;
     gap: 0.75rem;
   }
 
-  .tv-ui .tv-home-spotlight-meta {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-meta {
     flex-shrink: 0;
   }
 
-  .tv-ui .tv-home-spotlight-copy {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-copy {
     /* Keep the action comfortably above the first shelf on tall viewports. */
     margin-block-start: calc(var(--tv-home-hero-extra, 0px) * 0.36);
   }
 
-  .tv-ui .tv-home-spotlight:not([data-tv-spotlight-no-art]) .tv-home-spotlight-art {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight:not([data-tv-spotlight-no-art]) .tv-home-spotlight-art {
     inset-block-end: calc(-1 * clamp(1.75rem, 6vh, 6rem));
     background: none;
   }
 
-  .tv-ui .tv-home-spotlight-image:not(.tv-home-spotlight-poster) {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-image:not(.tv-home-spotlight-poster) {
     width: 89%;
     -webkit-mask-image: none;
     mask-image: none;
   }
 
-  .tv-ui .tv-home-spotlight-art::after {
+  :is(.tv-ui, .catalog-ui) .tv-home-spotlight-art::after {
     background:
       linear-gradient(90deg, hsl(var(--background)) 4%, hsl(var(--background) / 0.84) 25%, hsl(var(--background) / 0.22) 61%, transparent 84%),
       linear-gradient(0deg, hsl(var(--background)), transparent 38%);
   }
 
-  .tv-ui [data-tv-item].tv-home-spotlight-action {
+  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-home-spotlight-action {
     border-radius: 0.5em;
   }
 
-  .tv-ui .tv-home-page [data-tv-home-shelf] > .tv-section-heading {
+  :is(.tv-ui, .catalog-ui) .tv-home-page [data-tv-home-shelf] > .tv-section-heading {
     color: hsl(var(--foreground));
     font-size: clamp(1.125rem, 2vw, 3rem);
     font-weight: 720;
   }
 
-  .tv-ui [data-tv-home-shelf] {
+  :is(.tv-ui, .catalog-ui) [data-tv-home-shelf] {
     /* Leave enough height for the focused shelf and the previous one to share
        a 1080p screen with a comfortable gap above and below. */
     --tv-poster-width: min(30vh, calc(
@@ -561,19 +514,19 @@
     ));
   }
 
-  .tv-ui [data-tv-home-shelf] .tv-landscape-link,
-  .tv-ui .tv-home-browse-shelf .tv-focus-card {
+  :is(.tv-ui, .catalog-ui) [data-tv-home-shelf] .tv-landscape-link,
+  :is(.tv-ui, .catalog-ui) .tv-home-browse-shelf .tv-focus-card {
     width: var(--tv-home-card-width);
   }
 
-  .tv-ui .tv-home-preview-shelf {
+  :is(.tv-ui, .catalog-ui) .tv-home-preview-shelf {
     --tv-home-card-width: min(
       calc((100vw - 2 * var(--tv-page-gutter) - (var(--tv-home-preview-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-preview-tiles)),
       calc(var(--tv-home-shelf-art-limit, 100vh) * 16 / 9)
     );
   }
 
-  .tv-ui [data-tv-home-shelf] .tv-poster-link .tv-poster-title {
+  :is(.tv-ui, .catalog-ui) [data-tv-home-shelf] .tv-poster-link .tv-poster-title {
     display: block;
     overflow: hidden;
     white-space: nowrap;
@@ -581,14 +534,14 @@
   }
 
   @media (max-width: 767px) {
-    .tv-ui .tv-home-page {
+    :is(.tv-ui, .catalog-ui) .tv-home-page {
       --tv-home-wide-tiles: 3;
       --tv-home-preview-tiles: 3;
     }
   }
 
   @media (max-width: 500px) {
-    .tv-ui .tv-home-page {
+    :is(.tv-ui, .catalog-ui) .tv-home-page {
       --tv-home-wide-tiles: 2;
       --tv-home-portrait-tiles: 4;
       --tv-home-preview-tiles: 2;
@@ -614,7 +567,7 @@
     margin-bottom: var(--tv-home-shelf-gap);
   }
 
-  .tv-ui .tv-home-page > [data-tv-home-shelf] {
+  :is(.tv-ui, .catalog-ui) .tv-home-page > [data-tv-home-shelf] {
     position: relative;
     z-index: 0;
   }
@@ -639,7 +592,7 @@
     justify-content: flex-end;
   }
 
-  .tv-ui .tv-home-browse-shelf .tv-focus-card {
+  :is(.tv-ui, .catalog-ui) .tv-home-browse-shelf .tv-focus-card {
     display: grid;
     width: max(13rem, var(--tv-home-card-width));
     min-height: 0;
@@ -649,17 +602,17 @@
     padding: 0.375rem 0.625rem;
   }
 
-  .tv-ui .tv-home-browse-shelf .tv-focus-card:has(> div) {
+  :is(.tv-ui, .catalog-ui) .tv-home-browse-shelf .tv-focus-card:has(> div) {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .tv-ui .tv-home-browse-shelf .tv-focus-card > div {
+  :is(.tv-ui, .catalog-ui) .tv-home-browse-shelf .tv-focus-card > div {
     grid-row: span 2;
     align-self: center;
     margin: 0;
   }
 
-  .tv-ui .tv-home-browse-shelf .tv-focus-card > .tv-catalog-meta {
+  :is(.tv-ui, .catalog-ui) .tv-home-browse-shelf .tv-focus-card > .tv-catalog-meta {
     margin-top: 0;
   }
 
@@ -870,17 +823,7 @@
   }
 
   .catalog-ui .tv-home-spotlight {
-    min-height: clamp(19rem, 46vh, 30rem);
     margin-top: 0;
-    padding-block: 1.5rem 1.75rem;
-  }
-
-  .catalog-ui .tv-home-spotlight-copy h1 {
-    font-size: clamp(2rem, 5vw, 4rem);
-  }
-
-  .catalog-ui .tv-home-spotlight-action {
-    min-height: 2.75rem;
   }
 
   .catalog-ui .tv-row-section {
@@ -940,7 +883,7 @@
     background: hsl(var(--muted));
   }
 
-  .catalog-ui .tv-landscape-link {
+  .catalog-ui [data-tv-shelf]:not([data-tv-home-shelf]) .tv-landscape-link {
     width: clamp(11rem, 25vw, 19rem);
   }
 
@@ -949,43 +892,14 @@
     row-gap: 1.25rem;
   }
 
-  .catalog-ui [data-tv-item]:is(.tv-focus-button, .tv-focus-chip, .tv-focus-card):not(:disabled):hover {
-    border-color: hsl(var(--primary) / 0.55);
-  }
-
   .catalog-ui :is([data-tv-item]:not(.tv-poster-link), .catalog-shelf-controls button, .catalog-view-all):focus-visible {
     outline: 2px solid hsl(var(--primary));
     outline-offset: 2px;
   }
 
-  .catalog-ui a.tv-poster-link:hover .tv-poster-art {
-    border-color: hsl(var(--primary) / 0.65);
-  }
-
-  .catalog-ui .related-catalog-row {
-    padding-block: 1.25rem 2rem;
-  }
-
-  .tv-ui .related-catalog-row {
-    margin-top: 0.5rem;
-  }
-
   @media (max-width: 40rem) {
     .catalog-ui {
       --tv-row-gap: 0.75rem;
-    }
-
-    .catalog-ui .tv-home-spotlight-image {
-      width: 100%;
-      mask-image: none;
-    }
-
-    .catalog-ui .tv-home-spotlight-art::after {
-      background: linear-gradient(0deg, hsl(var(--background)) 5%, hsl(var(--background) / 0.77) 58%, hsl(var(--background) / 0.35));
-    }
-
-    .catalog-ui .tv-home-spotlight-copy .media-title-text {
-      -webkit-line-clamp: unset;
     }
   }
 
@@ -1113,18 +1027,18 @@
     background-color: hsl(var(--muted) / 0.25);
   }
 
-  /* Keep the desktop catalog's selected styles. */
+  /* The chosen option uses the same neutral surface and checkmark everywhere. */
   .catalog-ui [data-tv-item].tv-focus-nav[data-tv-nav-active]:not([data-tv-focused]),
   .catalog-ui [data-tv-item].tv-focus-button[data-tv-selected]:not([data-tv-focused]),
   .catalog-ui [data-tv-item].tv-focus-chip[data-tv-selected]:not([data-tv-focused]),
   .catalog-ui [data-tv-item].tv-focus-card[data-tv-selected]:not([data-tv-focused]) {
-    background-color: var(--tv-selected-bg);
+    background-color: hsl(var(--muted) / 0.65);
     color: hsl(var(--foreground));
-    border: var(--tv-selected-border);
+    border-color: transparent;
     font-weight: 600;
   }
 
-  .tv-ui [data-tv-item][data-tv-choice] {
+  :is(.tv-ui, .catalog-ui) [data-tv-item][data-tv-choice] {
     position: relative;
     padding-inline-end: 2.35rem;
   }
@@ -1133,7 +1047,7 @@
     display: none;
   }
 
-  .tv-ui [data-tv-choice] > .tv-choice-mark {
+  :is(.tv-ui, .catalog-ui) [data-tv-choice] > .tv-choice-mark {
     position: absolute;
     inset-inline-end: 0.7rem;
     top: 50%;
@@ -1146,7 +1060,7 @@
     pointer-events: none;
   }
 
-  .tv-ui [data-tv-choice][data-tv-selected] > .tv-choice-mark {
+  :is(.tv-ui, .catalog-ui) [data-tv-choice][data-tv-selected] > .tv-choice-mark {
     visibility: visible;
   }
 
@@ -1249,9 +1163,9 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Lighter shadows on TV — full poster-shadow is expensive on many tiles */
+  /* Flat artwork surfaces on both TV and web. */
   :is(.tv-ui, .catalog-ui) .poster-shadow {
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+    box-shadow: none;
   }
 
   /* Room around posters so focus rings aren't clipped by scroll rows */
@@ -1323,16 +1237,8 @@
     height: calc(var(--tv-poster-width, 7rem) * 1.5);
   }
 
-  .catalog-ui .tv-poster-art {
-    border: var(--tv-focus-border-width) solid transparent;
-  }
-
   :is(.tv-ui, .catalog-ui) .tv-see-all-art {
     background: hsl(var(--primary) / 0.08);
-  }
-
-  .catalog-ui .tv-see-all-art {
-    border-color: hsl(var(--primary) / 0.35);
   }
 
   :is(.tv-ui, .catalog-ui) [data-tv-poster-layout="grid"] .tv-poster-art {
@@ -1367,13 +1273,6 @@
     font-size: clamp(0.95rem, 1.15vw, 2rem);
   }
 
-  .catalog-ui a.tv-poster-link[data-tv-focused] .tv-poster-art,
-  .catalog-ui a.tv-poster-link:focus-visible .tv-poster-art {
-    border-color: hsl(var(--primary));
-    box-shadow: none;
-  }
-
-
   @media (prefers-reduced-motion: reduce) {
     :is(.tv-ui, .catalog-ui) .tv-scroll-row {
       scroll-behavior: auto;
@@ -1397,7 +1296,7 @@
     font-weight: 600;
   }
 
-  .tv-ui .tv-media-page {
+  :is(.tv-ui, .catalog-ui) .tv-media-page {
     --tv-page-gutter: clamp(1.125rem, 4vw, 6rem);
     margin-top: calc(-1 * var(--tv-main-padding-top));
     padding-bottom: 1.5rem;
@@ -1407,11 +1306,11 @@
     padding-bottom: 0;
   }
 
-  .tv-ui .tv-media-page[data-tv-series-page] {
+  :is(.tv-ui, .catalog-ui) .tv-media-page[data-tv-series-page] {
     padding-bottom: 0;
   }
 
-  .tv-ui .tv-media-header {
+  :is(.tv-ui, .catalog-ui) .tv-media-header {
     position: relative;
     isolation: isolate;
     min-width: 0;
@@ -1421,7 +1320,7 @@
     --tv-media-logo-height: 5rem;
   }
 
-  .tv-ui .tv-media-hero {
+  :is(.tv-ui, .catalog-ui) .tv-media-hero {
     position: absolute;
     inset: 0;
     pointer-events: none;
@@ -1429,60 +1328,64 @@
     border-radius: inherit;
   }
 
-  .tv-ui .tv-media-background {
+  :is(.tv-ui, .catalog-ui) .tv-media-background {
     object-position: center 35%;
   }
 
-  .tv-ui .tv-media-cinema > .tv-media-header {
+  :is(.tv-ui, .catalog-ui) .tv-media-cinema > .tv-media-header {
     min-height: 50vh;
     margin-bottom: 1rem;
     --tv-media-logo-height: clamp(3rem, 14vh, 7rem);
   }
 
-  .tv-ui [data-tv-movie-page] .tv-media-cinema > .tv-media-header {
+  :is(.tv-ui, .catalog-ui) [data-tv-movie-page] .tv-media-cinema > .tv-media-header {
     min-height: 100vh;
     margin-bottom: 0;
     justify-content: center;
     --tv-media-logo-height: clamp(2.8rem, 18vh, 10rem);
   }
 
-  .tv-ui [data-tv-movie-page] .tv-media-hero {
+  .catalog-ui [data-tv-movie-page] .tv-media-cinema > .tv-media-header {
+    min-height: calc(100dvh - var(--web-nav-height));
+  }
+
+  :is(.tv-ui, .catalog-ui) [data-tv-movie-page] .tv-media-hero {
     inset-inline-start: 14%;
   }
 
-  .tv-ui .tv-media-cinema .tv-media-scrim {
+  :is(.tv-ui, .catalog-ui) .tv-media-cinema .tv-media-scrim {
     background:
       linear-gradient(90deg, hsl(var(--background)), hsl(var(--background) / 0.75) 28%, hsl(var(--background) / 0.18) 59%, transparent 84%),
       linear-gradient(0deg, hsl(var(--background)), transparent 50%);
   }
 
-  .tv-ui .tv-media-cinema .tv-media-header-copy {
+  :is(.tv-ui, .catalog-ui) .tv-media-cinema .tv-media-header-copy {
     width: min(100%, max(53vw, 34rem));
     padding: clamp(0.85rem, 4vh, 2.5rem) var(--tv-page-gutter);
   }
 
-  .tv-ui .tv-media-cinema .tv-media-identity {
+  :is(.tv-ui, .catalog-ui) .tv-media-cinema .tv-media-identity {
     max-width: 52rem;
   }
 
-  .tv-ui .tv-media-cinema [data-tv-media-no-backdrop] .tv-media-actions {
+  :is(.tv-ui, .catalog-ui) .tv-media-cinema [data-tv-media-no-backdrop] .tv-media-actions {
     margin-top: 0.65rem;
   }
 
-  .tv-ui .tv-media-cinema > [data-tv-media-no-backdrop],
-  .tv-ui .tv-media-split > [data-tv-media-no-backdrop] {
+  :is(.tv-ui, .catalog-ui) .tv-media-cinema > [data-tv-media-no-backdrop],
+  :is(.tv-ui, .catalog-ui) .tv-media-split > [data-tv-media-no-backdrop] {
     min-height: 0;
   }
 
-  .tv-ui .tv-media-gutter {
+  :is(.tv-ui, .catalog-ui) .tv-media-gutter {
     padding-inline: var(--tv-page-gutter);
   }
 
-  .tv-ui .tv-media-poster {
+  :is(.tv-ui, .catalog-ui) .tv-media-poster {
     width: var(--tv-media-poster-width);
   }
 
-  .tv-ui .tv-media-title {
+  :is(.tv-ui, .catalog-ui) .tv-media-title {
     font-size: clamp(1.55rem, 4vw, 3.4rem);
     font-weight: 760;
     letter-spacing: -0.035em;
@@ -1490,13 +1393,13 @@
     overflow-wrap: anywhere;
   }
 
-  .tv-ui [data-tv-movie-page] .tv-media-title {
+  :is(.tv-ui, .catalog-ui) [data-tv-movie-page] .tv-media-title {
     font-size: clamp(2rem, min(6vw, 11vh), 7rem);
     line-height: 1.02;
     letter-spacing: -0.045em;
   }
 
-  .tv-ui .tv-media-eyebrow {
+  :is(.tv-ui, .catalog-ui) .tv-media-eyebrow {
     margin-bottom: 0.35rem;
     color: hsl(var(--primary));
     font-size: clamp(0.72rem, 1vw, 1.3rem);
@@ -1505,18 +1408,18 @@
     text-transform: uppercase;
   }
 
-  .tv-ui :is(.tv-media-facts, .tv-media-next, .tv-media-progress) {
+  :is(.tv-ui, .catalog-ui) :is(.tv-media-facts, .tv-media-next, .tv-media-progress) {
     margin-bottom: 0.35rem;
     font-size: clamp(0.86rem, 1.3vw, 1.6rem);
     color: hsl(var(--muted-foreground));
   }
 
-  .tv-ui .tv-media-next {
+  :is(.tv-ui, .catalog-ui) .tv-media-next {
     display: grid;
     margin-block: 0.05rem 0.75rem;
   }
 
-  .tv-ui .tv-media-next strong {
+  :is(.tv-ui, .catalog-ui) .tv-media-next strong {
     color: hsl(var(--foreground));
     font-weight: 690;
     overflow: hidden;
@@ -1524,14 +1427,14 @@
     white-space: nowrap;
   }
 
-  .tv-ui .tv-media-progress {
+  :is(.tv-ui, .catalog-ui) .tv-media-progress {
     display: flex;
     align-items: center;
     gap: 0.65rem;
     margin: 0.8rem 0 0;
   }
 
-  .tv-ui .tv-media-progress progress {
+  :is(.tv-ui, .catalog-ui) .tv-media-progress progress {
     appearance: none;
     overflow: hidden;
     width: clamp(4rem, 9vw, 13rem);
@@ -1541,10 +1444,10 @@
     accent-color: hsl(var(--primary));
   }
 
-  .tv-ui .tv-media-progress progress::-webkit-progress-bar { background: hsl(var(--foreground) / 0.24); }
-  .tv-ui .tv-media-progress progress::-webkit-progress-value { background: hsl(var(--primary)); }
+  :is(.tv-ui, .catalog-ui) .tv-media-progress progress::-webkit-progress-bar { background: hsl(var(--foreground) / 0.24); }
+  :is(.tv-ui, .catalog-ui) .tv-media-progress progress::-webkit-progress-value { background: hsl(var(--primary)); }
 
-  .tv-ui .tv-media-overview {
+  :is(.tv-ui, .catalog-ui) .tv-media-overview {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
@@ -1555,14 +1458,14 @@
     color: hsl(var(--muted-foreground));
   }
 
-  .tv-ui .tv-media-actions {
+  :is(.tv-ui, .catalog-ui) .tv-media-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
   }
 
-  .tv-ui .tv-media-actions [data-tv-item] {
+  :is(.tv-ui, .catalog-ui) .tv-media-actions [data-tv-item] {
     min-height: 2.5rem;
     padding: 0.45em 0.8em;
     font-size: clamp(0.88rem, 1.3vw, 1.65rem);
@@ -1570,25 +1473,25 @@
     border-radius: 0.5rem;
   }
 
-  .tv-ui .tv-media-actions [data-tv-item].tv-media-play {
+  :is(.tv-ui, .catalog-ui) .tv-media-actions [data-tv-item].tv-media-play {
     padding-inline: 1em;
   }
 
-  .tv-ui .tv-media-cinema .tv-media-actions [data-tv-item] {
+  :is(.tv-ui, .catalog-ui) .tv-media-cinema .tv-media-actions [data-tv-item] {
     min-height: 3rem;
   }
 
-  .tv-ui .tv-media-split {
+  :is(.tv-ui, .catalog-ui) .tv-media-split {
     position: relative;
     isolation: isolate;
     padding: clamp(0.8rem, 3vh, 2.5rem) var(--tv-page-gutter) 0;
   }
 
-  .tv-ui .tv-media-split > .tv-media-header {
+  :is(.tv-ui, .catalog-ui) .tv-media-split > .tv-media-header {
     --tv-media-logo-height: clamp(2.65rem, 12vh, 6rem);
   }
 
-  .tv-ui .tv-media-split > .tv-media-hero {
+  :is(.tv-ui, .catalog-ui) .tv-media-split > .tv-media-hero {
     position: fixed;
     inset: 0;
     width: 100vw;
@@ -1597,25 +1500,25 @@
     z-index: -1;
   }
 
-  .tv-ui .tv-media-split > [data-tv-media-poster-art] {
+  :is(.tv-ui, .catalog-ui) .tv-media-split > [data-tv-media-poster-art] {
     width: min(52%, 42rem);
   }
 
-  .tv-ui .tv-media-split .tv-media-scrim {
+  :is(.tv-ui, .catalog-ui) .tv-media-split .tv-media-scrim {
     background:
       linear-gradient(0deg, hsl(var(--background)), hsl(var(--background) / 0.47) 69%),
       linear-gradient(90deg, hsl(var(--background) / 0.5) 10%, hsl(var(--background) / 0.95) 52%, hsl(var(--background)));
   }
 
-  .tv-ui .tv-media-split .tv-media-header-copy {
+  :is(.tv-ui, .catalog-ui) .tv-media-split .tv-media-header-copy {
     padding-block: clamp(0.7rem, 4vh, 3.5rem) 0.85rem;
   }
 
-  .tv-ui .tv-media-split .tv-media-title {
+  :is(.tv-ui, .catalog-ui) .tv-media-split .tv-media-title {
     font-size: clamp(1.65rem, min(4.8vw, 9vh), 5rem);
   }
 
-  .tv-ui .tv-media-episodes {
+  :is(.tv-ui, .catalog-ui) .tv-media-episodes {
     display: flex;
     min-height: 0;
     flex-direction: column;
@@ -1623,7 +1526,7 @@
     padding-bottom: 0.35rem;
   }
 
-  .tv-ui .tv-media-episode-header {
+  :is(.tv-ui, .catalog-ui) .tv-media-episode-header {
     position: relative;
     z-index: 2;
     flex: none;
@@ -1631,18 +1534,29 @@
     padding-block: 0.55rem 0.65rem;
   }
 
-  .tv-ui .tv-media-episode-list {
+  :is(.tv-ui, .catalog-ui) .tv-media-episode-list {
     padding-bottom: 0.75rem;
     scrollbar-width: none;
     -ms-overflow-style: none;
     overscroll-behavior: contain;
   }
 
-  .tv-ui .tv-media-episode-list::-webkit-scrollbar {
+  :is(.tv-ui, .catalog-ui) .tv-media-episode-list::-webkit-scrollbar {
     display: none;
   }
 
-  .tv-ui .tv-media-episode-header .tv-section-heading {
+  /* TV steps a whole episode at a time. These values fit 5 rows at 1080p,
+     3 at 720p, and 3 on the shortest supported WebView. */
+  .tv-ui .tv-media-episode-header {
+    padding-block: 0.4rem 0.35rem;
+  }
+
+  .tv-ui .tv-media-episode-list {
+    gap: 0.5rem;
+    padding-block: 0.1875rem;
+  }
+
+  :is(.tv-ui, .catalog-ui) .tv-media-episode-header .tv-section-heading {
     flex-wrap: wrap;
     gap: 0.3rem 0.65rem;
     margin-bottom: 0.4rem;
@@ -1650,54 +1564,109 @@
     font-size: clamp(1.2rem, 2.25vw, 2.4rem);
   }
 
-  .tv-ui .tv-media-season-row.tv-scroll-row {
+  :is(.tv-ui, .catalog-ui) .tv-media-season-row.tv-scroll-row {
     min-width: 0;
     gap: 0.5rem;
     padding: 0.1rem 0;
     scroll-padding: 0;
   }
 
-  .tv-ui .tv-media-season-row [data-tv-choice] {
+  :is(.tv-ui, .catalog-ui) .tv-media-season-row [data-tv-choice] {
     max-inline-size: 100%;
     padding-inline: 0.65rem 1.5rem;
   }
 
-  .tv-ui .tv-media-season-row .tv-choice-mark {
+  :is(.tv-ui, .catalog-ui) .tv-media-season-row .tv-choice-mark {
     inset-inline-end: 0.43rem;
     width: 0.85rem;
     height: 0.85rem;
   }
 
-  .tv-ui .tv-media-episode-empty {
+  :is(.tv-ui, .catalog-ui) .tv-media-episode-empty {
     padding: 1rem 0.25rem;
   }
 
-  .tv-ui .tv-episode-still {
+  :is(.tv-ui, .catalog-ui) .tv-episode-still {
     aspect-ratio: 16 / 9;
     width: clamp(5.5rem, 29vh, 8rem);
   }
 
   @media (min-width: 1200px) and (min-height: 675px) {
-    .tv-ui .tv-episode-still {
+    :is(.tv-ui, .catalog-ui) .tv-episode-still {
       width: clamp(8rem, 22vh, 10rem);
     }
   }
 
-  .tv-ui [data-tv-vertical] [data-tv-item].tv-media-episode {
+  :is(.tv-ui, .catalog-ui) [data-tv-vertical] [data-tv-item].tv-media-episode {
     margin-block: 0;
-    min-height: 3.2rem;
+    height: 4.875rem;
     gap: clamp(0.5rem, 1.4vw, 1rem);
     padding: 0.125rem clamp(0.45rem, 1vw, 0.85rem);
     background-color: hsl(var(--card));
   }
 
-  .tv-ui .tv-media-episode-title {
+  .tv-ui [data-tv-vertical] [data-tv-item].tv-media-episode[data-tv-focused] {
+    background-color: var(--tv-control-focus-bg);
+    color: var(--tv-control-focus-text);
+  }
+
+  .tv-ui [data-tv-item].tv-media-episode[data-tv-focused] .tv-media-episode-title {
+    color: hsl(var(--foreground));
+  }
+
+  .tv-ui [data-tv-item].tv-media-episode[data-tv-focused] .tv-media-episode-meta {
+    color: hsl(var(--foreground) / 0.72);
+  }
+
+  @media (max-height: 330px) {
+    .tv-ui .tv-subtitle-search-sheet {
+      width: min(100%, 22rem);
+      min-width: 0;
+    }
+
+    .tv-ui .tv-subtitle-search-header {
+      padding-block: 0.5rem;
+    }
+
+    .tv-ui .tv-subtitle-search-controls {
+      gap: 0.375rem;
+      padding-block: 0.5rem;
+    }
+
+    .tv-ui .tv-subtitle-search-results {
+      padding-block: 0.5rem;
+    }
+
+    .tv-ui .tv-subtitle-search-result {
+      margin-bottom: 0.25rem;
+      padding-block: 0.5rem;
+    }
+
+    .tv-ui .tv-media-split {
+      padding-top: 0.4rem;
+    }
+
+    .tv-ui .tv-media-split .tv-media-header-copy {
+      padding-block: 0.45rem;
+    }
+
+    .tv-ui .tv-media-episode-list {
+      gap: 0.375rem;
+      padding-block: 0.625rem 0.3125rem;
+    }
+
+    .tv-ui [data-tv-vertical] [data-tv-item].tv-media-episode {
+      height: 3.75rem;
+    }
+  }
+
+  :is(.tv-ui, .catalog-ui) .tv-media-episode-title {
     font-size: clamp(1rem, 1.75vw, 1.2rem);
     font-weight: 600;
     line-height: 1.2;
   }
 
-  .tv-ui .tv-media-episode-meta {
+  :is(.tv-ui, .catalog-ui) .tv-media-episode-meta {
     margin-top: 0.2rem;
     font-size: 0.9rem;
     font-weight: 600;
@@ -1705,7 +1674,7 @@
     line-height: 1.2;
   }
 
-  .tv-ui .tv-media-episode-status {
+  :is(.tv-ui, .catalog-ui) .tv-media-episode-status {
     display: inline-flex;
     align-items: center;
     gap: 0.25em;
@@ -1714,40 +1683,40 @@
     white-space: nowrap;
   }
 
-  .tv-ui .tv-media-episode-status svg {
+  :is(.tv-ui, .catalog-ui) .tv-media-episode-status svg {
     width: 1em;
     height: 1em;
   }
 
-  .tv-ui [data-tv-movie-related] {
+  :is(.tv-ui, .catalog-ui) [data-tv-movie-related] {
     padding-top: clamp(0.65rem, 1.8vh, 1.65rem);
     --tv-media-tile-gap: clamp(0.65rem, 1.1vw, 1.25rem);
     --tv-media-related-tiles: 4;
   }
 
-  .tv-ui [data-tv-movie-related] .tv-scroll-row {
+  :is(.tv-ui, .catalog-ui) [data-tv-movie-related] .tv-scroll-row {
     gap: var(--tv-media-tile-gap);
   }
 
-  .tv-ui [data-tv-movie-related] .tv-landscape-link {
+  :is(.tv-ui, .catalog-ui) [data-tv-movie-related] .tv-landscape-link {
     width: calc((100vw - 2 * var(--tv-page-gutter) - (var(--tv-media-related-tiles) - 1) * var(--tv-media-tile-gap)) / var(--tv-media-related-tiles));
   }
 
-  .tv-ui .tv-media-related .tv-section-heading { color: hsl(var(--foreground)); }
+  :is(.tv-ui, .catalog-ui) .tv-media-related .tv-section-heading { color: hsl(var(--foreground)); }
 
-  .tv-ui .tv-media-more-title {
+  :is(.tv-ui, .catalog-ui) .tv-media-more-title {
     padding: 1rem 1rem 0.75rem;
     font-size: clamp(1.3rem, 2.4vw, 2.5rem);
     font-weight: 720;
   }
 
-  .tv-ui [data-tv-watch-side-sheet].tv-media-more-sheet {
+  :is(.tv-ui, .catalog-ui) [data-tv-watch-side-sheet].tv-media-more-sheet {
     width: min(100%, clamp(16.5rem, 36vw, 33rem));
     min-width: 0;
     background: hsl(var(--card));
   }
 
-  .tv-ui .tv-media-more[data-tv-watch-menu] [data-tv-item] {
+  :is(.tv-ui, .catalog-ui) .tv-media-more[data-tv-watch-menu] [data-tv-item] {
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -1760,7 +1729,7 @@
   }
 
   @media (min-width: 600px) and (min-height: 275px) {
-    .tv-ui .tv-media-split {
+    :is(.tv-ui, .catalog-ui) .tv-media-split {
       display: grid;
       grid-template-columns: minmax(0, 41%) minmax(0, 1fr);
       grid-template-rows: minmax(0, 1fr);
@@ -1772,52 +1741,67 @@
       max-height: 100dvh;
     }
 
-    .tv-ui .tv-media-split > .tv-media-header {
+    :is(.tv-ui, .catalog-ui) .tv-media-split > .tv-media-header {
       position: sticky;
       top: 0.75rem;
     }
 
-    .tv-ui .tv-media-split > .tv-media-episodes {
+    :is(.tv-ui, .catalog-ui) .tv-media-split > .tv-media-episodes {
       align-self: stretch;
     }
 
-    .tv-ui .tv-media-split .tv-media-episode-list {
+    :is(.tv-ui, .catalog-ui) .tv-media-split .tv-media-episode-list {
       flex: 1 1 0%;
       min-height: 0;
       overflow-x: hidden;
       overflow-y: auto;
     }
+
+    .catalog-ui .tv-media-split {
+      height: calc(100dvh - var(--web-nav-height));
+      max-height: calc(100dvh - var(--web-nav-height));
+    }
+
+    .catalog-ui .tv-media-split > .tv-media-header {
+      top: calc(var(--web-nav-height) + 0.75rem);
+    }
+  }
+
+  @media (min-width: 640px) {
+    .catalog-ui {
+      --web-nav-height: 4.5rem;
+    }
   }
 
   @media (max-width: 767px) {
-    .tv-ui [data-tv-movie-related] { --tv-media-related-tiles: 3; }
-    .tv-ui .tv-media-episode-status svg { display: none; }
+    :is(.tv-ui, .catalog-ui) [data-tv-movie-related] { --tv-media-related-tiles: 3; }
+    :is(.tv-ui, .catalog-ui) .tv-media-episode-status svg { display: none; }
   }
 
   @media (min-width: 600px) and (max-width: 767px) {
-    .tv-ui .tv-media-split .tv-media-actions > [data-tv-item] { flex: 1; }
-    .tv-ui .tv-media-split .tv-media-actions > .tv-media-play { flex-basis: 100%; justify-content: center; }
+    :is(.tv-ui, .catalog-ui) .tv-media-split .tv-media-actions > [data-tv-item] { flex: 1; }
+    :is(.tv-ui, .catalog-ui) .tv-media-split .tv-media-actions > .tv-media-play { flex-basis: 100%; justify-content: center; }
   }
 
   @media (max-height: 420px) {
-    .tv-ui .tv-media-split .tv-media-overview {
+    :is(.tv-ui, .catalog-ui) .tv-media-split .tv-media-overview {
       -webkit-line-clamp: 2;
     }
   }
 
   @media (max-height: 330px) {
-    .tv-ui .tv-media-split .tv-media-header-copy {
+    :is(.tv-ui, .catalog-ui) .tv-media-split .tv-media-header-copy {
       padding-block: 0.7rem;
     }
 
-    .tv-ui .tv-media-cinema .tv-media-overview {
+    :is(.tv-ui, .catalog-ui) .tv-media-cinema .tv-media-overview {
       -webkit-line-clamp: 2;
     }
   }
 
   /* Per-episode action group (restart / mark watched), revealed with Right.
      Small, icon-only buttons. */
-  .tv-ui .tv-episode-action {
+  :is(.tv-ui, .catalog-ui) .tv-episode-action {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1829,13 +1813,13 @@
     outline: none;
   }
 
-  .tv-ui .tv-episode-action-icon {
+  :is(.tv-ui, .catalog-ui) .tv-episode-action-icon {
     height: 1rem;
     width: 1rem;
     flex-shrink: 0;
   }
 
-  .tv-ui [data-tv-item].tv-episode-action.is-watched {
+  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-episode-action.is-watched {
     color: hsl(var(--accent));
   }
 
@@ -1850,6 +1834,33 @@
     overflow: hidden;
     opacity: 0;
     pointer-events: none;
+  }
+
+  /* Web reveals the same per-episode tools over the status on hover or focus. */
+  .catalog-ui [data-tv-episode-row] {
+    position: relative;
+  }
+
+  .catalog-ui .tv-episode-actions {
+    position: absolute;
+    right: 0.65rem;
+    top: 50%;
+    z-index: 3;
+    translate: 0 -50%;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease-out;
+  }
+
+  .catalog-ui [data-tv-episode-row]:is(:hover, :focus-within) .tv-episode-actions {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .catalog-ui [data-tv-episode-row]:is(:hover, :focus-within) .tv-media-episode-status {
+    opacity: 0;
   }
 
   .tv-ui .tv-login-card {
@@ -2598,10 +2609,14 @@
     transition: height 150ms ease-out, background-color 150ms ease-out;
   }
 
-  .group\/watch-scrub:hover .watch-scrub-track,
-  .group\/watch-scrub:focus-within .watch-scrub-track {
+  .group\/watch-scrub:hover .watch-scrub-track {
     height: 0.4375rem;
     background: rgb(255 255 255 / 0.2);
+  }
+
+  .group\/watch-scrub:focus-within .watch-scrub-track {
+    height: 0.4375rem;
+    background: rgb(255 255 255 / 0.65);
   }
 
   .watch-scrub-buffer {
@@ -2704,33 +2719,26 @@
   }
 
   .watch-control-btn {
-    color: rgb(255 255 255 / 0.94);
-    border: 1px solid rgb(255 255 255 / 0.18);
-    border-radius: 9999px;
-    background-color: rgb(0 0 0 / 0.42);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
-    transition:
-      background-color 150ms ease-out,
-      border-color 150ms ease-out,
-      color 150ms ease-out;
-  }
-
-  .watch-control-btn:hover {
-    background-color: rgb(255 255 255 / 0.14);
-    border-color: rgb(255 255 255 / 0.32);
     color: #fff;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-color: rgb(0 0 0 / 0.68);
+    box-shadow: none;
+    transition:
+      background-color 100ms ease-out,
+      color 100ms ease-out;
   }
 
+  .watch-control-btn:hover,
   .watch-control-btn:focus-visible {
-    border-color: hsl(var(--primary));
     outline: none;
-    background-color: rgb(255 255 255 / 0.12);
+    background-color: hsl(190 8% 29%);
+    color: hsl(var(--foreground));
   }
 
   .watch-control-btn--play {
-    border-color: hsl(var(--primary) / 0.58);
     background-color: var(--watch-glass-face);
-    box-shadow: 0 0 0.8rem hsl(var(--primary) / 0.13);
+    box-shadow: none;
   }
 
   [data-watch-player] .watch-control-btn--play {
@@ -2740,14 +2748,12 @@
 
   .watch-control-btn--play:hover,
   .watch-control-btn--play:focus-visible {
-    border-color: hsl(var(--primary));
-    background-color: rgb(9 54 51 / 0.76);
-    color: #fff;
+    background-color: hsl(190 8% 29%);
+    color: hsl(var(--foreground));
   }
 
   [data-watch-player] .watch-control-btn--play:focus-visible {
-    outline: 2px solid hsl(var(--primary));
-    outline-offset: 2px;
+    outline: none;
   }
 
   .watch-control-hint {
@@ -3298,6 +3304,50 @@
     box-shadow: none !important;
   }
 
+  /* Web uses the same artwork lift as TV, triggered by pointer or keyboard focus. */
+  .catalog-ui {
+    --tv-art-rest-scale: 0.935;
+    --tv-art-transition: scale 140ms ease-out, filter 140ms ease-out;
+    --tv-control-transition: background-color 100ms ease-out, color 100ms ease-out;
+    --tv-control-focus-bg: hsl(190 8% 29%);
+    --tv-control-focus-text: hsl(var(--foreground));
+  }
+
+  .catalog-ui [data-tv-item] :is(.tv-poster-art, .tv-episode-still) {
+    scale: var(--tv-art-rest-scale);
+    filter: brightness(0.91);
+    transition: var(--tv-art-transition);
+  }
+
+  .catalog-ui [data-tv-item]:is(:hover, :focus-visible) :is(.tv-poster-art, .tv-episode-still) {
+    scale: 1;
+    filter: brightness(1.12);
+  }
+
+  .catalog-ui [data-tv-item]:is(:hover, :focus-visible) .tv-see-all-art {
+    background-color: var(--tv-control-focus-bg);
+  }
+
+  .catalog-ui [data-tv-item]:is(:hover, :focus-visible) :is(.tv-poster-title, .tv-media-episode-title) {
+    color: hsl(var(--foreground));
+  }
+
+  .catalog-ui [data-tv-item]:is(.tv-focus-button, .tv-focus-chip, .tv-focus-card):not(:disabled):is(:hover, :focus-visible) {
+    background-color: var(--tv-control-focus-bg);
+    border-color: transparent;
+    color: var(--tv-control-focus-text);
+  }
+
+  .catalog-ui [data-tv-item]:is(.tv-home-primary-action, .tv-media-play) {
+    background-color: hsl(var(--foreground) / 0.76);
+    color: hsl(var(--background));
+  }
+
+  .catalog-ui [data-tv-item]:is(.tv-home-primary-action, .tv-media-play):is(:hover, :focus-visible) {
+    background-color: #fff;
+    color: hsl(var(--background));
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .tv-ui {
       --tv-art-rest-scale: 1;
@@ -3306,6 +3356,12 @@
       --tv-art-transition: none;
       --tv-control-transition: none;
       --tv-scrub-transition: none;
+    }
+
+    .catalog-ui {
+      --tv-art-rest-scale: 1;
+      --tv-art-transition: none;
+      --tv-control-transition: none;
     }
   }
 

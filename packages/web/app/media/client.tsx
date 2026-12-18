@@ -5,27 +5,15 @@ import { useMediaRouteId } from "@/lib/use-route-params";
 import { useIsClient } from "@/lib/use-browser-pathname";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useTvMode } from "@/lib/tv-mode";
-import { TvMediaView } from "@/components/tv/views/media-view";
-import { MediaDesktopSeasons } from "./media-desktop-seasons";
-import { MediaRow } from "@/components/media-row";
-import { MediaHero } from "./media-hero";
-import { MediaDocumentTitle, MediaThemeShell } from "./media-chrome";
+import { MediaDetailView, TvMediaView } from "@/components/tv/views/media-view";
+import { MediaLoadingSkeleton } from "@/lib/route-loading";
 import { asMediaDetail } from "./types";
 import { useMediaPageData } from "@/lib/use-media-page-data";
 import { routes } from "@/lib/routes";
 
 export function MediaPageSkeleton() {
-  return (
-    <div>
-      <Skeleton className="h-80 w-full" />
-      <div className="web-page-gutter py-10">
-        <Skeleton className="mb-4 h-10 w-64" />
-        <Skeleton className="h-24 w-full max-w-2xl" />
-      </div>
-    </div>
-  );
+  return <MediaLoadingSkeleton />;
 }
 
 /** Legacy `/media?id=` route — dynamic client fetch with Suspense. */
@@ -99,25 +87,7 @@ function DesktopMediaDetail({
   if (!mediaRecord) return <MediaPageSkeleton />;
 
   const media = asMediaDetail(mediaRecord);
-  const relatedTitle =
-    media.type === "movie" ? "More films in your library" : "More series in your library";
-  const page = (
-    <>
-      <MediaDocumentTitle title={media.title} />
-      <MediaHero media={media} />
-      <MediaDesktopSeasons media={media} />
-      {related.length > 0 && (
-        <div className="related-catalog-row">
-          <MediaRow title={relatedTitle} items={related} />
-        </div>
-      )}
-    </>
-  );
-
-  if (media.hasThemeMusic) {
-    return <MediaThemeShell mediaId={media.id}>{page}</MediaThemeShell>;
-  }
-  return page;
+  return <MediaDetailView media={media} related={related} includeDocumentTitle includeTheme />;
 }
 
 function LegacyTvMedia() {

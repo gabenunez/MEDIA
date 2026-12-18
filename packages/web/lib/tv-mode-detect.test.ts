@@ -37,18 +37,13 @@ describe("TV 4K asset detection", () => {
   });
 });
 
-describe("background grid flash guard", () => {
-  it("suppresses the body grid by default and opts in only for web clients", () => {
-    // The dangerous default (grid) must be off so a TV (or a document where the
-    // tv-mode class is momentarily absent) can never paint the grid pattern.
+describe("shared solid background guard", () => {
+  it("keeps both TV and web on the solid background during bootstrap", () => {
     expect(TV_CRITICAL_CSS).toContain("body{background-image:none!important}");
-    expect(TV_CRITICAL_CSS).toContain(
-      `html.${WEB_CLIENT_HTML_CLASS} body{background-image:var(--web-body-grid)!important}`,
-    );
+    expect(TV_CRITICAL_CSS).not.toContain("--web-body-grid");
   });
 
-  it("marks confirmed non-TV clients so the grid is opt-in, never both classes", () => {
-    // Web branch adds web-client; TV branch removes it and never gets the grid.
+  it("marks confirmed non-TV clients without giving them a separate shell state", () => {
     expect(TV_MODE_BOOTSTRAP_SCRIPT).toContain(`h.classList.add(w)`);
     expect(TV_MODE_BOOTSTRAP_SCRIPT).toContain(`h.classList.remove(w)`);
     expect(TV_MODE_BOOTSTRAP_SCRIPT).toContain(

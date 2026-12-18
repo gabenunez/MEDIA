@@ -1,8 +1,7 @@
 "use client";
 
 import { useTvMode } from "@/lib/tv-mode";
-import { TvMediaView } from "@/components/tv/views/media-view";
-import { MediaDesktopSeasons } from "./media-desktop-seasons";
+import { MediaDetailView, TvMediaView } from "@/components/tv/views/media-view";
 import type { MediaDetail } from "./types";
 
 export function MediaPageBody({ media }: { media: MediaDetail }) {
@@ -18,7 +17,7 @@ export function MediaPageBody({ media }: { media: MediaDetail }) {
 
   return (
     <div data-web-only>
-      <MediaDesktopSeasons media={media} />
+      <MediaDetailView media={media} includeDocumentTitle includeTheme />
     </div>
   );
 }

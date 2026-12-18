@@ -106,24 +106,24 @@ describe("TV media detail layouts", () => {
     expect(parseRem(tvUi["--tv-media-poster-width"])).toBe(
       TV_LIVING_ROOM_MEDIA.posterWidthRem,
     );
-    const still = extractCssBlock(css, ".tv-ui .tv-episode-still {");
+    const still = extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-episode-still {");
     expect(still).toMatch(/aspect-ratio:\s*16\s*\/\s*9/);
     expect(parseClampMaxRem(still.match(/width:\s*([^;]+);/)?.[1])).toBe(TV_LIVING_ROOM_MEDIA.episodeStillWidthRem);
 
-    const hero = extractCssBlock(css, ".tv-ui .tv-media-hero {");
+    const hero = extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-hero {");
     expect(hero).toMatch(/position:\s*absolute/);
     expect(hero).not.toMatch(/min-height\s*:/);
     expect(mediaView).not.toMatch(/-mt-20/);
     expect(mediaView).not.toMatch(/justify-end/);
     expect(mediaView).not.toMatch(/mt-3 flex gap-4/);
 
-    const movieHeader = extractCssBlock(css, ".tv-ui [data-tv-movie-page] .tv-media-cinema > .tv-media-header {");
+    const movieHeader = extractCssBlock(css, ":is(.tv-ui, .catalog-ui) [data-tv-movie-page] .tv-media-cinema > .tv-media-header {");
     expect(parseVh(movieHeader.match(/min-height\s*:\s*([^;]+);/)?.[1])).toBe(
       TV_LIVING_ROOM_MEDIA.heroSectionMinHeightVh,
     );
-    expect(extractCssBlock(css, ".tv-ui .tv-media-split > [data-tv-media-no-backdrop] {"))
+    expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-split > [data-tv-media-no-backdrop] {"))
       .toMatch(/min-height:\s*0;/);
-    const title = extractCssBlock(css, ".tv-ui .tv-media-title {");
+    const title = extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-title {");
     expect(parseClampMaxRem(title.match(/font-size\s*:\s*([^;]+);/)?.[1])).toBe(
       TV_LIVING_ROOM_MEDIA.titleMaxRem,
     );
@@ -136,15 +136,26 @@ describe("TV media detail layouts", () => {
     expect(mediaView).not.toMatch(/ep\.overview/);
   });
 
+  it("compacts short-screen subtitle search so focused results remain whole", () => {
+    const subtitleSearch = readFileSync(
+      path.join(webRoot, "components/subtitle-search-dialog.tsx"),
+      "utf8",
+    );
+    expect(subtitleSearch).toContain("tv-subtitle-search-sheet");
+    expect(subtitleSearch).toContain("tv-subtitle-search-result");
+    expect(css).toMatch(/\.tv-ui \.tv-subtitle-search-sheet\s*\{[^}]*width:\s*min\(100%,\s*22rem\)/);
+    expect(css).toMatch(/\.tv-ui \.tv-subtitle-search-result\s*\{[^}]*padding-block:\s*0\.5rem/);
+  });
+
   it("keeps the series backdrop still while its episode list scrolls", () => {
-    const hero = extractCssBlock(css, ".tv-ui .tv-media-split > .tv-media-hero {");
+    const hero = extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-split > .tv-media-hero {");
     expect(hero).toMatch(/position:\s*fixed/);
     expect(hero).toMatch(/width:\s*100vw/);
     expect(hero).toMatch(/height:\s*100dvh/);
-    const episodeHeader = extractCssBlock(css, ".tv-ui .tv-media-episode-header {");
+    const episodeHeader = extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-episode-header {");
     expect(episodeHeader).toMatch(/background:\s*transparent/);
     expect(episodeHeader).not.toMatch(/background:\s*hsl/);
-    expect(extractCssBlock(css, ".tv-ui .tv-media-episode-list {")).toMatch(/padding-bottom:\s*0\.75rem/);
+    expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-episode-list {")).toMatch(/padding-bottom:\s*0\.75rem/);
     expect(css).toMatch(/\.tv-media-split \.tv-media-episode-list\s*\{[^}]*overflow-y:\s*auto/);
     expect(mediaView).toMatch(/data-tv-series-page=/);
     expect(mediaView).toMatch(/ref=\{episodeListRef\}[\s\S]{0,80}data-tv-scroll-viewport/);
@@ -152,5 +163,12 @@ describe("TV media detail layouts", () => {
 
   it("does not let tv-4k inflate the series hero", () => {
     expect(extractCssBlock(css, "html.tv-mode.tv-4k .tv-media-hero {").trim()).toBe("");
+  });
+
+  it("uses one solid shell and one Home layout for web and TV", () => {
+    expect(css).not.toContain("--web-body-grid");
+    expect(css).toContain(":is(.tv-ui, .catalog-ui) .tv-home-spotlight-copy h1 {");
+    expect(css).toContain(":is(.tv-ui, .catalog-ui) .tv-home-preview-shelf {");
+    expect(css).not.toContain(".catalog-ui .tv-home-spotlight-copy h1 {");
   });
 });

@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { Heart, Play, Sparkles } from "lucide-react";
 import { api, type Library, type LibraryDeck } from "@/lib/api";
 import { routes } from "@/lib/routes";
+import { BrowseLoadingSkeleton } from "@/lib/route-loading";
 import {
   TvPageHeader,
-  TvPageLoading,
   TvPageShell,
   tvPageMeta,
 } from "@/components/tv/tv-page-header";
@@ -58,7 +58,7 @@ export function BrowseView() {
   }, [isTv, loading]);
 
   if (loading) {
-    return <TvPageLoading />;
+    return <BrowseLoadingSkeleton />;
   }
 
   const shortcutCount =

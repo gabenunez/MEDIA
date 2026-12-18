@@ -45,12 +45,7 @@ export function Navbar() {
   const settingsActive = isNavActive(pathname, "/settings");
 
   return (
-    <header className="sticky top-0 z-50 overflow-visible border-b border-border/60 bg-background/75 backdrop-blur-xl">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent"
-      />
-
+    <header className="sticky top-0 z-50 border-b border-border/60 bg-background">
       <div className="web-page-gutter flex h-16 items-center gap-3 sm:h-[4.5rem] sm:gap-4">
         <Link
           href={routes.home()}

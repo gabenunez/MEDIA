@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const webRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
+describe("shared web and TV media detail", () => {
+  const client = readFileSync(path.join(webRoot, "app/media/client.tsx"), "utf8");
+  const mediaView = readFileSync(
+    path.join(webRoot, "components/tv/views/media-view.tsx"),
+    "utf8",
+  );
+
+  it("renders the desktop detail page through the same view as TV", () => {
+    expect(client).toContain("MediaDetailView");
+    expect(client).not.toContain("MediaDesktopSeasons");
+    expect(client).not.toContain("MediaHero");
+    expect(mediaView).toContain("export function MediaDetailView");
+  });
+
+  it("keeps episode still, title, and playback alternatives in the shared row", () => {
+    const playAt = mediaView.indexOf("data-tv-episode-play=");
+    const linkAt = mediaView.lastIndexOf("<TvFocusLink", playAt);
+    const linkEnd = mediaView.indexOf("</TvFocusLink>", linkAt);
+    const actionsAt = mediaView.indexOf("<TvEpisodeActions", linkEnd);
+    expect(playAt).toBeGreaterThan(-1);
+    expect(mediaView.slice(linkAt, linkEnd)).toContain("ep.stillPath");
+    expect(mediaView.slice(linkAt, linkEnd)).toContain("{ep.title");
+    expect(actionsAt).toBeGreaterThan(linkEnd);
+    expect(mediaView.slice(actionsAt, actionsAt + 300)).toContain("interactive={web}");
+  });
+});

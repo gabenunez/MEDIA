@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { focusTvItem, resetTvScrollPosition } from "@/lib/tv-focus";
@@ -22,14 +23,6 @@ export function TvPageShell({
   useLayoutEffect(() => markTvBootContentReady(), []);
 
   return <div className={cn("tv-page", className)}>{children}</div>;
-}
-
-export function TvPageLoading() {
-  return (
-    <div role="status" aria-label="Loading titles" className="flex min-h-[50vh] items-center justify-center">
-      <Loader2 aria-hidden="true" className="h-10 w-10 animate-spin text-primary" />
-    </div>
-  );
 }
 
 export function TvEmptyState({
@@ -106,10 +99,13 @@ export function TvPageHeader({
   return (
     <header data-tv-whole-row="" className={cn("mb-6", className)}>
       {!isTv && backHref && (
-        <TvFocusLink href={backHref} className="mb-3 inline-flex min-h-9 items-center gap-1 px-2 text-sm">
+        <Link
+          href={backHref}
+          className="mb-3 inline-flex min-h-9 items-center gap-1 rounded-lg px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           {backHref === routes.home() ? "Home" : "Browse"}
-        </TvFocusLink>
+        </Link>
       )}
       <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="tv-page-title">{title}</h1>
       {subtitle ? (

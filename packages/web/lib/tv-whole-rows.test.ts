@@ -3,7 +3,10 @@ import { installTvWholeRows } from "./tv-whole-rows";
 
 function place(element: Element, left: number, top: number, width: number, height: number) {
   element.getBoundingClientRect = () => new DOMRect(left, top, width, height);
-  Object.defineProperties(element, { clientWidth: { value: width }, clientHeight: { value: height } });
+  Object.defineProperties(element, {
+    clientWidth: { configurable: true, value: width },
+    clientHeight: { configurable: true, value: height },
+  });
 }
 
 function viewport(markup: string) {
@@ -118,7 +121,7 @@ it("keeps a Home shelf visible while it contains focus", () => {
   } finally { stop(); }
 });
 
-it("keeps episode rows visible as they leave the top of their own scroll area", () => {
+it("hides episode rows as they leave the top of their own scroll area", () => {
   const main = viewport(`<div class="tv-media-episode-list" data-tv-scroll-viewport data-tv-row data-tv-content-row data-tv-vertical data-tv-whole-list>
     <div data-tv-episode-row><button>Episode 1</button></div>
     <div data-tv-episode-row><button>Episode 2</button></div>
@@ -133,12 +136,64 @@ it("keeps episode rows visible as they leave the top of their own scroll area", 
 
   const stop = installTvWholeRows(main);
   try {
-    expect(rows.map((row) => row.hasAttribute("data-tv-awaiting-room"))).toEqual([false, false, false]);
+    expect(rows.map((row) => row.hasAttribute("data-tv-awaiting-room"))).toEqual([true, false, false]);
   } finally { stop(); }
 });
 
-it.each([[300, false, false], [300, true, true], [490, false, true]])(
-  "previews a grid row only with room and without focus (%d, %s)",
+it("hides episode row slivers clipped by a scrolled parent viewport", () => {
+  const main = viewport(`
+    <section class="tv-media-split">
+      <div class="tv-media-episode-list" data-tv-scroll-viewport data-tv-row data-tv-content-row data-tv-vertical data-tv-whole-list>
+        <div data-tv-episode-row><button>Episode 8</button></div>
+        <div data-tv-episode-row><button>Episode 9</button></div>
+        <div data-tv-episode-row><button>Episode 10</button></div>
+      </div>
+    </section>
+    <section data-tv-shelf><button>Related series</button></section>
+  `);
+  const list = main.querySelector<HTMLElement>(".tv-media-episode-list")!;
+  place(list, 320, -120, 320, 380);
+  const rows = [...list.querySelectorAll("[data-tv-episode-row]")];
+  place(rows[0], 320, -46, 320, 78);
+  place(rows[1], 320, 38, 320, 78);
+  place(rows[2], 320, 122, 320, 78);
+
+  const stop = installTvWholeRows(main);
+  try {
+    expect(rows.map((row) => row.hasAttribute("data-tv-awaiting-room"))).toEqual([true, false, false]);
+  } finally { stop(); }
+});
+
+it("hides an oversized summary row when one of its controls is partially clipped", () => {
+  const main = viewport(`<div data-tv-whole-row class="summary"><a href="#" data-tv-item>Resume</a><button data-tv-item>Favorite</button></div>`);
+  place(main, 0, 0, 500, 304);
+  const summary = main.querySelector<HTMLElement>(".summary")!;
+  place(summary, 24, -244, 240, 310);
+  place(summary.children[0], 28, -38, 232, 39);
+  place(summary.children[1], 28, 7, 232, 40);
+
+  const stop = installTvWholeRows(main);
+  try {
+    expect(summary.hasAttribute("data-tv-awaiting-room")).toBe(true);
+  } finally { stop(); }
+});
+
+it("keeps an oversized summary row whose controls are all whole", () => {
+  const main = viewport(`<div data-tv-whole-row class="summary"><a href="#" data-tv-item>Resume</a><button data-tv-item>Favorite</button></div>`);
+  place(main, 0, 0, 500, 304);
+  const summary = main.querySelector<HTMLElement>(".summary")!;
+  place(summary, 24, 6, 240, 310);
+  place(summary.children[0], 28, 212, 232, 39);
+  place(summary.children[1], 28, 257, 232, 40);
+
+  const stop = installTvWholeRows(main);
+  try {
+    expect(summary.hasAttribute("data-tv-awaiting-room")).toBe(false);
+  } finally { stop(); }
+});
+
+it.each([[300, false, true], [300, true, false], [490, false, true]])(
+  "hides a partial grid row unless it contains focus (%d, %s)",
   (top, focused, hidden) => {
     const main = viewport(`<div data-tv-grid><div></div><div></div><div><button>Title</button></div><div></div></div>`);
     const grid = main.querySelector<HTMLElement>("[data-tv-grid]")!;

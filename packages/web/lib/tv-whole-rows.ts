@@ -62,10 +62,32 @@ function fitHomeLanding({ page, firstShelf, artwork, viewport, hero, copy }: Hom
 
 interface Span { start: number; end: number }
 
-function crossesEdge({ start, end }: Span, view: Span) {
-  return end - start <= view.end - view.start + TOLERANCE &&
+function crossesEdge({ start, end }: Span, view: Span, mustFit = true) {
+  return (!mustFit || end - start <= view.end - view.start + TOLERANCE) &&
     start < view.end && end > view.start &&
     (start < view.start - TOLERANCE || end > view.end + TOLERANCE);
+}
+
+/** Intersect a nested scroll area with its ancestor viewport so rows hidden by
+ * the page's own scroll are also treated as crossing an edge. */
+function visibleContentViewport(
+  viewport: HTMLElement,
+  content: HTMLElement,
+  raw: ReturnType<typeof tvViewportEdges>,
+) {
+  let view = tvContentViewportEdges(viewport, content, raw);
+  const documentRoot = viewport.ownerDocument.documentElement;
+  for (let ancestor = viewport.parentElement; ancestor && ancestor !== documentRoot; ancestor = ancestor.parentElement) {
+    const style = getComputedStyle(ancestor);
+    if (!ancestor.hasAttribute("data-tv-scroll-viewport") &&
+      !["hidden", "clip", "auto", "scroll"].includes(style.overflowY)) continue;
+    const rect = ancestor.getBoundingClientRect();
+    const top = rect.top + ancestor.clientTop;
+    const bottom = top + ancestor.clientHeight;
+    view = { ...view, top: Math.max(view.top, top), bottom: Math.min(view.bottom, bottom) };
+    if (view.bottom <= view.top) return view;
+  }
+  return view;
 }
 
 function showsHomeShelfPreview(element: HTMLElement, rect: DOMRect, view: ReturnType<typeof tvViewportEdges>) {
@@ -110,7 +132,7 @@ export function installTvWholeRows(root: HTMLElement) {
     for (const { element, viewport, list, horizontal } of groups) {
       if (!edges.has(viewport)) edges.set(viewport, tvViewportEdges(viewport));
       const rawEdges = edges.get(viewport)!;
-      const view = horizontal ? rawEdges : tvContentViewportEdges(viewport, element, rawEdges);
+      const view = horizontal ? rawEdges : visibleContentViewport(viewport, element, rawEdges);
       const rect = element.getBoundingClientRect();
       if (rect.bottom <= view.top || rect.top >= view.bottom) continue;
       if (!list) {
@@ -119,26 +141,28 @@ export function installTvWholeRows(root: HTMLElement) {
         const leavingHome = rect.top < view.top - TOLERANCE &&
           element.matches(".tv-home-page > [data-tv-home-shelf]");
         if (!leavingHome && !element.contains(focused) &&
-          crossesEdge({ start: rect.top, end: rect.bottom }, { start: view.top, end: view.bottom }) &&
-          !showsHomeShelfPreview(element, rect, view)) next.add(element);
+          !showsHomeShelfPreview(element, rect, view)) {
+          const viewSpan = { start: view.top, end: view.bottom };
+          const elementSpan = { start: rect.top, end: rect.bottom };
+          const elementFits = rect.bottom - rect.top <= view.bottom - view.top + TOLERANCE;
+          const itemCrossesEdge = !elementFits &&
+            [...element.querySelectorAll<HTMLElement>("[data-tv-item]")].some((item) => {
+              const itemRect = item.getBoundingClientRect();
+              return crossesEdge({ start: itemRect.top, end: itemRect.bottom }, viewSpan, false);
+            });
+          if (crossesEdge(elementSpan, viewSpan) || itemCrossesEdge) next.add(element);
+        }
         continue;
       }
       const bounds = horizontal ? { start: view.left, end: view.right } : { start: view.top, end: view.bottom };
       if (horizontal && element.scrollWidth <= element.clientWidth) continue;
       const grid = element.hasAttribute("data-tv-grid");
-      const keepsLeavingEpisodes = !horizontal && element.classList.contains("tv-media-episode-list");
       for (const { span, items } of rows(element.children, horizontal, grid)) {
         if (span.start >= bounds.end) break;
-        if (!crossesEdge(span, bounds)) continue;
-        // The episode list scrolls like a continuous column: a row leaving
-        // through the top stays visible instead of opening a gap below the
-        // pinned title and season picker.
-        if (keepsLeavingEpisodes && span.start < bounds.start - TOLERANCE) continue;
-        const browsing = grid || (items[0].hasAttribute("data-tv-episode-row") &&
-          !element.closest("[data-tv-sticky-region]"));
-        if (!horizontal && browsing && span.start >= bounds.start &&
-          bounds.end - span.start >= MIN_PREVIEW_PX &&
-          !items.some((item) => item.contains(focused))) continue;
+        if (!crossesEdge(span, bounds, false)) continue;
+        // Keep rows whole while browsing. A focused row stays visible until
+        // navigation reveals it completely, so focus is never cropped.
+        if (items.some((item) => item.contains(focused))) continue;
         for (const item of items) next.add(item);
       }
     }

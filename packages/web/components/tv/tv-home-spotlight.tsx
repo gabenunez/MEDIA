@@ -1,6 +1,5 @@
-import { History, Info, Play, Sparkles } from "lucide-react";
+import { Info, Play } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
-import { MediaBang } from "@/components/media-icon";
 import { MediaImage } from "@/components/media-image";
 import { MediaTitle } from "@/components/media-title";
 import { TvFocusLink } from "@/components/tv/tv-focus-link";
@@ -18,7 +17,6 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
   const path = backdropPath || featured.posterPath;
   const art = api.imageUrl(path, { hd: tv });
   const original = tv ? api.imageUrl(path, { hd: "original" }) : null;
-  const EyeIcon = featured.detailsHref ? History : Sparkles;
   const ActionIcon = featured.detailsHref ? Play : Info;
 
   return (
@@ -47,10 +45,8 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
         )}
       </div>
       <div data-tv-whole-row="" className="tv-home-spotlight-copy">
-        {!tv && <p className="tv-home-spotlight-wordmark">MEDIA<MediaBang /></p>}
         <p className="tv-home-spotlight-eyebrow">
-          {!tv && <EyeIcon aria-hidden="true" />}
-          {tv && featured.progress ? "Pick up where you left off" : featured.heading}
+          {featured.progress ? "Pick up where you left off" : featured.heading}
         </p>
         <MediaTitle
           key={`${featured.mediaId}:${featured.heading}:${tv}`}
@@ -70,18 +66,10 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
             {featured.progress && <strong>{featured.progress.timeLeft}</strong>}
           </p>
         </div>
-        {!tv && featured.progress && (
-          <progress
-            className="tv-home-spotlight-progress"
-            value={featured.progress.percent}
-            max={100}
-            aria-label="Playback progress"
-          />
-        )}
         <div data-tv-row="" data-tv-content-row="" data-tv-wrap-nav="" className="tv-home-spotlight-actions">
           <TvFocusLink
             href={featured.href}
-            className={cn("tv-home-spotlight-action", tv ? "tv-home-primary-action" : "bg-primary text-primary-foreground")}
+            className="tv-home-spotlight-action tv-home-primary-action"
             data-tv-video-item=""
             aria-label={`${featured.action}: ${featured.title}`}
           >
@@ -90,7 +78,7 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
           </TvFocusLink>
           {featured.detailsHref && (
             <TvFocusLink href={featured.detailsHref} className="tv-home-spotlight-action">
-              {tv && <Info aria-hidden="true" />}
+              <Info aria-hidden="true" />
               Details
             </TvFocusLink>
           )}

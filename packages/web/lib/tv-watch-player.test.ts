@@ -609,7 +609,8 @@ describe("TV native player unbind on exit", () => {
     expect(routeLoading).toContain('className="min-h-[80vh] bg-background"');
     const mediaSkeleton = routeLoading.slice(routeLoading.indexOf("export function MediaLoadingSkeleton"));
     expect(routeLoading).toContain("export function TvMediaPageSkeleton");
-    expect(routeLoading).toContain("tv-media-poster");
+    expect(routeLoading).toContain("tv-media-split");
+    expect(routeLoading).toContain("tv-episode-still");
     expect(mediaSkeleton).toContain("TvMediaPageSkeleton");
     expect(mediaSkeleton).not.toContain("Loader2");
     expect(mediaSkeleton).toContain("data-tv-only");

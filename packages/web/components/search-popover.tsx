@@ -181,10 +181,10 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
       <div ref={containerRef} className={cn("relative", className)}>
         <div
           className={cn(
-            "relative flex h-10 w-full items-center rounded-lg border px-3 transition-all",
+            "relative flex h-10 w-full items-center rounded-lg border px-3 transition-colors",
             open
-              ? "border-primary/40 bg-background/80 ring-1 ring-primary/20"
-              : "border-border/70 bg-background/35 hover:border-primary/25 hover:bg-background/55",
+              ? "border-foreground/25 bg-card"
+              : "border-transparent bg-card hover:border-border",
           )}
         >
           <Search className="h-4 w-4 shrink-0 text-primary/80" />

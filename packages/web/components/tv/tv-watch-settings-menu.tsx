@@ -7,13 +7,15 @@ import { cn } from "@/lib/utils";
 export function TvWatchSideSheet({
   children,
   className,
+  onDismiss,
 }: {
   children: ReactNode;
   className?: string;
+  onDismiss?: () => void;
 }) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/55" aria-hidden />
+      <div className="absolute inset-0 bg-black/55" aria-hidden onClick={onDismiss} />
       <div
         data-tv-watch-side-sheet=""
         className={cn(

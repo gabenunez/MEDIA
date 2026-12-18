@@ -1,17 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { SettingsCardsSkeleton } from "@/lib/route-loading";
 import { TvInfoPage } from "@/components/tv/tv-page-header";
 import { useTvMode } from "@/lib/tv-mode";
 
 const SettingsClient = dynamic(
   () => import("./settings-client").then((mod) => mod.SettingsClient),
   {
-    loading: () => (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="h-9 w-9 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
-    ),
+    loading: () => <SettingsCardsSkeleton />,
   },
 );
 

@@ -145,12 +145,12 @@ export function SubtitleSearchDialog({
 
   if (tv) {
     return (
-      <TvWatchSideSheet>
+      <TvWatchSideSheet className="tv-subtitle-search-sheet">
         <aside data-tv-watch-menu="" className="flex h-full min-h-0 flex-col">
           <div
             data-tv-row=""
             data-tv-watch-menu-header=""
-            className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-4 py-3"
+            className="tv-subtitle-search-header flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-4 py-3"
           >
             <div className="min-w-0 flex-1">
               <h3 className="text-lg font-bold text-white">Search subtitles</h3>
@@ -179,7 +179,7 @@ export function SubtitleSearchDialog({
               <div
                 data-tv-row=""
                 data-tv-content-row=""
-                className="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3"
+                className="tv-subtitle-search-controls flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3"
               >
                 <Input
                   value={languages}
@@ -208,7 +208,7 @@ export function SubtitleSearchDialog({
                 data-tv-vertical=""
                 data-tv-scroll-viewport=""
                 data-tv-whole-list=""
-                className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3"
+                className="tv-subtitle-search-results min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3"
               >
                 {loading ? (
                   <p className="px-3 py-8 text-center text-sm text-muted-foreground">
@@ -224,7 +224,7 @@ export function SubtitleSearchDialog({
                         variant="card"
                         disabled={downloadingId === key}
                         onClick={() => handleDownload(result)}
-                        className="mb-1.5 flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left"
+                        className="tv-subtitle-search-result mb-1.5 flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left"
                       >
                         <div className="min-w-0 flex-1">
                           <p className="text-base font-semibold text-white">

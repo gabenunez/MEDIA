@@ -63,6 +63,29 @@ export function TvMediaView({
   );
 }
 
+/** Shared Tonight detail layout for the desktop web experience. */
+export function MediaDetailView({
+  media,
+  related = [],
+  includeDocumentTitle = false,
+  includeTheme = false,
+}: {
+  media: MediaDetail;
+  related?: MediaItem[];
+  includeDocumentTitle?: boolean;
+  includeTheme?: boolean;
+}) {
+  return (
+    <TvMediaViewContent
+      media={media}
+      related={related}
+      includeDocumentTitle={includeDocumentTitle}
+      includeTheme={includeTheme}
+      web
+    />
+  );
+}
+
 function TvMediaViewLegacy() {
   const isClient = useIsClient();
   const mediaId = useMediaRouteId();
@@ -124,12 +147,14 @@ function TvMediaViewContent({
   media,
   related = [],
   serverShell = false,
+  web = false,
   includeDocumentTitle = false,
   includeTheme = false,
 }: {
   media: MediaDetail;
   related?: MediaItem[];
   serverShell?: boolean;
+  web?: boolean;
   includeDocumentTitle?: boolean;
   includeTheme?: boolean;
 }) {
@@ -240,8 +265,8 @@ function TvMediaViewContent({
 
     const split = seasonButton.closest("[data-tv-media-split]");
     const viewport = seasonButton.closest<HTMLElement>("[data-tv-scroll-viewport]");
-    if (viewport && split && getComputedStyle(split).display === "grid") {
-      resetTvScrollPosition(viewport);
+    if (split && getComputedStyle(split).display === "grid") {
+      if (viewport) resetTvScrollPosition(viewport);
       if (episodeListRef.current) resetTvScrollPosition(episodeListRef.current);
       return;
     }
@@ -252,14 +277,14 @@ function TvMediaViewContent({
   useEffect(() => {
     // Data refreshes must not grab focus from the current control. The primary
     // action keeps Resume one press away without scrolling past earlier episodes.
-    if (serverShell || initializedMediaIdRef.current === media.id) return;
+    if (serverShell || web || initializedMediaIdRef.current === media.id) return;
     const frame = requestAnimationFrame(() => {
       initializedMediaIdRef.current = media.id;
       markTvBootContentReady();
       if (!focusMediaPlayItem()) focusFirstContentItem();
     });
     return () => cancelAnimationFrame(frame);
-  }, [media.id, serverShell, nextEpisode?.id, movieFile?.id]);
+  }, [media.id, serverShell, web, nextEpisode?.id, movieFile?.id]);
 
   const backdropUrl = tvImageUrl(media.backdropPath, { hd: true });
   const posterUrl = tvImageUrl(media.posterPath, { hd: true });
@@ -292,7 +317,7 @@ function TvMediaViewContent({
     nextEpisode.watchProgress?.positionMs,
     nextDuration,
   );
-  const showRelated = !serverShell && related.length > 0;
+  const showRelated = (web || !serverShell) && related.length > 0;
   const showThemeWaveform = media.hasThemeMusic && (includeTheme || serverShell);
   const needsMatch = Boolean(media.needsMatch) || !media.tmdbId;
 
@@ -332,6 +357,7 @@ function TvMediaViewContent({
   const page = (
     <div
       className="tv-media-page"
+      data-web-media-page={web ? "" : undefined}
       data-tv-movie-page={isMovie ? "" : undefined}
       data-tv-series-page={showSeasons ? "" : undefined}
       data-tv-series-related={showRelated ? "" : undefined}
@@ -578,6 +604,7 @@ function TvMediaViewContent({
                       mediaId={media.id}
                       watched={episodeWatched}
                       canRestart={episodeCanResume && !episodeWatched}
+                      interactive={web}
                       onToggleWatched={() =>
                         toggleEpisodeWatched(ep.id, !episodeWatched, episodeDurationMs)
                       }
@@ -602,7 +629,7 @@ function TvMediaViewContent({
       )}
 
       {titleMenu === "more" && (
-        <TvWatchSideSheet className="tv-media-more-sheet">
+        <TvWatchSideSheet className="tv-media-more-sheet" onDismiss={web ? closeMore : undefined}>
           <aside
             ref={moreMenu}
             data-tv-watch-menu=""
@@ -642,7 +669,7 @@ function TvMediaViewContent({
         initialYear={media.year}
         currentImdbId={media.imdbId}
         currentTmdbId={media.tmdbId}
-        tv
+        tv={!web}
         onMatched={() => {
           invalidateApiCache(`media:${media.id}`);
           window.location.assign(window.location.pathname + window.location.search);
