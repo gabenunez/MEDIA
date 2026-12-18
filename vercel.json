@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install --filter @media-app/site... --frozen-lockfile",
+  "buildCommand": "pnpm --filter @media-app/site build",
+  "outputDirectory": "packages/site/out"
+}
