@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.392 — 2026-12-18
+
+### Promotional website
+
+- Added a dedicated Next.js site in `packages/site` with a product tour, installation guide, Plex migration walkthrough, searchable release archive, and real desktop and Android TV screenshots.
+- Wired the site into pnpm/Turbo builds, Docker dependency installation, release versioning, and the root README.
+
+### Home
+
+- Home now embeds a prepared clear logo for every spotlight title, including resumable episodes, movies, next episodes, and recent or favorite fallbacks. Web and TV paint the logo immediately instead of showing the text fallback first.
+- This release updates the server and web app. The Android TV APK stays at 1.5.39.
+
+
 ## 0.1.391 — 2026-12-18
 
 ### TV
