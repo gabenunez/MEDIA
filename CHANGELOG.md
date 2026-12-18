@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.390 — 2026-12-18
+
+### TV
+
+- Video player menus now open in a full-height right drawer. Audio, subtitles, appearance, and quality share one consistent layout, with actions pinned in place and a readable live subtitle preview.
+- Files with more than one audio track now show an Audio control. Choose the original mix, commentary, or another language without losing your place; the Audio control stays hidden when only one track exists.
+- Library navigation follows the D-pad row directions, and episode lists keep the active episode whole and clearly marked while scrolling through long seasons.
+- Catalog grids, search results, and menu rows avoid partially clipped entries at screen edges. Short TV layouts keep playback actions and drawer controls fully visible.
+- Android TV APK 1.5.38 adds native audio-track switching for direct-play files.
+
+### Web
+
+- Catalog, media detail, filters, settings, and search use the same visual system as TV, with consistent spacing, focus feedback, and updated loading skeletons.
+
 ## 0.1.389 — 2026-12-18
 
 ### TV
