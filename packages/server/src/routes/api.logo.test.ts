@@ -13,6 +13,7 @@ import { FanartArtworkService } from "../services/fanart-artwork.js";
 import { MetadataService } from "../services/metadata.js";
 import { revalidateCatalog } from "../services/page-revalidate.js";
 import { ScannerService } from "../services/scanner.js";
+import { PendingDownloadsService } from "../services/pending-downloads.js";
 import { SubtitleService } from "../services/subtitles.js";
 import type { ThemeService } from "../services/themes.js";
 import type { ThumbnailBackfill } from "../services/thumbnail-backfill.js";
@@ -149,7 +150,8 @@ describe("Fanart artwork", () => {
     const logos = new FanartArtworkService(config, metadata);
     const manager = { get: () => config } as ConfigManager;
     scanner = new ScannerService(db, manager, metadata, new SubtitleService(db, config), themes, logos);
-    await apiRoutes(app, db, config, scanner, metadata, themes, logos);
+    const pendingDownloads = new PendingDownloadsService(manager);
+    await apiRoutes(app, db, config, scanner, metadata, themes, logos, pendingDownloads);
     await settingsRoutes(app, db, manager, scanner, metadata, themes);
     await streamRoutes(app, db, config, {} as ThumbnailBackfill, logos);
     fetchMock.mockReset();
@@ -160,6 +162,26 @@ describe("Fanart artwork", () => {
   afterEach(async () => {
     vi.unstubAllGlobals();
     await cleanup();
+  });
+
+  it("includes live pending downloads in the status response", async () => {
+    const incoming = path.join(config.data_dir, "incoming");
+    await fs.mkdir(incoming, { recursive: true });
+    await fs.writeFile(path.join(incoming, "Arrival.2016.mkv.part"), "partial video");
+    config.downloads_dir = incoming;
+
+    const response = await app.inject("/api/status");
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().pendingDownloads).toEqual([
+      expect.objectContaining({
+        kind: "movie",
+        title: "Arrival",
+        year: 2016,
+        fileName: "Arrival.2016.mkv",
+        state: "downloading",
+      }),
+    ]);
   });
 
   it("serves the original hero backdrop and caches it, falling back to HD if the original is unavailable", async () => {
@@ -284,7 +306,7 @@ describe("Fanart artwork", () => {
     });
     expect(results[1].message).toContain("1 search · 2 image checks failed");
     expect(results[2].message).toContain("1 search · 2 images unavailable");
-    expect((await app.inject("/api/status")).json()).toMatchObject({ activeScans: [], activeScan: null });
+    expect((await app.inject("/api/status")).json()).toMatchObject({ activeScans: [], activeScan: null, pendingDownloads: [] });
 
     fetchMock.mockClear();
     await Promise.all([scanner.scanLibrary(1), scanner.scanLibrary(2), scanner.scanLibrary(3)]);

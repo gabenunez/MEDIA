@@ -104,7 +104,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
 
   if (!libraries.length) {
     return (
-      <div className="rounded-md border border-dashed border-border px-6 py-8 text-center">
+      <div className="rounded-2xl bg-muted/30 px-6 py-8 text-center">
         <Layers className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
         <p className="mb-1 font-medium">Add a library first</p>
         <p className="text-sm text-muted-foreground">
@@ -133,7 +133,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
       </div>
 
       {showForm && (
-        <div className="rounded-md border border-primary/35 bg-primary/10 p-5">
+        <div className="rounded-2xl bg-primary/10 p-5">
           <h3 className="mb-4 font-medium">
             {editing ? "Edit Deck" : "New Deck"}
           </h3>
@@ -160,7 +160,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
                   {paths.map((entry) => (
                     <div
                       key={entry}
-                      className="flex items-center gap-2 rounded-md border border-border/80 bg-background/40 px-3 py-2"
+                      className="flex items-center gap-2 rounded-xl bg-muted/35 px-3 py-2"
                     >
                       <span className="min-w-0 flex-1 truncate text-sm">{entry}</span>
                       <Button
@@ -176,7 +176,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
                 </div>
               )}
 
-              <div className="space-y-3 rounded-md border border-border/80 bg-background/35 p-4">
+              <div className="space-y-3 rounded-xl bg-muted/25 p-4">
                 {libraries.length > 0 && (
                   <div>
                     <label className="mb-1.5 block text-xs font-medium uppercase text-muted-foreground">
@@ -239,7 +239,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
         {decks.map((deck) => (
           <div
             key={deck.id}
-            className="rounded-md border border-border/80 bg-background/35 p-4"
+            className="rounded-xl bg-muted/35 p-4"
           >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
@@ -285,7 +285,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
         ))}
 
         {!decks.length && !showForm && (
-          <div className="rounded-md border border-dashed border-border px-6 py-10 text-center">
+          <div className="rounded-2xl bg-muted/30 px-6 py-10 text-center">
             <Layers className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
             <p className="mb-1 font-medium">No custom decks yet</p>
             <p className="mb-4 text-sm text-muted-foreground">

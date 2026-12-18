@@ -18,13 +18,17 @@ export function SettingsSection({
   return (
     <Card className={className} {...cardProps}>
       <CardContent className="p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2">
-          <Icon className="h-4 w-4 shrink-0 text-primary" />
-          <h2 className="text-base font-semibold">{title}</h2>
+        <div className="mb-4 flex items-start gap-3">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Icon className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-semibold">{title}</h2>
+            {description ? (
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
+            ) : null}
+          </div>
         </div>
-        {description ? (
-          <p className="mb-3 text-sm leading-relaxed text-muted-foreground">{description}</p>
-        ) : null}
         {children}
       </CardContent>
     </Card>

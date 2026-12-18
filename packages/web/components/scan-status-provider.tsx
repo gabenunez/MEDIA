@@ -10,16 +10,19 @@ import {
   type ReactNode,
 } from "react";
 import { api, type ServerStatus } from "@/lib/api";
+import type { PendingDownload } from "@media-app/shared";
 import { scanPollDelayMs } from "@/lib/scan-poll";
 import { isTvClient } from "@/lib/tv-mode-detect";
 
 type ScanStatusContextValue = {
   status: ServerStatus | null;
   activeScan: NonNullable<ServerStatus["activeScan"]> | null;
+  pendingDownloads: PendingDownload[];
   isScanning: boolean;
   refresh: () => Promise<ServerStatus | null>;
 };
 
+const EMPTY_PENDING_DOWNLOADS: PendingDownload[] = [];
 const ScanStatusContext = createContext<ScanStatusContextValue | null>(null);
 
 export function ScanStatusProvider({ children }: { children: ReactNode }) {
@@ -27,7 +30,9 @@ export function ScanStatusProvider({ children }: { children: ReactNode }) {
   const latestRefresh = useRef(0);
   const activeScan =
     status?.activeScan?.status === "running" ? status.activeScan : null;
+  const pendingDownloads = status?.pendingDownloads ?? EMPTY_PENDING_DOWNLOADS;
   const isScanning = Boolean(activeScan);
+  const hasPendingDownloads = pendingDownloads.length > 0;
 
   const refresh = useCallback(async (): Promise<ServerStatus | null> => {
     const request = ++latestRefresh.current;
@@ -50,6 +55,7 @@ export function ScanStatusProvider({ children }: { children: ReactNode }) {
       if (timeout) clearTimeout(timeout);
       const delayMs = scanPollDelayMs({
         scanning: isScanning,
+        downloading: hasPendingDownloads,
         tv: isTvClient(),
         hidden: document.visibilityState === "hidden",
       });
@@ -79,13 +85,14 @@ export function ScanStatusProvider({ children }: { children: ReactNode }) {
       if (timeout) clearTimeout(timeout);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [isScanning, refresh]);
+  }, [hasPendingDownloads, isScanning, refresh]);
 
   return (
     <ScanStatusContext.Provider
       value={{
         status,
         activeScan,
+        pendingDownloads,
         isScanning,
         refresh,
       }}
@@ -95,8 +102,12 @@ export function ScanStatusProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function useOptionalScanStatus() {
+  return useContext(ScanStatusContext);
+}
+
 export function useScanStatus() {
-  const context = useContext(ScanStatusContext);
+  const context = useOptionalScanStatus();
   if (!context) {
     throw new Error("useScanStatus must be used within ScanStatusProvider");
   }

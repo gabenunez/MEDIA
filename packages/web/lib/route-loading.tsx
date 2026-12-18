@@ -225,11 +225,49 @@ export function SettingsCardsSkeleton() {
 }
 
 export function SettingsLoadingSkeleton() {
+  const isTv = useTvMode();
   return (
     <RouteLoading>
-      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
-        <SettingsCardsSkeleton />
-      </div>
+      {isTv ? (
+        <div className="tv-page tv-library-settings-page" aria-hidden="true">
+          <header className="mb-6">
+            <Skeleton className="h-11 w-44 rounded-xl" />
+            <Skeleton className="mt-3 h-4 w-52 rounded-md" />
+          </header>
+          <div className="tv-settings-stack">
+            <div className="tv-settings-scan-hero">
+              <span className="tv-settings-scan-copy">
+                <Skeleton className="h-3 w-24 rounded-md" />
+                <Skeleton className="mt-2 h-5 w-52 rounded-md" />
+                <Skeleton className="mt-2 h-4 w-72 max-w-full rounded-md" />
+              </span>
+              <Skeleton className="h-11 w-28 rounded-xl" />
+            </div>
+            <div className="tv-settings-library-grid">
+              {[0, 1, 2, 3].map((item) => (
+                <div key={item} className="tv-settings-library-card">
+                  <span className="tv-library-card-head">
+                    <Skeleton className="h-9 w-9 rounded-xl" />
+                    <span className="tv-library-card-copy">
+                      <Skeleton className="h-4 w-32 rounded-md" />
+                      <Skeleton className="mt-2 h-3 w-44 max-w-full rounded-md" />
+                    </span>
+                  </span>
+                  <Skeleton className="h-3 w-56 max-w-full rounded-md" />
+                </div>
+              ))}
+            </div>
+            <div className="tv-settings-utility-row">
+              <Skeleton className="h-10 w-36 rounded-xl" />
+              <Skeleton className="h-10 w-36 rounded-xl" />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+          <SettingsCardsSkeleton />
+        </div>
+      )}
     </RouteLoading>
   );
 }

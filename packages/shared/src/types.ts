@@ -112,6 +112,22 @@ export interface LibraryScanResult {
   completedAt: string | null;
 }
 
+export type PendingDownloadState = "downloading" | "unpacking" | "finishing";
+
+/** A file in the configured download folder that is not ready to enter a library yet. */
+export interface PendingDownload {
+  id: string;
+  kind: "movie" | "episode";
+  title: string;
+  year?: number;
+  season?: number;
+  episode?: number;
+  fileName: string;
+  size: number;
+  state: PendingDownloadState;
+  lastActivityAt: string;
+}
+
 export interface ServerStatus {
   ffmpegAvailable: boolean;
   tmdbConfigured: boolean;
@@ -124,6 +140,7 @@ export interface ServerStatus {
   }>;
   activeScan?: ActiveLibraryScan | null;
   activeScans?: ActiveLibraryScan[];
+  pendingDownloads?: PendingDownload[];
 }
 
 /** An embedded chapter on the original media timeline. */

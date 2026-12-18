@@ -57,7 +57,7 @@ export function FavoriteButton({
       aria-pressed={favorite}
       aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
       className={cn(
-        favorite && "border-accent/40 bg-accent/10 text-accent hover:bg-accent/15",
+        favorite && "bg-accent/12 text-accent hover:bg-accent/18",
         className,
       )}
     >

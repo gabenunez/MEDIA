@@ -76,10 +76,10 @@ export function PlaybackOptionsMenu({
         aria-haspopup="menu"
         onClick={() => setOpen((current) => !current)}
         className={cn(
-          "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border/70 bg-background/50 text-muted-foreground outline-none transition-colors",
-          "hover:border-primary/45 hover:text-foreground",
-          "focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-          open && "border-primary/50 text-foreground",
+          "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted/45 text-muted-foreground outline-none transition-colors",
+          "hover:bg-muted/75 hover:text-foreground",
+          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          open && "bg-muted/75 text-foreground",
         )}
       >
         <MoreOptionsIcon className="h-5 w-5" />
@@ -88,13 +88,13 @@ export function PlaybackOptionsMenu({
         <div
           role="menu"
           style={{ top: menuStyle.top, left: menuStyle.left }}
-          className="fixed z-50 min-w-56 rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
+          className="media-popover fixed z-50 min-w-56 p-1.5 text-popover-foreground"
         >
           <Link
             role="menuitem"
             href={routes.watchFromStart(type, fileId, mediaId)}
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+            className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
           >
             <RotateCcw className="h-4 w-4 text-primary" />
             {START_FROM_BEGINNING_LABEL}

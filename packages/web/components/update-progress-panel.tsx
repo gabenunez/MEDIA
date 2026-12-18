@@ -33,10 +33,10 @@ export function UpdateProgressPanel({ progress, className }: UpdateProgressPanel
   return (
     <div
       className={cn(
-        "rounded-md border px-4 py-4 text-sm",
+        "rounded-xl px-4 py-4 text-sm",
         failed
-          ? "border-red-400/35 bg-red-400/10"
-          : "border-primary/30 bg-primary/10",
+          ? "bg-red-400/10"
+          : "bg-primary/10",
         className,
       )}
     >
@@ -109,7 +109,7 @@ export function UpdateProgressPanel({ progress, className }: UpdateProgressPanel
           <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Latest activity
           </p>
-          <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-md bg-background/60 p-3 font-mono text-[0.68rem] leading-relaxed text-muted-foreground">
+          <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-xl bg-background/60 p-3 font-mono text-[0.68rem] leading-relaxed text-muted-foreground">
             {progress.logTail.join("\n")}
           </pre>
         </div>

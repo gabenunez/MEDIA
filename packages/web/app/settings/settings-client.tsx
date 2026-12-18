@@ -232,7 +232,7 @@ export function SettingsClient() {
           <SettingsCardSkeleton lines={4} />
         ) : (
           <div className="space-y-4">
-            <div className="rounded-md border border-border/70 bg-muted/20 px-3 py-3 text-sm text-muted-foreground">
+            <div className="rounded-xl bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
               {plexPreview?.detected ? (
                 <>
                   <p className="font-medium text-foreground">Plex library database detected</p>
@@ -316,7 +316,7 @@ export function SettingsClient() {
                 type="checkbox"
                 checked={plexOverwrite}
                 onChange={(e) => setPlexOverwrite(e.target.checked)}
-                className="rounded border-border"
+                className="accent-primary"
               />
               Overwrite existing MEDIA! progress when Plex is newer or further along
             </label>
@@ -564,7 +564,7 @@ function StatusRow({
   failText: string;
 }) {
   return (
-    <div className="flex items-center gap-2.5 border-l border-border/80 py-1.5 pl-3">
+    <div className="flex items-center gap-2.5 rounded-xl bg-muted/25 px-3 py-2">
       {ok ? (
         <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" />
       ) : (

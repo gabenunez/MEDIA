@@ -180,7 +180,7 @@ function StepButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-8 flex-1 items-center justify-center gap-0.5 rounded-md border border-white/15 text-xs font-medium text-white transition-colors hover:bg-white/10 disabled:pointer-events-none disabled:opacity-35"
+      className="flex h-8 flex-1 items-center justify-center gap-0.5 rounded-lg bg-white/[0.08] text-xs font-medium text-white transition-colors hover:bg-white/15 disabled:pointer-events-none disabled:opacity-35"
     >
       {children}
     </button>

@@ -10,13 +10,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { FolderPicker } from "@/components/folder-picker";
 import { SettingsSection } from "@/components/settings-shell";
-
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${bytes} B`;
-}
+import { useScanStatus } from "@/components/scan-status-provider";
+import {
+  formatBytes,
+  PENDING_DOWNLOAD_STATE_LABELS,
+  pendingDownloadLabel,
+  summarizePendingDownloads,
+} from "@/lib/pending-downloads";
 
 function candidateLabel(item: AliasCandidate): string {
   if (item.kind === "episode") {
@@ -40,6 +40,8 @@ export function AliasManager({
   const [scan, setScan] = useState<AliasScanResult | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<string | null>(null);
+  const { pendingDownloads } = useScanStatus();
+  const pendingSummary = summarizePendingDownloads(pendingDownloads);
 
   useEffect(() => {
     setPath(initialPath);
@@ -129,6 +131,39 @@ export function AliasManager({
           <FolderPicker value={path} onChange={setPath} />
         </div>
 
+        {pendingDownloads.length > 0 ? (
+          <div className="space-y-2 rounded-lg bg-muted/25 p-3" role="status" aria-live="polite">
+            <div className="flex items-center gap-3">
+              <Loader2 className="h-4 w-4 shrink-0 text-primary motion-safe:animate-spin" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">{pendingSummary.statusLabel}</p>
+                <p className="text-xs text-muted-foreground">
+                  {pendingDownloads.length} media file{pendingDownloads.length === 1 ? "" : "s"} will stay out of your libraries until complete.
+                </p>
+              </div>
+              <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                {pendingSummary.totalSizeLabel}
+              </span>
+            </div>
+            <ul className="max-h-44 space-y-1 overflow-y-auto">
+              {pendingDownloads.map((item) => (
+                <li key={item.id} className="flex min-w-0 items-center gap-2 px-1 py-1">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">{pendingDownloadLabel(item)}</span>
+                    <span className="block truncate font-mono text-[11px] text-muted-foreground">
+                      {item.fileName}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right text-xs text-muted-foreground">
+                    <span className="block">{PENDING_DOWNLOAD_STATE_LABELS[item.state]}</span>
+                    <span className="block">{formatBytes(item.size)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -183,15 +218,15 @@ export function AliasManager({
                 Deselect all
               </Button>
             </div>
-            <ul className="max-h-80 space-y-1 overflow-y-auto rounded-md border border-border/70 bg-muted/20 p-2">
+            <ul className="max-h-80 space-y-1 overflow-y-auto rounded-xl bg-muted/30 p-2">
               {scan.candidates.map((item) => (
                 <li key={item.sourcePath}>
-                  <label className="flex cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-muted/60">
+                  <label className="flex cursor-pointer items-start gap-3 rounded-xl px-2.5 py-2.5 hover:bg-muted/60">
                     <input
                       type="checkbox"
                       checked={selected.has(item.sourcePath)}
                       onChange={() => toggle(item.sourcePath)}
-                      className="mt-1 rounded border-border"
+                      className="mt-1 accent-primary"
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">

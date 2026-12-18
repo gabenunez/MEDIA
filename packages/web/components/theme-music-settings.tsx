@@ -92,7 +92,7 @@ export function ThemeMusicMuteButton({ className }: { className?: string }) {
       aria-label={enabled ? "Mute theme music" : "Unmute theme music"}
       title={enabled ? "Mute theme music" : "Theme music muted"}
       className={cn(
-        "inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/10 bg-background/55 text-foreground/90 backdrop-blur transition-colors hover:bg-background/80 hover:text-foreground",
+        "inline-flex h-9 w-9 items-center justify-center rounded-xl bg-background/55 text-foreground/90 backdrop-blur transition-colors hover:bg-background/80 hover:text-foreground",
         className,
       )}
     >

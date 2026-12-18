@@ -8,6 +8,7 @@ import type { ScannerService } from "../services/scanner.js";
 import type { MetadataService } from "../services/metadata.js";
 import type { ThemeService } from "../services/themes.js";
 import type { FanartArtworkService } from "../services/fanart-artwork.js";
+import type { PendingDownloadsService } from "../services/pending-downloads.js";
 import {
   listDecksWithCounts,
   getDeckItems,
@@ -91,6 +92,7 @@ export async function apiRoutes(
   metadata: MetadataService,
   themes: ThemeService,
   fanart: FanartArtworkService,
+  pendingDownloads?: PendingDownloadsService,
 ) {
   const logoFor = async (item: { id: number; type: "movie" | "tv"; tmdbId: number | null }) => {
     const cached = await fanart.cachedLogo(item);
@@ -104,8 +106,11 @@ export async function apiRoutes(
   app.get("/api/health", async () => ({ ok: true }));
 
   app.get("/api/status", async () => {
-    const ffmpegAvailable = await checkFfmpegAvailable();
-    const libraryStats = await listLibrariesWithCounts(db);
+    const [ffmpegAvailable, libraryStats, pendingDownloadItems] = await Promise.all([
+      checkFfmpegAvailable(),
+      listLibrariesWithCounts(db),
+      pendingDownloads ? pendingDownloads.list() : Promise.resolve([]),
+    ]);
 
     const activeScans = scanner.getActiveScans();
 
@@ -115,6 +120,7 @@ export async function apiRoutes(
       libraries: libraryStats,
       activeScan: activeScans[0] ?? null,
       activeScans,
+      pendingDownloads: pendingDownloadItems,
     };
   });
 

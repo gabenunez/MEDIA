@@ -24,7 +24,7 @@ interface FileDetailsDialogProps {
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid gap-1 border-b border-border/70 py-3 last:border-b-0 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
+    <div className="grid gap-1 rounded-lg px-3 py-2.5 odd:bg-muted/15 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="break-all text-sm text-foreground">{value}</dd>
     </div>
@@ -43,8 +43,8 @@ export function FileDetailsDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-border bg-card shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+      <div className="media-dialog flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden">
+        <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-5">
           <div className="min-w-0">
             <h3 className="text-lg font-semibold">File details</h3>
             <p className="mt-1 truncate text-sm text-muted-foreground">{title}</p>
@@ -62,9 +62,9 @@ export function FileDetailsDialog({
           ) : (
             <>
               {streamInfo.isSymlink ? (
-                <div className="mb-4 mt-2 rounded-md border border-amber-400/35 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+                <div className="media-warning mb-4 mt-2 px-4 py-3 text-sm">
                   <p className="font-medium">Symbolic link</p>
-                  <p className="mt-1 text-amber-100/90">
+                  <p className="mt-1 text-accent/85">
                     This file is a symlink. MEDIA! plays from the target on disk
                     {streamInfo.symlinkTarget ? (
                       <>
@@ -138,7 +138,7 @@ export function FileDetailsDialog({
           )}
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-border px-5 py-4">
+        <div className="flex justify-end gap-2 bg-muted/20 px-5 py-4">
           {mediaId ? (
             <Button variant="outline" asChild>
               <Link href={routes.media(mediaId)} onClick={onClose}>

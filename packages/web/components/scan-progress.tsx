@@ -17,7 +17,7 @@ export function ScanProgressBanner({
 
   return (
     <div
-      className={`overflow-hidden rounded-md border border-primary/35 bg-primary/10 ${className}`}
+      className={`overflow-hidden rounded-xl bg-primary/10 ${className}`}
       role="status"
     >
       <div className="flex items-center gap-3 px-4 py-3">

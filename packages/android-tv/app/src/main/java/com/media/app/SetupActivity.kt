@@ -182,7 +182,7 @@ class SetupActivity : AppCompatActivity() {
         }
 
         val pairingUrl = "http://$localIp:${PairingServer.PORT}/?token=$pairingToken"
-        pairingUrlText.text = pairingUrl
+        pairingUrlText.text = "$localIp:${PairingServer.PORT}"
         QrCodeGenerator.create(pairingUrl, 512)?.let { qrCodeImage.setImageBitmap(it) }
 
         pairingServer = PairingServer(
@@ -216,7 +216,9 @@ class SetupActivity : AppCompatActivity() {
         )
 
         if (serverUrl == null) {
+            statusText.setTextColor(ContextCompat.getColor(this, R.color.media_error))
             statusText.setText(R.string.invalid_host)
+            hostInput.requestFocus()
             return
         }
         if (!ServerPreferences.isAllowedServerUrl(serverUrl, allowCleartextServer)) {

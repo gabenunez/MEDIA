@@ -81,7 +81,7 @@ export function UpdateManager() {
                   </p>
                 )}
                 {status?.updateCheckWarning && (
-                  <p className="mt-1 text-xs text-amber-400/90">{status.updateCheckWarning}</p>
+                  <p className="mt-1 text-xs text-accent">{status.updateCheckWarning}</p>
                 )}
               </div>
               <Button
@@ -102,7 +102,7 @@ export function UpdateManager() {
             {status?.updateInProgress && status.updateProgress ? (
               <UpdateProgressPanel progress={status.updateProgress} />
             ) : status?.updateInProgress ? (
-              <div className="rounded-md border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
+              <div className="rounded-xl bg-primary/10 px-4 py-3 text-sm">
                 <div className="flex items-center gap-2 font-medium text-primary">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Update in progress
@@ -115,7 +115,7 @@ export function UpdateManager() {
             ) : null}
 
             {status?.updateAvailable && !status.updateInProgress && (
-              <div className="rounded-md border border-accent/30 bg-accent/10 px-4 py-4">
+              <div className="rounded-xl bg-accent/10 px-4 py-4">
                 <p className="font-medium">
                   Update available: v{status.latestVersion}
                   {status.latestReleaseName ? `: ${status.latestReleaseName}` : ""}

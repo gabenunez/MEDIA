@@ -14,4 +14,16 @@
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowContentOverlay">@null</item>
     </style>
+
+    <style name="Theme.MediaTV.Dialog" parent="Theme.AppCompat.Dialog">
+        <item name="android:windowBackground">@drawable/tv_dialog_background</item>
+        <item name="android:backgroundDimAmount">0.68</item>
+        <item name="android:colorBackground">@color/media_surface</item>
+        <item name="android:textColorPrimary">@color/media_text</item>
+        <item name="android:textColorSecondary">@color/media_text_muted</item>
+        <item name="android:listSelector">@drawable/tv_dialog_item_selector</item>
+        <item name="colorPrimary">@color/media_primary</item>
+        <item name="colorAccent">@color/media_primary</item>
+        <item name="colorSurface">@color/media_surface</item>
+    </style>
 </resources>

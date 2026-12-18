@@ -4,10 +4,10 @@
     <color name="media_accent">#2FFFE5</color>
     <color name="media_icon_background">#0C1415</color>
     <color name="media_surface">#141416</color>
-    <color name="media_surface_focused">#34393B</color>
-    <color name="media_primary">#E5A00D</color>
-    <color name="media_primary_focused">#FFD172</color>
-    <color name="media_on_primary">#1A1200</color>
+    <color name="media_surface_focused">#26393B</color>
+    <color name="media_primary">#2EFFE5</color>
+    <color name="media_primary_focused">#86FFF2</color>
+    <color name="media_on_primary">#041313</color>
     <color name="media_text">#F5F5F5</color>
     <color name="media_text_muted">#A1A1AA</color>
     <color name="media_error">#F87171</color>

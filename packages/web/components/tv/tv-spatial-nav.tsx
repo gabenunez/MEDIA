@@ -276,7 +276,11 @@ function moveInVerticalRow(active: HTMLElement, direction: "up" | "down") {
   }
 
   if (direction === "up" && index > 0) {
-    focusItem(items[index - 1]);
+    const next = items[index - 1];
+    focusItem(next);
+    if (index === 1 && row.hasAttribute("data-tv-return-top")) {
+      revealTvContentStart(next);
+    }
     return true;
   }
 

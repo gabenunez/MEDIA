@@ -28,7 +28,7 @@ export function ReleaseNotes({
     <div
       tabIndex={scrollable ? 0 : undefined}
       className={cn(
-        "rounded-md bg-muted/50 p-3 text-xs text-muted-foreground",
+        "rounded-xl bg-muted/40 p-3 text-xs text-muted-foreground",
         scrollable &&
           "max-h-[min(40vh,16rem)] overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]",
         className,

@@ -106,6 +106,38 @@
     backdrop-filter: blur(18px) saturate(145%);
   }
 
+  .media-dialog {
+    border: 0;
+    border-radius: 1.15rem;
+    background-color: hsl(var(--card));
+    box-shadow: 0 1.75rem 5rem rgb(0 0 0 / 0.5);
+  }
+
+  .media-popover {
+    border: 0;
+    border-radius: 1rem;
+    background-color: hsl(var(--card));
+    box-shadow: 0 1.25rem 3.5rem rgb(0 0 0 / 0.42);
+  }
+
+  .media-subpanel {
+    border: 0;
+    border-radius: 0.9rem;
+    background-color: hsl(var(--muted) / 0.34);
+  }
+
+  .media-warning {
+    border: 0;
+    border-radius: 0.9rem;
+    background-color: hsl(var(--accent) / 0.1);
+    color: hsl(var(--accent));
+  }
+
+
+  .tv-login-card {
+    background-image: radial-gradient(ellipse at 18% 0%, hsl(var(--primary) / 0.18), transparent 58%);
+  }
+
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -994,6 +1026,105 @@
     pointer-events: none;
   }
 
+  /* Read-only download activity: visible at couch distance without taking
+     part in layout or the D-pad focus graph. */
+  .tv-pending-downloads {
+    position: absolute;
+    z-index: 25;
+    top: clamp(0.75rem, 2vh, 1.5rem);
+    right: clamp(1rem, 3vw, 3rem);
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    width: max-content;
+    max-width: min(28rem, 42vw);
+    padding: 0.55em 0.85em;
+    border-radius: 1em;
+    background: hsl(var(--card) / 0.9);
+    color: hsl(var(--card-foreground));
+    box-shadow: 0 0.5rem 1.8rem hsl(0 0% 0% / 0.45);
+    backdrop-filter: blur(14px) saturate(140%);
+    pointer-events: none;
+    font-size: clamp(0.8rem, 1.05vw, 1.15rem);
+  }
+
+  .tv-pending-downloads-icon {
+    width: 1.35em;
+    height: 1.35em;
+    flex: none;
+    color: hsl(var(--primary));
+  }
+
+  .tv-pending-downloads-copy {
+    min-width: 0;
+  }
+
+  .tv-pending-downloads-status,
+  .tv-pending-downloads-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tv-pending-downloads-status {
+    color: hsl(var(--primary));
+    font-size: 0.72em;
+    font-weight: 700;
+    letter-spacing: 0.035em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
+  .tv-pending-downloads-title {
+    margin-top: 0.12em;
+    font-weight: 650;
+    line-height: 1.25;
+  }
+
+  .tv-pending-downloads-title span {
+    color: hsl(var(--muted-foreground));
+    font-weight: 500;
+  }
+
+  .tv-pending-downloads-inline {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35em 0.55em;
+    max-width: 100%;
+    margin-top: 0.55rem;
+    padding: 0.35em 0.7em;
+    border-radius: 999px;
+    background: hsl(var(--primary) / 0.12);
+    color: hsl(var(--primary));
+    font-size: clamp(0.82rem, 1.05vw, 1.15rem);
+    font-weight: 680;
+    line-height: 1.25;
+  }
+
+  .tv-pending-downloads-inline .tv-pending-downloads-icon {
+    width: 1.15em;
+    height: 1.15em;
+  }
+
+  .tv-pending-downloads-inline-title {
+    min-width: 0;
+    overflow: hidden;
+    color: hsl(var(--foreground));
+    font-weight: 560;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tv-ui .tv-collection-page > header .tv-pending-downloads-inline {
+    margin-top: 0;
+  }
+
+  html[data-tv-watch-active] .tv-pending-downloads,
+  html[data-tv-watch-active] .tv-pending-downloads-inline {
+    display: none;
+  }
+
   /* Shared control surfaces; TV choice markers are separate from focus. */
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-nav,
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button,
@@ -1154,6 +1285,373 @@
     border-color: hsl(var(--primary-foreground) / 0.85);
     box-shadow: none;
     transform: none;
+  }
+
+  /* —— TV Settings: compact scan dashboard —— */
+  .tv-library-settings-page {
+    padding-bottom: 1.15rem;
+  }
+
+  .tv-settings-stack {
+    display: flex;
+    width: min(100%, 60rem);
+    max-width: 100%;
+    flex-direction: column;
+    gap: clamp(0.55rem, 1.35vh, 0.9rem);
+  }
+
+  .tv-settings-scan-hero {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(0.8rem, 1.8vw, 1.35rem);
+    padding: clamp(0.68rem, 1.65vh, 1rem) clamp(0.82rem, 1.5vw, 1.1rem);
+    border-radius: 1.05rem;
+    background: linear-gradient(
+      112deg,
+      hsl(var(--primary) / 0.18) 0%,
+      hsl(var(--card) / 0.72) 54%,
+      hsl(var(--card) / 0.9) 100%
+    );
+  }
+
+  .tv-settings-scan-copy {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .tv-settings-kicker {
+    color: hsl(var(--primary));
+    font-size: clamp(0.66rem, 0.78vw, 0.82rem);
+    font-weight: 750;
+    letter-spacing: 0.12em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
+  .tv-settings-scan-title {
+    margin-top: 0.16rem;
+    overflow: hidden;
+    color: hsl(var(--foreground));
+    font-size: clamp(1.05rem, 1.5vw, 1.55rem);
+    font-weight: 720;
+    line-height: 1.18;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tv-settings-scan-detail {
+    margin-top: 0.16rem;
+    overflow: hidden;
+    color: hsl(var(--muted-foreground));
+    font-size: clamp(0.78rem, 0.96vw, 1.04rem);
+    font-weight: 500;
+    line-height: 1.32;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tv-settings-scan-progress,
+  .tv-library-card-progress {
+    display: block;
+    height: clamp(0.2rem, 0.34vh, 0.32rem);
+    margin-top: 0.42rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: hsl(var(--foreground) / 0.16);
+  }
+
+  .tv-settings-scan-progress > span,
+  .tv-library-card-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: hsl(var(--primary));
+    transition: width 300ms ease-out;
+  }
+
+  .tv-ui [data-tv-item].tv-settings-scan-action {
+    display: inline-flex;
+    min-height: clamp(2.55rem, 5.8vh, 3.15rem);
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.48em;
+    padding: 0.5em 0.95em;
+    border-radius: 0.8rem;
+    font-size: clamp(0.82rem, 1.05vw, 1.12rem);
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .tv-ui [data-tv-item].tv-settings-scan-action svg {
+    width: 1.12em;
+    height: 1.12em;
+    flex: none;
+  }
+
+  .tv-ui [data-tv-item].tv-settings-scan-action[aria-disabled="true"] {
+    background-color: hsl(var(--primary) / 0.52);
+    color: hsl(var(--primary-foreground) / 0.82);
+  }
+
+  .tv-ui [data-tv-grid].tv-settings-library-grid {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(0.55rem, 1.15vw, 0.85rem);
+    row-gap: clamp(0.55rem, 1.25vh, 0.82rem);
+    padding-top: 0;
+  }
+
+  @media (max-width: 700px) {
+    .tv-ui [data-tv-grid].tv-settings-library-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .tv-settings-library-card {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: clamp(4.7rem, 10.8vh, 6.1rem);
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: clamp(0.34rem, 0.86vh, 0.5rem);
+    padding: clamp(0.55rem, 1.2vh, 0.8rem) clamp(0.68rem, 1.2vw, 0.92rem);
+    border-radius: 0.95rem;
+    text-align: left;
+  }
+
+  .tv-settings-library-card:not([data-tv-item]) {
+    background-color: hsl(var(--muted) / 0.18);
+  }
+
+  .tv-ui [data-tv-item].tv-settings-library-card {
+    background-color: hsl(var(--card) / 0.78);
+    color: hsl(var(--foreground));
+  }
+
+  .tv-library-card-head {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: clamp(0.52rem, 1vw, 0.72rem);
+  }
+
+  .tv-library-card-icon {
+    display: grid;
+    width: clamp(2.1rem, 4.9vh, 2.8rem);
+    height: clamp(2.1rem, 4.9vh, 2.8rem);
+    flex: none;
+    place-items: center;
+    border-radius: 0.72rem;
+    background: hsl(var(--primary) / 0.12);
+    color: hsl(var(--primary));
+    font-size: clamp(0.92rem, 1.25vw, 1.2rem);
+  }
+
+  .tv-library-card-icon svg {
+    width: 1.16em;
+    height: 1.16em;
+  }
+
+  .tv-settings-library-card[data-tv-focused] .tv-library-card-icon {
+    background: hsl(0 0% 0% / 0.2);
+    color: hsl(var(--foreground));
+  }
+
+  .tv-library-card-copy {
+    display: block;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .tv-library-card-title,
+  .tv-library-card-meta,
+  .tv-library-card-status {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tv-library-card-title {
+    font-size: clamp(0.9rem, 1.2vw, 1.28rem);
+    font-weight: 680;
+    line-height: 1.22;
+  }
+
+  .tv-library-card-meta {
+    margin-top: 0.12rem;
+    color: hsl(var(--muted-foreground));
+    font-size: clamp(0.72rem, 0.9vw, 0.98rem);
+    font-weight: 500;
+    line-height: 1.28;
+  }
+
+  .tv-settings-library-card[data-tv-focused] .tv-library-card-meta {
+    color: hsl(var(--foreground) / 0.76);
+  }
+
+  .tv-library-card-cta {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.3em 0.56em;
+    border-radius: 0.6em;
+    background: hsl(var(--primary) / 0.12);
+    color: hsl(var(--primary));
+    font-size: clamp(0.68rem, 0.84vw, 0.92rem);
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .tv-library-card-cta svg {
+    width: 1.04em;
+    height: 1.04em;
+    flex: none;
+  }
+
+  .tv-settings-library-card[data-tv-focused] .tv-library-card-cta {
+    background: hsl(0 0% 0% / 0.2);
+    color: hsl(var(--foreground));
+  }
+
+  .tv-settings-library-card[aria-disabled="true"] .tv-library-card-cta {
+    opacity: 0.68;
+  }
+
+  .tv-library-card-status {
+    min-width: 0;
+    color: hsl(var(--muted-foreground));
+    font-size: clamp(0.72rem, 0.88vw, 0.98rem);
+    font-weight: 520;
+    line-height: 1.3;
+  }
+
+  .tv-library-card-status.is-active {
+    color: hsl(var(--primary));
+    font-weight: 600;
+  }
+
+  .tv-library-card-status.is-warning {
+    color: hsl(42 95% 68%);
+  }
+
+  .tv-settings-library-card[data-tv-focused] .tv-library-card-status {
+    color: hsl(var(--foreground) / 0.76);
+  }
+
+  .tv-settings-library-card[data-tv-focused] .tv-library-card-status.is-warning {
+    color: hsl(42 100% 78%);
+  }
+
+  .tv-settings-library-card[data-tv-focused] .tv-library-card-progress {
+    background: hsl(0 0% 0% / 0.24);
+  }
+
+  .tv-settings-library-card[data-tv-focused] .tv-library-card-progress > span {
+    background: hsl(var(--foreground));
+  }
+
+  .tv-settings-utility-row {
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: clamp(0.45rem, 1vw, 0.7rem);
+  }
+
+  .tv-ui [data-tv-item].tv-settings-utility-button {
+    display: inline-flex;
+    min-height: clamp(2.35rem, 5.3vh, 2.95rem);
+    align-items: center;
+    justify-content: center;
+    gap: 0.45em;
+    padding: 0.45em 0.85em;
+    border-radius: 0.75rem;
+    font-size: clamp(0.78rem, 0.98vw, 1.05rem);
+    font-weight: 650;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .tv-ui [data-tv-item].tv-settings-utility-button svg {
+    width: 1.08em;
+    height: 1.08em;
+    flex: none;
+  }
+
+  .tv-settings-empty,
+  .tv-settings-error {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.8rem;
+    padding: clamp(0.7rem, 1.6vh, 1rem) clamp(0.8rem, 1.4vw, 1.1rem);
+    border-radius: 1rem;
+    background: hsl(var(--muted) / 0.2);
+    color: hsl(var(--muted-foreground));
+    font-size: clamp(0.84rem, 1.02vw, 1.08rem);
+    line-height: 1.35;
+  }
+
+  .tv-settings-empty > svg,
+  .tv-settings-error > svg {
+    width: 1.5em;
+    height: 1.5em;
+    flex: none;
+    color: hsl(var(--primary));
+  }
+
+  .tv-settings-empty > span {
+    min-width: 0;
+  }
+
+  .tv-settings-empty strong,
+  .tv-settings-empty span span {
+    display: block;
+  }
+
+  .tv-settings-empty strong {
+    color: hsl(var(--foreground));
+    font-weight: 650;
+  }
+
+  .tv-settings-error {
+    width: min(100%, 60rem);
+    flex-wrap: wrap;
+    color: hsl(42 95% 72%);
+  }
+
+  .tv-settings-error > svg {
+    color: currentColor;
+  }
+
+  .tv-settings-error > span {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .tv-ui [data-tv-item].tv-settings-retry {
+    display: inline-flex;
+    min-height: 2.6rem;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0.42em 0.8em;
+    border-radius: 0.72rem;
+    font-size: clamp(0.8rem, 0.98vw, 1.04rem);
+    font-weight: 650;
+  }
+
+  .tv-ui [data-tv-item].tv-settings-retry svg {
+    width: 1.05em;
+    height: 1.05em;
   }
 
   :is(.tv-ui, .catalog-ui) .tv-scroll-row {

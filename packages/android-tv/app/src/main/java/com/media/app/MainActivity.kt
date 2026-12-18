@@ -197,7 +197,7 @@ class MainActivity : AppCompatActivity() {
                 if (request?.isForMainFrame == true) {
                     dismissSplash()
                     if (!isFinishing && !isDestroyed) {
-                        AlertDialog.Builder(this@MainActivity)
+                        AlertDialog.Builder(this@MainActivity, R.style.Theme_MediaTV_Dialog)
                             .setMessage(R.string.connection_failed)
                             .setPositiveButton(R.string.retry) { _, _ -> view?.reload() }
                             .setNeutralButton(R.string.change_server) { _, _ -> changeServer() }
@@ -357,7 +357,7 @@ class MainActivity : AppCompatActivity() {
     private fun showAccountMenu() {
         val items = mutableListOf(getString(R.string.change_server), getString(R.string.log_out))
         if (!allowCleartextServer) items += getString(R.string.privacy_policy)
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.Theme_MediaTV_Dialog)
             .setTitle(R.string.account_menu_title)
             .setItems(items.toTypedArray()) { _, choice ->
                 when (choice) {

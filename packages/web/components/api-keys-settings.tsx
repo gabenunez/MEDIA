@@ -139,7 +139,7 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
       title="API keys"
       description="Connect external services for posters and descriptions, TV theme music, and online subtitle search. All keys are free."
     >
-      <div className="divide-y divide-border/70">
+      <div className="space-y-2">
         <ApiKeyRow
           title="TMDB"
           configured={settings.metadata.tmdbConfigured}
@@ -300,7 +300,7 @@ function ApiKeyRow({
   extra?: ReactNode;
 }) {
   return (
-    <div className="space-y-3 py-4 first:pt-0 last:pb-0">
+    <div className="space-y-3 rounded-xl bg-muted/20 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold">{title}</h3>
         <span

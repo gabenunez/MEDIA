@@ -383,7 +383,7 @@ function TvMediaViewContent({
                     priority
                     quality={TV_HERO_IMAGE_QUALITY}
                     sizes="7rem"
-                    className="aspect-[2/3] w-full rounded-md poster-shadow"
+                    className="aspect-[2/3] w-full rounded-xl poster-shadow"
                   />
                 </div>
               )}
@@ -407,7 +407,7 @@ function TvMediaViewContent({
                 )}
 
                 {needsMatch && (
-                  <p className="mb-2 text-xs text-amber-100/85">
+                  <p className="mb-2 text-xs text-accent/90">
                     Unmatched — choose Match title in More.
                   </p>
                 )}
@@ -559,7 +559,7 @@ function TvMediaViewContent({
                         data-tv-episode-next={ep.id === nextEpisode?.id ? "" : undefined}
                         className="tv-media-episode flex min-w-0 flex-1 items-center"
                       >
-                      <div className="tv-episode-still relative shrink-0 overflow-hidden rounded-md bg-muted">
+                      <div className="tv-episode-still relative shrink-0 overflow-hidden rounded-lg bg-muted">
                         {ep.stillPath ? (
                           <MediaImage
                             src={tvImageUrl(ep.stillPath)}
@@ -655,7 +655,7 @@ function TvMediaViewContent({
                   <ArrowLeft aria-hidden="true" className="size-5" /> Back
                 </TvFocusButton>
               </TvWatchMenuList>
-              {watchedSaveError && <p role="status" className="mt-2 text-sm text-amber-100">Couldn’t update watched status. Try again.</p>}
+              {watchedSaveError && <p role="status" className="mt-2 text-sm text-accent">Couldn’t update watched status. Try again.</p>}
             </div>
           </aside>
         </TvWatchSideSheet>

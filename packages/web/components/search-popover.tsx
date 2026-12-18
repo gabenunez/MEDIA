@@ -90,14 +90,14 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
   const resultsPanel = (
     <div
       className={cn(
-        "absolute z-50 overflow-hidden rounded-lg border border-border bg-card shadow-2xl",
+        "media-popover absolute z-50 overflow-hidden",
         variant === "bar"
           ? "left-0 right-0 top-[calc(100%+0.5rem)]"
           : "right-0 top-[calc(100%+0.5rem)] w-[min(100vw-2rem,28rem)]",
       )}
     >
       {variant === "icon" && (
-        <div className="border-b border-border p-3">
+        <div className="p-3 pb-2">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-primary" />
             <input
@@ -107,7 +107,7 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
               onChange={(event) => setQuery(event.target.value)}
               aria-label="Search movies and TV shows"
               placeholder="Search movies and TV shows..."
-              className="h-10 w-full rounded-md border border-border bg-background/55 py-2 pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              className="h-11 w-full rounded-xl bg-muted/45 py-2 pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:bg-muted/60 focus:outline-none focus:ring-2 focus:ring-primary/55"
             />
             {query && (
               <button
@@ -136,7 +136,7 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
                 <Link
                   href={routes.media(item.id)}
                   onClick={close}
-                  className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-muted"
+                  className="flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-muted/60"
                 >
                   <SearchResultPoster item={item} />
                   <div className="min-w-0 flex-1">
@@ -168,7 +168,7 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
         <Link
           href={routes.search(query.trim())}
           onClick={close}
-          className="block border-t border-border px-4 py-3 text-sm font-semibold text-primary hover:bg-muted focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-primary"
+          className="mx-2 mb-2 block rounded-xl bg-muted/25 px-3 py-3 text-sm font-semibold text-primary hover:bg-muted/55 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-primary"
         >
           View all search results
         </Link>
@@ -181,10 +181,10 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
       <div ref={containerRef} className={cn("relative", className)}>
         <div
           className={cn(
-            "relative flex h-10 w-full items-center rounded-lg border px-3 transition-colors",
+            "relative flex h-10 w-full items-center rounded-xl px-3 transition-colors",
             open
-              ? "border-foreground/25 bg-card"
-              : "border-transparent bg-card hover:border-border",
+              ? "bg-muted/65"
+              : "bg-muted/45 hover:bg-muted/65",
           )}
         >
           <Search className="h-4 w-4 shrink-0 text-primary/80" />
@@ -208,7 +208,7 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
               <X className="h-4 w-4" />
             </button>
           ) : (
-            <kbd className="hidden shrink-0 rounded border border-border/80 bg-muted/50 px-1.5 py-0.5 font-mono text-[0.62rem] uppercase tracking-wide text-muted-foreground lg:inline">
+            <kbd className="hidden shrink-0 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[0.62rem] uppercase tracking-wide text-muted-foreground lg:inline">
               ⌘K
             </kbd>
           )}
@@ -224,7 +224,7 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
       <button
         type="button"
         className={cn(
-          "flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+          "flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted/65 hover:text-foreground",
           open && "bg-primary/10 text-primary",
         )}
         onClick={() => {
@@ -251,7 +251,7 @@ function SearchResultPoster({ item }: { item: MediaItem }) {
   const imageUrl = api.imageUrl(item.posterPath);
 
   return (
-    <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded border border-white/10 bg-muted">
+    <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
       {imageUrl ? (
         <MediaImage
           src={imageUrl}

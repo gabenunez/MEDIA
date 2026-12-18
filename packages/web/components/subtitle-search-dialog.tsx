@@ -266,8 +266,8 @@ export function SubtitleSearchDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-border bg-card shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+      <div className="media-dialog flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden">
+        <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-5">
           <div>
             <h3 className="text-lg font-semibold">Search subtitles</h3>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -306,7 +306,7 @@ export function SubtitleSearchDialog({
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap gap-2 border-b border-border px-5 py-4">
+            <div className="mx-5 mb-2 flex flex-wrap gap-2 rounded-xl bg-muted/30 p-3">
               <Input
                 value={languages}
                 onChange={(e) => setLanguages(e.target.value)}
@@ -323,7 +323,7 @@ export function SubtitleSearchDialog({
               </Button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
               {loading ? (
                 <p className="px-3 py-8 text-center text-sm text-muted-foreground">
                   Searching subtitles...
@@ -334,7 +334,7 @@ export function SubtitleSearchDialog({
                   return (
                     <div
                       key={key}
-                      className="flex items-start gap-3 rounded-md px-3 py-3 hover:bg-muted/60"
+                      className="flex items-start gap-3 rounded-xl px-3 py-3 hover:bg-muted/60"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{result.language.toUpperCase()}</p>
@@ -369,7 +369,7 @@ export function SubtitleSearchDialog({
             </div>
 
             {error && results.length > 0 && (
-              <p className={cn("border-t border-border px-5 py-3 text-sm text-red-400")}>
+              <p className={cn("mx-5 mb-4 rounded-xl bg-red-400/10 px-4 py-3 text-sm text-red-300")}>
                 {error}
               </p>
             )}

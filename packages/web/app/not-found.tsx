@@ -14,7 +14,7 @@ export default function NotFound() {
       </p>
       <Link
         href={routes.home()}
-        className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+        className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-[0_10px_28px_hsl(var(--primary)/0.15)] transition-colors hover:bg-primary/90"
       >
         Back to home
       </Link>

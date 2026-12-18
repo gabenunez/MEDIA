@@ -148,10 +148,8 @@ export function SearchView() {
               aria-label="Movie or TV title"
               placeholder="Movie or TV title"
               className={cn(
-                "min-h-14 min-w-0 flex-1 rounded-xl border-2 bg-card px-3 text-base sm:px-4 sm:text-lg",
-                isTv
-                  ? "border-border focus:border-primary focus:outline-none"
-                  : "border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "min-h-14 min-w-0 flex-1 rounded-xl bg-muted/45 px-3 text-base transition-colors focus:bg-muted/65 focus:outline-none focus:ring-2 focus:ring-primary/60 sm:px-4 sm:text-lg",
+                isTv && "focus-visible:ring-2",
               )}
             />
             <TvFocusButton type="submit" className="min-h-14 bg-card px-5 text-lg">

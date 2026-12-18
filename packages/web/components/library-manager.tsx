@@ -89,7 +89,7 @@ export function LibraryManager({
       </div>
 
       {form && (
-        <div className="rounded-md border border-primary/35 bg-primary/10 p-5">
+        <div className="rounded-2xl bg-primary/10 p-5">
           <h3 className="mb-4 font-medium">{form === "create" ? "New Library" : "Edit Library"}</h3>
           <LibraryForm
             key={form === "create" ? "create" : form.id}
@@ -111,8 +111,8 @@ export function LibraryManager({
             <div
               key={lib.id}
               className={cn(
-                "rounded-md border border-border/80 bg-background/35 p-4",
-                !lib.pathExists && "border-amber-400/35 bg-amber-400/10",
+                "rounded-xl bg-muted/35 p-4",
+                !lib.pathExists && "bg-accent/10",
               )}
             >
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -132,7 +132,7 @@ export function LibraryManager({
                       ` / Last scanned ${new Date(lib.lastScannedAt).toLocaleString()}`}
                   </p>
                   {!lib.pathExists && (
-                    <p className="mt-2 flex items-center gap-1.5 text-xs text-amber-300">
+                    <p className="mt-2 flex items-center gap-1.5 text-xs text-accent">
                       <AlertTriangle className="h-3.5 w-3.5" />
                       Folder not found - update the path
                     </p>
@@ -176,9 +176,9 @@ export function LibraryManager({
               ) : starting[lib.id] ? (
                 <p role="status" className="mt-3 text-sm text-muted-foreground">Starting scan…</p>
               ) : scanErrors[lib.id] ? (
-                <p role="status" className="mt-3 text-sm text-amber-300">{scanErrors[lib.id]}</p>
+                <p role="status" className="mt-3 text-sm text-accent">{scanErrors[lib.id]}</p>
               ) : lib.scanResult?.message ? (
-                <p className={cn("mt-3 text-sm", lib.scanResult.status === "failed" ? "text-amber-300" : "text-muted-foreground")}>
+                <p className={cn("mt-3 text-sm", lib.scanResult.status === "failed" ? "text-accent" : "text-muted-foreground")}>
                   {lib.scanResult.message}
                   {lib.scanResult.status === "failed" && lib.scanResult.completedAt && (
                     <> <time dateTime={lib.scanResult.completedAt}>{new Date(lib.scanResult.completedAt).toLocaleString()}</time></>
@@ -190,7 +190,7 @@ export function LibraryManager({
         })}
 
         {!libraries.length && !form && (
-          <div className="rounded-md border border-dashed border-border px-6 py-10 text-center">
+          <div className="rounded-2xl bg-muted/30 px-6 py-10 text-center">
             <FolderPlus className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
             <p className="mb-1 font-medium">No libraries yet</p>
             <p className="mb-4 text-sm text-muted-foreground">

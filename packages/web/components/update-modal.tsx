@@ -57,10 +57,10 @@ export function UpdateModal() {
       onClick={showProgress ? undefined : closeModal}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-md border border-border bg-card shadow-2xl"
+        className="media-dialog flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="shrink-0 flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-4 px-5 pb-3 pt-5">
           <div>
             <h3 className="text-lg font-semibold">
               {showProgress ? "Updating MEDIA!" : "Update available"}
@@ -122,7 +122,7 @@ export function UpdateModal() {
               <ReleaseNotes notes={status?.releaseNotes ?? null} scrollable />
             </div>
 
-            <div className="shrink-0 space-y-3 border-t border-border px-5 py-4">
+            <div className="shrink-0 space-y-3 bg-muted/20 px-5 py-4">
               {status?.updateAvailable && !status.updateInProgress && (
                 <div className="flex flex-wrap gap-2">
                   {status.updateSupported ? (

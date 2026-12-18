@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useBrowserPathname } from "@/lib/use-browser-pathname";
 import type { ReactNode } from "react";
-import { Home, Heart, LibraryBig, LogOut, Search, Settings } from "lucide-react";
-import { useAuth } from "@/components/auth-gate";
+import { Home, Heart, LibraryBig, Search, Settings } from "lucide-react";
+import { PendingDownloadsStatus } from "@/components/pending-downloads-status";
+import { useScanStatus } from "@/components/scan-status-provider";
 import { MediaBang } from "@/components/media-icon";
 import { TvSpatialNav } from "@/components/tv/tv-spatial-nav";
-import { tvNavItemClassName, TvFocusButton } from "@/components/tv/tv-focus-link";
+import { tvNavItemClassName } from "@/components/tv/tv-focus-link";
 import {
-  getAndroidTvAccountAction,
   nativeTvPlayerAvailable,
   raiseNativeWebOverlay,
   stopNativePlayback,
@@ -20,6 +20,7 @@ import { prefetchCatalogHref } from "@/lib/prefetch-artwork";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { closeTvSideNav, dismissTvSideNav } from "@/lib/tv-side-nav";
+import { tvDownloadStatusPlacement } from "@/lib/pending-downloads";
 import { resetTvScrollPosition } from "@/lib/tv-focus";
 import { installTvWholeRows } from "@/lib/tv-whole-rows";
 import { installTvNativeNavigation } from "@/lib/tv-navigation";
@@ -66,35 +67,19 @@ function TvNavButton({
   );
 }
 
-function TvLogoutButton({ onLogout }: { onLogout: () => void }) {
-  return (
-    <TvFocusButton
-      variant="nav"
-      onClick={onLogout}
-    >
-      <LogOut aria-hidden="true" />
-      <span>Sign out</span>
-    </TvFocusButton>
-  );
-}
-
 export function TvShell({ children }: { children: React.ReactNode }) {
   const pathname = useBrowserPathname();
   const router = useRouter();
   const wasOnWatchRef = useRef(false);
   const mainRef = useRef<HTMLElement>(null);
-  const [openAccountMenu, setOpenAccountMenu] = useState<(() => void) | undefined>();
-  const { required, authenticated, logout } = useAuth();
+  const { pendingDownloads } = useScanStatus();
   const onWatch = pathname.startsWith("/watch");
+  const downloadStatusPlacement = tvDownloadStatusPlacement(pathname);
   const homeActive = pathname === "/" || pathname === "";
   const favoritesActive = pathname.startsWith("/favorites");
   const searchActive = pathname.startsWith("/search");
   const libraryActive = /^\/(?:browse|library|deck)(?:\/|$)/.test(pathname);
-  const showLogout = required && authenticated;
-
-  useEffect(() => {
-    setOpenAccountMenu(() => getAndroidTvAccountAction());
-  }, []);
+  const settingsActive = pathname.startsWith("/settings");
 
   useLayoutEffect(() => {
     closeTvSideNav();
@@ -155,10 +140,6 @@ export function TvShell({ children }: { children: React.ReactNode }) {
     if (onWatch) closeTvSideNav();
   }, [onWatch]);
 
-  const handleLogout = () => {
-    void logout();
-  };
-
   return (
     <TvSpatialNav>
       <div className="tv-ui relative flex h-screen max-h-screen overflow-hidden">
@@ -186,17 +167,9 @@ export function TvShell({ children }: { children: React.ReactNode }) {
             <TvNavButton href={routes.favorites()} label="Favorites" active={favoritesActive}>
               <Heart aria-hidden="true" />
             </TvNavButton>
-            {/* Keep mounted so unlock doesn't reshuffle nav focus targets. */}
-            {openAccountMenu ? (
-              <TvFocusButton variant="nav" onClick={openAccountMenu} aria-label="Server settings">
-                <Settings aria-hidden="true" />
-                <span>Settings</span>
-              </TvFocusButton>
-            ) : required ? (
-              <div className={showLogout ? undefined : "hidden"} aria-hidden={showLogout ? undefined : true}>
-                <TvLogoutButton onLogout={handleLogout} />
-              </div>
-            ) : null}
+            <TvNavButton href={routes.settings()} label="Settings" active={settingsActive}>
+              <Settings aria-hidden="true" />
+            </TvNavButton>
           </nav>
         </aside>
 
@@ -207,6 +180,11 @@ export function TvShell({ children }: { children: React.ReactNode }) {
         >
           {children}
         </main>
+
+        {/* Read-only status: deliberately outside the D-pad focus graph. */}
+        {downloadStatusPlacement === "ribbon" && pendingDownloads.length > 0 ? (
+          <PendingDownloadsStatus variant="tv" items={pendingDownloads} />
+        ) : null}
       </div>
     </TvSpatialNav>
   );

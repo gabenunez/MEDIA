@@ -12,6 +12,7 @@ import { SubtitleService } from "./services/subtitles.js";
 import { ThemeService } from "./services/themes.js";
 import { FanartArtworkService } from "./services/fanart-artwork.js";
 import { ScannerService } from "./services/scanner.js";
+import { PendingDownloadsService } from "./services/pending-downloads.js";
 import { ThumbnailBackfill } from "./services/thumbnail-backfill.js";
 import { apiRoutes } from "./routes/api.js";
 import { offlineRoutes } from "./routes/offline.js";
@@ -64,6 +65,7 @@ async function main() {
   });
   const scanner = new ScannerService(db, configManager, metadata, subtitles, themes, fanart,
     () => thumbnailBackfill.refreshLibraryQueue());
+  const pendingDownloads = new PendingDownloadsService(configManager);
 
   // Chromecast's default receiver requires ACAO: * and must not see
   // Access-Control-Allow-Credentials. The web app is same-origin, so cookie'd
@@ -144,7 +146,7 @@ async function main() {
   });
 
   await authRoutes(app, auth, configManager);
-  await apiRoutes(app, db, config, scanner, metadata, themes, fanart);
+  await apiRoutes(app, db, config, scanner, metadata, themes, fanart, pendingDownloads);
   await settingsRoutes(app, db, configManager, scanner, metadata, themes);
   await updateRoutes(app);
   await castRoutes(app, db, config, auth);

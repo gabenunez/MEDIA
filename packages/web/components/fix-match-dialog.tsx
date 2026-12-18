@@ -289,7 +289,7 @@ export function FixMatchDialog({
               const applying = applyingId === result.tmdbId;
               const body = (
                 <>
-                  <div className="h-[4.5rem] w-[3rem] shrink-0 overflow-hidden rounded border border-border/80 bg-muted">
+                  <div className="h-[4.5rem] w-[3rem] shrink-0 overflow-hidden rounded-lg bg-muted">
                     {poster ? (
                       <MediaImage
                         src={poster}
@@ -353,8 +353,8 @@ export function FixMatchDialog({
                     disabled={applyingId != null}
                     onClick={() => void applyMatch(result)}
                     className={cn(
-                      "flex w-full items-start gap-3 rounded-md border border-border/70 bg-background/40 px-3 py-3 text-left transition-colors hover:border-primary/40 hover:bg-background/70",
-                      selected && "border-primary/50 bg-primary/10",
+                      "flex w-full items-start gap-3 rounded-xl bg-muted/30 px-3.5 py-3 text-left transition-colors hover:bg-muted/55",
+                      selected && "bg-primary/12",
                       applyingId != null && "opacity-70",
                     )}
                   >
@@ -376,7 +376,7 @@ export function FixMatchDialog({
           <div
             data-tv-row=""
             data-tv-watch-menu-header=""
-            className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5"
+            className="flex shrink-0 items-center justify-between gap-3 px-4 py-3"
           >
             <div>
               <h3 className="text-2xl font-semibold">Fix match</h3>
@@ -386,7 +386,7 @@ export function FixMatchDialog({
               ref={closeButtonRef}
               onClick={onClose}
               aria-label="Close"
-              className="rounded-xl border border-border px-4 py-3"
+              className="rounded-xl bg-muted/45 px-4 py-3"
             >
               <X className="h-5 w-5" />
             </TvFocusButton>
@@ -402,9 +402,9 @@ export function FixMatchDialog({
       <div
         role="dialog"
         aria-label="Fix match"
-        className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-md border border-border bg-card shadow-2xl"
+        className="media-dialog flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+        <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-5">
           <div className="min-w-0">
             <h3 className="text-lg font-semibold">Fix match</h3>
             <p className="mt-1 text-sm text-muted-foreground">

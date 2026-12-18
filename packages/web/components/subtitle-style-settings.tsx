@@ -165,7 +165,7 @@ function SegmentedControl<T extends string>({
   return (
     <div
       className={cn(
-        "inline-flex max-w-full rounded-md border border-white/15 bg-white/5 p-0.5",
+        "inline-flex max-w-full rounded-xl bg-white/[0.08] p-1",
         disabled && "pointer-events-none opacity-40",
       )}
       role="group"
@@ -213,7 +213,7 @@ function SubtitleStylePreview({
   return (
     <div
       className={cn(
-        "relative w-full overflow-hidden rounded-md border border-white/10 bg-black",
+        "relative w-full overflow-hidden rounded-xl bg-black",
         "[container-type:size]",
         compact ? "aspect-[2.4/1] max-h-24" : "aspect-video",
       )}

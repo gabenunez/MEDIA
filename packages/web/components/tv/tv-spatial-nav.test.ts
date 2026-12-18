@@ -213,3 +213,37 @@ it("crosses the split view without losing the episode or changing seasons on foc
     document.body.replaceChildren();
   }
 });
+
+it("returns to the page header when Up reaches the first row of a marked vertical list", () => {
+  document.body.innerHTML = `<div id="nav"></div><main data-tv-scroll-viewport>
+    <header style="height:80px">Settings</header>
+    <div data-tv-row data-tv-content-row data-tv-vertical data-tv-whole-list data-tv-return-top>
+      <button data-tv-item>Scan all</button>
+      <button data-tv-item>Movies</button>
+      <button data-tv-item>TV Shows</button>
+    </div>
+  </main>`;
+  const root = createRoot(document.querySelector("#nav")!);
+  const clock = vi.spyOn(performance, "now").mockReturnValue(100);
+  try {
+    flushSync(() => root.render(createElement(TvSpatialNav, { children: null })));
+    const main = document.querySelector("main")!;
+    const [scanAll, movies, tvShows] = document.querySelectorAll("button");
+    Object.defineProperty(main, "clientHeight", { value: 360 });
+    main.getBoundingClientRect = () => new DOMRect(0, 0, 640, 360);
+    main.scrollTop = 100;
+    scanAll.getBoundingClientRect = () => new DOMRect(24, 70 - main.scrollTop, 592, 52);
+    movies.getBoundingClientRect = () => new DOMRect(24, 130 - main.scrollTop, 592, 52);
+    tvShows.getBoundingClientRect = () => new DOMRect(24, 190 - main.scrollTop, 592, 52);
+
+    focusTvItem(movies);
+    main.scrollTop = 100;
+    movies.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(document.activeElement).toBe(scanAll);
+    expect(main.scrollTop).toBe(0);
+  } finally {
+    root.unmount();
+    clock.mockRestore();
+    document.body.replaceChildren();
+  }
+});

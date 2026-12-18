@@ -89,7 +89,7 @@ export function TvCastButton({ disabled, className, onCast }: TvCastButtonProps)
         </Button>
       </WatchControlHint>
       {error && (
-        <div className="absolute bottom-full right-0 mb-2 w-64 rounded-lg border border-border bg-card p-2 text-xs text-red-400">
+        <div className="media-popover absolute bottom-full right-0 mb-2 w-64 p-3 text-xs text-red-300">
           {error}
         </div>
       )}

@@ -111,7 +111,7 @@ export function FolderPicker({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="/Users/you/Movies"
-          className={cn(validation && "border-red-500/50")}
+          className={cn(validation && "ring-2 ring-red-400/50")}
         />
         <Button type="button" variant="outline" onClick={openPicker}>
           <FolderOpen className="h-4 w-4" />
@@ -124,15 +124,15 @@ export function FolderPicker({
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-border bg-card shadow-2xl">
-            <div className="border-b border-border px-5 py-4">
+          <div className="media-dialog flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden">
+            <div className="px-5 pb-3 pt-5">
               <h3 className="text-lg font-semibold">Choose a folder</h3>
               <p className="mt-1 truncate text-sm text-muted-foreground">
                 {browse?.current ?? "Loading..."}
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2 border-b border-border px-5 py-3">
+            <div className="mx-5 mb-2 flex flex-wrap gap-2 rounded-xl bg-muted/30 p-2">
               {shortcuts.map((shortcut) => (
                 <Button
                   key={shortcut.path}
@@ -151,7 +151,7 @@ export function FolderPicker({
               ))}
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
               {loading ? (
                 <p className="px-3 py-6 text-center text-sm text-muted-foreground">
                   Loading folders...
@@ -162,7 +162,7 @@ export function FolderPicker({
                     key={entry.path}
                     type="button"
                     onClick={() => navigate(entry.path)}
-                    className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors hover:bg-muted"
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted"
                   >
                     <Folder className="h-5 w-5 shrink-0 text-primary" />
                     <span className="truncate">{entry.name}</span>
@@ -176,7 +176,7 @@ export function FolderPicker({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-4">
+            <div className="flex items-center justify-between gap-3 bg-muted/20 px-5 py-4">
               <Button
                 type="button"
                 variant="ghost"

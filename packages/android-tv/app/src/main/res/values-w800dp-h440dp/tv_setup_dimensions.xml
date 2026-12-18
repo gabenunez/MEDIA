@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="tv_setup_gutter">72dp</dimen>
-    <dimen name="tv_setup_page_pad">28dp</dimen>
-    <dimen name="tv_setup_gap">24dp</dimen>
-    <dimen name="tv_setup_field_gap">8dp</dimen>
-    <dimen name="tv_setup_qr_size">216dp</dimen>
-    <dimen name="tv_setup_control_height">56dp</dimen>
-    <dimen name="tv_setup_port_width">112dp</dimen>
+    <dimen name="tv_setup_gutter">32dp</dimen>
+    <dimen name="tv_setup_page_pad">18dp</dimen>
+    <dimen name="tv_setup_gap">16dp</dimen>
+    <dimen name="tv_setup_field_gap">5dp</dimen>
+    <dimen name="tv_setup_qr_size">176dp</dimen>
+    <dimen name="tv_setup_control_height">52dp</dimen>
+    <dimen name="tv_setup_port_width">104dp</dimen>
+    <dimen name="tv_setup_heading_size">30sp</dimen>
+    <dimen name="tv_setup_card_title_size">20sp</dimen>
+    <dimen name="tv_setup_hero_pad_h">20dp</dimen>
+    <dimen name="tv_setup_hero_pad_v">16dp</dimen>
+    <dimen name="tv_setup_card_pad">16dp</dimen>
 </resources>

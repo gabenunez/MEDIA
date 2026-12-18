@@ -101,9 +101,9 @@ export function FirstViewing(props: FirstViewingProps) {
                 <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />
               </summary>
               <div className="px-4 pb-4">
-                <ul className="divide-y divide-border/70 border-t border-border/70">
+                <ul className="space-y-1 rounded-xl bg-background/40 p-2">
                   {extras.filter(({ name }) => name !== "TMDB" || !props.tmdbConfigured).map(({ feature, name, url, icon: Icon }) => (
-                    <li key={name} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3 text-sm">
+                    <li key={name} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 text-sm">
                       <span className="flex items-center gap-2"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />{feature}</span>
                       <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
                         Get {name} key <ExternalLink aria-hidden="true" className="h-3 w-3" /><span className="sr-only"> (opens in a new tab)</span>

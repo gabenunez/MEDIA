@@ -131,7 +131,7 @@ export function DownloadsClient() {
   return (
     <div className="mx-auto max-w-7xl">
       <div className="px-4 py-10 sm:px-6">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-6">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 pb-2">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" asChild>
               <Link href={routes.home()}>
@@ -170,7 +170,7 @@ export function DownloadsClient() {
               {activeTransfers.map((transfer) => (
                 <div
                   key={transfer.id}
-                  className="rounded-md border border-border/80 bg-card/70 p-3 sm:p-4"
+                  className="rounded-xl bg-card/75 p-3 sm:p-4"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm">{transfer.message ?? "Working…"}</p>
@@ -196,7 +196,7 @@ export function DownloadsClient() {
         ) : null}
 
         {items.length === 0 && activeTransfers.length === 0 ? (
-          <div className="border-y border-border/70 py-16 text-center">
+          <div className="rounded-2xl bg-muted/25 px-4 py-16 text-center">
             <Download className="mx-auto mb-4 h-12 w-12 text-accent" />
             <h2 className="mb-2 text-xl font-semibold">Nothing on this device</h2>
             <p className="mb-6 text-muted-foreground">
@@ -225,9 +225,9 @@ export function DownloadsClient() {
               {items.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center gap-4 rounded-md border border-border/80 bg-card/70 p-3 sm:p-4"
+                  className="flex items-center gap-4 rounded-xl bg-card/75 p-3 sm:p-4"
                 >
-                  <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-md bg-muted">
+                  <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-xl bg-muted">
                     {posters[item.id] ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img

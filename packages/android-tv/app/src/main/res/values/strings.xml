@@ -2,15 +2,17 @@
 <resources>
     <string name="app_name">MEDIA!</string>
     <string name="setup_title">Connect to MEDIA!</string>
-    <string name="setup_heading">Connect your TV</string>
-    <string name="setup_subheading">Scan with your phone to pair. Use the same Wi‑Fi as this TV.</string>
-    <string name="setup_https_subheading">Enter your MEDIA! server’s HTTPS address.</string>
+    <string name="setup_heading">Let’s get you watching</string>
+    <string name="setup_subheading">Pair with your phone on the same Wi‑Fi, or connect manually.</string>
+    <string name="setup_https_subheading">Enter your MEDIA! server’s HTTPS address to connect this TV.</string>
     <string name="setup_subtitle">Enter your server address and sign in</string>
     <string name="server_url_label">Server address</string>
     <string name="server_url_hint">https://media.example.com/reel</string>
     <string name="manual_setup">Enter server manually</string>
-    <string name="manual_setup_heading">Or enter manually</string>
+    <string name="manual_setup_heading">Connect manually</string>
     <string name="host_label">Server address</string>
+    <string name="manual_setup_subheading">Use a server IP, hostname, or full URL.</string>
+    <string name="setup_step_label">Quick setup</string>
     <string name="host_hint">IP address or URL</string>
     <string name="host_https_hint">https://media.example.com</string>
     <string name="port_label">Port</string>

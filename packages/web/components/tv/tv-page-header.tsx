@@ -4,6 +4,8 @@ import { useId, useLayoutEffect, useRef, type ReactNode, type Ref } from "react"
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
+import { PendingDownloadsStatus } from "@/components/pending-downloads-status";
+import { useOptionalScanStatus } from "@/components/scan-status-provider";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { focusTvItem, resetTvScrollPosition } from "@/lib/tv-focus";
 import { routes } from "@/lib/routes";
@@ -58,7 +60,7 @@ export function TvInfoPage({ title, children, browse = false }: {
   return (
     <TvPageShell>
       <TvPageHeader title={title} />
-      <div data-tv-whole-row="" className="max-w-2xl space-y-3 rounded-xl border border-border bg-card p-4 text-lg leading-snug">
+      <div data-tv-whole-row="" className="max-w-2xl space-y-3 rounded-2xl bg-card/80 p-5 text-lg leading-snug">
         {children}
         <nav data-tv-row="" data-tv-content-row="" data-tv-wrap-nav="" className="flex flex-wrap gap-2">
           <TvFocusLink ref={home} href={routes.home()} className="inline-flex min-h-11 items-center px-4">Back to Home</TvFocusLink>
@@ -96,6 +98,8 @@ export function TvPageHeader({
   titleRef,
 }: TvPageHeaderProps) {
   const isTv = useTvMode();
+  const scanStatus = useOptionalScanStatus();
+  const pendingDownloads = scanStatus?.pendingDownloads ?? [];
   return (
     <header data-tv-whole-row="" className={cn("mb-6", className)}>
       {!isTv && backHref && (
@@ -110,6 +114,9 @@ export function TvPageHeader({
       <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="tv-page-title">{title}</h1>
       {subtitle ? (
         <p className="mt-2 break-words text-base text-muted-foreground">{subtitle}</p>
+      ) : null}
+      {pendingDownloads.length > 0 ? (
+        <PendingDownloadsStatus variant="inline" items={pendingDownloads} />
       ) : null}
     </header>
   );

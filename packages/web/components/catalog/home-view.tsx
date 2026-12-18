@@ -215,7 +215,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
             </p>
           ) : null}
           {showMetadataTip && (
-            <p className="max-w-2xl rounded-lg border border-border/80 bg-card/65 p-3 text-sm text-muted-foreground">
+            <p className="max-w-2xl rounded-xl bg-card/70 p-4 text-sm text-muted-foreground">
               Want posters and descriptions? Add a TMDB key in <TvFocusLink href={routes.apiKeys()} className="font-semibold text-foreground underline">API key settings</TvFocusLink>.
             </p>
           )}
@@ -254,7 +254,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
               title="Continue Watching"
               detail={`${continueWatching.length} in progress`}
               icon={
-                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-accent/15 text-accent">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent/15 text-accent">
                   <Play className="h-4 w-4 fill-current" />
                 </div>
               }
@@ -266,7 +266,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
               title="Recently Added"
               detail={`${recentlyAdded.length} new titles`}
               icon={
-                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Sparkles className="h-4 w-4" />
                 </div>
               }
@@ -277,7 +277,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
             title="Favorites"
             detail={`${favorites.length} saved`}
             icon={
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <Heart className="h-4 w-4" />
               </div>
             }
@@ -287,7 +287,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
             title="All collections"
             detail="Libraries & decks"
             icon={
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <Layers className="h-4 w-4" />
               </div>
             }
@@ -307,7 +307,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
               title={lib.name}
               detail={`${lib.itemCount ?? 0} titles`}
               icon={
-                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <LibraryIcon type={lib.type} />
                 </div>
               }
