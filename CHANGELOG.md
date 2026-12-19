@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.395 — 2026-12-18
+
+### Fixes
+
+- Fixed an installed web/PWA client retaining the pre-0.1.393 scan loader after a server update. The service worker and its cache are now versioned by release, update checks bypass HTTP caching, and Next client-router payloads always come from the current server build.
+- Updated service workers claim the page and trigger a one-time refresh when replacing an older worker, so the new activity notice and scanner UI appear immediately.
+- This release updates the web app. The Android TV APK stays at 1.5.39.
+
 ## 0.1.394 — 2026-12-18
 
 ### Theme music
