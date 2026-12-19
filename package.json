@@ -17,6 +17,7 @@
     "test:watch": "turbo test -- --watch",
     "site:dev": "pnpm --filter @media-app/site dev",
     "site:build": "pnpm --filter @media-app/site build",
+    "site:start": "pnpm --filter @media-app/site start",
     "android:build": "cd packages/android-tv && ./gradlew assembleDebug",
     "android:build:release": "cd packages/android-tv && ./gradlew assembleSideload",
     "android:bundle": "cd packages/android-tv && ./gradlew bundleRelease",

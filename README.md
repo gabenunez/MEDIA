@@ -168,7 +168,7 @@ MEDIA! is a pnpm and Turborepo monorepo:
 | `packages/web` | Next.js app for web and the TV-mode experience embedded by Android TV |
 | `packages/android-tv` | Android TV shell, pairing, native ExoPlayer integration, and TV launcher integration |
 | `packages/shared` | Shared types, constants, and playback utilities |
-| `packages/site` | Static Next.js promotional site, installation guides, Plex migration guide, and changelog |
+| `packages/site` | Next.js promotional site with optimized screenshots, installation guides, Plex migration guide, and changelog |
 
 ```bash
 pnpm install
@@ -181,8 +181,9 @@ pnpm typecheck    # type-check every package
 The promotional site uses the latest screenshots from `packages/site/public/screenshots`:
 
 ```bash
-pnpm site:dev     # http://localhost:3001
-pnpm site:build   # static export in packages/site/out
+pnpm site:dev     # development server at http://localhost:3001
+pnpm site:build   # production build with Next.js image optimization
+pnpm site:start   # serve the production build at http://localhost:3001
 ```
 
 ## License

@@ -1,8 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: "export",
   trailingSlash: true,
-  images: { unoptimized: true },
+  images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 86400,
+  },
   agentRules: false,
   outputFileTracingRoot: new URL("../../", import.meta.url).pathname,
 };
