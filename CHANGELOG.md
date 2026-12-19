@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.403 — 2026-12-19
+
+### Maintenance
+
+- Consolidated duplicate HTTP range parsing, public-prefix normalization, language-code mapping, byte-size formatting, update application logic, and HLS process setup.
+- Removed unused legacy web components and helper functions, obsolete server deck/media helpers, unused cached fetch wrappers, and test-only exports.
+- Removed tests and assertions that only covered deleted dead helpers.
+- This release updates the server and web app. The Android TV APK stays at 1.5.39.
+
 ## 0.1.402 — 2026-12-19
 
 ### Clear logos
