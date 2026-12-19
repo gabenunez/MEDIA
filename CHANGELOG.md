@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.399 — 2026-12-18
+
+### Web
+
+- Removed the library scan progress bar from web browser pages, including Home and onboarding. Scan details remain in Settings, and TV keeps its activity statuses.
+- This release updates the web app and advances its service-worker cache version. The Android TV APK stays at 1.5.39.
+
 ## 0.1.398 — 2026-12-18
 
 ### Loading states
