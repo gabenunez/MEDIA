@@ -14,10 +14,10 @@ const compose = `services:
       - /path/to/movies:/media/movies:ro
       - /path/to/tv:/media/tv:ro`;
 
-const linuxCommand = "curl -fsSL https://raw.githubusercontent.com/gabenunez/media-app/main/install.sh | bash";
+const linuxCommand = "curl -fsSL https://raw.githubusercontent.com/gabenunez/MEDIA/main/install.sh | bash";
 
 const sourceCommands = `git clone ${GITHUB_REPO}.git
-cd media-app
+cd MEDIA
 pnpm install
 pnpm build
 pnpm start`;
