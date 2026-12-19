@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.408 — 2026-12-19
+
+### Android TV branding
+
+- Replaced the custom Android TV launcher icon with the canonical MEDIA! artwork: the adaptive foreground, monochrome layer, and legacy icons now preserve the real cyan `M` and lime `!` on the brand ink background.
+- Rebuilt every density of the Android TV banner from the exact MEDIA! wordmark and updated Android TV to 1.5.42 (versionCode 58).
+- This release updates the Android TV app and quality audit. Server and web behavior are unchanged.
+
 ## 0.1.407 — 2026-12-19
 
 ### Android TV Play Store readiness
