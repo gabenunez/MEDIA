@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -11,7 +12,6 @@ import {
 import { api } from "@/lib/api";
 import { ensureAudioUnlocked, getSharedAudioContext } from "@/lib/audio-unlock";
 import { isThemeMusicEnabled, useThemeMusicSettings } from "@/components/theme-music-settings";
-import { isTvClient } from "@/lib/tv-mode-detect";
 import { findWaveformPeaks, syntheticTrace, traceFromTimeDomain } from "@/lib/theme-waveform";
 
 const TARGET_VOLUME = 0.38;
@@ -76,7 +76,7 @@ async function loadThemeBlob(mediaId: number, signal: AbortSignal): Promise<Blob
 /** Warm theme audio on carousel hover/focus without creating playback state. */
 export function prefetchThemeMusic(mediaId: number): void {
   if (!Number.isFinite(mediaId)) return;
-  if (!isTvClient() && !isThemeMusicEnabled()) return;
+  if (!isThemeMusicEnabled()) return;
   void loadThemeBlob(mediaId, new AbortController().signal).catch(() => {});
 }
 
@@ -100,11 +100,13 @@ function tryAttachAnalyser(element: HTMLAudioElement): AnalyserNode | null {
 type ThemeMusicContextValue = {
   isPlaying: boolean;
   analyser: AnalyserNode | null;
+  requestPlay: () => void;
 };
 
 const ThemeMusicContext = createContext<ThemeMusicContextValue>({
   isPlaying: false,
   analyser: null,
+  requestPlay: () => {},
 });
 
 export function useThemeMusic() {
@@ -123,12 +125,14 @@ export function ThemeMusicProvider({
   children,
 }: ThemeMusicProviderProps) {
   const { enabled: themeMusicEnabled } = useThemeMusicSettings();
-  const playThemeMusic = isTvClient() || themeMusicEnabled;
+  const playThemeMusic = themeMusicEnabled;
   const [isPlaying, setIsPlaying] = useState(false);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
+  const [sessionNonce, setSessionNonce] = useState(0);
   const stopFadeRef = useRef<(() => void) | null>(null);
   const stopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
+  const requestPlayRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (!playThemeMusic) {
@@ -271,6 +275,20 @@ export function ThemeMusicProvider({
       });
     };
 
+    requestPlayRef.current = () => {
+      if (!isActive() || !audio) {
+        setSessionNonce((value) => value + 1);
+        return;
+      }
+      if (playbackStarted) return;
+      playbackQueued = false;
+      void attemptPlay().catch(() => {
+        playbackStarted = false;
+        playbackQueued = false;
+        queueGestureRetry();
+      });
+    };
+
     void loadThemeBlob(mediaId, abortController.signal)
       .then((blob) => {
         if (!isActive() || !blob) return;
@@ -310,10 +328,14 @@ export function ThemeMusicProvider({
       cleanup();
       cleanupRef.current = null;
     };
-  }, [mediaId, enabled, playThemeMusic]);
+  }, [mediaId, enabled, playThemeMusic, sessionNonce]);
+
+  const requestPlay = useCallback(() => {
+    requestPlayRef.current();
+  }, []);
 
   return (
-    <ThemeMusicContext.Provider value={{ isPlaying, analyser }}>
+    <ThemeMusicContext.Provider value={{ isPlaying, analyser, requestPlay }}>
       {children}
     </ThemeMusicContext.Provider>
   );
@@ -323,11 +345,14 @@ export function ThemeMusicProvider({
 export function ThemeMusicWaveform({
   className = "",
   showPeakMarks = true,
+  variant = "line",
 }: {
   className?: string;
   showPeakMarks?: boolean;
+  variant?: "line" | "ambient";
 }) {
   const { isPlaying, analyser } = useThemeMusic();
+  const ambient = variant === "ambient";
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef(0);
   const analyserRef = useRef(analyser);
@@ -406,8 +431,8 @@ export function ThemeMusicWaveform({
         shown[i] += (target - shown[i]) * 0.45;
       }
 
-      const midY = height * 0.58;
-      const amplitude = height * 0.36;
+      const midY = height * (ambient ? 0.55 : 0.58);
+      const amplitude = height * (ambient ? 0.3 : 0.36);
       const step = width / (points - 1);
       const yAt = (i: number) => midY - shown[i] * amplitude;
 
@@ -431,9 +456,13 @@ export function ThemeMusicWaveform({
 
       // Trace: quadratic curves through midpoints read as one continuous line.
       ctx.strokeStyle = lineStroke;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = ambient ? 2.35 : 1.5;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
+      if (ambient) {
+        ctx.shadowColor = "hsl(174 84% 52% / 0.58)";
+        ctx.shadowBlur = 15;
+      }
       ctx.beginPath();
       ctx.moveTo(0, yAt(0));
       for (let i = 1; i < points - 1; i++) {
@@ -442,6 +471,7 @@ export function ThemeMusicWaveform({
       }
       ctx.lineTo(width, yAt(points - 1));
       ctx.stroke();
+      ctx.shadowBlur = 0;
 
       frameRef.current = requestAnimationFrame(draw);
     };
@@ -453,7 +483,7 @@ export function ThemeMusicWaveform({
       cancelAnimationFrame(frameRef.current);
       ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     };
-  }, [isPlaying, showPeakMarks]);
+  }, [ambient, isPlaying, showPeakMarks]);
 
   if (!isPlaying) return null;
 
