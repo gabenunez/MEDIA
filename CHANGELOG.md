@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.394 — 2026-12-18
+
+### Theme music
+
+- Media pages now use the Ambient Score treatment. A live waveform becomes a cinematic glow along the lower movie hero or a contained aura behind the series identity, leaving the episode column calm and readable.
+- A focusable Theme music pill sits beneath the media actions with animated bars and clear Mute, Play, and Unmute states. Mute is respected on TV and web, and the theme can be restarted after the 42-second auto-stop.
+- Reduced motion turns the equalizer bars static.
+
+### Promotional website
+
+- The marketing site now runs as a Next.js application on Vercel with optimized AVIF and WebP screenshots, responsive image sets, and Vercel Web Analytics.
+- Added Why MEDIA!, Documentation & FAQ, and Privacy pages, each with its own social card.
+- Added a live Latest on GitHub release panel, Atom release feed, sitemap, canonical URLs, and SoftwareApplication and FAQPage structured data.
+- Added the vector MEDIA! logo and refreshed web and Android TV screenshots to the README.
+
+### Open source
+
+- Added the MIT LICENSE, CONTRIBUTING, SECURITY, and CODE_OF_CONDUCT files, plus footer links and GitHub repository topics.
+- This release updates the web app and promotional site. The Android TV APK stays at 1.5.39.
+
 ## 0.1.393 — 2026-12-18
 
 ### Activity status
