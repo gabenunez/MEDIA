@@ -1,9 +1,13 @@
-# MEDIA!
+<h1 align="center">
+  <img src="docs/brand/media-logo.svg" alt="MEDIA!" width="560">
+</h1>
 
-**Your movies and TV. Your server. Your rules.**
+<p align="center"><strong>Your movies and TV. Your server. Your rules.</strong></p>
 
-[![Latest release](https://img.shields.io/github/v/release/gabenunez/MEDIA?style=flat-square&color=22d3c5)](https://github.com/gabenunez/MEDIA/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/gabenunez/MEDIA/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/gabenunez/MEDIA/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/gabenunez/MEDIA/releases"><img src="https://img.shields.io/github/v/release/gabenunez/MEDIA?style=flat-square&color=22d3c5" alt="Latest release"></a>
+  <a href="https://github.com/gabenunez/MEDIA/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabenunez/MEDIA/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
+</p>
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 
