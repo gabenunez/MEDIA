@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.404 — 2026-12-19
+
+### Hardware-accelerated encoding
+
+- Added automatic detection and startup smoke tests for Apple VideoToolbox, Intel Quick Sync, AMD VAAPI, NVIDIA NVENC, and AMD AMF, with CPU encoding as the safe fallback.
+- Browser streaming, Chromecast, and compressed phone exports now use backend-specific hardware encoder plans. Direct play and remux stay zero-transcode, and a failed hardware encode retries with CPU encoding automatically.
+- Added **Settings → Video encoding** with automatic or manual encoder selection, VAAPI render-device configuration, and live encoder status. TV Settings shows the active encoding backend, and the Docker guide includes device-passthrough examples.
+- This release updates the server, web app, and documentation. The Android TV APK stays at 1.5.39.
+
 ## 0.1.403 — 2026-12-19
 
 ### Maintenance
