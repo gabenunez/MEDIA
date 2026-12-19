@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.396 — 2026-12-18
+
+### Theme music
+
+- Fixed the Ambient Score waveform collapsing to the canvas's default width on TV. It now fills a full-width positioning wrapper, spanning the movie hero as shown in the concept while staying inside the series identity column.
+- This release updates the web app. The Android TV APK stays at 1.5.39.
+
 ## 0.1.395 — 2026-12-18
 
 ### Fixes
