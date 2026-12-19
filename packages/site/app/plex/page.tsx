@@ -3,6 +3,7 @@ import Link from "next/link";
 export const metadata = {
   title: "Switch from Plex",
   description: "Use your existing media folders and import watched status and resume points from Plex.",
+  alternates: { canonical: "/plex/" },
 };
 
 export default function PlexPage() {

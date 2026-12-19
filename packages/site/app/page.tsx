@@ -1,21 +1,39 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Github } from "lucide-react";
+import { JsonLd } from "@/components/json-ld";
+import { getLatestRelease, formatReleaseDate } from "@/lib/github";
+import { softwareApplicationSchema } from "@/lib/structured-data";
 
-export default function HomePage() {
+export const revalidate = 3600;
+
+export const metadata = {
+  alternates: { canonical: "/" },
+};
+
+export default async function HomePage() {
+  const latestRelease = await getLatestRelease();
+  const releaseDate = formatReleaseDate(latestRelease?.publishedAt ?? null);
+
   return (
     <>
+      <JsonLd data={softwareApplicationSchema(latestRelease)} />
       <section className="hero">
         <div className="container hero-inner">
           <div className="hero-copy">
-            <p className="eyebrow">Free and open source</p>
+            <p className="eyebrow">Free and open source · No account required</p>
             <h1>Your movies <span>and TV.</span></h1>
             <p className="hero-lead">
-              MEDIA! is a media server you run yourself. Stream from your own folders on Android TV, your phone, or the web.
+              MEDIA! is a self-hosted media server with a couch-first Android TV experience and a polished web app. Completely free, with no subscription or paywall.
             </p>
-            <Link className="button button-primary" href="/install/">
-              Install MEDIA! <ArrowRight aria-hidden="true" />
-            </Link>
+            <div className="hero-actions">
+              <Link className="button button-primary" href="/install/">
+                Install MEDIA! <ArrowRight aria-hidden="true" />
+              </Link>
+              <Link className="button button-secondary" href="/why/">
+                Why MEDIA!
+              </Link>
+            </div>
           </div>
 
           <figure className="hero-preview">
@@ -47,6 +65,29 @@ export default function HomePage() {
           <Link className="text-link" href="/plex/">Switch from Plex <ArrowRight aria-hidden="true" /></Link>
         </div>
       </section>
+
+      {latestRelease ? (
+        <section className="container release-panel" aria-labelledby="latest-release-title">
+          <div className="release-panel-copy">
+            <p className="eyebrow"><Github aria-hidden="true" /> Latest on GitHub</p>
+            <div className="release-panel-heading">
+              <h2 id="latest-release-title">{latestRelease.tag}</h2>
+              {releaseDate ? <time dateTime={latestRelease.publishedAt ?? undefined}>{releaseDate}</time> : null}
+            </div>
+            <p>
+              {latestRelease.highlight ?? "Every release is published on GitHub with searchable notes in the changelog."}
+            </p>
+          </div>
+          <div className="release-panel-actions">
+            <a className="button button-secondary" href={latestRelease.url}>
+              View release <ArrowUpRight aria-hidden="true" />
+            </a>
+            <Link className="text-link" href="/changelog/">
+              All releases <ArrowRight aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }

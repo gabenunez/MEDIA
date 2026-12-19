@@ -5,7 +5,7 @@ import { ImageResponse } from "next/og";
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 };
 export const OG_IMAGE_CONTENT_TYPE = "image/png";
 
-export type OgVisual = "home" | "install" | "plex" | "changelog";
+export type OgVisual = "home" | "install" | "plex" | "changelog" | "why" | "docs" | "privacy";
 
 interface OgImageOptions {
   eyebrow: string;
@@ -520,10 +520,200 @@ function ChangelogVisual() {
   );
 }
 
+function WhyVisual() {
+  const reasons = ["No subscription", "No paywall", "No account"];
+  return (
+    <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 430, height: 388 }}>
+      <div
+        style={{
+          position: "absolute",
+          right: 6,
+          top: 22,
+          width: 220,
+          height: 220,
+          borderRadius: 999,
+          background: "rgba(47, 255, 229, 0.07)",
+          border: "1px solid rgba(47, 255, 229, 0.15)",
+        }}
+      />
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          width: 382,
+          height: 306,
+          padding: 30,
+          borderRadius: 30,
+          background: "linear-gradient(150deg, #112928 0%, #0b1718 58%, #071011 100%)",
+          border: "1px solid rgba(47, 255, 229, 0.26)",
+          boxShadow: "0 30px 80px rgba(0, 0, 0, 0.48)",
+        }}
+      >
+        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: 2, color: colors.cyan }}>THE REASON</div>
+        <div style={{ marginTop: 14, display: "flex", alignItems: "flex-end", gap: 8 }}>
+          <span style={{ fontSize: 70, fontWeight: 900, letterSpacing: -4.5, lineHeight: 0.95, color: colors.text }}>Free</span>
+          <span style={{ marginBottom: 8, fontSize: 44, fontWeight: 900, color: colors.lime }}>.</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 23 }}>
+          {reasons.map((reason, index) => (
+            <div key={reason} style={{ display: "flex", alignItems: "center", gap: 11 }}>
+              <div
+                style={{
+                  width: 9,
+                  height: 9,
+                  borderRadius: 99,
+                  background: index === 0 ? colors.cyan : index === 1 ? colors.lime : colors.cyanSoft,
+                }}
+              />
+              <span style={{ fontSize: 18, fontWeight: 600 }}>{reason}</span>
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: "auto", fontSize: 14, color: colors.muted }}>
+          A solid alternative with a good UI.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DocsVisual() {
+  const topics = ["Remote access & HTTPS", "Playback & transcoding", "Backups & updates", "Privacy & data"];
+  return (
+    <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 430, height: 388 }}>
+      <div
+        style={{
+          position: "absolute",
+          left: 4,
+          bottom: 12,
+          width: 230,
+          height: 230,
+          borderRadius: 999,
+          background: "rgba(47, 255, 229, 0.06)",
+          border: "1px solid rgba(47, 255, 229, 0.14)",
+        }}
+      />
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          width: 390,
+          height: 306,
+          padding: 29,
+          borderRadius: 30,
+          background: "linear-gradient(150deg, #102726 0%, #0a1617 62%, #071011 100%)",
+          border: "1px solid rgba(47, 255, 229, 0.24)",
+          boxShadow: "0 30px 80px rgba(0, 0, 0, 0.48)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <span style={{ fontSize: 14, fontWeight: 600, letterSpacing: 1.8, color: colors.cyan }}>DOCUMENTATION & FAQ</span>
+          <span style={{ padding: "6px 11px", borderRadius: 99, background: "rgba(217, 255, 92, 0.1)", color: colors.lime, fontSize: 11, fontWeight: 600 }}>QUICK ANSWERS</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", marginTop: 22, gap: 0 }}>
+          {topics.map((topic, index) => (
+            <div key={topic} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 43, borderBottom: index < topics.length - 1 ? "1px solid rgba(210, 239, 234, 0.1)" : "none" }}>
+              <span style={{ fontSize: 12, fontWeight: 900, color: index === 0 ? colors.cyan : colors.muted }}>0{index + 1}</span>
+              <span style={{ fontSize: 16, fontWeight: 600 }}>{topic}</span>
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ width: 7, height: 7, borderRadius: 99, background: colors.cyan }} />
+          <span style={{ fontSize: 13, color: colors.muted }}>Practical setup answers for your own server</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PrivacyVisual() {
+  const points = ["Media stays in your folders", "Library lives on your server", "External services are optional"];
+  return (
+    <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 430, height: 388 }}>
+      <div
+        style={{
+          position: "absolute",
+          right: 10,
+          top: 14,
+          width: 240,
+          height: 240,
+          borderRadius: 999,
+          background: "rgba(217, 255, 92, 0.055)",
+          border: "1px solid rgba(217, 255, 92, 0.15)",
+        }}
+      />
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          width: 392,
+          height: 308,
+          padding: 29,
+          borderRadius: 30,
+          background: "linear-gradient(150deg, #102725 0%, #0a1516 58%, #071011 100%)",
+          border: "1px solid rgba(47, 255, 229, 0.24)",
+          boxShadow: "0 30px 80px rgba(0, 0, 0, 0.48)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div
+            style={{
+              width: 50,
+              height: 50,
+              borderRadius: 15,
+              background: "rgba(47, 255, 229, 0.1)",
+              border: "1px solid rgba(47, 255, 229, 0.28)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: colors.cyan,
+              fontSize: 27,
+              fontWeight: 900,
+            }}
+          >
+            M!
+          </div>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: 1.8, color: colors.cyan }}>PRIVACY</span>
+            <span style={{ marginTop: 3, fontSize: 22, fontWeight: 900, letterSpacing: -0.7 }}>Yours by design.</span>
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 25 }}>
+          {points.map((point, index) => (
+            <div key={point} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: 99,
+                  background: index === 2 ? "rgba(47, 255, 229, 0.12)" : "rgba(217, 255, 92, 0.12)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <div style={{ width: 7, height: 7, borderRadius: 99, background: index === 2 ? colors.cyan : colors.lime }} />
+              </div>
+              <span style={{ fontSize: 16, fontWeight: 600 }}>{point}</span>
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: "auto", fontSize: 13.5, color: colors.muted }}>
+          No MEDIA! cloud account. No central library.
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Visual({ visual }: { visual: OgVisual }) {
   if (visual === "install") return <InstallVisual />;
   if (visual === "plex") return <PlexVisual />;
   if (visual === "changelog") return <ChangelogVisual />;
+  if (visual === "why") return <WhyVisual />;
+  if (visual === "docs") return <DocsVisual />;
+  if (visual === "privacy") return <PrivacyVisual />;
   return <HomeVisual />;
 }
 

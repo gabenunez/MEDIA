@@ -1,0 +1,96 @@
+import { ShieldCheck } from "lucide-react";
+
+export const metadata = {
+  title: "Privacy",
+  description:
+    "How MEDIA! handles your media, library data, optional third-party services, Android TV sessions, and analytics on the marketing website.",
+  alternates: { canonical: "/privacy/" },
+};
+
+const externalServices = [
+  ["TMDB", "Title searches, metadata, posters, and backdrops requested after you configure a TMDB key."],
+  ["fanart.tv", "Artwork and theme lookups requested after you configure a fanart.tv key."],
+  ["ThemerrDB and yt-dlp", "Theme-music lookups and downloads used for title pages."],
+  ["OpenSubtitles and Wyzie", "Subtitle searches and downloads when you configure a key and request subtitles."],
+  ["GitHub", "Release and update checks, plus requests made when you follow project links."],
+  ["Chromecast / Google Cast", "Device discovery and playback requests when you choose to cast to a Chromecast."],
+];
+
+export default function PrivacyPage() {
+  return (
+    <div className="container guide guide-narrow privacy-page">
+      <header className="page-heading">
+        <p className="eyebrow">Privacy</p>
+        <h1>Your library stays on your server.</h1>
+        <p>
+          MEDIA! is self-hosted software. You choose the machine, the storage, the network, and which optional services to enable.
+        </p>
+      </header>
+
+      <div className="privacy-summary">
+        <ShieldCheck aria-hidden="true" />
+        <ul>
+          <li>Your media files stay in your folders and are not uploaded to MEDIA!.</li>
+          <li>There is no central MEDIA! account, subscription, or cloud library.</li>
+          <li>Library data and API keys remain on the server you run.</li>
+          <li>Optional metadata and subtitle providers are contacted only when their features are used.</li>
+          <li>The public marketing site uses Vercel Web Analytics to measure aggregate page traffic.</li>
+        </ul>
+      </div>
+
+      <section className="prose privacy-section" aria-labelledby="server-data-title">
+        <h2 id="server-data-title">Data stored by your MEDIA! server</h2>
+        <p>
+          MEDIA! stores configuration, the catalog database, watch progress and favorites, authentication settings, cached artwork, and temporary transcoding or preview data in the configuration and data directories you provide. In the Docker example these are <code>/config</code> and <code>/data</code>. Backups and access to those folders remain under your control.
+        </p>
+        <p>
+          MEDIA! does not require a cloud account or relay your library through a MEDIA! service. If you expose the server outside your home, you are responsible for using HTTPS, a VPN or reverse proxy, a strong server password, and appropriate firewall rules. MEDIA! currently supports one optional shared server password rather than separate user accounts.
+        </p>
+      </section>
+
+      <section className="prose privacy-section" aria-labelledby="external-services-title">
+        <h2 id="external-services-title">Optional external services</h2>
+        <p>
+          Playback from your local network does not require third-party metadata services. Features you enable can contact the following providers from your server:
+        </p>
+        <div className="privacy-table-wrap">
+          <table className="privacy-table">
+            <thead>
+              <tr><th>Service</th><th>When and why it is contacted</th></tr>
+            </thead>
+            <tbody>
+              {externalServices.map(([service, purpose]) => (
+                <tr key={service}><th scope="row">{service}</th><td>{purpose}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          API keys are stored in your local configuration and are not sent to MEDIA! or anyone other than the provider that issued the key. Review each provider&apos;s own privacy policy before enabling it.
+        </p>
+      </section>
+
+      <section className="prose privacy-section" aria-labelledby="android-title">
+        <h2 id="android-title">Android TV and casting</h2>
+        <p>
+          The Android TV app stores the server address and, when used, a remembered session token on the TV so you can return without signing in again. Sideload builds can connect to a server over LAN HTTP; use HTTPS when connecting outside a trusted network. The Play edition sends passwords over HTTPS and includes its privacy notice during setup and in Server settings.
+        </p>
+      </section>
+
+      <section className="prose privacy-section" aria-labelledby="website-title">
+        <h2 id="website-title">This marketing website</h2>
+        <p>
+          This site is hosted on Vercel. It uses Vercel Web Analytics to understand aggregate traffic such as page views and referring sites. Vercel describes Web Analytics as a privacy-friendly, cookieless product; see the <a href="https://vercel.com/legal/privacy-policy">Vercel Privacy Policy</a> for its current processing details. MEDIA! does not add advertising trackers or cross-site profiles to this site, and website analytics are separate from your self-hosted library.
+        </p>
+      </section>
+
+      <section className="prose privacy-section" aria-labelledby="contact-title">
+        <h2 id="contact-title">Questions and reports</h2>
+        <p>
+          For privacy questions, open a GitHub issue without including secrets or personal library details. Report security vulnerabilities privately using the process in <a href="https://github.com/gabenunez/MEDIA/blob/main/SECURITY.md">SECURITY.md</a>.
+        </p>
+        <p className="privacy-updated">Last updated December 19, 2026.</p>
+      </section>
+    </div>
+  );
+}

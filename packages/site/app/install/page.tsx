@@ -28,6 +28,7 @@ adb install packages/android-tv/app/build/outputs/apk/sideload/app-sideload.apk`
 export const metadata = {
   title: "Install",
   description: "Set up a MEDIA! server with Docker, on Linux, or from source, then connect your Android TV.",
+  alternates: { canonical: "/install/" },
 };
 
 export default function InstallPage() {

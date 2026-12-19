@@ -11,7 +11,7 @@
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 
-[Install](#install) · [Features](#features) · [Plex migration](#switching-from-plex) · [Android TV](#android-tv-app) · [Development](#development) · [Changelog](CHANGELOG.md)
+[Website](https://www.projectmedia.app) · [Install](#install) · [Docs & FAQ](https://www.projectmedia.app/docs/) · [Features](#features) · [Plex migration](#switching-from-plex) · [Android TV](#android-tv-app) · [Development](#development) · [Privacy](https://www.projectmedia.app/privacy/) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -186,6 +186,10 @@ pnpm site:build   # production build with Next.js image optimization
 pnpm site:start   # serve the production build at http://localhost:3001
 ```
 
+## Contributing
+
+Bug reports, design feedback, documentation fixes, and focused pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report vulnerabilities privately through [SECURITY.md](SECURITY.md).
+
 ## License
 
-MIT
+[MIT](LICENSE) © Gabe Nunez

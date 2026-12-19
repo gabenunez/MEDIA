@@ -1,12 +1,43 @@
+import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { GITHUB_REPO } from "@/lib/content";
+import { Brand } from "@/components/brand";
+import { GITHUB_BLOB, GITHUB_ISSUES, GITHUB_REPO } from "@/lib/content";
 
 export function SiteFooter() {
   return (
     <footer className="site-footer">
-      <div className="container site-footer-inner">
-        <span>MEDIA! · MIT license</span>
-        <a href={GITHUB_REPO}>GitHub <ArrowUpRight aria-hidden="true" /></a>
+      <div className="container site-footer-main">
+        <div className="footer-intro">
+          <Brand />
+          <p>Completely free, open-source movies and TV for the server you already run.</p>
+        </div>
+        <nav className="footer-links" aria-label="Footer navigation">
+          <div>
+            <p className="footer-heading">Product</p>
+            <Link href="/why/">Why MEDIA!</Link>
+            <Link href="/install/">Install</Link>
+            <Link href="/docs/">Documentation</Link>
+            <Link href="/changelog/">Changelog</Link>
+          </div>
+          <div>
+            <p className="footer-heading">Project</p>
+            <a href={GITHUB_REPO}>GitHub <ArrowUpRight aria-hidden="true" /></a>
+            <a href={GITHUB_ISSUES}>Issues</a>
+            <a href={`${GITHUB_BLOB}/CONTRIBUTING.md`}>Contributing</a>
+            <a href={`${GITHUB_BLOB}/SECURITY.md`}>Security</a>
+          </div>
+          <div>
+            <p className="footer-heading">Trust</p>
+            <Link href="/privacy/">Privacy</Link>
+            <a href={`${GITHUB_BLOB}/LICENSE`}>MIT License</a>
+            <a href={`${GITHUB_BLOB}/CODE_OF_CONDUCT.md`}>Code of Conduct</a>
+            <a href="/changelog/feed.xml">Release feed</a>
+          </div>
+        </nav>
+      </div>
+      <div className="container site-footer-bottom">
+        <span>© 2026 MEDIA! · Completely free and open source</span>
+        <Link href="/privacy/">Your library stays yours.</Link>
       </div>
     </footer>
   );

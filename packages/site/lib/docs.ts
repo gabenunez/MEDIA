@@ -1,0 +1,88 @@
+export interface FaqItem {
+  id: string;
+  question: string;
+  answer: string;
+  category: "Access" | "Playback" | "Libraries" | "Maintenance" | "Privacy";
+}
+
+export const FAQ_ITEMS: FaqItem[] = [
+  {
+    id: "remote-access",
+    category: "Access",
+    question: "Can I watch MEDIA! outside my home network?",
+    answer:
+      "MEDIA! runs on the server you control and does not provide a cloud relay. At home, open the server address on port 8096. For access away from home, connect through a VPN or publish the server through an HTTPS reverse proxy and enable the server password in Settings first.",
+  },
+  {
+    id: "https",
+    category: "Access",
+    question: "How do I enable HTTPS?",
+    answer:
+      "MEDIA! listens over HTTP on port 8096. Terminate TLS at Apache, nginx, or another reverse proxy and forward every path under the chosen hostname or subpath. Forward X-Forwarded-Proto so Chromecast and other clients receive HTTPS stream URLs.",
+  },
+  {
+    id: "accounts",
+    category: "Access",
+    question: "Does MEDIA! support separate user accounts?",
+    answer:
+      "MEDIA! currently protects a server with one optional shared password and remembered TV sessions. Separate profiles, per-person libraries, and user permissions are not currently available.",
+  },
+  {
+    id: "transcoding",
+    category: "Playback",
+    question: "What happens when a file cannot direct play?",
+    answer:
+      "Browsers and Android TV direct-play compatible files. When a format, codec, quality level, or cast target is incompatible, FFmpeg can remux or transcode the media to HLS so playback can continue. The Docker image bundles FFmpeg.",
+  },
+  {
+    id: "hardware",
+    category: "Playback",
+    question: "Does MEDIA! support hardware-accelerated transcoding?",
+    answer:
+      "Hardware-accelerated transcoding is not currently implemented. Video transcodes use CPU encoding with libx264, and remuxing copies compatible streams without re-encoding. 4K and HDR transcodes can be CPU-intensive, so a capable processor and fast storage make the biggest difference.",
+  },
+  {
+    id: "naming",
+    category: "Libraries",
+    question: "How should I name movies and TV folders?",
+    answer:
+      "Keep movies as files or folders and include the release year when titles could be ambiguous, such as Little Women (1994).mkv and Little Women (2019). Organize TV shows under a show folder and season folders such as Season 01. A TMDB key improves matching, and Fix match in the app handles exceptions.",
+  },
+  {
+    id: "scanning",
+    category: "Libraries",
+    question: "Why has a new file not appeared in my library yet?",
+    answer:
+      "Open Settings → Media Libraries and check the latest scan result. Files may still be downloading, the configured path may not match the folder inside Docker, or the scanner may still be fetching metadata or artwork. MEDIA! keeps incomplete downloads out of the library until they finish.",
+  },
+  {
+    id: "backups",
+    category: "Maintenance",
+    question: "What should I back up?",
+    answer:
+      "Back up both your config directory, which contains config.yaml and the authentication secret, and your data directory, which contains the catalog database, watch progress, artwork cache, and other generated state. Your media files remain in your own folders and are mounted read-only in the Docker example.",
+  },
+  {
+    id: "updates",
+    category: "Maintenance",
+    question: "How do updates work?",
+    answer:
+      "Docker installs update with docker compose pull followed by docker compose up -d. Source and Linux installations can upgrade from Settings → Updates or run ./update.sh. The in-app updater is disabled inside containers and points back to Docker Compose. Releases and an Atom feed are published from GitHub.",
+  },
+  {
+    id: "plex",
+    category: "Maintenance",
+    question: "What transfers from Plex?",
+    answer:
+      "MEDIA! imports watched state and resume points for titles that match the Plex library database. Plex accounts, ratings, collections, playlists, and custom artwork stay in Plex. You can review matches before importing.",
+  },
+  {
+    id: "external-services",
+    category: "Privacy",
+    question: "Which external services can MEDIA! contact?",
+    answer:
+      "No cloud account is required, and your library database stays on your server. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, and GitHub for update checks. API keys remain in your local configuration.",
+  },
+];
+
+export const FAQ_BY_ID = Object.fromEntries(FAQ_ITEMS.map((item) => [item.id, item]));

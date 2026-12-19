@@ -6,6 +6,7 @@ import { GITHUB_RELEASES } from "@/lib/content";
 export const metadata = {
   title: "Changelog",
   description: "Search the release notes for MEDIA!.",
+  alternates: { canonical: "/changelog/" },
 };
 
 export default function ChangelogPage() {
@@ -13,7 +14,10 @@ export default function ChangelogPage() {
     <div className="container guide guide-narrow">
       <header className="page-heading">
         <h1>Changelog</h1>
-        <a className="text-link" href={GITHUB_RELEASES}>GitHub releases <ArrowUpRight aria-hidden="true" /></a>
+        <div className="heading-links">
+          <a className="text-link" href={GITHUB_RELEASES}>GitHub releases <ArrowUpRight aria-hidden="true" /></a>
+          <a className="text-link" href="/changelog/feed.xml">Atom feed <ArrowUpRight aria-hidden="true" /></a>
+        </div>
       </header>
       <ChangelogExplorer releases={getChangelogReleases()} />
     </div>
