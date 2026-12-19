@@ -259,7 +259,7 @@
     opacity: 1;
   }
 
-  .media-title-artwork[data-logo-state="text"] > img {
+  .media-title-artwork:not([data-logo-state="logo"]) > img {
     visibility: hidden;
   }
 

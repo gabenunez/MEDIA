@@ -431,7 +431,7 @@ function TvMediaViewContent({
                   key={`${media.id}:${media.tmdbId ?? ""}`}
                   title={media.title}
                   logoPath={media.logoPath}
-                  fitLogoToDevicePixels
+                  fitLogoToDevicePixels={!web}
                   className="tv-media-title mb-2"
                   textClassName="line-clamp-2"
                   logoSlotClassName="[--title-logo-height:var(--tv-media-logo-height)] [--title-logo-width:100%]"

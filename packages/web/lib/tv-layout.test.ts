@@ -128,6 +128,7 @@ describe("TV media detail layouts", () => {
     expect(mediaView).not.toMatch(/-mt-20/);
     expect(mediaView).not.toMatch(/justify-end/);
     expect(mediaView).not.toMatch(/mt-3 flex gap-4/);
+    expect(mediaView).toContain("fitLogoToDevicePixels={!web}");
 
     const movieHeader = extractCssBlock(css, ":is(.tv-ui, .catalog-ui) [data-tv-movie-page] .tv-media-cinema > .tv-media-header {");
     expect(parseVh(movieHeader.match(/min-height\s*:\s*([^;]+);/)?.[1])).toBe(

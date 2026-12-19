@@ -34,15 +34,14 @@ export function MediaTitle({
   logoSlotClassName?: string;
   textClassName?: string;
 }) {
-  // A live catalog refresh can finish a scan while this page is open. Keep the
-  // heading chosen for this visit; the next visit uses the updated artwork.
-  const [artwork] = useState(() => titleLogoSources(logoPath, logoDataUrl));
+  const artwork = titleLogoSources(logoPath, logoDataUrl);
   const text = <span className={cn("media-title-text", textClassName)}>{title}</span>;
 
   return (
     <h1 id={id} className={className}>
       {artwork.src ? (
         <MediaTitleArtwork
+          key={`${artwork.src}|${artwork.fallback ?? ""}`}
           src={artwork.src}
           fallback={artwork.fallback}
           inlineSize={logoSize}
@@ -67,11 +66,13 @@ function MediaTitleArtwork({ src: firstSrc, fallback, inlineSize, fitToDevicePix
   children: React.ReactNode;
 }) {
   const [src, setSrc] = useState<string | null>(firstSrc);
-  const [maxLogoWidth, setMaxLogoWidth] = useState(() =>
-    fitToDevicePixels && inlineSize && firstSrc.startsWith("data:") ? deviceFittedLogoWidth(inlineSize) : null,
-  );
+  const [maxLogoWidth, setMaxLogoWidth] = useState<number | null | undefined>(() => {
+    if (!fitToDevicePixels || !inlineSize || !firstSrc.startsWith("data:")) return undefined;
+    return deviceFittedLogoWidth(inlineSize);
+  });
   const imageRef = useRef<HTMLImageElement | null>(null);
   const handleError = useCallback((failedSrc: string) => {
+    setMaxLogoWidth(undefined);
     setSrc((current) => current !== failedSrc ? current : failedSrc === firstSrc ? fallback : null);
   }, [firstSrc, fallback]);
   const measureLogo = useCallback((image: HTMLImageElement) => {
@@ -95,10 +96,18 @@ function MediaTitleArtwork({ src: firstSrc, fallback, inlineSize, fitToDevicePix
     return () => window.removeEventListener("resize", onResize);
   }, [fitToDevicePixels, measureLogo]);
 
-  const showLogo = Boolean(src && (!fitToDevicePixels || maxLogoWidth !== null));
+  const logoState: "logo" | "loading" | "text" = !src
+    ? "text"
+    : !fitToDevicePixels
+      ? "logo"
+      : maxLogoWidth === undefined
+        ? "loading"
+        : maxLogoWidth === null
+          ? "text"
+          : "logo";
 
   return (
-    <span className={cn("media-title-artwork", className)} data-logo-state={showLogo ? "logo" : "text"}>
+    <span className={cn("media-title-artwork", className)} data-logo-state={logoState}>
       {children}
       {/* The source is already sized and served by our authenticated logo endpoint. */}
       {src && (
