@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.398 — 2026-12-18
+
+### Loading states
+
+- Movie detail pages now use a cinematic hero skeleton with no episode column. TV series detail pages keep the split layout and episode-row skeleton.
+- Poster, search, and home navigation pass the title type ahead of the route so the matching skeleton paints immediately.
+- This release updates the web app. The Android TV APK stays at 1.5.39.
+
 ## 0.1.397 — 2026-12-18
 
 ### Web
