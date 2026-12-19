@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
 import { PendingDownloadsStatus } from "@/components/pending-downloads-status";
+import { ScanProgressBanner } from "@/components/scan-progress";
 import { useOptionalScanStatus } from "@/components/scan-status-provider";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { focusTvItem, resetTvScrollPosition } from "@/lib/tv-focus";
@@ -87,6 +88,7 @@ interface TvPageHeaderProps {
   className?: string;
   backHref?: string;
   titleRef?: Ref<HTMLHeadingElement>;
+  hideScanStatus?: boolean;
 }
 
 /** Catalog chrome: page title. Remote Back leaves the page. */
@@ -96,10 +98,13 @@ export function TvPageHeader({
   className,
   backHref,
   titleRef,
+  hideScanStatus = false,
 }: TvPageHeaderProps) {
   const isTv = useTvMode();
   const scanStatus = useOptionalScanStatus();
+  const activeScan = scanStatus?.activeScan ?? null;
   const pendingDownloads = scanStatus?.pendingDownloads ?? [];
+  const showScanStatus = isTv && !hideScanStatus && Boolean(activeScan);
   return (
     <header data-tv-whole-row="" className={cn("mb-6", className)}>
       {!isTv && backHref && (
@@ -115,8 +120,15 @@ export function TvPageHeader({
       {subtitle ? (
         <p className="mt-2 break-words text-base text-muted-foreground">{subtitle}</p>
       ) : null}
-      {pendingDownloads.length > 0 ? (
-        <PendingDownloadsStatus variant="inline" items={pendingDownloads} />
+      {showScanStatus || pendingDownloads.length > 0 ? (
+        <div className="tv-activity-inline-stack">
+          {showScanStatus && activeScan ? (
+            <ScanProgressBanner variant="inline" scan={activeScan} />
+          ) : null}
+          {pendingDownloads.length > 0 ? (
+            <PendingDownloadsStatus variant="inline" items={pendingDownloads} />
+          ) : null}
+        </div>
       ) : null}
     </header>
   );

@@ -34,8 +34,8 @@ it("shows progress and results under the corresponding library", () => {
   container.innerHTML = renderToStaticMarkup(createElement(LibraryManager, { libraries, onChange: vi.fn() }));
   const statuses = [...container.querySelectorAll("[role=status]")].map((node) => node.textContent);
   expect(statuses).toEqual([
-    "Checking Fanart artwork · 2 of 5 titles (90%)2 searches · 1 logo saved",
-    "Checking video files · 3 of 13 (20%)",
+    "Checking Fanart artwork · 2 of 5 titles · 2 searches · 1 logo savedScanning · 90%",
+    "Checking video files · 3 of 13Scanning · 20%",
   ]);
   expect(container.querySelector('[aria-label="Scanning Movies"]')?.hasAttribute("disabled")).toBe(true);
   expect(container.querySelector('[aria-label="Scanning TV Shows"]')?.hasAttribute("disabled")).toBe(true);

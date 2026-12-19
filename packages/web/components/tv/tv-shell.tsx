@@ -7,6 +7,7 @@ import { useBrowserPathname } from "@/lib/use-browser-pathname";
 import type { ReactNode } from "react";
 import { Home, Heart, LibraryBig, Search, Settings } from "lucide-react";
 import { PendingDownloadsStatus } from "@/components/pending-downloads-status";
+import { ScanProgressBanner } from "@/components/scan-progress";
 import { useScanStatus } from "@/components/scan-status-provider";
 import { MediaBang } from "@/components/media-icon";
 import { TvSpatialNav } from "@/components/tv/tv-spatial-nav";
@@ -72,9 +73,10 @@ export function TvShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const wasOnWatchRef = useRef(false);
   const mainRef = useRef<HTMLElement>(null);
-  const { pendingDownloads } = useScanStatus();
+  const { activeScan, pendingDownloads } = useScanStatus();
   const onWatch = pathname.startsWith("/watch");
   const downloadStatusPlacement = tvDownloadStatusPlacement(pathname);
+  const showActivityStack = downloadStatusPlacement === "ribbon" && (Boolean(activeScan) || pendingDownloads.length > 0);
   const homeActive = pathname === "/" || pathname === "";
   const favoritesActive = pathname.startsWith("/favorites");
   const searchActive = pathname.startsWith("/search");
@@ -181,9 +183,14 @@ export function TvShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        {/* Read-only status: deliberately outside the D-pad focus graph. */}
-        {downloadStatusPlacement === "ribbon" && pendingDownloads.length > 0 ? (
-          <PendingDownloadsStatus variant="tv" items={pendingDownloads} />
+        {/* Read-only activity: deliberately outside the D-pad focus graph. */}
+        {showActivityStack ? (
+          <div className="tv-activity-stack">
+            {activeScan ? <ScanProgressBanner variant="tv" scan={activeScan} /> : null}
+            {pendingDownloads.length > 0 ? (
+              <PendingDownloadsStatus variant="tv" items={pendingDownloads} />
+            ) : null}
+          </div>
         ) : null}
       </div>
     </TvSpatialNav>

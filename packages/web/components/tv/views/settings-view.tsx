@@ -268,6 +268,7 @@ export function TvSettingsView() {
     <TvPageShell className="tv-library-settings-page">
       <TvPageHeader
         title="Settings"
+        hideScanStatus
         subtitle={settings
           ? tvPageMeta([`${libraries.length} ${libraries.length === 1 ? "library" : "libraries"}`, titleCountLabel(totalTitles)])
           : "Library updates"}
