@@ -487,6 +487,14 @@ export function ThemeMusicWaveform({
 
   if (!isPlaying) return null;
 
+  if (ambient) {
+    return (
+      <div className={className} aria-hidden="true">
+        <canvas ref={canvasRef} className="pointer-events-none block h-full w-full" />
+      </div>
+    );
+  }
+
   return (
     <canvas
       ref={canvasRef}

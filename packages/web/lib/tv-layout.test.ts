@@ -129,6 +129,25 @@ describe("TV media detail layouts", () => {
     );
   });
 
+  it("stretches the ambient theme waveform across a positioning wrapper", () => {
+    const themePlayer = readFileSync(
+      path.join(webRoot, "components/theme-music-player.tsx"),
+      "utf8",
+    );
+    const ambientReturn = themePlayer.match(/if \(ambient\) \{([\s\S]*?)\n  \}\n\n  return \(/)?.[1];
+
+    expect(ambientReturn).toContain('<div className={className} aria-hidden="true">');
+    expect(ambientReturn).toContain(
+      'className="pointer-events-none block h-full w-full"',
+    );
+    expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-theme-ambient--movie {")).toMatch(
+      /left:\s*clamp/,
+    );
+    expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-theme-ambient--movie {")).toMatch(
+      /right:\s*clamp/,
+    );
+  });
+
   it("shows episode names and progress without fetching episode overviews", () => {
     expect(mediaView).toMatch(/tv-media-episode-title/);
     expect(mediaView).toMatch(/tv-media-episode-meta/);
