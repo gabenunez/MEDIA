@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.405 — 2026-12-19
+
+### Playback tracks, subtitles, and sessions
+
+- Added runtime web client capability detection using native codec/container checks and MediaCapabilities, so direct play, remux, and transcode decisions follow the actual browser instead of a fixed allowlist.
+- Added selectable audio tracks to the desktop web player. Alternate mixes restart at the current position through remux when possible or a source-matched transcode otherwise; TV keeps its native and remux paths.
+- Added styled ASS/SSA and SRT-to-WebVTT conversion with authored emphasis, colors, transparency, fonts, sizes, alignment, and positioning. The web overlay and native tracks preserve supported styles through HLS resume offsets.
+- Added bitmap subtitle discovery and FFmpeg burn-in for embedded PGS, DVD, DVB, and XSUB tracks plus external SUP and VobSub `.idx`/`.sub` pairs. Hardware encoders receive the same overlay input as CPU encoding.
+- Added **Settings → Playback sessions** with live CPU/hardware encoder status, media and episode labels, audio and burned subtitle details, progress, recent outcomes, and per-session or stop-all controls.
+- Updated the README, added the playback guide, and expanded the marketing website's highlights and FAQ.
+
+This release updates the server, web app, marketing site, and documentation. The Android TV APK stays at 1.5.39.
+
 ## 0.1.404 — 2026-12-19
 
 ### Hardware-accelerated encoding
