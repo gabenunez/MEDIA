@@ -8,7 +8,7 @@ The release target is **Tier 3 — TV Ready**, which is the submission baseline.
 
 | Criteria | Compliance evidence |
 | --- | --- |
-| TV-LM, TV-LB, TV-BN | `SetupActivity` declares `ACTION_MAIN` + `LEANBACK_LAUNCHER`. The manifest uses an adaptive launcher icon without the deprecated `roundIcon`, and density-specific `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/tv_banner.png` files at 160×90 through 640×360 include the MEDIA! name. |
+| TV-LM, TV-LB, TV-BN | `SetupActivity` declares `ACTION_MAIN` + `LEANBACK_LAUNCHER`. The manifest uses an adaptive launcher icon without the deprecated `roundIcon`. Its density-specific foreground and monochrome layers use the canonical MEDIA! app icon (`packages/site/public/app-icon.png`), and density-specific `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/tv_banner.png` files at 160×90 through 640×360 reproduce the wordmark from `docs/brand/media-logo.svg`. |
 | TV-LS, TV-LO, TV-TR, TV-OV, TV-DP, TV-DM, TV-DB | Both activities are landscape-only, opaque, and full-screen. Web transforms, focus paths, setup controls, dialogs, and player chrome use at least a 5% horizontal/vertical safe area on TV. Remote Back unwinds menus, returns to Home, then exits to the TV launcher. All app actions remain reachable without a Menu key. |
 | TV-ML, TV-MT, TV-PS | The manifest declares Leanback and makes touch, telephony, camera, Bluetooth, NFC, GPS, microphone, and generic sensor hardware optional. `minSdk` is 21, below the API 31 ceiling. |
 | TV-NP | Google Play builds publish no system Watch Next or preview-channel rows and do not package `androidx.tvprovider`, its restricted APIs, or `READ_EPG_DATA`/`WRITE_EPG_DATA`. Video pauses when the app leaves the foreground and no media service continues playing in the background. Sideload/debug builds retain local launcher integration separately. |
@@ -16,21 +16,22 @@ The release target is **Tier 3 — TV Ready**, which is the submission baseline.
 | TV-BU, TV-BY | `FLAG_KEEP_SCREEN_ON` is held only for active foreground video playback, including buffering/seeking. Pausing, leaving the player, or switching apps clears it and permits Ambient Mode. |
 | TV-WB | All web content stays in the in-app WebView. Main-frame navigation is blocked for other hosts or disallowed schemes. |
 | TV-ME | `ActivityManager.isLowRamDevice()` is included in the allocator policy. Low-RAM devices cap ExoPlayer's buffer at 24 MB; active memory pressure caps it at 64 MB; playback gates and chunk sizes are derived from the resulting capacity and covered by unit tests. A physical 1 GB low-RAM TV is still required for final memory-profiler evidence. |
-| TV-G1, TV-G6 | Release verification builds an Android App Bundle. The app ships no `lib/**.so` native libraries, so all bundle APKs support 32-bit, 64-bit, and 16 KB page-size runtimes. `minSdk=21`, `targetSdk=34`, `versionCode=57`, `versionName=1.5.41`. |
+| TV-G1, TV-G6 | Release verification builds an Android App Bundle. The app ships no `lib/**.so` native libraries, so all bundle APKs support 32-bit, 64-bit, and 16 KB page-size runtimes. `minSdk=21`, `targetSdk=34`, `versionCode=58`, `versionName=1.5.42`. |
 | TV-G2 | The release `network_security_config` compiles with `cleartextTrafficPermitted=false`; only sideload/debug allow LAN HTTP. Release accepts HTTPS only, blocks non-HTTPS playback, excludes app preferences from backup/device transfer, and packages only `INTERNET`, `ACCESS_NETWORK_STATE`, and AndroidX's non-exported dynamic-receiver permission. |
 | TV-G3, Android lint | `./gradlew :app:lintRelease` passes with **0 errors**. Remaining warnings are non-blocking dependency-update notices, intentional inlined MediaFormat constants, API-version attributes ignored by old releases, obsolete SDK guards, and a harmless root-frame optimization note. |
 | TV-G4, TV-G5 | The Play Console still needs a current unaltered 1920×1080 TV screenshot and App Access credentials for an externally reachable HTTPS demo server. These are listing/reviewer assets and cannot be completed from the repository alone. |
 
 Advertising, game-controller, Live-tab, audio-only background, and Picture-in-Picture criteria do not apply.
 
-## Checks completed for 1.5.41
+## Checks completed for 1.5.42
 
 - `./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :app:bundleRelease :app:assembleSideload` passes.
-- Release AAB: `packages/android-tv/app/build/outputs/bundle/release/app-release.aab` (7.8 MB), SHA-256 `8390f0f2a2f5b1263fe8ce34e6c5ca0b3328de4e7baf29fd21a6b25b1a30a999`.
+- Release AAB: `packages/android-tv/app/build/outputs/bundle/release/app-release.aab` (7.9 MiB, 8,310,649 bytes), SHA-256 `b9df9ea718fc356a8893cbcdd079640323b0bf37738b6489c6e24228a4f584b1`.
 - The AAB contains no `base/lib/` or `.so` entries and includes Baseline Profile metadata.
-- Release badging reports `minSdkVersion=21`, `targetSdkVersion=34`, version `1.5.41` (57), and no TV EPG permissions.
+- Launcher icon and banner resources use the canonical MEDIA! artwork: adaptive and legacy icons match the site/PWA icon, the monochrome layer preserves the same `M!` geometry, and TV banners reproduce `docs/brand/media-logo.svg`.
+- Release badging reports `minSdkVersion=21`, `targetSdkVersion=34`, version `1.5.42` (58), and no TV EPG permissions.
 - Compiled release network config reports `cleartextTrafficPermitted=false`; sideload reports `true`.
-- Connected Hisense Android TV (Android 11/API 30, 1920×1080, density 320) was used to inspect device constraints and verify 1.5.40 installation. Install 1.5.41 with `pnpm tv-deploy:release` before final device QA.
+- Connected Hisense Android TV (Android 11/API 30, 1920×1080, density 320) was used to inspect device constraints and verify 1.5.40 installation. Install 1.5.42 with `pnpm tv-deploy:release` before final device QA.
 
 Previously verified emulator flows remain applicable: 720p setup/Home/Back, 1080p D-pad playback/seeking/play-pause/Ambient behavior, 4K artwork loading, and 16 KB-page Android 16 runtime installation with no native libraries. A physical low-RAM TV was not available for the final TV-ME profiler capture.
 
@@ -58,7 +59,7 @@ These are external release steps and are not verifiable from the repository:
 2. Set the public privacy policy URL to `https://www.projectmedia.app/privacy/` and confirm the in-app privacy notice matches it.
 3. Complete Data safety, including the user-configured server connection, stored server address/session token, Android system speech recognizer used by voice search, and the absence of app analytics or ads.
 4. Populate App Access with the full HTTPS demo-server address and test password so reviewers can reach the complete experience.
-5. Upload at least one unaltered, high-resolution Android TV screenshot from 1.5.41 after installing it on the reference TV.
+5. Upload at least one unaltered, high-resolution Android TV screenshot from 1.5.42 after installing it on the reference TV.
 6. Recheck the target API requirement and Play policy deadlines before each later release.
 
 ## Build artifacts
