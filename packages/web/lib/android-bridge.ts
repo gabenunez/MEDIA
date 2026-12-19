@@ -157,7 +157,7 @@ export function updateNativeSubtitles(subtitleUrl?: string): boolean {
 }
 
 /** Apply already-fetched VTT to the native overlay. Instant when the cache is warm. */
-export function updateNativeSubtitleVtt(vtt: string): boolean {
+function updateNativeSubtitleVtt(vtt: string): boolean {
   const bridge = getAndroidBridge();
   if (typeof bridge?.setSubtitleVtt !== "function") return false;
   try {

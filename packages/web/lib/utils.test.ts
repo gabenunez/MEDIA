@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   canResumePlayback,
   episodeStatusLabel,
-  getPlaybackButtonLabel,
   resolveWatchInitialResumeSeconds,
 } from "./utils";
 
@@ -33,13 +32,6 @@ describe("episodeStatusLabel", () => {
   it("shows the runtime when playback has not started", () => {
     expect(episodeStatusLabel(0, 42 * 60_000, false)).toBe("42 min");
     expect(episodeStatusLabel(null, null, false)).toBe("Play");
-  });
-});
-
-describe("getPlaybackButtonLabel", () => {
-  it("labels resume when progress is in the window", () => {
-    expect(getPlaybackButtonLabel(600_000, 3_600_000)).toBe("Resume at 10:00");
-    expect(getPlaybackButtonLabel(0, 3_600_000)).toBe("Play");
   });
 });
 

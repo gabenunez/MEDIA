@@ -2,10 +2,11 @@ import type { StreamQuality } from "@/lib/api";
 import {
   isOnlineSubtitleSource,
   pickTranscodeQualityForPlayback,
-  qualityLabel as sharedQualityLabel,
 } from "@media-app/shared";
+import { languageCodeFor } from "@/lib/language-codes";
 
 export { isOnlineSubtitleSource };
+export { qualityLabel } from "@media-app/shared";
 
 export interface SubtitleTrack {
   id: number;
@@ -32,19 +33,9 @@ export function formatSubtitleLabel(sub: SubtitleTrack): string {
   return `${sub.language} · ${detail}`;
 }
 
-const SUBTITLE_LANGUAGE_CODES: Record<string, string> = {
-  arabic: "AR", bengali: "BN", chinese: "ZH", czech: "CS", danish: "DA",
-  dutch: "NL", english: "EN", finnish: "FI", french: "FR", german: "DE",
-  greek: "EL", hebrew: "HE", hindi: "HI", hungarian: "HU", indonesian: "ID",
-  italian: "IT", japanese: "JA", korean: "KO", malay: "MS", norwegian: "NO",
-  polish: "PL", portuguese: "PT", russian: "RU", spanish: "ES", swedish: "SV",
-  tamil: "TA", telugu: "TE", thai: "TH", turkish: "TR", ukrainian: "UK",
-  vietnamese: "VI",
-};
-
 export function subtitleTrackCode(sub: SubtitleTrack): string {
   const normalized = sub.language.trim().toLowerCase();
-  return SUBTITLE_LANGUAGE_CODES[normalized] ??
+  return languageCodeFor(normalized) ??
     (normalized.replace(/[^a-z0-9]/g, "").slice(0, 2).toUpperCase() || "CC");
 }
 
@@ -56,14 +47,6 @@ export function subtitleTrackDetail(sub: SubtitleTrack): string {
   if (sub.label?.trim()) return sub.label.trim().slice(0, 48);
   if (isOnlineSubtitleSource(sub.source)) return "Online";
   return sub.source === "embedded" ? "Embedded" : "File";
-}
-
-export function qualityLabel(
-  quality: StreamQuality,
-  sourceHeight?: number | null,
-  sourceWidth?: number | null,
-): string {
-  return sharedQualityLabel(quality, sourceHeight, sourceWidth);
 }
 
 export function nextFallbackQuality(

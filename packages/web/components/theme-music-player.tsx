@@ -340,7 +340,6 @@ export function ThemeMusicProvider({
     </ThemeMusicContext.Provider>
   );
 }
-
 /** Transparent live waveform for the media detail banner. */
 export function ThemeMusicWaveform({
   className = "",
@@ -501,20 +500,5 @@ export function ThemeMusicWaveform({
       aria-hidden
       className={`pointer-events-none ${className}`}
     />
-  );
-}
-
-/** @deprecated Use ThemeMusicProvider + ThemeMusicWaveform */
-export function ThemeMusicPlayer({
-  mediaId,
-  enabled = true,
-}: {
-  mediaId: number;
-  enabled?: boolean;
-}) {
-  return (
-    <ThemeMusicProvider mediaId={mediaId} enabled={enabled}>
-      {null}
-    </ThemeMusicProvider>
   );
 }

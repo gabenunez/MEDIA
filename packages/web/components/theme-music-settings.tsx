@@ -8,8 +8,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Volume2, VolumeX } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 export const THEME_MUSIC_ENABLED_KEY = "media-theme-music-enabled";
 const THEME_MUSIC_CHANGED_EVENT = "media-theme-music-changed";
@@ -79,24 +77,5 @@ export function ThemeMusicSettingsProvider({ children }: { children: ReactNode }
     <ThemeMusicSettingsContext.Provider value={{ enabled, mute, unmute, toggle }}>
       {children}
     </ThemeMusicSettingsContext.Provider>
-  );
-}
-
-export function ThemeMusicMuteButton({ className }: { className?: string }) {
-  const { enabled, toggle } = useThemeMusicSettings();
-
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={enabled ? "Mute theme music" : "Unmute theme music"}
-      title={enabled ? "Mute theme music" : "Theme music muted"}
-      className={cn(
-        "inline-flex h-9 w-9 items-center justify-center rounded-xl bg-background/55 text-foreground/90 backdrop-blur transition-colors hover:bg-background/80 hover:text-foreground",
-        className,
-      )}
-    >
-      {enabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-    </button>
   );
 }

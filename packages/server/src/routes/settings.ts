@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { LibraryScanResult } from "@media-app/shared";
+import { normalizePublicPrefix, type LibraryScanResult } from "@media-app/shared";
 import type { DatabaseInstance } from "../db/index.js";
 import type { ConfigManager } from "../config.js";
 import type { ScannerService } from "../services/scanner.js";
@@ -47,7 +47,7 @@ function normalizePublicPrefixInput(value: unknown): string {
   if (trimmed.includes("://") || /\s/.test(trimmed)) {
     throw new Error("public_prefix must look like /reel");
   }
-  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  return normalizePublicPrefix(trimmed);
 }
 
 export async function settingsRoutes(

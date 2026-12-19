@@ -1,63 +1,12 @@
 import type { MediaAudioTrack } from "@media-app/shared";
-
-const LANGUAGE_NAMES: Record<string, string> = {
-  ara: "Arabic", ar: "Arabic",
-  ben: "Bengali", bn: "Bengali",
-  ces: "Czech", cze: "Czech", cs: "Czech",
-  dan: "Danish", da: "Danish",
-  deu: "German", ger: "German", de: "German",
-  ell: "Greek", gre: "Greek", el: "Greek",
-  eng: "English", en: "English",
-  spa: "Spanish", es: "Spanish",
-  fin: "Finnish", fi: "Finnish",
-  fra: "French", fre: "French", fr: "French",
-  heb: "Hebrew", he: "Hebrew",
-  hin: "Hindi", hi: "Hindi",
-  hun: "Hungarian", hu: "Hungarian",
-  ind: "Indonesian", id: "Indonesian",
-  ita: "Italian", it: "Italian",
-  jpn: "Japanese", ja: "Japanese",
-  kor: "Korean", ko: "Korean",
-  msa: "Malay", may: "Malay", ms: "Malay",
-  nld: "Dutch", dut: "Dutch", nl: "Dutch",
-  nor: "Norwegian", nb: "Norwegian", nn: "Norwegian", no: "Norwegian",
-  pol: "Polish", pl: "Polish",
-  por: "Portuguese", pt: "Portuguese",
-  rus: "Russian", ru: "Russian",
-  swe: "Swedish", sv: "Swedish",
-  tam: "Tamil", ta: "Tamil",
-  tel: "Telugu", te: "Telugu",
-  tha: "Thai", th: "Thai",
-  tur: "Turkish", tr: "Turkish",
-  ukr: "Ukrainian", uk: "Ukrainian",
-  vie: "Vietnamese", vi: "Vietnamese",
-  zho: "Chinese", chi: "Chinese", zh: "Chinese",
-};
-
-const LANGUAGE_CODES: Record<string, string> = {
-  ara: "AR", ar: "AR", ben: "BN", bn: "BN", ces: "CS", cze: "CS", cs: "CS",
-  dan: "DA", da: "DA", deu: "DE", ger: "DE", de: "DE", ell: "EL", gre: "EL", el: "EL",
-  eng: "EN", en: "EN", spa: "ES", es: "ES", fin: "FI", fi: "FI", fra: "FR", fre: "FR", fr: "FR",
-  heb: "HE", he: "HE", hin: "HI", hi: "HI", hun: "HU", hu: "HU", ind: "ID", id: "ID",
-  ita: "IT", it: "IT", jpn: "JA", ja: "JA", kor: "KO", ko: "KO", msa: "MS", may: "MS", ms: "MS",
-  nld: "NL", dut: "NL", nl: "NL", nor: "NO", nb: "NO", nn: "NO", no: "NO", pol: "PL", pl: "PL",
-  por: "PT", pt: "PT", rus: "RU", ru: "RU", swe: "SV", sv: "SV", tam: "TA", ta: "TA",
-  tel: "TE", te: "TE", tha: "TH", th: "TH", tur: "TR", tr: "TR", ukr: "UK", uk: "UK",
-  vie: "VI", vi: "VI", zho: "ZH", chi: "ZH", zh: "ZH",
-};
-
-function languageKey(track: MediaAudioTrack): string {
-  return track.language?.trim().toLowerCase().replace(/_/g, "-") ?? "";
-}
+import { languageCodeFor, languageNameFor } from "@/lib/language-codes";
 
 export function formatAudioTrackLanguage(track: MediaAudioTrack): string {
-  const key = languageKey(track);
-  return LANGUAGE_NAMES[key] ?? track.title?.trim() ?? `Audio ${track.index + 1}`;
+  return languageNameFor(track.language) ?? track.title?.trim() ?? `Audio ${track.index + 1}`;
 }
 
 export function audioTrackCode(track: MediaAudioTrack): string {
-  const key = languageKey(track);
-  const mapped = LANGUAGE_CODES[key] ?? LANGUAGE_CODES[key.split("-")[0] ?? ""];
+  const mapped = languageCodeFor(track.language);
   if (mapped) return mapped;
   const titleCode = track.title?.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase();
   return titleCode || `A${track.index + 1}`;
@@ -119,10 +68,6 @@ export function audioTrackRole(track: MediaAudioTrack): string | null {
   }
   if (track.isOriginal || /\boriginal\b/i.test(title)) return "Original";
   return null;
-}
-
-export function formatAudioTrackLabel(track: MediaAudioTrack): string {
-  return `${formatAudioTrackLanguage(track)} · ${formatAudioTrackDetail(track)}`;
 }
 
 export function formatAudioTrackShortLabel(track: MediaAudioTrack): string {

@@ -4,7 +4,6 @@ import {
   audioTrackCode,
   audioTrackRole,
   formatAudioTrackDetail,
-  formatAudioTrackLabel,
   formatAudioTrackLanguage,
   formatAudioTrackShortLabel,
 } from "./audio-tracks";
@@ -31,7 +30,6 @@ describe("audio track labels", () => {
     expect(audioTrackCode(main)).toBe("EN");
     expect(formatAudioTrackDetail(main)).toBe("Dolby Digital Plus 5.1");
     expect(audioTrackRole(main)).toBe("Original");
-    expect(formatAudioTrackLabel(main)).toBe("English · Dolby Digital Plus 5.1");
     expect(formatAudioTrackShortLabel(main)).toBe("English · 5.1");
   });
 

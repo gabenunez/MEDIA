@@ -375,11 +375,6 @@ export function isInternalNextApiPath(pathname: string): boolean {
   );
 }
 
-/** @deprecated Use isInternalNextApiPath */
-export function isInternalMediaApiPath(pathname: string): boolean {
-  return isInternalNextApiPath(pathname);
-}
-
 export function isInternalMediaApiRequest(
   pathname: string,
   headers: Record<string, string | string[] | undefined>,

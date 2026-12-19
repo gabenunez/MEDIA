@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   ArrowUpCircle,
   ExternalLink,
@@ -8,9 +7,9 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import { api } from "@/lib/api";
 import { formatReleaseDate } from "@/lib/update-utils";
 import { useUpdateStatus } from "@/components/update-status-provider";
+import { useApplyUpdate } from "@/components/use-apply-update";
 import { UpdateProgressPanel } from "@/components/update-progress-panel";
 import { ReleaseNotes } from "@/components/release-notes";
 import { Button } from "@/components/ui/button";
@@ -18,33 +17,7 @@ import { cn } from "@/lib/utils";
 
 export function UpdateModal() {
   const { status, checking, refresh, modalOpen, closeModal } = useUpdateStatus();
-  const [applying, setApplying] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleApply = async () => {
-    if (!status?.latestVersion) return;
-
-    setApplying(true);
-    setError(null);
-    setMessage(null);
-
-    try {
-      const result = await api.applyUpdate(`v${status.latestVersion}`);
-      setMessage(result.message);
-      await refresh(true);
-    } catch (err) {
-      setError(
-        err instanceof Error && err.message === "Failed to fetch"
-          ? "Could not reach the server. If an update is already running, wait for the restart and refresh this page."
-          : err instanceof Error
-            ? err.message
-            : "Update failed to start",
-      );
-    } finally {
-      setApplying(false);
-    }
-  };
+  const { applying, message, error, applyUpdate } = useApplyUpdate();
 
   if (!modalOpen) return null;
 
@@ -126,7 +99,7 @@ export function UpdateModal() {
               {status?.updateAvailable && !status.updateInProgress && (
                 <div className="flex flex-wrap gap-2">
                   {status.updateSupported ? (
-                    <Button onClick={handleApply} disabled={applying}>
+                    <Button onClick={applyUpdate} disabled={applying}>
                       {applying ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (

@@ -1,9 +1,4 @@
-function normalizePublicPrefix(value: string | undefined): string {
-  if (!value || value === "/") return "";
-  const trimmed = value.trim().replace(/\/+$/, "");
-  if (!trimmed) return "";
-  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
-}
+import { normalizePublicPrefix } from "@media-app/shared";
 
 /** Public URL prefix when served behind a reverse proxy (e.g. /reel). */
 export function getPublicPrefix(): string {

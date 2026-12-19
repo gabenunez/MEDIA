@@ -36,7 +36,6 @@ import {
   resolveSavedProgressPositionMs,
   nextEpisodeArtworkPaths,
   previewPathForWatchItem,
-  nextEpisodePreviewPath,
   posterPathForWatchItem,
   isAbsoluteTimeInBufferedRanges,
   resolveHlsSeekAction,
@@ -1750,37 +1749,13 @@ describe("resolveSpuriousRecovery", () => {
   });
 });
 
-describe("nextEpisodePreviewPath", () => {
+describe("nextEpisodeArtworkPaths", () => {
   const episode = {
     id: 12,
     episodeNumber: 4,
     title: "Dinner Party",
     stillPath: "/stills/dinner.jpg",
   };
-
-  it("prefers the next episode still", () => {
-    expect(
-      nextEpisodePreviewPath(
-        { episode, seasonNumber: 2 },
-        { title: "The Office", posterPath: "/poster.jpg", backdropPath: "/back.jpg" },
-      ),
-    ).toBe("/stills/dinner.jpg");
-  });
-
-  it("falls back to series backdrop, then poster", () => {
-    expect(
-      nextEpisodePreviewPath(
-        { episode: { ...episode, stillPath: null }, seasonNumber: 2 },
-        { title: "The Office", posterPath: "/poster.jpg", backdropPath: "/back.jpg" },
-      ),
-    ).toBe("/back.jpg");
-    expect(
-      nextEpisodePreviewPath(
-        { episode: { ...episode, stillPath: null }, seasonNumber: 2 },
-        { title: "The Office", posterPath: "/poster.jpg" },
-      ),
-    ).toBe("/poster.jpg");
-  });
 
   it("lists still, backdrop, and poster without duplicates", () => {
     expect(
@@ -1821,7 +1796,6 @@ describe("playback preview artwork", () => {
     expect(previewPathForWatchItem(show, "episode", 4)).toBe("/still.jpg");
     expect(previewPathForWatchItem(show, "episode", 5)).toBe("/fanart.jpg");
     expect(previewPathForWatchItem(show, "episode", 6)).toBeNull();
-    expect(nextEpisodePreviewPath({ episode: episodes[1], seasonNumber: 1 }, show)).toBe("/fanart.jpg");
   });
 });
 

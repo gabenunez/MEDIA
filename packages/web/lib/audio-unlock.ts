@@ -14,8 +14,3 @@ export async function ensureAudioUnlocked(): Promise<void> {
     await ctx.resume();
   }
 }
-
-export function closeSharedAudioContext(): void {
-  void sharedContext?.close();
-  sharedContext = null;
-}

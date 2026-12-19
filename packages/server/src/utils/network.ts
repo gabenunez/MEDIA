@@ -1,6 +1,6 @@
 import os from "node:os";
 import type { FastifyRequest } from "fastify";
-import type { AppConfig } from "@media-app/shared";
+import { normalizePublicPrefix, type AppConfig } from "@media-app/shared";
 
 function isPrivateIpv4(address: string): boolean {
   return (
@@ -180,13 +180,6 @@ export function withPublicPrefix(config: AppConfig, value: string): string {
     return normalized;
   }
   return normalized === "/" ? `${prefix}/` : `${prefix}${normalized}`;
-}
-
-function normalizePublicPrefix(value: string | undefined): string {
-  if (!value || value === "/") return "";
-  const trimmed = value.trim().replace(/\/+$/, "");
-  if (!trimmed) return "";
-  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 }
 
 export function toAbsoluteUrl(baseUrl: string, path: string): string {

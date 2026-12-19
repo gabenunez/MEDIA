@@ -232,39 +232,6 @@ export function attachPreparedWebSubtitle(
   return attachVttToVideo(video, vtt, label, displayMode);
 }
 
-export function attachCachedWebSubtitle(
-  video: HTMLVideoElement,
-  subtitleId: number,
-  label: string,
-  timelineOffsetSeconds = 0,
-  displayMode: SubtitleDisplayMode = "native",
-): string | null {
-  const shifted = resolveShiftedVtt(subtitleId, timelineOffsetSeconds);
-  if (!shifted) return null;
-
-  return attachPreparedWebSubtitle(video, shifted, label, displayMode);
-}
-
-export async function syncWebSubtitleTrack(
-  video: HTMLVideoElement,
-  subtitleId: number | null,
-  label: string,
-  signal: AbortSignal,
-  timelineOffsetSeconds = 0,
-  displayMode: SubtitleDisplayMode = "native",
-  shouldAttach: () => boolean = () => true,
-): Promise<string | null> {
-  if (subtitleId === null || signal.aborted) {
-    clearWebSubtitleTracks(video);
-    return null;
-  }
-
-  const prepared = await prepareWebSubtitleVtt(subtitleId, timelineOffsetSeconds, signal);
-  if (!prepared.ok || signal.aborted || !shouldAttach()) return null;
-
-  return attachPreparedWebSubtitle(video, prepared.vtt, label, displayMode);
-}
-
 export function installWebSubtitleVideoListeners(
   video: HTMLVideoElement,
   onReload: () => void,

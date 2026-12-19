@@ -41,16 +41,6 @@ export function episodeStatusLabel(
   return "Play";
 }
 
-export function getPlaybackButtonLabel(
-  positionMs?: number | null,
-  durationMs?: number | null,
-): string {
-  if (canResumePlayback(positionMs, durationMs)) {
-    return `Resume at ${formatDuration(positionMs)}`;
-  }
-  return "Play";
-}
-
 export const START_FROM_BEGINNING_LABEL = "Start from beginning";
 
 export function resolveWatchInitialResumeSeconds({
@@ -74,16 +64,20 @@ export function resolveWatchInitialResumeSeconds({
   return 0;
 }
 
-export function formatPercent(percent: number): string {
-  return `${Math.round(percent)}%`;
-}
-
-export function formatFileSize(bytes?: number | null): string {
-  if (bytes == null || bytes <= 0) return "Unknown";
+export function formatByteSize(
+  bytes?: number | null,
+  options?: { zeroIsUnknown?: boolean },
+): string {
+  if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return "Unknown";
+  if (bytes === 0) return options?.zeroIsUnknown ? "Unknown" : "0 B";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+export function formatFileSize(bytes?: number | null): string {
+  return formatByteSize(bytes, { zeroIsUnknown: true });
 }
 
 export function formatBitrate(bps?: number | null): string {

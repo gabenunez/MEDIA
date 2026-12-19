@@ -1,8 +1,4 @@
-import type {
-  ContinueWatchingItem,
-  HomeData,
-  MediaItem,
-} from "@/lib/api";
+import type { HomeData } from "@/lib/api";
 import { cacheLife, cacheTag } from "next/cache";
 import {
   HOME_CATALOG_CACHE_TAG,
@@ -115,72 +111,6 @@ export async function fetchMediaDetail(mediaId: number): Promise<{
   }
 }
 
-export async function fetchRelatedMedia(
-  mediaId: number,
-): Promise<Array<Record<string, unknown>>> {
-  if (!Number.isFinite(mediaId) || mediaId <= 0) return [];
-
-  const data = await cachedRelated(mediaId);
-  return Array.isArray(data.items)
-    ? (data.items as Array<Record<string, unknown>>)
-    : [];
-}
-
-async function cachedRelated(mediaId: number): Promise<{ items?: unknown }> {
-  "use cache";
-  cacheLife(mediaCacheLife);
-  cacheTag(mediaPageCacheTag(mediaId));
-  cacheTag(HOME_CATALOG_CACHE_TAG);
-  return readJson<{ items?: unknown }>(`/api/media/${mediaId}/related`);
-}
-
 export function fetchHome() {
   return settled(cachedCatalog<HomeData>("/api/home", { includesProgress: true }));
-}
-
-export function fetchLibraries() {
-  return settled(cachedCatalog<unknown[]>("/api/libraries"));
-}
-
-export function fetchLibraryItems(libraryId: number, page = 1) {
-  return settled(
-    cachedCatalog<PaginatedPageData<MediaItem>>(
-      `/api/libraries/${libraryId}/items?page=${page}`,
-    ),
-  );
-}
-
-export function fetchDeck(deckId: number) {
-  return settled(cachedCatalog<Record<string, unknown>>(`/api/decks/${deckId}`));
-}
-
-export function fetchDeckItems(deckId: number, page = 1) {
-  return settled(
-    cachedCatalog<PaginatedPageData<MediaItem>>(
-      `/api/decks/${deckId}/items?page=${page}`,
-    ),
-  );
-}
-
-export function fetchFavorites(page = 1, type?: "movie" | "tv") {
-  const query = new URLSearchParams({ page: String(page) });
-  if (type) query.set("type", type);
-  return settled(
-    cachedCatalog<PaginatedPageData<MediaItem>>(`/api/favorites?${query}`),
-  );
-}
-
-export function fetchContinueWatching(page = 1) {
-  return settled(
-    cachedCatalog<PaginatedPageData<ContinueWatchingItem>>(
-      `/api/continue-watching?page=${page}`,
-      { includesProgress: true },
-    ),
-  );
-}
-
-export function fetchRecentlyAdded(page = 1) {
-  return settled(
-    cachedCatalog<PaginatedPageData<MediaItem>>(`/api/recent?page=${page}`),
-  );
 }

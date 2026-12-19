@@ -656,6 +656,51 @@ function hlsMuxArgs(
   return args;
 }
 
+function startHlsProcess(
+  sessionId: string,
+  outputDir: string,
+  playlistPath: string,
+  args: string[],
+  label: "transcode" | "remux",
+): HlsSession {
+  const logStream = fs.openSync(`${outputDir}/ffmpeg.log`, "a");
+  let logClosed = false;
+  const closeLog = () => {
+    if (logClosed) return;
+    logClosed = true;
+    fs.closeSync(logStream);
+  };
+  const child = spawn("ffmpeg", args, {
+    stdio: ["ignore", logStream, logStream],
+  });
+  const session: HlsSession = {
+    id: sessionId,
+    process: child,
+    outputDir,
+    playlistPath,
+    lastAccess: Date.now(),
+    lastServedSegmentIndex: -1,
+  };
+  activeSessions.set(sessionId, session);
+
+  child.on("close", (code) => {
+    closeLog();
+    writeExitCode(outputDir, code);
+    activeSessions.delete(sessionId);
+    if (code !== 0 && code !== null) {
+      console.warn(`HLS ${label} exited with code ${code} for session ${sessionId}`);
+    }
+  });
+  child.on("error", (err) => {
+    closeLog();
+    writeExitCode(outputDir, -1);
+    activeSessions.delete(sessionId);
+    console.warn(`HLS ${label} failed for session ${sessionId}:`, err.message);
+  });
+
+  return session;
+}
+
 export function startHlsTranscode(
   sessionId: string,
   filePath: string,
@@ -681,16 +726,6 @@ export function startHlsTranscode(
     clearTranscodeOutput(outputDir);
   }
   writeStartOffset(outputDir, startSeconds);
-
-  const logPath = `${outputDir}/ffmpeg.log`;
-  const logStream = fs.openSync(logPath, "a");
-  let logClosed = false;
-  const closeLog = () => {
-    if (!logClosed) {
-      logClosed = true;
-      fs.closeSync(logStream);
-    }
-  };
 
   const seekSeconds = startSeconds + (resume?.offsetSeconds ?? 0);
   const args = ["-y"];
@@ -748,38 +783,7 @@ export function startHlsTranscode(
     ...hlsMuxArgs(outputDir, playlistPath, segmentDuration, resume),
   );
 
-  const process = spawn("ffmpeg", args, {
-    stdio: ["ignore", logStream, logStream],
-  });
-
-  const session: HlsSession = {
-    id: sessionId,
-    process,
-    outputDir,
-    playlistPath,
-    lastAccess: Date.now(),
-    lastServedSegmentIndex: -1,
-  };
-
-  activeSessions.set(sessionId, session);
-
-  process.on("close", (code) => {
-    closeLog();
-    writeExitCode(outputDir, code);
-    activeSessions.delete(sessionId);
-    if (code !== 0 && code !== null) {
-      console.warn(`HLS transcode exited with code ${code} for session ${sessionId}`);
-    }
-  });
-
-  process.on("error", (err) => {
-    closeLog();
-    writeExitCode(outputDir, -1);
-    activeSessions.delete(sessionId);
-    console.warn(`HLS transcode failed for session ${sessionId}:`, err.message);
-  });
-
-  return session;
+  return startHlsProcess(sessionId, outputDir, playlistPath, args, "transcode");
 }
 
 function needsAnnexBBitstream(ext: string): boolean {
@@ -829,16 +833,6 @@ export function startHlsRemux(
   }
   writeStartOffset(outputDir, startSeconds);
 
-  const logPath = `${outputDir}/ffmpeg.log`;
-  const logStream = fs.openSync(logPath, "a");
-  let logClosed = false;
-  const closeLog = () => {
-    if (!logClosed) {
-      logClosed = true;
-      fs.closeSync(logStream);
-    }
-  };
-
   const seekSeconds = startSeconds + (resume?.offsetSeconds ?? 0);
   const args = ["-y"];
   if (seekSeconds > 0) {
@@ -861,38 +855,7 @@ export function startHlsRemux(
     ...hlsMuxArgs(outputDir, playlistPath, segmentDuration, resume),
   );
 
-  const process = spawn("ffmpeg", args, {
-    stdio: ["ignore", logStream, logStream],
-  });
-
-  const session: HlsSession = {
-    id: sessionId,
-    process,
-    outputDir,
-    playlistPath,
-    lastAccess: Date.now(),
-    lastServedSegmentIndex: -1,
-  };
-
-  activeSessions.set(sessionId, session);
-
-  process.on("close", (code) => {
-    closeLog();
-    writeExitCode(outputDir, code);
-    activeSessions.delete(sessionId);
-    if (code !== 0 && code !== null) {
-      console.warn(`HLS remux exited with code ${code} for session ${sessionId}`);
-    }
-  });
-
-  process.on("error", (err) => {
-    closeLog();
-    writeExitCode(outputDir, -1);
-    activeSessions.delete(sessionId);
-    console.warn(`HLS remux failed for session ${sessionId}:`, err.message);
-  });
-
-  return session;
+  return startHlsProcess(sessionId, outputDir, playlistPath, args, "remux");
 }
 
 export function resolveHlsSession(
@@ -1442,44 +1405,6 @@ export async function waitForFirstSegment(
     await new Promise((r) => setTimeout(r, elapsed < 5000 ? 200 : 500));
   }
 
-  return false;
-}
-
-/** @deprecated Use waitForFirstSegment — FFmpeg 4.x may not write m3u8 until complete. */
-export async function waitForPlaylist(
-  playlistPath: string,
-  outputDir?: string,
-  timeoutMs = 90_000,
-): Promise<boolean> {
-  if (outputDir) {
-    return waitForFirstSegment(outputDir, timeoutMs);
-  }
-
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    if (fs.existsSync(playlistPath)) {
-      const content = fs.readFileSync(playlistPath, "utf-8");
-      if (content.includes("#EXTINF")) return true;
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  return false;
-}
-
-export async function waitForCompletePlaylist(
-  playlistPath: string,
-  timeoutMs = 120_000,
-): Promise<boolean> {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    if (fs.existsSync(playlistPath)) {
-      const content = fs.readFileSync(playlistPath, "utf-8");
-      if (content.includes("#EXTINF") && content.includes("#EXT-X-ENDLIST")) {
-        return true;
-      }
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
   return false;
 }
 

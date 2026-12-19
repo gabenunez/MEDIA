@@ -1280,14 +1280,6 @@ export function resolveSeekStallWatchdogAction(options: {
   return "suppress";
 }
 
-/** Latest target wins; dispatch only after taps settle. */
-export function resolveCoalescedSeekTarget(options: {
-  pendingTargetMs: number | null;
-  nextTargetMs: number;
-}): number {
-  return Math.max(0, options.nextTargetMs);
-}
-
 /**
  * Soft playback-rate brake at a growing encode edge. Prefer a tiny slowdown
  * over a hard pause — avoids the old buffer-gate infinite-hold failure mode.
@@ -1553,14 +1545,6 @@ export function formatEpisodeLabel(
   return `S${seasonNumber}E${episode.episodeNumber} · ${name}`;
 }
 
-/** Still → Fanart backdrop → series backdrop → poster. Used for up-next and prefetch. */
-export function nextEpisodePreviewPath(
-  next: NextEpisodeInfo,
-  media?: PlaybackMediaDetail | null,
-): string | null {
-  return nextEpisodeArtworkPaths(next, media)[0] ?? null;
-}
-
 /**
  * Artwork the up-next overlay and the next watch page may request.
  * Still first, then backdrops, then poster — unique, in paint order.
@@ -1680,11 +1664,6 @@ export function resolveNextEpisodeTarget(
   }
 
   return null;
-}
-
-/** Season tab to show on a TV show page based on recent watch activity. */
-export function resolveActiveSeasonIndex(seasons: MediaSeasonProgress[]): number {
-  return resolveNextEpisodeTarget(seasons)?.seasonIndex ?? 0;
 }
 
 /** Shared hls.js config — sends session cookies on manifest + segment requests. */

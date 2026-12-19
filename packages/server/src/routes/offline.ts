@@ -10,6 +10,7 @@ import {
   tvSeasons,
 } from "../db/schema.js";
 import { checkFfmpegAvailable, probeFile } from "../utils/ffmpeg.js";
+import { parseHttpRange } from "../utils/http-range.js";
 import { parseIdParam, sendError } from "./util.js";
 import {
   deleteOfflineJob,
@@ -23,33 +24,6 @@ import {
 function parseType(value?: string): "movie" | "episode" | null {
   if (value === "movie" || value === "episode") return value;
   return null;
-}
-
-function parseHttpRange(
-  range: string | undefined,
-  size: number,
-): { start: number; end: number } | null {
-  if (!range?.startsWith("bytes=") || size <= 0) return null;
-  const spec = range.slice("bytes=".length).split(",")[0]?.trim();
-  if (!spec) return null;
-  const separator = spec.indexOf("-");
-  if (separator === -1) return null;
-  const startRaw = spec.slice(0, separator).trim();
-  const endRaw = spec.slice(separator + 1).trim();
-  const toInt = (raw: string) => (/^\d+$/.test(raw) ? Number(raw) : null);
-
-  if (!startRaw) {
-    const suffix = toInt(endRaw);
-    if (suffix == null || suffix <= 0) return null;
-    return { start: Math.max(size - suffix, 0), end: size - 1 };
-  }
-
-  const start = toInt(startRaw);
-  const end = endRaw ? toInt(endRaw) : size - 1;
-  if (start == null || end == null || start < 0 || start >= size || end < start) {
-    return null;
-  }
-  return { start, end: Math.min(end, size - 1) };
 }
 
 function publicJob(meta: OfflineJobMeta) {

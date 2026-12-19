@@ -1,13 +1,10 @@
 import path from "node:path";
-import { eq, or, desc, sql, type SQL } from "drizzle-orm";
+import { desc, eq, sql, type SQL } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/index.js";
 import {
   libraryDecks,
   libraries,
   mediaItems,
-  movieFiles,
-  tvSeasons,
-  tvEpisodes,
 } from "../db/schema.js";
 import { validateLibraryPath } from "../utils/paths.js";
 import { TILE_COLUMNS } from "./media-list.js";
@@ -20,28 +17,6 @@ export function parseDeckPaths(raw: string): string[] {
   } catch {
     return [];
   }
-}
-
-function filePathMatchesPrefix(filePath: string, prefix: string): boolean {
-  const normalized = path.resolve(prefix);
-  const file = path.resolve(filePath);
-  return file === normalized || file.startsWith(normalized + path.sep);
-}
-
-function buildFilePathConditions(
-  column: typeof movieFiles.filePath | typeof tvEpisodes.filePath,
-  prefixes: string[],
-): SQL | undefined {
-  const conditions = prefixes.flatMap((prefix) => {
-    const normalized = path.resolve(prefix);
-    return [
-      eq(column, normalized),
-      sql`${column} LIKE ${normalized + path.sep + "%"}`,
-    ];
-  });
-
-  if (!conditions.length) return undefined;
-  return or(...conditions);
 }
 
 export async function resolveDeckPaths(
@@ -65,42 +40,6 @@ export async function resolveDeckPaths(
   }
 
   return { valid: true, resolvedPaths };
-}
-
-export async function getDeckMediaItemIds(
-  db: DatabaseInstance,
-  deckPaths: string[],
-): Promise<number[]> {
-  if (!deckPaths.length) return [];
-
-  const movieCondition = buildFilePathConditions(movieFiles.filePath, deckPaths);
-  const episodeCondition = buildFilePathConditions(
-    tvEpisodes.filePath,
-    deckPaths,
-  );
-
-  const ids = new Set<number>();
-
-  if (movieCondition) {
-    const movieRows = await db
-      .selectDistinct({ id: mediaItems.id })
-      .from(mediaItems)
-      .innerJoin(movieFiles, eq(movieFiles.mediaItemId, mediaItems.id))
-      .where(movieCondition);
-    for (const row of movieRows) ids.add(row.id);
-  }
-
-  if (episodeCondition) {
-    const tvRows = await db
-      .selectDistinct({ id: mediaItems.id })
-      .from(mediaItems)
-      .innerJoin(tvSeasons, eq(tvSeasons.mediaItemId, mediaItems.id))
-      .innerJoin(tvEpisodes, eq(tvEpisodes.seasonId, tvSeasons.id))
-      .where(episodeCondition);
-    for (const row of tvRows) ids.add(row.id);
-  }
-
-  return [...ids];
 }
 
 function pathPrefixSql(columnName: string, prefixes: string[]): SQL | null {
@@ -314,9 +253,4 @@ export function inferDeckTypes(
   }
 
   return [...types];
-}
-
-/** Exported for tests — checks whether a file belongs to a deck path prefix. */
-export function fileMatchesDeckPath(filePath: string, deckPath: string): boolean {
-  return filePathMatchesPrefix(filePath, deckPath);
 }

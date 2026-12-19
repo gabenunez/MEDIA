@@ -8,6 +8,7 @@ import type { DatabaseInstance } from "../db/index.js";
 import type { FanartArtworkService } from "../services/fanart-artwork.js";
 import type { SubtitleService } from "../services/subtitles.js";
 import type { ThumbnailBackfill } from "../services/thumbnail-backfill.js";
+import { parseHttpRange } from "../utils/http-range.js";
 import { subtitleHasContent } from "../utils/subtitle-content.js";
 import { shiftVttByOffset, shiftVttTimestamps } from "@media-app/shared";
 import {
@@ -32,7 +33,6 @@ import {
   prepareHlsResume,
   getHlsSession,
   stopTranscodeSessionsForFile,
-  waitForPlaylist,
   probeFile,
   stopHlsSession,
 } from "../utils/ffmpeg.js";
@@ -97,55 +97,6 @@ function parseAudioTrackIndex(value?: string): number | null {
   if (!value || !/^\d+$/.test(value)) return null;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) ? parsed : null;
-}
-
-function parseRangeNumber(value: string): number | null {
-  if (!/^\d+$/.test(value)) return null;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) ? parsed : null;
-}
-
-function parseHttpRange(
-  range: string | undefined,
-  size: number,
-): { start: number; end: number } | null {
-  if (!range?.startsWith("bytes=") || size <= 0) return null;
-
-  const spec = range.slice("bytes=".length).split(",")[0]?.trim();
-  if (!spec) return null;
-
-  const separator = spec.indexOf("-");
-  if (separator === -1) return null;
-
-  const startRaw = spec.slice(0, separator).trim();
-  const endRaw = spec.slice(separator + 1).trim();
-
-  if (!startRaw) {
-    const suffixLength = parseRangeNumber(endRaw);
-    if (suffixLength == null || suffixLength <= 0) return null;
-    return {
-      start: Math.max(size - suffixLength, 0),
-      end: size - 1,
-    };
-  }
-
-  const start = parseRangeNumber(startRaw);
-  const end = endRaw ? parseRangeNumber(endRaw) : size - 1;
-
-  if (
-    start == null ||
-    end == null ||
-    start < 0 ||
-    start >= size ||
-    end < start
-  ) {
-    return null;
-  }
-
-  return {
-    start,
-    end: Math.min(end, size - 1),
-  };
 }
 
 function setMediaCorsHeaders(_request: FastifyRequest, reply: FastifyReply): void {

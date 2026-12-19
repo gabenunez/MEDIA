@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type Hls from "hls.js";
-import { destroyHlsInstance } from "@/lib/playback-engine";
 
 interface PlaybackVisibilityOptions {
   enabled: boolean;
@@ -32,15 +30,4 @@ export function usePlaybackVisibility(options: PlaybackVisibilityOptions): void 
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [enabled]);
-}
-
-export function teardownWebPlayback(
-  video: HTMLVideoElement | null,
-  hls: Hls | null,
-  onVideoError?: () => void,
-): void {
-  if (video && onVideoError) {
-    video.removeEventListener("error", onVideoError);
-  }
-  destroyHlsInstance(hls);
 }
