@@ -8,7 +8,7 @@ Self-hosted movies and TV. One Node app, SQLite, FFmpeg for transcoding.
 
 ## Promotional website
 
-The marketing site lives in `packages/site` as a static Next.js export. It includes the product tour, installation guide, Plex migration walkthrough, searchable changelog, and real web and Android TV screenshots.
+The marketing site lives in `packages/site` as a static Next.js export. It includes an overview, installation guide, Plex migration walkthrough, and searchable changelog.
 
 ```bash
 pnpm site:dev     # http://localhost:3001

@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "MEDIA!",
     short_name: "MEDIA!",
-    description: "Self-hosted movies and TV, front and center.",
+    description: "Self-hosted movies and TV.",
     start_url: "/",
     display: "standalone",
     background_color: "#071011",

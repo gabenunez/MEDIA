@@ -1,14 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, Sparkles } from "lucide-react";
+import { Search } from "lucide-react";
 import type { ChangelogRelease } from "@/lib/changelog";
+
+const pageSize = 12;
 
 export function ChangelogExplorer({ releases }: { releases: ChangelogRelease[] }) {
   const [query, setQuery] = useState("");
-  const [visible, setVisible] = useState(12);
+  const [visible, setVisible] = useState(pageSize);
+  const needle = query.trim().toLowerCase();
   const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
     if (!needle) return releases;
     return releases.filter((release) => {
       const haystack = [
@@ -18,66 +20,60 @@ export function ChangelogExplorer({ releases }: { releases: ChangelogRelease[] }
       ].join(" ").toLowerCase();
       return haystack.includes(needle);
     });
-  }, [query, releases]);
-  const shown = filtered.slice(0, visible);
+  }, [needle, releases]);
 
   return (
-    <div className="changelog-explorer">
+    <div>
       <div className="changelog-tools">
         <label className="search-field">
           <Search aria-hidden="true" />
           <span className="sr-only">Search releases</span>
           <input
+            type="search"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
-              setVisible(12);
+              setVisible(pageSize);
             }}
-            placeholder="Search versions or changes..."
+            placeholder="Search versions or changes"
           />
         </label>
-        <span className="changelog-count">
+        <span className="changelog-count" role="status">
           {filtered.length} {filtered.length === 1 ? "release" : "releases"}
         </span>
       </div>
 
-      <div className="release-list">
-        {shown.map((release, index) => (
-          <article className="release-card" key={release.version}>
-            <header className="release-header">
-              <div>
-                <p className="release-kicker">{index === 0 && !query ? "Latest release" : "Release"}</p>
-                <h2>v{release.version}</h2>
-              </div>
-              <time>{release.date}</time>
-            </header>
-            {release.sections.map((section) => (
-              <section className="release-section" key={section.title}>
-                <h3>{section.title}</h3>
-                <ul>
-                  {section.items.map((item) => <li key={item}>{item}</li>)}
-                </ul>
-              </section>
-            ))}
-          </article>
+      <div className="release-list" key={needle}>
+        {filtered.slice(0, visible).map((release, index) => (
+          <details className="disclosure" key={release.version} open={index === 0}>
+            <summary>
+              <span className="release-version">
+                v{release.version}
+                {release === releases[0] && <span className="latest-label">Latest</span>}
+              </span>
+              <time dateTime={release.date}>{release.date}</time>
+            </summary>
+            <div className="disclosure-body prose">
+              {release.sections.map((section) => (
+                <section className="release-section" key={section.title}>
+                  <h2>{section.title}</h2>
+                  <ul>
+                    {section.items.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </details>
         ))}
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="empty-state">
-          <Sparkles aria-hidden="true" />
-          <h2>No matching changes</h2>
-          <p>Try a version number, platform, or feature like “player” or “Plex”.</p>
-        </div>
-      ) : null}
+      {filtered.length === 0 && <p className="empty-state">No releases match your search.</p>}
 
-      {visible < filtered.length ? (
-        <div className="load-more-wrap">
-          <button type="button" className="button button-secondary" onClick={() => setVisible((count) => count + 20)}>
-            Show more releases
-          </button>
-        </div>
-      ) : null}
+      {visible < filtered.length && (
+        <button type="button" className="button button-secondary load-more" onClick={() => setVisible((count) => count + pageSize)}>
+          Show more releases
+        </button>
+      )}
     </div>
   );
 }

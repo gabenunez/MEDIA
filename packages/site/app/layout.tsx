@@ -8,11 +8,11 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3001";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "MEDIA! — Your library, front and center",
+    default: "MEDIA! — Self-hosted movies and TV",
     template: "%s · MEDIA!",
   },
   description:
-    "A fast, self-hosted home for your movies and TV. Stream on the web and Android TV, bring your Plex watch history, and own your library.",
+    "Stream your own movies and TV on Android TV, your phone, or the web with a free media server you run yourself.",
   applicationName: "MEDIA!",
   keywords: ["self-hosted media server", "Plex alternative", "Android TV", "home theater", "movie library"],
   icons: {
@@ -20,17 +20,17 @@ export const metadata: Metadata = {
     apple: "/app-icon.png",
   },
   openGraph: {
-    title: "MEDIA! — Your library, front and center",
+    title: "MEDIA! — Self-hosted movies and TV",
     description:
-      "Self-hosted movies and TV with a cinematic web app, a real Android TV experience, and a simple path away from Plex.",
+      "Stream your own movies and TV on Android TV, your phone, or the web.",
     type: "website",
     siteName: "MEDIA!",
     images: [{ url: "/og.png", width: 1200, height: 630, alt: "MEDIA! on the web and Android TV" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "MEDIA! — Your library, front and center",
-    description: "A cinematic, self-hosted home for your movies and TV.",
+    title: "MEDIA! — Self-hosted movies and TV",
+    description: "Stream your own movies and TV on Android TV, your phone, or the web.",
     images: ["/og.png"],
   },
 };
