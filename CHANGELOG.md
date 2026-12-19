@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.400 — 2026-12-19
+
+### Home
+
+- Expanded the shared Home spotlight backdrop to fill the full hero width, removing the right-pinned 89% width and the hard vertical seam. Poster-only fallbacks keep their portrait frame.
+- This release updates the web app and advances its service-worker cache version. The Android TV APK stays at 1.5.39.
+
 ## 0.1.399 — 2026-12-18
 
 ### Web
