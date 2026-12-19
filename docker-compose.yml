@@ -32,6 +32,14 @@ services:
       # Example — edit host paths to match your system:
       - /path/to/movies:/media/movies:ro
       - /path/to/tv:/media/tv:ro
+    # Optional hardware encoding (Linux):
+    # Intel Quick Sync / AMD VAAPI: expose the render device and host render group.
+    # devices:
+    #   - /dev/dri:/dev/dri
+    # group_add:
+    #   - "993"
+    # NVIDIA NVENC: install NVIDIA Container Toolkit, then enable:
+    # gpus: all
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8096/api/health"]
       interval: 30s

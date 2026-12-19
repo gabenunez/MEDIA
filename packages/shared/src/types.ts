@@ -1,3 +1,5 @@
+import type { HardwareAccelerationBackend } from "./hardware-acceleration.js";
+
 export type LibraryType = "movies" | "tv";
 export type MediaType = "movie" | "tv";
 export type SubtitleSource = "external" | "embedded" | "opensubtitles" | "wyzie";
@@ -34,6 +36,8 @@ export interface TranscodingConfig {
   enabled: boolean;
   hls_segment_duration: number;
   cache_dir: string;
+  hardware_acceleration?: HardwareAccelerationBackend;
+  hardware_device?: string;
 }
 
 export interface AuthConfig {

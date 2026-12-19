@@ -1,5 +1,9 @@
 import type { FastifyInstance } from "fastify";
-import { normalizePublicPrefix, type LibraryScanResult } from "@media-app/shared";
+import {
+  normalizePublicPrefix,
+  parseHardwareAccelerationBackend,
+  type LibraryScanResult,
+} from "@media-app/shared";
 import type { DatabaseInstance } from "../db/index.js";
 import type { ConfigManager } from "../config.js";
 import type { ScannerService } from "../services/scanner.js";
@@ -26,6 +30,10 @@ import {
 import { AliasService } from "../services/aliases.js";
 import { scheduleServerRestart } from "../services/restart.js";
 import { errorMessage } from "./util.js";
+import {
+  getHardwareAcceleration,
+  resetHardwareAccelerationState,
+} from "../utils/hardware-acceleration.js";
 
 /** Report whether an API key is set (not the placeholder) and its masked preview. */
 function maskApiKey(raw?: string | null): { configured: boolean; preview: string } {
@@ -110,9 +118,11 @@ export async function settingsRoutes(
     const fanart = maskApiKey(config.metadata.fanart_api_key);
     const opensubtitles = maskApiKey(config.subtitles?.opensubtitles_api_key);
     const wyzie = maskApiKey(config.subtitles?.wyzie_api_key);
+    const hardwareAcceleration = await getHardwareAcceleration(config.transcoding);
 
     return {
       ffmpegAvailable,
+      hardwareAcceleration,
       libraries: libraryDetails,
       decks: await listDecksWithCounts(db),
       passwordConfigured: Boolean(config.auth?.password_hash?.trim()),
@@ -162,6 +172,32 @@ export async function settingsRoutes(
       }
     },
   );
+
+  app.put<{
+    Body: {
+      hardware_acceleration?: unknown;
+      hardware_device?: unknown;
+    };
+  }>("/api/settings/transcoding", async (request, reply) => {
+    const backend = parseHardwareAccelerationBackend(request.body?.hardware_acceleration);
+    if (!backend) {
+      return reply.status(400).send({ error: "Invalid hardware acceleration backend" });
+    }
+    const rawDevice = request.body?.hardware_device;
+    if (rawDevice !== undefined && rawDevice !== null && typeof rawDevice !== "string") {
+      return reply.status(400).send({ error: "hardware_device must be a string" });
+    }
+    const device = typeof rawDevice === "string" ? rawDevice.trim() : "";
+    if (device && (device.length > 256 || !/^[A-Za-z0-9_./:-]+$/.test(device))) {
+      return reply.status(400).send({ error: "Invalid hardware device path" });
+    }
+    configManager.setHardwareAcceleration(backend, device || null);
+    resetHardwareAccelerationState();
+    return {
+      success: true,
+      hardwareAcceleration: await getHardwareAcceleration(configManager.get().transcoding),
+    };
+  });
 
   app.put<{ Body: { path?: string } }>(
     "/api/settings/downloads",

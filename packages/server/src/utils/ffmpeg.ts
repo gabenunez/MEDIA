@@ -2,7 +2,7 @@ import { execFile, execSync, spawn, type ChildProcess } from "node:child_process
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { HlsQuality, MediaAudioTrack, MediaChapter, TranscodeQuality } from "@media-app/shared";
+import type { HlsQuality, MediaAudioTrack, MediaChapter, TranscodeQuality, TranscodingConfig } from "@media-app/shared";
 import {
   TRANSCODE_PRESETS,
   effectiveTranscodeHeight,
@@ -13,6 +13,11 @@ import {
 } from "@media-app/shared";
 import { createStreamFilePrefix } from "./stream-session.js";
 import { saveSubtitleOneAtATime } from "../services/subtitle-save-queue.js";
+import {
+  markHardwareBackendFailed,
+  resolveHardwareVideoEncoderPlan,
+  type HardwareVideoEncoderPlan,
+} from "./hardware-acceleration.js";
 
 const execFileAsync = promisify(execFile);
 const MAX_CONCURRENT_TRANSCODES = 4;
@@ -712,6 +717,7 @@ export function startHlsTranscode(
   audioStreamIndex?: number | null,
   dynamicRange?: VideoDynamicRange | null,
   resume: HlsResumePoint | null = null,
+  hardwarePlan: HardwareVideoEncoderPlan | null = null,
 ): HlsSession {
   enforceTranscodeCapacity(sessionId);
   stopHlsSession(sessionId);
@@ -727,11 +733,59 @@ export function startHlsTranscode(
   }
   writeStartOffset(outputDir, startSeconds);
 
+  const args = buildHlsTranscodeArgs({
+    filePath,
+    outputDir,
+    playlistPath,
+    segmentDuration,
+    quality,
+    sourceHeight,
+    startSeconds,
+    audioStreamIndex,
+    dynamicRange,
+    resume,
+    hardwarePlan,
+  });
+
+  return startHlsProcess(sessionId, outputDir, playlistPath, args, "transcode");
+}
+
+export function buildHlsTranscodeArgs(options: {
+  filePath: string;
+  outputDir: string;
+  playlistPath: string;
+  segmentDuration: number;
+  quality: TranscodeQuality;
+  sourceHeight?: number | null;
+  startSeconds?: number;
+  audioStreamIndex?: number | null;
+  dynamicRange?: VideoDynamicRange | null;
+  resume?: HlsResumePoint | null;
+  hardwarePlan?: HardwareVideoEncoderPlan | null;
+}): string[] {
+  const {
+    filePath,
+    outputDir,
+    playlistPath,
+    segmentDuration,
+    quality,
+    sourceHeight,
+    startSeconds = 0,
+    audioStreamIndex,
+    dynamicRange,
+    resume = null,
+    hardwarePlan = null,
+  } = options;
+  const preset = TRANSCODE_PRESETS[quality];
+  const height = effectiveTranscodeHeight(quality, sourceHeight);
   const seekSeconds = startSeconds + (resume?.offsetSeconds ?? 0);
   const args = ["-y"];
   if (seekSeconds > 0) {
     args.push("-ss", String(seekSeconds));
   }
+  if (hardwarePlan) args.push(...hardwarePlan.inputArgs);
+  const videoFilter = hardwarePlan?.filter
+    ?? buildTranscodeVideoFilter(height, dynamicRange, sourceHeight);
   // 4K re-encodes must stay ahead of realtime or the client buffer never grows.
   // Prefer speed over compression efficiency at 2160p; lower tiers keep veryfast.
   const x264Preset = quality === "2160p" ? "ultrafast" : "veryfast";
@@ -746,32 +800,36 @@ export function startHlsTranscode(
     "-fflags",
     "+genpts",
     "-vf",
-    buildTranscodeVideoFilter(height, dynamicRange, sourceHeight),
-    "-c:v",
-    "libx264",
-    "-profile:v",
-    "main",
-    "-level",
-    preset.h264Level,
-    "-pix_fmt",
-    "yuv420p",
-    "-preset",
-    x264Preset,
-    ...x264Tune,
-    "-threads",
-    "0",
-    "-crf",
-    String(preset.crf),
-    "-maxrate",
-    preset.maxrate,
-    "-bufsize",
-    preset.bufsize,
-    // Force a keyframe exactly at every segment boundary so ffmpeg emits
-    // uniform, on-target segments instead of GOP-aligned segments that can be
-    // far longer than -hls_time (a long source GOP otherwise yields 10s+
-    // segments, breaking client buffer/live-edge math).
-    "-force_key_frames",
-    `expr:gte(t,n_forced*${segmentDuration})`,
+    videoFilter,
+    ...(hardwarePlan
+      ? hardwarePlan.codecArgs
+      : [
+          "-c:v",
+          "libx264",
+          "-profile:v",
+          "main",
+          "-level",
+          preset.h264Level,
+          "-pix_fmt",
+          "yuv420p",
+          "-preset",
+          x264Preset,
+          ...x264Tune,
+          "-threads",
+          "0",
+          "-crf",
+          String(preset.crf),
+          "-maxrate",
+          preset.maxrate,
+          "-bufsize",
+          preset.bufsize,
+          // Force a keyframe exactly at every segment boundary so ffmpeg emits
+          // uniform, on-target segments instead of GOP-aligned segments that can be
+          // far longer than -hls_time (a long source GOP otherwise yields 10s+
+          // segments, breaking client buffer/live-edge math).
+          "-force_key_frames",
+          `expr:gte(t,n_forced*${segmentDuration})`,
+        ]),
     "-c:a",
     "aac",
     "-b:a",
@@ -782,8 +840,138 @@ export function startHlsTranscode(
     "48000",
     ...hlsMuxArgs(outputDir, playlistPath, segmentDuration, resume),
   );
+  return args;
+}
 
-  return startHlsProcess(sessionId, outputDir, playlistPath, args, "transcode");
+function processIsAlive(session: HlsSession): boolean {
+  return session.process == null || session.process.exitCode === null;
+}
+
+function hardwareFailureDetail(outputDir: string, session: HlsSession): string {
+  const logPath = path.join(outputDir, "ffmpeg.log");
+  try {
+    const tail = fs.readFileSync(logPath, "utf-8").trim().split(/\r?\n/).at(-1);
+    if (tail) return tail.slice(0, 240);
+  } catch {
+    // no log available
+  }
+  return session.process?.exitCode != null
+    ? `hardware encoder exited with code ${session.process.exitCode}`
+    : "hardware encoder stopped before producing segments";
+}
+
+export async function startHlsTranscodeWithFallback(options: {
+  sessionId: string;
+  filePath: string;
+  outputDir: string;
+  segmentDuration: number;
+  quality: TranscodeQuality;
+  sourceHeight?: number | null;
+  startSeconds?: number;
+  audioStreamIndex?: number | null;
+  dynamicRange?: VideoDynamicRange | null;
+  resume?: HlsResumePoint | null;
+  transcoding: Pick<TranscodingConfig, "hardware_acceleration" | "hardware_device">;
+  timeoutMs?: number;
+  minSegments?: number;
+  allowHardware?: boolean;
+}, dependencies: {
+  resolveHardwarePlan?: typeof resolveHardwareVideoEncoderPlan;
+  startTranscode?: typeof startHlsTranscode;
+  waitForReady?: typeof waitForFirstSegment;
+  stopSession?: typeof stopHlsSession;
+  markFailed?: typeof markHardwareBackendFailed;
+} = {}): Promise<{
+  session: HlsSession;
+  ready: boolean;
+  hardwareBackend: string | null;
+  fallbackReason: string | null;
+}> {
+  const {
+    sessionId,
+    filePath,
+    outputDir,
+    segmentDuration,
+    quality,
+    sourceHeight,
+    startSeconds = 0,
+    audioStreamIndex,
+    dynamicRange,
+    resume = null,
+    transcoding,
+    timeoutMs = 90_000,
+    minSegments = 2,
+    allowHardware = true,
+  } = options;
+  const height = effectiveTranscodeHeight(quality, sourceHeight);
+  const preset = TRANSCODE_PRESETS[quality];
+  const resolvePlan = dependencies.resolveHardwarePlan ?? resolveHardwareVideoEncoderPlan;
+  const startTranscode = dependencies.startTranscode ?? startHlsTranscode;
+  const waitForReady = dependencies.waitForReady ?? waitForFirstSegment;
+  const stopSession = dependencies.stopSession ?? stopHlsSession;
+  const markFailed = dependencies.markFailed ?? markHardwareBackendFailed;
+  const hardwarePlan = allowHardware && !resume
+    ? await resolvePlan({
+        transcoding,
+        codec: "h264",
+        baseFilter: buildTranscodeVideoFilter(height, dynamicRange, sourceHeight),
+        targetBitrateKbps: Number.parseInt(preset.targetBitrate, 10),
+        maxBitrateKbps: Number.parseInt(preset.maxrate, 10),
+        bufferSizeKbps: Number.parseInt(preset.bufsize, 10),
+        segmentDuration,
+        fast: quality === "2160p",
+      })
+    : null;
+
+  const start = (plan: HardwareVideoEncoderPlan | null) => startTranscode(
+    sessionId,
+    filePath,
+    outputDir,
+    segmentDuration,
+    quality,
+    sourceHeight,
+    startSeconds,
+    audioStreamIndex,
+    dynamicRange,
+    resume,
+    plan,
+  );
+
+  let session = start(hardwarePlan);
+  let ready = await waitForReady(
+    outputDir,
+    timeoutMs,
+    minSegments,
+    () => processIsAlive(session),
+  );
+  if (ready || !hardwarePlan) {
+    return {
+      session,
+      ready,
+      hardwareBackend: hardwarePlan?.backend ?? null,
+      fallbackReason: null,
+    };
+  }
+
+  const fallbackReason = hardwareFailureDetail(outputDir, session);
+  markFailed(hardwarePlan.backend, fallbackReason);
+  console.warn(
+    `Hardware ${hardwarePlan.backend} transcode failed for ${sessionId}; retrying with CPU: ${fallbackReason}`,
+  );
+  stopSession(sessionId);
+  session = start(null);
+  ready = await waitForReady(
+    outputDir,
+    timeoutMs,
+    minSegments,
+    () => processIsAlive(session),
+  );
+  return {
+    session,
+    ready,
+    hardwareBackend: null,
+    fallbackReason,
+  };
 }
 
 function needsAnnexBBitstream(ext: string): boolean {
@@ -1382,6 +1570,7 @@ export async function waitForFirstSegment(
   outputDir: string,
   timeoutMs = 90_000,
   minSegments = 2,
+  isAlive?: () => boolean,
 ): Promise<boolean> {
   const start = Date.now();
 
@@ -1400,6 +1589,7 @@ export async function waitForFirstSegment(
     ) {
       return true;
     }
+    if (isAlive && !isAlive()) return false;
 
     const elapsed = Date.now() - start;
     await new Promise((r) => setTimeout(r, elapsed < 5000 ? 200 : 500));

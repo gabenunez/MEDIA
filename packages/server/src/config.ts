@@ -3,7 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
-import type { AppConfig, LibraryConfig } from "@media-app/shared";
+import {
+  parseHardwareAccelerationBackend,
+  type AppConfig,
+  type HardwareAccelerationBackend,
+  type LibraryConfig,
+} from "@media-app/shared";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,7 +37,7 @@ function configCandidates(): string[] {
   return candidates;
 }
 
-function normalizeConfig(raw: AppConfig, configDir: string): AppConfig {
+export function normalizeConfig(raw: AppConfig, configDir: string): AppConfig {
   const config = { ...raw };
 
   if (!config.server) {
@@ -51,6 +56,8 @@ function normalizeConfig(raw: AppConfig, configDir: string): AppConfig {
       cache_dir: "./data/transcode-cache",
     };
   }
+  config.transcoding.hardware_acceleration =
+    parseHardwareAccelerationBackend(config.transcoding.hardware_acceleration) ?? "auto";
   if (!config.data_dir) {
     config.data_dir = "./data";
   }
@@ -122,6 +129,7 @@ metadata:
 transcoding:
   enabled: true
   hls_segment_duration: 6
+  hardware_acceleration: auto
   cache_dir: ./data/transcode-cache
 
 data_dir: ./data
@@ -224,6 +232,16 @@ export class ConfigManager {
     } else {
       this.config.downloads_dir = path.resolve(folderPath.trim());
     }
+    this.save();
+  }
+
+  setHardwareAcceleration(
+    backend: HardwareAccelerationBackend,
+    device?: string | null,
+  ): void {
+    this.config.transcoding.hardware_acceleration = backend;
+    if (device?.trim()) this.config.transcoding.hardware_device = device.trim();
+    else delete this.config.transcoding.hardware_device;
     this.save();
   }
 

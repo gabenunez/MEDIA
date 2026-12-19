@@ -12,6 +12,7 @@ import {
   Settings,
   Tv,
 } from "lucide-react";
+import { hardwareAccelerationLabel } from "@media-app/shared";
 import type { AppSettings, SettingsLibrary } from "@/lib/api";
 import { api } from "@/lib/api";
 import { useAuth } from "@/components/auth-gate";
@@ -263,6 +264,11 @@ export function TvSettingsView() {
         ? "Scan"
         : "Scan all";
   const showSignOut = required && authenticated && !openAccountMenu;
+  const encodingLabel = settings
+    ? settings.hardwareAcceleration.active === "none"
+      ? "CPU encoding"
+      : `${hardwareAccelerationLabel(settings.hardwareAcceleration.active)} encoding`
+    : null;
 
   return (
     <TvPageShell className="tv-library-settings-page">
@@ -270,7 +276,11 @@ export function TvSettingsView() {
         title="Settings"
         hideScanStatus
         subtitle={settings
-          ? tvPageMeta([`${libraries.length} ${libraries.length === 1 ? "library" : "libraries"}`, titleCountLabel(totalTitles)])
+          ? tvPageMeta([
+              `${libraries.length} ${libraries.length === 1 ? "library" : "libraries"}`,
+              titleCountLabel(totalTitles),
+              ...(encodingLabel ? [encodingLabel] : []),
+            ])
           : "Library updates"}
       />
 

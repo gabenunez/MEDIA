@@ -9,6 +9,7 @@ export interface TranscodePreset {
   label: string;
   maxHeight: number;
   crf: number;
+  targetBitrate: string;
   maxrate: string;
   bufsize: string;
   audioBitrate: string;
@@ -20,6 +21,7 @@ export const TRANSCODE_PRESETS: Record<TranscodeQuality, TranscodePreset> = {
     label: "480p",
     maxHeight: 480,
     crf: 26,
+    targetBitrate: "1000k",
     maxrate: "1500k",
     bufsize: "3000k",
     audioBitrate: "96k",
@@ -29,6 +31,7 @@ export const TRANSCODE_PRESETS: Record<TranscodeQuality, TranscodePreset> = {
     label: "720p",
     maxHeight: 720,
     crf: 23,
+    targetBitrate: "2500k",
     maxrate: "3500k",
     bufsize: "7000k",
     audioBitrate: "128k",
@@ -38,6 +41,7 @@ export const TRANSCODE_PRESETS: Record<TranscodeQuality, TranscodePreset> = {
     label: "1080p",
     maxHeight: 1080,
     crf: 21,
+    targetBitrate: "5500k",
     maxrate: "8000k",
     bufsize: "16000k",
     audioBitrate: "192k",
@@ -47,6 +51,7 @@ export const TRANSCODE_PRESETS: Record<TranscodeQuality, TranscodePreset> = {
     label: "4K",
     maxHeight: 2160,
     crf: 19,
+    targetBitrate: "18000k",
     maxrate: "25000k",
     bufsize: "50000k",
     audioBitrate: "256k",

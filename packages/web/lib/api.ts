@@ -1,6 +1,13 @@
 import { cachedFetch, invalidateApiCache } from "./api-cache";
 import { withBasePath } from "./base-path";
-import type { LibraryScanResult, MediaAudioTrack, MediaChapter, ServerStatus } from "@media-app/shared";
+import type {
+  HardwareAccelerationBackend,
+  LibraryScanResult,
+  MediaAudioTrack,
+  MediaChapter,
+  ResolvedHardwareAccelerationBackend,
+  ServerStatus,
+} from "@media-app/shared";
 export type { ServerStatus } from "@media-app/shared";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -86,6 +93,16 @@ export interface SettingsLibrary extends Library {
   scanResult?: LibraryScanResult | null;
 }
 
+export interface HardwareAccelerationInfo {
+  requested: HardwareAccelerationBackend;
+  active: ResolvedHardwareAccelerationBackend;
+  encoder: string;
+  hevcEncoder: string | null;
+  available: ResolvedHardwareAccelerationBackend[];
+  device: string | null;
+  reason: string | null;
+}
+
 export interface BrowseEntry {
   name: string;
   path: string;
@@ -117,6 +134,7 @@ export interface LibraryDeck {
 
 export interface AppSettings {
   ffmpegAvailable: boolean;
+  hardwareAcceleration: HardwareAccelerationInfo;
   passwordConfigured: boolean;
   publicPrefix: string;
   libraries: SettingsLibrary[];
@@ -498,6 +516,17 @@ export const api = {
   updateServerSettings: (data: { public_prefix?: string }) =>
     fetchApi<{ success: boolean; restarting: boolean; rebuild: boolean }>(
       "/api/settings/server",
+      {
+        method: "PUT",
+        body: JSON.stringify(data),
+      },
+    ),
+  updateTranscodingSettings: (data: {
+    hardware_acceleration: HardwareAccelerationBackend;
+    hardware_device?: string;
+  }) =>
+    fetchApi<{ success: boolean; hardwareAcceleration: HardwareAccelerationInfo }>(
+      "/api/settings/transcoding",
       {
         method: "PUT",
         body: JSON.stringify(data),

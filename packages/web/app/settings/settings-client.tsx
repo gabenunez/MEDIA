@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
+  Cpu,
   Database,
   Globe,
   History,
@@ -12,6 +13,11 @@ import {
   XCircle,
   Subtitles,
 } from "lucide-react";
+import {
+  HARDWARE_ACCELERATION_OPTIONS,
+  hardwareAccelerationLabel,
+  type HardwareAccelerationBackend,
+} from "@media-app/shared";
 import { api, type AppSettings, type PlexImportPreview } from "@/lib/api";
 import { useAuth } from "@/components/auth-gate";
 import { Button } from "@/components/ui/button";
@@ -46,6 +52,12 @@ export function SettingsClient() {
   const [publicPrefix, setPublicPrefix] = useState("");
   const [savingPrefix, setSavingPrefix] = useState(false);
   const [prefixMessage, setPrefixMessage] = useState<string | null>(null);
+  const [hardwareAcceleration, setHardwareAcceleration] =
+    useState<HardwareAccelerationBackend>("auto");
+  const [hardwareDevice, setHardwareDevice] = useState("");
+  const [savingHardware, setSavingHardware] = useState(false);
+  const [hardwareMessage, setHardwareMessage] = useState<string | null>(null);
+  const hardwareDirty = useRef(false);
 
   const loadSettings = useCallback((options?: { silent?: boolean }) => {
     if (!options?.silent) {
@@ -56,6 +68,14 @@ export function SettingsClient() {
       .then((data) => {
         setSettings(data);
         setPublicPrefix(data.publicPrefix ?? "");
+        if (!hardwareDirty.current) {
+          setHardwareAcceleration(data.hardwareAcceleration?.requested ?? "auto");
+          setHardwareDevice(
+            data.hardwareAcceleration?.requested === "vaapi"
+              ? data.hardwareAcceleration?.device ?? ""
+              : "",
+          );
+        }
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -157,6 +177,32 @@ export function SettingsClient() {
       setPasswordMessage(err instanceof Error ? err.message : "Failed to save password");
     } finally {
       setSavingPassword(false);
+    }
+  };
+
+  const handleSaveHardwareAcceleration = async () => {
+    setSavingHardware(true);
+    setHardwareMessage(null);
+    try {
+      const result = await api.updateTranscodingSettings({
+        hardware_acceleration: hardwareAcceleration,
+        hardware_device: hardwareAcceleration === "vaapi" ? hardwareDevice.trim() : "",
+      });
+      hardwareDirty.current = false;
+      setSettings((current) =>
+        current
+          ? { ...current, hardwareAcceleration: result.hardwareAcceleration }
+          : current,
+      );
+      setHardwareMessage(
+        result.hardwareAcceleration.active === "none"
+          ? result.hardwareAcceleration.reason ?? "Using CPU encoding."
+          : `${hardwareAccelerationLabel(result.hardwareAcceleration.active)} encoding enabled with ${result.hardwareAcceleration.encoder}.`,
+      );
+    } catch (err) {
+      setHardwareMessage(err instanceof Error ? err.message : "Failed to save encoding settings");
+    } finally {
+      setSavingHardware(false);
     }
   };
 
@@ -498,6 +544,97 @@ export function SettingsClient() {
             </SettingsSection>
 
             <UpdateManager />
+
+            <SettingsSection
+              icon={Cpu}
+              title="Video encoding"
+              description="Hardware encoding speeds up browser, cast, and offline transcodes. Compatible input video is always copied without re-encoding, and CPU encoding remains the automatic fallback."
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  <label
+                    className="mb-1.5 block text-sm font-medium"
+                    htmlFor="hardware-acceleration"
+                  >
+                    Accelerated encoder
+                  </label>
+                  <select
+                    id="hardware-acceleration"
+                    value={hardwareAcceleration}
+                    onChange={(event) => {
+                      hardwareDirty.current = true;
+                      setHardwareAcceleration(event.target.value as HardwareAccelerationBackend);
+                    }}
+                    className="flex h-11 w-full rounded-xl bg-muted/45 px-3.5 py-2 text-sm text-foreground outline-none focus:bg-muted/60 focus:ring-2 focus:ring-primary/55"
+                  >
+                    {HARDWARE_ACCELERATION_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Button
+                  onClick={() => void handleSaveHardwareAcceleration()}
+                  disabled={savingHardware}
+                >
+                  {savingHardware ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Testing...
+                    </>
+                  ) : (
+                    "Save encoding"
+                  )}
+                </Button>
+              </div>
+              {hardwareAcceleration === "vaapi" && (
+                <div className="mt-3">
+                  <label className="mb-1.5 block text-sm font-medium" htmlFor="hardware-device">
+                    VAAPI render device
+                  </label>
+                  <Input
+                    id="hardware-device"
+                    value={hardwareDevice}
+                    onChange={(event) => {
+                      hardwareDirty.current = true;
+                      setHardwareDevice(event.target.value);
+                    }}
+                    placeholder="/dev/dri/renderD128"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </div>
+              )}
+              {settings?.hardwareAcceleration && (
+                <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-muted/25 px-3 py-2 text-sm">
+                  {settings.hardwareAcceleration.active === "none" ? (
+                    <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {settings.hardwareAcceleration.active === "none"
+                        ? "Using CPU encoding"
+                        : `${hardwareAccelerationLabel(settings.hardwareAcceleration.active)} active`}
+                      <span className="font-normal text-muted-foreground">
+                        {" "}· {settings.hardwareAcceleration.encoder}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-muted-foreground">
+                      {settings.hardwareAcceleration.reason
+                        ?? (settings.hardwareAcceleration.hevcEncoder
+                          ? `H.264 and HEVC hardware encoding available (${settings.hardwareAcceleration.hevcEncoder}).`
+                          : "H.264 hardware encoding available.")}
+                    </p>
+                  </div>
+                </div>
+              )}
+              {hardwareMessage ? (
+                <p className="mt-2 text-sm text-muted-foreground">{hardwareMessage}</p>
+              ) : null}
+            </SettingsSection>
 
             <PhoneDownloadsSettings />
 

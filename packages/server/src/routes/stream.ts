@@ -21,7 +21,7 @@ import {
 } from "../db/schema.js";
 import { and, eq } from "drizzle-orm";
 import {
-  startHlsTranscode,
+  startHlsTranscodeWithFallback,
   startHlsRemux,
   resolveHlsSession,
   generateHlsPlaylist,
@@ -603,31 +603,6 @@ export async function streamRoutes(
       const sourceDurationSeconds =
         probe?.durationMs && probe.durationMs > 0 ? probe.durationMs / 1000 : 0;
 
-      const startTranscode = (resume: ReturnType<typeof prepareHlsResume>) =>
-        hlsQuality === "remux"
-          ? startHlsRemux(
-              sessionId,
-              file.filePath,
-              outputDir,
-              config.transcoding.hls_segment_duration,
-              startSeconds,
-              metadata.videoCodec,
-              audioStreamIndex,
-              resume,
-            )
-          : startHlsTranscode(
-              sessionId,
-              file.filePath,
-              outputDir,
-              config.transcoding.hls_segment_duration,
-              hlsQuality,
-              sourceHeight,
-              startSeconds,
-              audioStreamIndex,
-              probe?.dynamicRange,
-              resume,
-            );
-
       let session = resolveHlsSession(sessionId, outputDir, startSeconds);
 
       // A session can exist on disk but its ffmpeg is no longer running (it was
@@ -647,14 +622,50 @@ export async function streamRoutes(
         // Continue the same segment sequence. A fresh clear resets the
         // playlist under a client that is still requesting the old index.
         const resume = isResume ? prepareHlsResume(outputDir) : null;
-        session = startTranscode(resume);
-        session.lastServedSegmentIndex = lastServed;
-
         // New sessions: 2 segments (~12s) so the client can start sooner and
         // keep buffering. Resume after a dead encode: 1 segment is enough to
         // re-enter the playlist without another ~24s cold wait.
         const minSegments = isResume ? 1 : 2;
-        const ready = await waitForFirstSegment(outputDir, 90_000, minSegments);
+        let ready = true;
+        if (hlsQuality === "remux") {
+          const remuxSession = startHlsRemux(
+            sessionId,
+            file.filePath,
+            outputDir,
+            config.transcoding.hls_segment_duration,
+            startSeconds,
+            metadata.videoCodec,
+            audioStreamIndex,
+            resume,
+          );
+          session = remuxSession;
+          ready = await waitForFirstSegment(
+            outputDir,
+            90_000,
+            minSegments,
+            () => remuxSession.process == null || remuxSession.process.exitCode === null,
+          );
+        } else {
+          const started = await startHlsTranscodeWithFallback({
+            sessionId,
+            filePath: file.filePath,
+            outputDir,
+            segmentDuration: config.transcoding.hls_segment_duration,
+            quality: hlsQuality,
+            sourceHeight,
+            startSeconds,
+            audioStreamIndex,
+            dynamicRange: probe?.dynamicRange,
+            resume,
+            transcoding: config.transcoding,
+            timeoutMs: 90_000,
+            minSegments,
+            allowHardware: !isResume,
+          });
+          session = started.session;
+          ready = started.ready;
+        }
+        session.lastServedSegmentIndex = lastServed;
         if (!ready) {
           stopHlsSession(sessionId);
           const logPath = path.join(outputDir, "ffmpeg.log");

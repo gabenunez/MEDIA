@@ -34,7 +34,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **A living-room Home** | Opens on a featured title with Continue Watching and Fresh from your library ready nearby. The TV sidebar stays hidden until you press Left. |
 | **Remote-first Android TV** | D-pad navigation moves one predictable step at a time, keeps whole rows and controls visible, and remembers the current season or setting separately from focus. |
 | **A web app that feels the same** | The browser uses the same borderless visual system, media pages, search, settings, skeletons, and live activity notices as TV. |
-| **Playback built for real libraries** | FFmpeg handles HLS remuxing and transcoding, with direct play, quality selection, multiple audio tracks, embedded subtitles, online subtitle search, chapters, and timeline previews. |
+| **Playback built for real libraries** | FFmpeg handles HLS remuxing and CPU or hardware-accelerated transcoding, with direct play, quality selection, multiple audio tracks, embedded subtitles, online subtitle search, chapters, and timeline previews. |
 | **Libraries and custom Decks** | Scan existing movie and TV folders, combine selected libraries into custom Decks, mark favorites, and move between titles without reorganizing your files. |
 | **Useful live activity** | Downloads show Downloading, Unpacking, and Finishing while files remain out of your library. Library scans show their current phase, message, and percentage, and completed scan results stay available in Settings. |
 | **Casting and offline viewing** | Cast from the web player to Chromecast, send playback from a phone or browser to the Android TV app, or download titles to a phone for offline viewing. |
@@ -129,7 +129,7 @@ All API keys are optional for playback.
 | **Google Chromecast** | Cast from the web player to a Chromecast device | Built in; FFmpeg is required for formats Chromecast cannot play directly |
 | **MEDIA! on Android TV** | Send playback from a phone or browser to a TV on the same network | Use the cast button on the watch page while the TV app is open |
 
-Also built in: FFmpeg HLS remuxing and transcoding, embedded and external subtitles, local `theme.mp3` support, PWA installation, offline downloads on phones, and optional timeline preview generation. The server prepares compact preview sprites in the background, one file at a time, so a newly added title may not have previews on its first play.
+Also built in: FFmpeg HLS remuxing and CPU or hardware-accelerated transcoding (VideoToolbox, VAAPI, Quick Sync, NVENC, and AMF when available), embedded and external subtitles, local `theme.mp3` support, PWA installation, offline downloads on phones, and optional timeline preview generation. The server prepares compact preview sprites in the background, one file at a time, so a newly added title may not have previews on its first play.
 
 ## Android TV app
 

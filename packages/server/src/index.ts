@@ -35,6 +35,7 @@ import {
   recoverOrphanedOfflineJobs,
   stopAllOfflineEncodes,
 } from "./services/offline-downloads.js";
+import { getHardwareAcceleration } from "./utils/hardware-acceleration.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -194,6 +195,11 @@ async function main() {
   }
 
   if (process.env.MEDIA_PRERENDER_BUILD !== "1") {
+    void getHardwareAcceleration(config.transcoding).then((report) => {
+      app.log.info({ hardwareEncoding: report }, "Video encoding capabilities");
+    }).catch((err) => {
+      app.log.warn(err, "Hardware encoder detection failed; using CPU encoding");
+    });
     scanner.initializeLibraries().catch((err) => {
       app.log.error(err, "Failed to initialize libraries");
     });

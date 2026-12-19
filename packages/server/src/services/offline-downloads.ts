@@ -7,10 +7,17 @@ import {
   offlineRecordId,
   planOfflineEncode,
   type OfflineEncodePlan,
+  type TranscodingConfig,
   type VideoDynamicRange,
 } from "@media-app/shared";
 import { checkHevcEncoderAvailable, probeFile } from "../utils/ffmpeg.js";
 import { progressFromFfmpegLine } from "../utils/ffmpeg-progress.js";
+import {
+  getHardwareAcceleration,
+  markHardwareBackendFailed,
+  resolveHardwareVideoEncoderPlan,
+  type HardwareVideoEncoderPlan,
+} from "../utils/hardware-acceleration.js";
 
 export type OfflineJobStatus = "queued" | "encoding" | "ready" | "error";
 
@@ -214,16 +221,24 @@ function enqueueEncode(): Promise<void> {
   });
 }
 
-function buildEncodeArgs(options: {
+export function buildOfflineEncodeArgs(options: {
   filePath: string;
   outputFile: string;
   plan: OfflineEncodePlan;
   audioStreamIndex?: number | null;
   dynamicRange?: VideoDynamicRange | null;
   sourceHeight?: number | null;
+  hardwarePlan?: HardwareVideoEncoderPlan | null;
 }): string[] {
-  const { filePath, outputFile, plan, audioStreamIndex, dynamicRange, sourceHeight } =
-    options;
+  const {
+    filePath,
+    outputFile,
+    plan,
+    audioStreamIndex,
+    dynamicRange,
+    sourceHeight,
+    hardwarePlan = null,
+  } = options;
   const maxrate = ffmpegBitrateKbps(plan.videoBitrate);
   const bufsize = ffmpegBitrateKbps(plan.videoBitrate * 2);
   const audio = ffmpegBitrateKbps(plan.audioBitrate);
@@ -232,47 +247,52 @@ function buildEncodeArgs(options: {
       ? ["-map", `0:${audioStreamIndex}`]
       : ["-map", "0:a:0?"];
 
-  const videoCodecArgs =
-    plan.codec === "hevc"
-      ? [
-          "-c:v",
-          "libx265",
-          "-tag:v",
-          "hvc1",
-          "-preset",
-          "veryfast",
-          "-x265-params",
-          "log-level=error",
-        ]
-      : [
-          "-c:v",
-          "libx264",
-          "-profile:v",
-          "main",
-          "-level",
-          "3.1",
-          "-preset",
-          "veryfast",
-        ];
+  const codecTag = plan.codec === "hevc" ? ["-tag:v", "hvc1"] : [];
+  const videoArgs = hardwarePlan
+    ? [...hardwarePlan.codecArgs, ...codecTag]
+    : [
+        ...(plan.codec === "hevc"
+          ? [
+              "-c:v",
+              "libx265",
+              ...codecTag,
+              "-preset",
+              "veryfast",
+              "-x265-params",
+              "log-level=error",
+            ]
+          : [
+              "-c:v",
+              "libx264",
+              ...codecTag,
+              "-profile:v",
+              "main",
+              "-level",
+              "3.1",
+              "-preset",
+              "veryfast",
+            ]),
+        "-pix_fmt",
+        "yuv420p",
+        "-crf",
+        String(plan.crf),
+        "-maxrate",
+        maxrate,
+        "-bufsize",
+        bufsize,
+      ];
 
   return [
     "-y",
+    ...(hardwarePlan?.inputArgs ?? []),
     "-i",
     filePath,
     "-map",
     "0:v:0",
     ...audioMap,
     "-vf",
-    buildTranscodeVideoFilter(plan.height, dynamicRange, sourceHeight),
-    ...videoCodecArgs,
-    "-pix_fmt",
-    "yuv420p",
-    "-crf",
-    String(plan.crf),
-    "-maxrate",
-    maxrate,
-    "-bufsize",
-    bufsize,
+    hardwarePlan?.filter ?? buildTranscodeVideoFilter(plan.height, dynamicRange, sourceHeight),
+    ...videoArgs,
     "-c:a",
     "aac",
     "-b:a",
@@ -301,6 +321,7 @@ function runEncode(
   audioStreamIndex?: number | null,
   dynamicRange?: VideoDynamicRange | null,
   sourceHeight?: number | null,
+  hardwarePlan?: HardwareVideoEncoderPlan | null,
 ): Promise<void> {
   const dir = jobDir(cacheDir, id);
   const partial = path.join(dir, PARTIAL_NAME);
@@ -312,13 +333,14 @@ function runEncode(
     // none
   }
 
-  const args = buildEncodeArgs({
+  const args = buildOfflineEncodeArgs({
     filePath,
     outputFile: partial,
     plan,
     audioStreamIndex,
     dynamicRange,
     sourceHeight,
+    hardwarePlan,
   });
   const logPath = path.join(dir, "ffmpeg.log");
   const logStream = fs.openSync(logPath, "a");
@@ -406,6 +428,17 @@ export interface StartOfflineJobInput {
   sourceHeight: number | null;
   audioStreamIndex?: number | null;
   dynamicRange?: VideoDynamicRange | null;
+  transcoding?: Pick<TranscodingConfig, "hardware_acceleration" | "hardware_device">;
+}
+
+async function hevcEncoderAvailableFor(
+  transcoding?: Pick<TranscodingConfig, "hardware_acceleration" | "hardware_device">,
+): Promise<boolean> {
+  if (transcoding) {
+    const report = await getHardwareAcceleration(transcoding);
+    if (report.active !== "none") return Boolean(report.hevcEncoder);
+  }
+  return checkHevcEncoderAvailable();
 }
 
 export async function startOfflineJob(
@@ -435,12 +468,23 @@ export async function startOfflineJob(
     throw new Error("Could not read video duration");
   }
 
-  const hevcAvailable = await checkHevcEncoderAvailable();
+  const hevcAvailable = await hevcEncoderAvailableFor(input.transcoding);
   const plan = planOfflineEncode({
     durationMs,
     sourceHeight,
     hevcAvailable,
   });
+  const hardwarePlan = input.transcoding
+    ? await resolveHardwareVideoEncoderPlan({
+        transcoding: input.transcoding,
+        codec: plan.codec,
+        baseFilter: buildTranscodeVideoFilter(plan.height, dynamicRange, sourceHeight),
+        targetBitrateKbps: Math.round(plan.videoBitrate / 1000),
+        maxBitrateKbps: Math.round(plan.videoBitrate / 1000),
+        bufferSizeKbps: Math.round((plan.videoBitrate * 2) / 1000),
+        fast: true,
+      })
+    : null;
 
   const meta: OfflineJobMeta = {
     id,
@@ -468,16 +512,40 @@ export async function startOfflineJob(
     const latest = readMeta(dir);
     if (!latest || latest.status === "error") return;
     try {
-      await runEncode(
-        input.cacheDir,
-        id,
-        input.filePath,
-        plan,
-        durationMs,
-        audioStreamIndex,
-        dynamicRange,
-        sourceHeight,
-      );
+      try {
+        await runEncode(
+          input.cacheDir,
+          id,
+          input.filePath,
+          plan,
+          durationMs,
+          audioStreamIndex,
+          dynamicRange,
+          sourceHeight,
+          hardwarePlan,
+        );
+      } catch (hardwareError) {
+        if (!hardwarePlan) throw hardwareError;
+        markHardwareBackendFailed(
+          hardwarePlan.backend,
+          hardwareError instanceof Error ? hardwareError.message : "Offline hardware encode failed",
+        );
+        console.warn(
+          `Hardware ${hardwarePlan.backend} offline encode failed for ${id}; retrying with CPU`,
+        );
+        await enqueueEncode();
+        await runEncode(
+          input.cacheDir,
+          id,
+          input.filePath,
+          plan,
+          durationMs,
+          audioStreamIndex,
+          dynamicRange,
+          sourceHeight,
+          null,
+        );
+      }
     } catch (err) {
       console.warn(
         `Offline encode failed for ${id}:`,
@@ -492,8 +560,9 @@ export async function startOfflineJob(
 export async function previewOfflinePlan(input: {
   durationMs: number;
   sourceHeight?: number | null;
+  transcoding?: Pick<TranscodingConfig, "hardware_acceleration" | "hardware_device">;
 }): Promise<OfflineEncodePlan> {
-  const hevcAvailable = await checkHevcEncoderAvailable();
+  const hevcAvailable = await hevcEncoderAvailableFor(input.transcoding);
   return planOfflineEncode({
     durationMs: input.durationMs,
     sourceHeight: input.sourceHeight,

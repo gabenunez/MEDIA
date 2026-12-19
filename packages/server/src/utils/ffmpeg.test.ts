@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  buildHlsTranscodeArgs,
   generateHlsPlaylist,
   isTranscodeComplete,
   normalizeAudioTracks,
@@ -12,7 +13,167 @@ import {
   pruneOldHlsSegments,
   pruneStaleTranscodeCache,
   waitForFirstSegment,
+  startHlsTranscode,
+  startHlsTranscodeWithFallback,
+  type HlsSession,
 } from "./ffmpeg.js";
+
+describe("HLS transcode command arguments", () => {
+  const base = {
+    filePath: "/media/movie.mkv",
+    outputDir: "/tmp/transcode-session",
+    playlistPath: "/tmp/transcode-session/master.m3u8",
+    segmentDuration: 6,
+    quality: "720p" as const,
+    sourceHeight: 1080,
+  };
+
+  it("keeps CPU encoding as the default path", () => {
+    const args = buildHlsTranscodeArgs(base);
+    expect(args).toEqual(expect.arrayContaining([
+      "-c:v", "libx264",
+      "-preset", "veryfast",
+      "-crf", "23",
+      "-maxrate", "3500k",
+      "-force_key_frames", "expr:gte(t,n_forced*6)",
+    ]));
+    expect(args.join(" ")).not.toContain("nvenc");
+  });
+
+  it("injects a hardware encoder plan without retaining CPU encoder flags", () => {
+    const args = buildHlsTranscodeArgs({
+      ...base,
+      hardwarePlan: {
+        backend: "nvenc",
+        codec: "h264",
+        encoder: "h264_nvenc",
+        inputArgs: [],
+        filter: "scale=-2:720,format=yuv420p",
+        codecArgs: [
+          "-c:v", "h264_nvenc",
+          "-rc", "vbr",
+          "-b:v", "2500k",
+          "-force_key_frames", "expr:gte(t,n_forced*6)",
+        ],
+      },
+    });
+    expect(args).toEqual(expect.arrayContaining([
+      "-vf", "scale=-2:720,format=yuv420p",
+      "-c:v", "h264_nvenc",
+      "-rc", "vbr",
+      "-b:v", "2500k",
+    ]));
+    expect(args).not.toContain("libx264");
+    expect(args).not.toContain("-crf");
+  });
+});
+
+describe("hardware transcode startup fallback", () => {
+  it("retries CPU immediately when a hardware encoder fails before producing segments", async () => {
+    const dir = createTempHlsDir();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const plan = {
+      backend: "nvenc" as const,
+      codec: "h264" as const,
+      encoder: "h264_nvenc",
+      inputArgs: [],
+      filter: "scale=-2:720,format=yuv420p",
+      codecArgs: ["-c:v", "h264_nvenc"],
+    };
+    const session = {
+      id: "session",
+      process: { exitCode: 1 },
+      outputDir: dir,
+      playlistPath: path.join(dir, "master.m3u8"),
+      lastAccess: Date.now(),
+      lastServedSegmentIndex: -1,
+    } as unknown as HlsSession;
+    const startTranscode = vi.fn(
+      (..._args: Parameters<typeof startHlsTranscode>) => session,
+    );
+    const waitForReady = vi.fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    const markFailed = vi.fn();
+    const stopSession = vi.fn();
+
+    const result = await startHlsTranscodeWithFallback({
+      sessionId: "session",
+      filePath: "/media/movie.mkv",
+      outputDir: dir,
+      segmentDuration: 6,
+      quality: "720p",
+      sourceHeight: 1080,
+      transcoding: { hardware_acceleration: "nvenc" },
+    }, {
+      resolveHardwarePlan: vi.fn(async () => plan),
+      startTranscode,
+      waitForReady,
+      stopSession,
+      markFailed,
+    });
+
+    expect(startTranscode).toHaveBeenCalledTimes(2);
+    expect(startTranscode.mock.calls[0]?.[10]).toEqual(plan);
+    expect(startTranscode.mock.calls[1]?.[10]).toBeNull();
+    expect(waitForReady).toHaveBeenCalledTimes(2);
+    expect(stopSession).toHaveBeenCalledWith("session");
+    expect(markFailed).toHaveBeenCalledWith("nvenc", expect.stringContaining("exited with code 1"));
+    expect(result).toMatchObject({
+      ready: true,
+      hardwareBackend: null,
+      fallbackReason: expect.stringContaining("exited with code 1"),
+    });
+    warn.mockRestore();
+  });
+
+  it("does not mark hardware failed when the accelerated encoder starts cleanly", async () => {
+    const dir = createTempHlsDir();
+    const plan = {
+      backend: "videotoolbox" as const,
+      codec: "h264" as const,
+      encoder: "h264_videotoolbox",
+      inputArgs: [],
+      filter: "scale=-2:720,format=nv12",
+      codecArgs: ["-c:v", "h264_videotoolbox"],
+    };
+    const session = {
+      id: "session",
+      process: null,
+      outputDir: dir,
+      playlistPath: path.join(dir, "master.m3u8"),
+      lastAccess: Date.now(),
+      lastServedSegmentIndex: -1,
+    } satisfies HlsSession;
+    const startTranscode = vi.fn(
+      (..._args: Parameters<typeof startHlsTranscode>) => session,
+    );
+    const markFailed = vi.fn();
+
+    const result = await startHlsTranscodeWithFallback({
+      sessionId: "session",
+      filePath: "/media/movie.mkv",
+      outputDir: dir,
+      segmentDuration: 6,
+      quality: "720p",
+      transcoding: { hardware_acceleration: "videotoolbox" },
+    }, {
+      resolveHardwarePlan: vi.fn(async () => plan),
+      startTranscode,
+      waitForReady: vi.fn(async () => true),
+      stopSession: vi.fn(),
+      markFailed,
+    });
+
+    expect(startTranscode).toHaveBeenCalledOnce();
+    expect(markFailed).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      ready: true,
+      hardwareBackend: "videotoolbox",
+      fallbackReason: null,
+    });
+  });
+});
 
 describe("embedded chapters", () => {
   it("sorts and names chapter starts while rejecting duplicates and unusable times", () => {
@@ -453,5 +614,12 @@ describe("waitForFirstSegment", () => {
     );
 
     await expect(waitForFirstSegment(dir, 1, 2)).resolves.toBe(true);
+  });
+
+  it("fails immediately when the encoder exits without producing segments", async () => {
+    const dir = createTempHlsDir();
+    const startedAt = Date.now();
+    await expect(waitForFirstSegment(dir, 5_000, 2, () => false)).resolves.toBe(false);
+    expect(Date.now() - startedAt).toBeLessThan(1_000);
   });
 });

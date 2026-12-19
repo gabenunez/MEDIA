@@ -53,6 +53,15 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch: vi.fn() }) }))
 
 const settings: AppSettings = {
   ffmpegAvailable: true,
+  hardwareAcceleration: {
+    requested: "auto",
+    active: "none",
+    encoder: "libx264",
+    hevcEncoder: null,
+    available: [],
+    device: null,
+    reason: "No hardware encoder detected",
+  },
   passwordConfigured: false,
   publicPrefix: "",
   downloadsDir: "",

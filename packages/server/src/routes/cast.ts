@@ -6,7 +6,7 @@ import type { DatabaseInstance } from "../db/index.js";
 import { eq } from "drizzle-orm";
 import { movieFiles, tvEpisodes } from "../db/schema.js";
 import {
-  startHlsTranscode,
+  startHlsTranscodeWithFallback,
   resolveHlsSession,
   generateHlsPlaylist,
   isTranscodeInProgress,
@@ -177,21 +177,33 @@ export async function castRoutes(
       );
 
       let session = resolveHlsSession(sessionId, outputDir, startSeconds);
+      let ready: boolean;
       if (!session) {
-        session = startHlsTranscode(
+        const started = await startHlsTranscodeWithFallback({
           sessionId,
           filePath,
           outputDir,
-          config.transcoding.hls_segment_duration,
-          castQuality,
+          segmentDuration: config.transcoding.hls_segment_duration,
+          quality: castQuality,
           sourceHeight,
           startSeconds,
-          probe?.audioStreamIndex,
-          probe?.dynamicRange,
+          audioStreamIndex: probe?.audioStreamIndex,
+          dynamicRange: probe?.dynamicRange,
+          transcoding: config.transcoding,
+          timeoutMs: 90_000,
+          minSegments: 2,
+        });
+        session = started.session;
+        ready = started.ready;
+      } else {
+        const existingSession = session;
+        ready = await waitForFirstSegment(
+          outputDir,
+          90_000,
+          2,
+          () => existingSession.process == null || existingSession.process.exitCode === null,
         );
       }
-
-      const ready = await waitForFirstSegment(outputDir);
       if (!ready) {
         stopHlsSession(sessionId);
         return reply.status(500).send({

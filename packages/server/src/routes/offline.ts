@@ -147,7 +147,11 @@ export async function offlineRoutes(
       if (!durationMs) {
         return reply.status(400).send({ error: "Could not read video duration" });
       }
-      const plan = await previewOfflinePlan({ durationMs, sourceHeight });
+      const plan = await previewOfflinePlan({
+        durationMs,
+        sourceHeight,
+        transcoding: config.transcoding,
+      });
       return {
         ...publicJob({
           id: `${type}-${fileId}`,
@@ -219,6 +223,7 @@ export async function offlineRoutes(
           sourceHeight: source.sourceHeight ?? probe?.height ?? null,
           audioStreamIndex: probe?.audioStreamIndex ?? null,
           dynamicRange: probe?.dynamicRange ?? null,
+          transcoding: config.transcoding,
         });
         return publicJob(job);
       } catch (err) {

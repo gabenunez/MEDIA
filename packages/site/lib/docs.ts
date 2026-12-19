@@ -39,7 +39,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "Does MEDIA! support hardware-accelerated transcoding?",
     answer:
-      "Hardware-accelerated transcoding is not currently implemented. Video transcodes use CPU encoding with libx264, and remuxing copies compatible streams without re-encoding. 4K and HDR transcodes can be CPU-intensive, so a capable processor and fast storage make the biggest difference.",
+      "Yes. MEDIA! detects VideoToolbox on macOS and compatible VAAPI, Intel Quick Sync, NVIDIA NVENC, or AMD AMF encoders on supported hosts, runs a startup encode before enabling one, and automatically falls back to CPU encoding if hardware initialization or an encode fails. Hardware devices must be passed into Docker containers; compatible files still direct-play or remux without re-encoding.",
   },
   {
     id: "naming",

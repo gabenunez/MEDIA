@@ -118,6 +118,50 @@ reads these optional environment variables on **first run** (when it seeds
 To change config later, edit `./config/config.yaml` and restart the container,
 or use the Settings page.
 
+### Hardware-accelerated encoding
+
+MEDIA! detects supported encoders and runs a small startup test before using
+them. Streaming and phone offline exports use the selected hardware encoder;
+CPU encoding is the automatic fallback. Configure it in **Settings → Video
+encoding**, or in `config/config.yaml`:
+
+```yaml
+transcoding:
+  enabled: true
+  hls_segment_duration: 6
+  hardware_acceleration: auto
+  # hardware_device: /dev/dri/renderD128
+  cache_dir: ./data/transcode-cache
+```
+
+For Intel Quick Sync or AMD VAAPI on Linux, pass the render device into the
+container and add it to the container's render group. Check the group ID on the
+host with `stat -c '%g' /dev/dri/renderD128`:
+
+```yaml
+services:
+  media:
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "993" # replace with the host render group ID
+```
+
+For NVIDIA NVENC, install the NVIDIA Container Toolkit on the host and request
+the GPU in Compose:
+
+```yaml
+services:
+  media:
+    gpus: all
+```
+
+Choose **NVIDIA NVENC**, **Intel Quick Sync**, or **AMD VAAPI** explicitly in
+Settings if automatic selection picks a different device. Apple VideoToolbox
+is available when the server runs natively on macOS; Linux containers cannot
+access the host Mac's VideoToolbox encoder. The default CPU path still works
+without any device passthrough.
+
 ---
 
 ## Reverse proxy / subpath
@@ -157,7 +201,9 @@ Or with compose — uncomment `build: .` (and comment out `image:`) in
 - **Library empty?** Confirm the library path matches the **container** mount
   path, and that the media volume is readable.
 - **Transcoding fails?** `ffmpeg` is included; check logs for the failing
-  command. HDR/4K transcodes are CPU-heavy — expect load on large files.
+  command. Hardware failures retry with CPU encoding automatically. HDR/4K
+  software transcodes are CPU-heavy, so prefer a working hardware encoder when
+  one is available.
 
 ---
 
