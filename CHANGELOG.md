@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.397 — 2026-12-18
+
+### Web
+
+- Removed the server download progress banner from the web browser chrome. Library scan progress remains available, and download status stays on TV.
+- This release updates the web app. The Android TV APK stays at 1.5.39.
+
 ## 0.1.396 — 2026-12-18
 
 ### Theme music
