@@ -115,25 +115,25 @@ function HomeVisual() {
       <div
         style={{
           position: "absolute",
-          top: 12,
-          right: 2,
-          width: 270,
-          height: 270,
+          top: 14,
+          right: 0,
+          width: 260,
+          height: 260,
           borderRadius: 999,
-          background: "rgba(47, 255, 229, 0.08)",
-          border: "1px solid rgba(47, 255, 229, 0.16)",
+          background: "rgba(47, 255, 229, 0.07)",
+          border: "1px solid rgba(47, 255, 229, 0.15)",
         }}
       />
       <div
         style={{
           position: "absolute",
-          right: 64,
-          bottom: 10,
+          left: 22,
+          bottom: 4,
           width: 150,
           height: 150,
           borderRadius: 999,
-          background: "rgba(217, 255, 92, 0.07)",
-          border: "1px solid rgba(217, 255, 92, 0.18)",
+          background: "rgba(217, 255, 92, 0.06)",
+          border: "1px solid rgba(217, 255, 92, 0.16)",
         }}
       />
       <div
@@ -141,22 +141,21 @@ function HomeVisual() {
           position: "relative",
           display: "flex",
           flexDirection: "column",
-          width: 392,
-          height: 292,
-          padding: 30,
+          width: 402,
+          height: 328,
+          padding: "30px 30px 26px",
           borderRadius: 30,
           background: "linear-gradient(145deg, #122b2a 0%, #0b1718 58%, #080f10 100%)",
           border: "1px solid rgba(47, 255, 229, 0.28)",
           boxShadow: "0 28px 70px rgba(0, 0, 0, 0.45)",
-          transform: "rotate(-2.5deg)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div
             style={{
-              fontSize: 13,
+              fontSize: 12.5,
               fontWeight: 600,
-              letterSpacing: 2.2,
+              letterSpacing: 2.1,
               color: colors.cyan,
             }}
           >
@@ -164,64 +163,65 @@ function HomeVisual() {
           </div>
           <div
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 999,
-              border: "1px solid rgba(47, 255, 229, 0.28)",
-              background: "rgba(47, 255, 229, 0.09)",
-              display: "flex",
+              padding: "5px 10px",
+              borderRadius: 99,
+              border: "1px solid rgba(47, 255, 229, 0.24)",
+              background: "rgba(47, 255, 229, 0.08)",
+              color: colors.cyan,
+              fontSize: 10.5,
+              fontWeight: 600,
+              letterSpacing: 1.1,
             }}
-          />
+          >
+            SERIES
+          </div>
         </div>
-        <div
-          style={{
-            marginTop: 24,
-            fontSize: 56,
-            fontWeight: 900,
-            letterSpacing: -3.2,
-            lineHeight: 0.96,
-          }}
-        >
-          Severance
+
+        <div style={{ display: "flex", flexDirection: "column", marginTop: 27 }}>
+          <div
+            style={{
+              fontSize: 50,
+              fontWeight: 900,
+              letterSpacing: -2.9,
+              lineHeight: 1.05,
+            }}
+          >
+            Severance
+          </div>
+          <div style={{ marginTop: 13, fontSize: 15.5, color: colors.muted }}>
+            S2E1 · Good News About Hell
+          </div>
+          <div style={{ marginTop: 7, fontSize: 16, fontWeight: 600, color: colors.text }}>
+            44 min left
+          </div>
         </div>
-        <div style={{ marginTop: 15, fontSize: 17, color: colors.muted }}>
-          S2E1 · Good News About Hell
-        </div>
-        <div style={{ marginTop: 8, fontSize: 17, fontWeight: 600, color: colors.text }}>
-          44 min left
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 28 }}>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 11, marginTop: 26 }}>
           <div
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 10,
-              padding: "12px 22px",
+              justifyContent: "center",
+              padding: "11px 22px",
               borderRadius: 12,
               background: colors.cyan,
               color: "#041816",
-              fontSize: 17,
+              fontSize: 16,
               fontWeight: 600,
             }}
           >
-            <div
-              style={{
-                width: 0,
-                height: 0,
-                borderTop: "8px solid transparent",
-                borderBottom: "8px solid transparent",
-                borderLeft: `12px solid #041816`,
-              }}
-            />
             Resume
           </div>
           <div
             style={{
-              padding: "12px 20px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: "11px 20px",
               borderRadius: 12,
-              background: "rgba(244, 241, 232, 0.08)",
+              background: "rgba(244, 241, 232, 0.07)",
               color: colors.text,
-              fontSize: 17,
+              fontSize: 16,
               fontWeight: 600,
               border: `1px solid ${colors.line}`,
             }}
@@ -229,24 +229,40 @@ function HomeVisual() {
             Details
           </div>
         </div>
-        <div
-          style={{
-            marginTop: "auto",
-            width: "100%",
-            height: 5,
-            borderRadius: 99,
-            background: "rgba(244, 241, 232, 0.12)",
-            display: "flex",
-          }}
-        >
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: "auto" }}>
           <div
             style={{
-              width: "56%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              fontSize: 10.5,
+              fontWeight: 600,
+              letterSpacing: 1.3,
+              color: colors.muted,
+            }}
+          >
+            <span>WATCH PROGRESS</span>
+            <span style={{ color: colors.cyan }}>56%</span>
+          </div>
+          <div
+            style={{
+              width: "100%",
               height: 5,
               borderRadius: 99,
-              background: colors.cyan,
+              background: "rgba(244, 241, 232, 0.12)",
+              display: "flex",
             }}
-          />
+          >
+            <div
+              style={{
+                width: "56%",
+                height: 5,
+                borderRadius: 99,
+                background: colors.cyan,
+              }}
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -462,21 +478,9 @@ function ChangelogVisual() {
           boxShadow: "0 30px 80px rgba(0, 0, 0, 0.48)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", alignItems: "center" }}>
           <div style={{ fontSize: 14, fontWeight: 600, letterSpacing: 1.8, color: colors.cyan }}>
             LATEST RELEASES
-          </div>
-          <div
-            style={{
-              padding: "7px 12px",
-              borderRadius: 99,
-              background: "rgba(47, 255, 229, 0.12)",
-              color: colors.cyan,
-              fontSize: 12,
-              fontWeight: 600,
-            }}
-          >
-            AUTO-UPDATE
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 0, marginTop: 25 }}>
