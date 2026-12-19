@@ -74,6 +74,18 @@ describe("TV living-room catalog scale", () => {
     expect(stackRem * layout.rootFontPx).toBeLessThan(1080);
   });
 
+  it("expands the Home spotlight backdrop across the full hero", () => {
+    const image = extractCssBlock(
+      css,
+      ":is(.tv-ui, .catalog-ui) .tv-home-spotlight-image:not(.tv-home-spotlight-poster) {",
+    );
+
+    expect(image).toMatch(/inset:\s*0;/);
+    expect(image).toMatch(/width:\s*100%;/);
+    expect(image).toMatch(/mask-image:\s*none;/);
+    expect(image).not.toMatch(/width:\s*89%/);
+  });
+
   it("fits at least 10 posters in a 1080p TV row", () => {
     expect(tvRowPosterCount(1920)).toBeGreaterThanOrEqual(
       TV_LIVING_ROOM_LAYOUT.minRowPostersAt1080,

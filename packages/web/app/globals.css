@@ -514,7 +514,8 @@
   }
 
   :is(.tv-ui, .catalog-ui) .tv-home-spotlight-image:not(.tv-home-spotlight-poster) {
-    width: 89%;
+    inset: 0;
+    width: 100%;
     -webkit-mask-image: none;
     mask-image: none;
   }
