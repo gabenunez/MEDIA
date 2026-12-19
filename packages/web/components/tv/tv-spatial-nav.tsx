@@ -520,6 +520,21 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
     let lastMoveAt = 0;
 
     function resolveTvItem(): HTMLElement | null {
+      const connectionOverlay = document.querySelector<HTMLElement>(
+        "[data-tv-connection-overlay]",
+      );
+      if (connectionOverlay) {
+        const primary = connectionOverlay.querySelector<HTMLElement>(
+          "[data-tv-connection-primary]",
+        );
+        if (primary) focusItem(primary);
+        const focused = document.activeElement as HTMLElement | null;
+        return focused && connectionOverlay.contains(focused) &&
+          focused.hasAttribute("data-tv-item")
+          ? focused
+          : null;
+      }
+
       const loginGate = document.querySelector<HTMLElement>("[data-tv-login-gate]");
       if (loginGate) {
         focusLoginGateItem();
@@ -560,9 +575,27 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
 
       if (!isEnter && !isArrow) return;
 
+      const connectionOverlay = document.querySelector<HTMLElement>(
+        "[data-tv-connection-overlay]",
+      );
       const loginGate = document.querySelector<HTMLElement>("[data-tv-login-gate]");
       let active =
         getWatchPlayerFocusedItem() ?? (document.activeElement as HTMLElement | null);
+
+      // An outage overlay owns every remote press while visible. This also
+      // covers views that keep their previous focus target mounted behind it.
+      if (
+        connectionOverlay &&
+        (!active || !connectionOverlay.contains(active))
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        const primary = connectionOverlay.querySelector<HTMLElement>(
+          "[data-tv-connection-primary]",
+        );
+        if (primary) focusItem(primary);
+        return;
+      }
 
       // Capture-phase + stopPropagation so Android TV WebView native spatial
       // nav cannot steal the first D-pad press (felt like needing a double tap).

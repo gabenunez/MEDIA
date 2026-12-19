@@ -81,6 +81,7 @@ import {
   formatAudioTrackLanguage,
 } from "@/lib/audio-tracks";
 import { detectClientCapabilities } from "@/lib/client-capabilities";
+import { reportServerUnreachable } from "@/lib/server-connection";
 import { Button } from "@/components/ui/button";
 import { CastButton } from "@/components/cast-button";
 import { PlaybackPosterBackdrop } from "@/components/playback-poster-backdrop";
@@ -967,6 +968,7 @@ function WatchDesktopClient() {
             startAt,
             isPlaybackRequested,
             onFatalError,
+            onNetworkError: () => reportServerUnreachable("playback"),
             onBufferUpdate: () => {},
             onSourceReady: notifyWebPlaybackSourceReady,
           });
@@ -1103,6 +1105,7 @@ function WatchDesktopClient() {
           startAt,
           isPlaybackRequested,
           onFatalError,
+          onNetworkError: () => reportServerUnreachable("playback"),
           onBufferUpdate: () => updateBufferedPositionRef.current(),
           onSeekComplete: (seconds) => setCurrentTime(seconds),
           onSourceReady: notifyWebPlaybackSourceReady,

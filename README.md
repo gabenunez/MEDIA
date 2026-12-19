@@ -135,7 +135,7 @@ See the [playback guide](docs/playback.md) for codec detection, audio switching,
 
 ## Android TV app
 
-The Android TV client is a lightweight native shell that connects to your MEDIA! server and renders the app in a couch-first TV mode. Native ExoPlayer handles playback behind the interface, including HLS, direct play, audio-track switching, subtitles, and playback progress.
+The Android TV client is a lightweight native shell that connects to your MEDIA! server and renders the app in a couch-first TV mode. Native ExoPlayer handles playback behind the interface, including HLS, direct play, audio-track switching, subtitles, and playback progress. If MEDIA! is restarting or unreachable, the TV keeps a focused reconnect state instead of exposing a broken page: the native shell intercepts main-frame 404/5xx responses, and the web TV shell detects failed API requests, retries automatically, and reloads catalog or settings pages once the server returns.
 
 ![MEDIA! Android TV quick setup with phone pairing and manual server connection](packages/site/public/screenshots/tv-setup.png)
 

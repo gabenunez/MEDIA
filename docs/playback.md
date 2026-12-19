@@ -66,3 +66,20 @@ Open **Settings → Playback sessions** to see live HLS activity. The dashboard 
 - A short in-memory history of recently completed, failed, or stopped sessions.
 
 The list is intentionally limited to HLS work because direct play and native in-place audio switching do not start an encoder. Session history is kept in memory and resets when the MEDIA! server restarts.
+
+
+## Server restarts and TV reconnects
+
+The Android TV shell treats a main-frame connection failure or temporary HTTP response (404, 408, or 5xx while the server is restarting) as an unavailable server instead of presenting the web app's error page. It dismisses the startup splash and shows a native dialog with **Try again** and **Change server** actions.
+
+Once the TV web app is already running, API transport failures and gateway 502/503/504 responses switch it into a full-screen connection state. The state:
+
+- Marks the TV shell boot-ready so it can paint even while authentication is waiting on the unreachable server.
+- Raises the WebView over native ExoPlayer so the message is visible during playback.
+- Owns D-pad focus until Retry is pressed, keeping the old page out of the remote's focus graph.
+- Retries `/api/auth/status` automatically with 1.5s, 2.5s, 4s, then 5s backoff.
+- Reloads catalog and settings routes after recovery so stale failed views are replaced with fresh data.
+- Recovers watch routes in place so never-uploaded progress and an active player are not reloaded unnecessarily.
+- Exposes native **Server settings** when the APK provides the account bridge action.
+
+Browser offline/online events trigger the same state immediately, and hls.js network recovery exhaustion reports the connection failure after its own retries are spent.

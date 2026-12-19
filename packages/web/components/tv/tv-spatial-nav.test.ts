@@ -247,3 +247,34 @@ it("returns to the page header when Up reaches the first row of a marked vertica
     document.body.replaceChildren();
   }
 });
+
+it("moves remote focus into the server-unavailable overlay and activates Retry", () => {
+  document.body.innerHTML = `<div id="nav"></div><main>
+      <button id="old" data-tv-item>Old content</button>
+    </main>
+    <div data-tv-connection-overlay>
+      <div data-tv-row data-tv-wrap-nav>
+        <button data-tv-item data-tv-connection-primary>Try again</button>
+      </div>
+    </div>`;
+  const root = createRoot(document.querySelector("#nav")!);
+  const clock = vi.spyOn(performance, "now").mockReturnValue(100);
+  try {
+    flushSync(() => root.render(createElement(TvSpatialNav, { children: null })));
+    const old = document.querySelector<HTMLButtonElement>("#old")!;
+    const retry = document.querySelector<HTMLButtonElement>("[data-tv-connection-primary]")!;
+    const clicked = vi.fn();
+    retry.addEventListener("click", clicked);
+    focusTvItem(old);
+
+    old.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(retry);
+
+    retry.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(clicked).toHaveBeenCalledOnce();
+  } finally {
+    root.unmount();
+    clock.mockRestore();
+    document.body.replaceChildren();
+  }
+});

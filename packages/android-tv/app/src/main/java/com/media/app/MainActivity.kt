@@ -21,6 +21,7 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -51,6 +52,7 @@ class MainActivity : AppCompatActivity() {
     private var webVideoPlaying = false
     private var tvCastPoller: TvCastPoller? = null
     private var splashDismissed = false
+    private var connectionDialog: AlertDialog? = null
     private val splashHandler = Handler(Looper.getMainLooper())
     private var splashPollRunnable: Runnable? = null
     private val pendingSearchConfirmKeys = mutableSetOf<Int>()
@@ -194,18 +196,35 @@ class MainActivity : AppCompatActivity() {
                 request: WebResourceRequest?,
                 error: WebResourceError?,
             ) {
-                if (request?.isForMainFrame == true) {
-                    dismissSplash()
-                    if (!isFinishing && !isDestroyed) {
-                        AlertDialog.Builder(this@MainActivity, R.style.Theme_MediaTV_Dialog)
-                            .setMessage(R.string.connection_failed)
-                            .setPositiveButton(R.string.retry) { _, _ -> view?.reload() }
-                            .setNeutralButton(R.string.change_server) { _, _ -> changeServer() }
-                            .show()
-                    }
+                if (request?.isForMainFrame == true) showConnectionFailure(view)
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: WebResourceResponse?,
+            ) {
+                if (
+                    request?.isForMainFrame == true &&
+                    ConnectionFailurePolicy.isServerUnavailable(errorResponse?.statusCode ?: 0)
+                ) {
+                    showConnectionFailure(view)
                 }
             }
         }
+    }
+
+    private fun showConnectionFailure(view: WebView?) {
+        dismissSplash()
+        if (isFinishing || isDestroyed || connectionDialog?.isShowing == true) return
+        connectionDialog = AlertDialog.Builder(this@MainActivity, R.style.Theme_MediaTV_Dialog)
+            .setTitle(R.string.connection_unavailable_title)
+            .setMessage(R.string.connection_unavailable_message)
+            .setCancelable(false)
+            .setPositiveButton(R.string.retry) { _, _ -> view?.reload() }
+            .setNeutralButton(R.string.change_server) { _, _ -> changeServer() }
+            .setOnDismissListener { connectionDialog = null }
+            .show()
     }
 
     private fun configureBackNavigation() {

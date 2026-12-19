@@ -1,5 +1,12 @@
 import { cachedFetch, invalidateApiCache } from "./api-cache";
 import { withBasePath } from "./base-path";
+import {
+  isServerUnreachableError,
+  isTemporaryUnavailableStatus,
+  reportServerReachable,
+  reportServerUnreachable,
+  SERVER_UNREACHABLE_MESSAGE,
+} from "./server-connection";
 import { serializeClientCapabilities, type ClientCapabilities } from "@media-app/shared";
 import type {
   HardwareAccelerationBackend,
@@ -27,11 +34,31 @@ async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(apiUrl(path), {
-    ...options,
-    credentials: "include",
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(apiUrl(path), {
+      ...options,
+      credentials: "include",
+      headers,
+    });
+  } catch (err) {
+    if (
+      isServerUnreachableError(err, {
+        aborted: Boolean(options?.signal?.aborted),
+      })
+    ) {
+      reportServerUnreachable("api");
+      throw new Error(SERVER_UNREACHABLE_MESSAGE);
+    }
+    throw err;
+  }
+
+  if (isTemporaryUnavailableStatus(res.status)) {
+    reportServerUnreachable("gateway");
+    throw new Error(SERVER_UNREACHABLE_MESSAGE);
+  }
+
+  reportServerReachable();
 
   if (!res.ok) {
     let message = `API error: ${res.status}`;

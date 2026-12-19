@@ -1,4 +1,5 @@
 import type Hls from "hls.js";
+import { isTemporaryUnavailableStatus } from "@/lib/server-connection";
 import {
   canSwapQualityHandoff,
   createPlaybackHls,
@@ -31,6 +32,8 @@ export interface WebPlaybackOptions {
   /** Whether automatic startup and recovery may play the element. */
   isPlaybackRequested?: () => boolean;
   onFatalError: () => void;
+  /** Called when hls.js exhausts its network recovery budget. */
+  onNetworkError?: () => void;
   onBufferUpdate: () => void;
   onSeekComplete?: (seconds: number) => void;
   onSourceReady?: () => void;
@@ -183,6 +186,7 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
     tv,
     isPlaybackRequested,
     onFatalError,
+    onNetworkError,
     onBufferUpdate,
     onSeekComplete,
     onSourceReady,
@@ -364,6 +368,15 @@ export function startWebPlayback(options: WebPlaybackOptions): WebPlaybackHandle
           }
         }
 
+        if (data.type === HlsConstructor.ErrorTypes.NETWORK_ERROR) {
+          const status = data.response?.code;
+          // A 404/500 from a bad media URL is a playback error, not a server
+          // outage. Only transport failures and gateway-down responses switch
+          // the TV into its global reconnect flow.
+          if (typeof status !== "number" || status === 0 || isTemporaryUnavailableStatus(status)) {
+            onNetworkError?.();
+          }
+        }
         onFatalError();
       });
 

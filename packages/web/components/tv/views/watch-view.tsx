@@ -42,6 +42,7 @@ import {
 import { destroyHlsInstance, loadHls, catchUpHlsPlayback, recoverHlsPlaybackAtPlaylistEnd, startWebPlayback, attachQualityHandoffPoller } from "@/lib/playback-engine";
 import { notifyWebPlaybackSourceReady, peekPreparedSubtitleVtt, prepareWebSubtitleVtt } from "@/lib/web-subtitle-attach";
 import { detectClientCapabilities } from "@/lib/client-capabilities";
+import { reportServerUnreachable } from "@/lib/server-connection";
 import { usePlaybackVisibility } from "@/lib/use-playback-visibility";
 import { usePlaybackActivity } from "@/lib/use-playback-activity";
 import { useVideoPlaybackEvents } from "@/lib/use-video-playback-events";
@@ -161,6 +162,7 @@ import {
   type WatchSkipFeedback,
 } from "@/lib/tv-watch-player";
 import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
+import { useServerConnectionState } from "@/components/tv/tv-server-connection";
 import { prefetchWatchExitTarget, warmNextEpisodeArtwork } from "@/lib/prefetch-artwork";
 import { useNextEpisodeCountdown } from "@/lib/use-next-episode-countdown";
 import { useSeekThumbnails } from "@/lib/use-seek-thumbnails";
@@ -277,6 +279,8 @@ export function TvWatchView() {
   const router = useRouter();
   const { type, fileId, mediaId, routeStartSeconds, fromStart } = useWatchRouteParams();
   const usesNativePlayer = nativeTvPlayerAvailable();
+  const { snapshot: serverConnection } = useServerConnectionState();
+  const connectionUnreachable = serverConnection.status === "unreachable";
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const playButtonRef = useRef<HTMLButtonElement>(null);
@@ -654,7 +658,9 @@ export function TvWatchView() {
     (isPreparing || (buffering && !playbackHasBegun));
   // Only error/countdown block chrome — initial buffering may last longer on HLS
   // transcode (e.g. persisted quality) and must not eat the first D-pad reveal.
-  const blockingOverlayVisible = Boolean(error || countdown);
+  const blockingOverlayVisible = Boolean(
+    error || countdown || connectionUnreachable,
+  );
   const blockingOverlayVisibleRef = useRef(blockingOverlayVisible);
   blockingOverlayVisibleRef.current = blockingOverlayVisible;
 
@@ -681,6 +687,23 @@ export function TvWatchView() {
       return generation + 1;
     });
   }, []);
+
+  const previousConnectionUnreachableRef = useRef(connectionUnreachable);
+  useEffect(() => {
+    const wasUnreachable = previousConnectionUnreachableRef.current;
+    previousConnectionUnreachableRef.current = connectionUnreachable;
+    if (!wasUnreachable || connectionUnreachable || !error) return;
+    // A network outage may have exhausted ExoPlayer/hls.js retries. Once the
+    // server answers again, resume this title from the last known position
+    // instead of leaving the viewer on a playback-error card.
+    setError(null);
+    requestStreamRestartAt(captureStreamRestartPosition());
+  }, [
+    captureStreamRestartPosition,
+    connectionUnreachable,
+    error,
+    requestStreamRestartAt,
+  ]);
 
   /** HLS transcode/remux sessions expire server-side after idle — restart at current position. */
   const restartNativeHlsAtCurrentPosition = useCallback(() => {
@@ -1888,6 +1911,7 @@ export function TvWatchView() {
             startAt,
             tv: true,
             onFatalError,
+            onNetworkError: () => reportServerUnreachable("playback"),
             onBufferUpdate: () => {},
             onSourceReady: notifyWebPlaybackSourceReady,
           });
@@ -1994,6 +2018,7 @@ export function TvWatchView() {
           startAt,
           tv: true,
           onFatalError,
+          onNetworkError: () => reportServerUnreachable("playback"),
           onBufferUpdate: () => updateBufferedPositionRef.current(),
           onSeekComplete: (seconds) => setCurrentTime(seconds),
           onSourceReady: notifyWebPlaybackSourceReady,

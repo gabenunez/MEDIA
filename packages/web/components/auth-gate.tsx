@@ -25,6 +25,7 @@ import {
 } from "@/lib/android-bridge";
 import { isTvClient, isTvUserAgent } from "@/lib/tv-mode-detect";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
+import { useServerConnectionState } from "@/components/tv/tv-server-connection";
 import {
   focusFirstContentItem,
   focusFirstHomeVideoItem,
@@ -49,6 +50,7 @@ type AuthState = {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { snapshot: serverConnection } = useServerConnectionState();
   const [loading, setLoading] = useState(true);
   const [required, setRequired] = useState(false);
   const [authenticated, setAuthenticated] = useState(true);
@@ -108,7 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Keep the library out of the tree until auth is resolved and unlocked.
   // Rendering it under the gate (or visibility:hidden) is what leaked posters
   // before login — and hiding it with CSS is what previously broke TV images.
-  const allowContent = !loading && !locked;
+  const serverUnreachable = serverConnection.status === "unreachable";
+  const allowContent = !loading && !locked && !serverUnreachable;
 
   // After unlock, LoginGate unmounts and the browser drops focus on the first
   // tabbable (sidebar Home). Put focus back on the main content for TV.

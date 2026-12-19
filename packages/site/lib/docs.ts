@@ -49,6 +49,13 @@ export const FAQ_ITEMS: FaqItem[] = [
       "Yes. The web player probes the current browser for supported codecs and containers, then direct-plays when possible or remuxes/transcodes only what is needed. Files with multiple audio mixes show an audio selector on desktop web and TV. SRT and ASS/SSA dialogue keep supported emphasis, colors, fonts, and placement, while bitmap tracks such as PGS, DVD/DVB subtitles, SUP, and VobSub pairs are burned into HLS video when transcoding is enabled.",
   },
   {
+    id: "server-restarting",
+    category: "Playback",
+    question: "What does the TV app do if MEDIA! is restarting or unreachable?",
+    answer:
+      "It keeps a focused reconnect screen instead of exposing a broken 404 or gateway page. The native Android TV shell intercepts main-frame 404 and 5xx responses and offers Try again or Change server. The in-app TV shell also detects failed API requests and gateway outages during playback or navigation, retries automatically, reloads catalog and settings pages after recovery, and recovers watch pages in place so playback progress is not lost.",
+  },
+  {
     id: "playback-sessions",
     category: "Playback",
     question: "Can I see what is currently transcoding?",

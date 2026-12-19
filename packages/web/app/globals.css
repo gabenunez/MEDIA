@@ -4481,4 +4481,117 @@
       outline-offset: -2px;
     }
   }
+
+  /* —— TV: server unavailable / restarting —— */
+  .tv-connection-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    display: grid;
+    place-items: center;
+    padding: clamp(1rem, 4vw, 3rem);
+    background:
+      radial-gradient(circle at 50% 28%, hsl(var(--primary) / 0.14), transparent 44%),
+      hsl(var(--background));
+  }
+
+  .tv-connection-card {
+    width: min(38rem, 92vw);
+    padding: clamp(1.35rem, 4.2vh, 2.6rem) clamp(1.25rem, 4vw, 2.75rem);
+    border-radius: clamp(1.2rem, 2.4vw, 1.75rem);
+    background: linear-gradient(150deg, hsl(var(--card) / 0.98), hsl(var(--muted) / 0.72));
+    box-shadow: 0 2rem 5rem rgb(0 0 0 / 0.42);
+    text-align: center;
+  }
+
+  .tv-connection-icon {
+    display: inline-grid;
+    width: clamp(3.1rem, 6.2vw, 4.6rem);
+    height: clamp(3.1rem, 6.2vw, 4.6rem);
+    place-items: center;
+    border-radius: 999px;
+    background: hsl(var(--primary) / 0.14);
+    color: hsl(var(--primary));
+  }
+
+  .tv-connection-icon svg {
+    width: 48%;
+    height: 48%;
+    stroke-width: 1.8;
+  }
+
+  .tv-connection-kicker {
+    margin-top: clamp(0.8rem, 2vh, 1.2rem);
+    color: hsl(var(--primary));
+    font-size: clamp(0.68rem, 0.86vw, 0.86rem);
+    font-weight: 750;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+
+  .tv-connection-card h1 {
+    margin-top: 0.3rem;
+    color: hsl(var(--foreground));
+    font-size: clamp(1.7rem, 3vw, 2.65rem);
+    font-weight: 780;
+    letter-spacing: -0.035em;
+    line-height: 1.08;
+  }
+
+  .tv-connection-copy {
+    max-width: 31rem;
+    margin: clamp(0.65rem, 1.7vh, 1rem) auto 0;
+    color: hsl(var(--muted-foreground));
+    font-size: clamp(0.9rem, 1.18vw, 1.16rem);
+    line-height: 1.5;
+  }
+
+  .tv-connection-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.55rem, 1.2vw, 0.85rem);
+    margin-top: clamp(1rem, 2.8vh, 1.6rem);
+  }
+
+  .tv-ui [data-tv-item].tv-connection-retry,
+  .tv-ui [data-tv-item].tv-connection-server {
+    display: inline-flex;
+    min-height: clamp(2.65rem, 5.2vh, 3.3rem);
+    align-items: center;
+    justify-content: center;
+    gap: 0.48em;
+    padding: 0.55em 1.05em;
+    border-radius: 0.85rem;
+    font-size: clamp(0.88rem, 1.12vw, 1.08rem);
+    font-weight: 680;
+    white-space: nowrap;
+  }
+
+  .tv-ui [data-tv-item].tv-connection-retry {
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+
+  .tv-ui [data-tv-item].tv-connection-retry[aria-disabled="true"] {
+    opacity: 0.72;
+  }
+
+  .tv-ui [data-tv-item].tv-connection-server {
+    background: hsl(var(--muted) / 0.72);
+    color: hsl(var(--foreground));
+  }
+
+  .tv-connection-actions svg {
+    width: 1.08em;
+    height: 1.08em;
+  }
+
+  .tv-connection-status {
+    margin-top: clamp(0.75rem, 2vh, 1.1rem);
+    color: hsl(var(--muted-foreground) / 0.82);
+    font-size: clamp(0.72rem, 0.9vw, 0.9rem);
+    line-height: 1.35;
+  }
 }

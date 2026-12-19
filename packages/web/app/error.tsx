@@ -15,6 +15,10 @@ import {
   isStaleChunkMessage,
   reloadForFreshAssets,
 } from "@/lib/stale-chunk-recovery";
+import {
+  isServerUnreachableError,
+  reportServerUnreachable,
+} from "@/lib/server-connection";
 
 const reloadsStarted = new Set<string>();
 
@@ -37,6 +41,9 @@ export default function Error({
   useEffect(() => {
     console.error(error);
     const message = error instanceof Error ? error.message : "";
+    if (isServerUnreachableError(error)) {
+      reportServerUnreachable("navigation");
+    }
     if (isStaleChunkMessage(message) && reloadForFreshAssets(message)) return;
 
     const { pathname, key } = currentRoute();

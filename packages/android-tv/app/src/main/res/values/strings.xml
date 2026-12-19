@@ -26,6 +26,8 @@
     <string name="https_address_required">Enter an address that starts with https://.</string>
     <string name="auth_failed">Sign-in failed. Check your password.</string>
     <string name="connection_failed">Could not reach MEDIA! at that address.</string>
+    <string name="connection_unavailable_title">MEDIA! is unavailable</string>
+    <string name="connection_unavailable_message">The server may be restarting or offline. Make sure it’s running and this TV is on the same network. Try again in a moment.</string>
     <string name="retry">Try again</string>
     <string name="network_error">Network error. Check the address and try again.</string>
     <string name="connected">Connected to MEDIA!</string>
