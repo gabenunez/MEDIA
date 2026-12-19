@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.393 — 2026-12-18
+
+### Activity status
+
+- Library scans now use the same compact activity notice as media downloads. The scanner shows live phase details and percentage instead of the old dark full-width loader.
+- On TV, scanning and downloading stack in the top-right activity ribbon on Home and media pages, and use matching inline chips under collection page titles. Settings keeps its dedicated scan dashboard.
+- On web, scanning uses the same readable card treatment as downloads and adds a slim progress line.
+
+### Promotional website
+
+- Fixed the Vercel project configuration so the `packages/site` project builds and serves the promotional homepage instead of deploying an empty 404 site.
+- This release updates the web app and promotional site configuration. The Android TV APK stays at 1.5.39.
+
 ## 0.1.392 — 2026-12-18
 
 ### Promotional website
