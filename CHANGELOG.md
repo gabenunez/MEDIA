@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.407 — 2026-12-19
+
+### Android TV Play Store readiness
+
+- Advanced Android TV to 1.5.41 (versionCode 57) and cleared all Android release lint errors, including API 21 compatibility guards and Media3 unstable-API opt-ins.
+- Isolated Watch Next and preview-channel integration to sideload/debug builds. The Play AAB no longer packages `androidx.tvprovider`, restricted provider APIs, or TV EPG read/write permissions.
+- Verified HTTPS-only release networking, retained LAN HTTP for sideload/debug, and excluded app preferences from cloud backup and device transfer.
+- Added density-specific TV banners in `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}`, removed the deprecated round icon, and completed the adaptive icon resource.
+- Applied 5% safe-area gutters and player insets on TV WebView screens and native setup layouts.
+- Updated the low-RAM memory policy to use `ActivityManager.isLowRamDevice()` with a 24 MB allocator ceiling and adaptive playback gates.
+- Added optional Play upload-key signing through `MEDIA_UPLOAD_*` Gradle properties/environment variables and documented the complete Tier 3 audit, bundle hash, and Play Console checklist.
+
 ## 0.1.406 — 2026-12-19
 
 ### TV reconnect state
