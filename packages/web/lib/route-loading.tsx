@@ -2,10 +2,13 @@
 
 import { useLayoutEffect, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
+import { parseMediaId } from "@media-app/shared";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { useTvMode } from "@/lib/tv-mode";
+import { useBrowserPathname } from "@/lib/use-browser-pathname";
+import { peekMediaType, type MediaLoadingType } from "@/lib/media-type-hints";
 
 function RouteLoading({ children }: { children: ReactNode }) {
   const isTvMode = useTvMode();
@@ -288,7 +291,43 @@ export function SearchLoadingSkeleton() {
   );
 }
 
-function MediaLoadingVisual() {
+function MovieMediaLoadingVisual() {
+  return (
+    <div className="tv-media-page" data-tv-movie-page="" aria-hidden="true">
+      <div className="tv-media-cinema">
+        <section className="tv-media-header">
+          <div className="tv-media-hero bg-muted/25">
+            <div className="tv-media-scrim absolute inset-0" />
+          </div>
+          <div className="tv-media-header-copy relative z-10">
+            <div className="tv-media-identity">
+              <div className="min-w-0 flex-1">
+                <Skeleton className="mb-2 h-3 w-16 rounded-md" />
+                <Skeleton className="mb-3 h-[clamp(2.8rem,min(6vw,11vh),6rem)] w-[min(92%,30rem)] rounded-xl" />
+                <div className="mb-4 flex flex-wrap gap-3">
+                  <Skeleton className="h-4 w-14 rounded-md" />
+                  <Skeleton className="h-4 w-24 rounded-md" />
+                  <Skeleton className="h-4 w-20 rounded-md" />
+                </div>
+                <Skeleton className="mb-2 h-4 w-full max-w-lg rounded-md" />
+                <Skeleton className="mb-2 h-4 w-[90%] max-w-md rounded-md" />
+                <Skeleton className="mb-5 h-4 w-3/4 max-w-sm rounded-md" />
+                <div className="flex flex-wrap gap-2">
+                  <Skeleton className="h-12 w-32 rounded-lg" />
+                  <Skeleton className="h-12 w-28 rounded-lg" />
+                  <Skeleton className="h-12 w-24 rounded-lg" />
+                </div>
+                <Skeleton className="mt-4 h-10 w-44 rounded-full" />
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function SeriesMediaLoadingVisual() {
   return (
     <div className="tv-media-page" data-tv-series-page="" aria-hidden="true">
       <div className="tv-media-split">
@@ -346,20 +385,44 @@ function MediaLoadingVisual() {
   );
 }
 
+function MediaLoadingVisual({ mediaType }: { mediaType: MediaLoadingType }) {
+  return mediaType === "movie"
+    ? <MovieMediaLoadingVisual />
+    : <SeriesMediaLoadingVisual />;
+}
+
+function useMediaLoadingType(mediaType?: MediaLoadingType): MediaLoadingType {
+  const pathname = useBrowserPathname();
+  const mediaId = parseMediaId(pathname);
+  return mediaType ?? peekMediaType(mediaId) ?? "tv";
+}
+
 /** Shared media layout while a title page is still loading. */
-export function TvMediaPageSkeleton() {
+export function TvMediaPageSkeleton({
+  mediaType,
+}: {
+  mediaType?: MediaLoadingType;
+} = {}) {
+  const resolvedType = useMediaLoadingType(mediaType);
+
   useLayoutEffect(() => {
     markTvBootContentReady();
   }, []);
 
   return (
     <div data-tv-route-loading="" role="status" aria-label="Loading">
-      <MediaLoadingVisual />
+      <MediaLoadingVisual mediaType={resolvedType} />
     </div>
   );
 }
 
-export function MediaLoadingSkeleton() {
+export function MediaLoadingSkeleton({
+  mediaType,
+}: {
+  mediaType?: MediaLoadingType;
+} = {}) {
+  const resolvedType = useMediaLoadingType(mediaType);
+
   // Desktop skeleton and TV page skeleton are both in the HTML. The TV class
   // on <html> picks the shared layout before paint.
   useLayoutEffect(() => {
@@ -369,11 +432,11 @@ export function MediaLoadingSkeleton() {
   return (
     <>
       <div data-tv-only>
-        <TvMediaPageSkeleton />
+        <TvMediaPageSkeleton mediaType={resolvedType} />
       </div>
       <div data-web-only>
         <RouteLoading>
-          <MediaLoadingVisual />
+          <MediaLoadingVisual mediaType={resolvedType} />
         </RouteLoading>
       </div>
     </>

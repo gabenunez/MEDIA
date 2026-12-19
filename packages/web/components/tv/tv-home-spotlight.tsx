@@ -8,6 +8,7 @@ import { TV_HERO_IMAGE_QUALITY, TV_UHD_HERO_MEDIA } from "@/lib/tv-image";
 import { api } from "@/lib/api";
 import { hasAndroidUhdDisplay } from "@/lib/android-bridge";
 import { cn } from "@/lib/utils";
+import { rememberMediaType } from "@/lib/media-type-hints";
 
 export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightData; tv: boolean }) {
   const [nativeUhd, setNativeUhd] = useState(false);
@@ -18,6 +19,7 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
   const art = api.imageUrl(path, { hd: tv });
   const original = tv ? api.imageUrl(path, { hd: "original" }) : null;
   const ActionIcon = featured.detailsHref ? Play : Info;
+  const rememberType = () => rememberMediaType(featured.mediaId, featured.mediaType);
 
   return (
     <section className="tv-home-spotlight" data-tv-spotlight-no-art={art ? undefined : ""} aria-labelledby="tv-home-spotlight-title">
@@ -69,6 +71,9 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
         <div data-tv-row="" data-tv-content-row="" data-tv-wrap-nav="" className="tv-home-spotlight-actions">
           <TvFocusLink
             href={featured.href}
+            onMouseEnter={rememberType}
+            onFocus={rememberType}
+            onClick={rememberType}
             className="tv-home-spotlight-action tv-home-primary-action"
             data-tv-video-item=""
             aria-label={`${featured.action}: ${featured.title}`}
@@ -77,7 +82,13 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
             {featured.action}
           </TvFocusLink>
           {featured.detailsHref && (
-            <TvFocusLink href={featured.detailsHref} className="tv-home-spotlight-action">
+            <TvFocusLink
+              href={featured.detailsHref}
+              onMouseEnter={rememberType}
+              onFocus={rememberType}
+              onClick={rememberType}
+              className="tv-home-spotlight-action"
+            >
               <Info aria-hidden="true" />
               Details
             </TvFocusLink>

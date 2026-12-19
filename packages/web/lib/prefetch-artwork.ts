@@ -17,6 +17,7 @@ import { prefetchThemeMusic } from "@/components/theme-music-player";
 import { TV_HERO_IMAGE_QUALITY, TV_LIST_IMAGE_QUALITY, tvImageUrl } from "@/lib/tv-image";
 import { isTvClient } from "@/lib/tv-mode-detect";
 import { preloadTitleLogo } from "@/lib/title-logo";
+import { rememberMediaType } from "@/lib/media-type-hints";
 
 const inflight = new Set<string>();
 const warmed = new Set<string>();
@@ -61,7 +62,9 @@ export function preloadImageUrl(
   img.src = warmedUrl;
 }
 
-type PosterLike = Pick<MediaItem, "id" | "posterPath" | "backdropPath">;
+type PosterLike = Pick<MediaItem, "id" | "posterPath" | "backdropPath"> & {
+  type?: MediaItem["type"];
+};
 
 function listPosterWidth() {
   return isTvClient() ? TV_LIST_POSTER_WIDTH : DESKTOP_LIST_POSTER_WIDTH;
@@ -78,6 +81,7 @@ function warmListPoster(item: PosterLike) {
 /** Heavy detail warm-up — media JSON, theme, hero backdrop. */
 export function prefetchPosterNavigation(item: PosterLike): void {
   if (!Number.isFinite(item.id)) return;
+  rememberMediaType(item.id, item.type);
   // List tiles don't carry theme availability. Wait for the detail response
   // we're already warming before requesting its optional audio.
   void prefetchMediaPage(item.id).then((media) => {
@@ -137,6 +141,9 @@ export function prefetchCatalogHref(href: string | undefined): void {
         warmHomeArtwork(data);
         return data;
       });
+    } else if (path.startsWith("/media/")) {
+      const id = Number(path.split("/")[2]);
+      if (Number.isFinite(id) && id > 0) pending = prefetchMediaPage(id);
     } else if (path.startsWith("/recent")) pending = api.getRecentlyAdded(1);
     else if (path.startsWith("/continue")) pending = api.getContinueWatching(1);
     else if (path.startsWith("/favorites")) {
@@ -183,6 +190,7 @@ export function prefetchPosterFocus(
   href?: string,
 ): void {
   if (!Number.isFinite(item.id)) return;
+  rememberMediaType(item.id, item.type);
   warmListPoster(item);
   prefetchTvRoute(router, href ?? routes.media(item.id));
 

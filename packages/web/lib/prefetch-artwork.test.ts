@@ -191,6 +191,27 @@ describe("prefetchWatchExitTarget", () => {
 });
 
 describe("prefetchPosterFocus", () => {
+  it("remembers the title type before navigation so the matching skeleton paints", async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    vi.doMock("./tv-mode-detect", () => ({
+      isTvClient: () => true,
+      isTv4KClient: () => false,
+    }));
+    const { prefetchPosterFocus } = await import("./prefetch-artwork.js");
+    const { peekMediaType } = await import("./media-type-hints.js");
+
+    prefetchPosterFocus(
+      { id: 431, type: "movie", posterPath: "/poster-431.jpg" },
+      { prefetch: vi.fn() },
+    );
+
+    expect(peekMediaType(431)).toBe("movie");
+    vi.useRealTimers();
+    vi.doUnmock("./tv-mode-detect");
+    vi.resetModules();
+  });
+
   it("prefetches the media route immediately so OK is not waiting on RSC", async () => {
     vi.useFakeTimers();
     vi.resetModules();

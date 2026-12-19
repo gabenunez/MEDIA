@@ -4,11 +4,15 @@ import { useEffect, useState } from "react";
 import { api, type MediaItem } from "@/lib/api";
 import { peekApiCache, seedApiCache } from "@/lib/api-cache";
 import { preloadTitleLogo } from "@/lib/title-logo";
+import { rememberMediaType } from "@/lib/media-type-hints";
 
 export async function prefetchMediaPage(mediaId: number): Promise<Record<string, unknown> | undefined> {
   if (!Number.isFinite(mediaId)) return undefined;
   const media = await api.getMedia(mediaId).catch(() => undefined);
-  if (media) preloadTitleLogo(media.logoPath, media.logoDataUrl);
+  if (media) {
+    rememberMediaType(mediaId, media.type);
+    preloadTitleLogo(media.logoPath, media.logoDataUrl);
+  }
   return media;
 }
 
@@ -73,6 +77,7 @@ export function useMediaPageData(
       .getMedia(validId, { slim })
       .then((data) => {
         if (cancelled) return;
+        rememberMediaType(validId, data.type);
         setSnapshot((prev) =>
           prev.mediaId === validId ? { ...prev, media: data, missing: false } : prev,
         );

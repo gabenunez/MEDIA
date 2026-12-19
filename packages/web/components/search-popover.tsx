@@ -8,6 +8,7 @@ import { api, type MediaItem } from "@/lib/api";
 import { MediaImage } from "@/components/media-image";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { rememberMediaType } from "@/lib/media-type-hints";
 import { useMediaSearch } from "@/lib/use-media-search";
 
 interface SearchPopoverProps {
@@ -135,7 +136,12 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
               <li key={item.id}>
                 <Link
                   href={routes.media(item.id)}
-                  onClick={close}
+                  onMouseEnter={() => rememberMediaType(item.id, item.type)}
+                  onFocus={() => rememberMediaType(item.id, item.type)}
+                  onClick={() => {
+                    rememberMediaType(item.id, item.type);
+                    close();
+                  }}
                   className="flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-muted/60"
                 >
                   <SearchResultPoster item={item} />

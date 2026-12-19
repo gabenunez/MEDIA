@@ -24,6 +24,7 @@ export function selectTvHomeSpotlight(
 
     return {
       mediaId: inProgress.mediaId,
+      mediaType: episode ? "tv" as const : "movie" as const,
       title: inProgress.title,
       year: inProgress.year,
       posterPath: inProgress.posterPath,
@@ -46,6 +47,7 @@ export function selectTvHomeSpotlight(
   if (!item) return null;
   return {
     mediaId: item.id,
+    mediaType: item.type,
     title: item.title,
     year: item.year,
     posterPath: item.posterPath,

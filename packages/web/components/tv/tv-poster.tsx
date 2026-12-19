@@ -104,6 +104,7 @@ export const TvPoster = memo(function TvPoster({
         aria-label={accessibleName}
         onMouseEnter={warmNavigation}
         onFocus={warmNavigation}
+        onClick={warmNavigation}
         onNavigate={onOpen ? () => onOpen(item.id) : undefined}
       >
         <div className={cn(
