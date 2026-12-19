@@ -5,6 +5,8 @@ import { withBasePath } from "@/lib/base-path";
 import { isTvClient } from "@/lib/tv-mode-detect";
 import { shouldRegisterServiceWorker } from "@/lib/pwa";
 
+const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
+
 function subscribe() {
   return () => {};
 }
@@ -18,11 +20,27 @@ export function PwaRegister() {
 
   useEffect(() => {
     if (!enabled) return;
-    const scriptUrl = withBasePath("/sw.js");
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let refreshing = false;
+    const handleControllerChange = () => {
+      if (!hadController || refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
+
+    const scriptUrl = withBasePath(`/sw.js?v=${encodeURIComponent(APP_VERSION)}`);
     const scope = withBasePath("/");
-    void navigator.serviceWorker.register(scriptUrl, { scope }).catch((err) => {
-      console.warn("Service worker registration failed", err);
-    });
+    void navigator.serviceWorker
+      .register(scriptUrl, { scope, updateViaCache: "none" })
+      .then((registration) => registration.update())
+      .catch((err) => {
+        console.warn("Service worker registration failed", err);
+      });
+
+    return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+    };
   }, [enabled]);
 
   return null;

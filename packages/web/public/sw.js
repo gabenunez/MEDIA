@@ -1,5 +1,6 @@
 /* MEDIA! app shell — do not cache video or API streams (iOS Cache API is tiny). */
-const CACHE_NAME = "media-pwa-v1";
+const APP_VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
+const CACHE_NAME = `media-pwa-${APP_VERSION}`;
 const BASE_PATH = self.location.pathname.replace(/\/sw\.js$/, "");
 
 function appUrl(path) {
@@ -29,6 +30,8 @@ self.addEventListener("activate", (event) => {
 function shouldBypass(request, url) {
   if (request.method !== "GET") return true;
   if (request.headers.has("range")) return true;
+  // Next client-router payloads must match the current server build.
+  if (request.headers.has("rsc") || url.searchParams.has("_rsc")) return true;
   // Live scan progress, completed results, and the refreshed catalog need fresh data.
   if (/\/api\/(home|status|settings)\/?$/.test(url.pathname)) return true;
   // Logo availability can change after a scan. A cached 204 is still "ok",

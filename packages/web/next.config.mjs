@@ -1,3 +1,9 @@
+import { readFileSync } from "node:fs";
+
+const packageVersion = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+).version;
+
 // Runtime API port for /api rewrites — must NOT use the ephemeral prerender port (18197).
 const runtimeApiPort =
   process.env.MEDIA_INTERNAL_API_PORT ??
@@ -115,6 +121,7 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL ?? "",
     NEXT_PUBLIC_BASE_PATH: publicPrefix,
+    NEXT_PUBLIC_APP_VERSION: packageVersion,
   },
   async headers() {
     return [
