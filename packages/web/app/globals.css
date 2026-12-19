@@ -3454,6 +3454,7 @@
 
   .watch-controls-overlay.watch-controls-visible {
     opacity: 1;
+    pointer-events: auto;
   }
 
   video.media-subtitles::cue {

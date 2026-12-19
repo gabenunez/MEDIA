@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, type MouseEvent as ReactMouseEvent, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useWatchRouteParams } from "@/lib/use-route-params";
 import { useIsClient } from "@/lib/use-browser-pathname";
@@ -1422,6 +1422,15 @@ function WatchDesktopClient() {
     setPlaybackRequested(video.paused);
   }, [setPlaybackRequested]);
 
+  const handleControlsBackdropClick = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    if (target.closest("button, a, input, select, textarea, [role='dialog'], .watch-menu-panel")) {
+      return;
+    }
+    togglePlay();
+  }, [togglePlay]);
+
   useMediaSession({
     title,
     posterUrl,
@@ -1564,8 +1573,8 @@ function WatchDesktopClient() {
       ref={containerRef}
       data-watch-player=""
       className="fixed inset-0 z-50 isolate bg-black"
-      onMouseMove={() => revealControls(true)}
-      onTouchStart={() => revealControls(true)}
+      onPointerMove={() => revealControls(true)}
+      onPointerDown={() => revealControls(true)}
     >
       <div data-watch-video-stage="" className="absolute inset-0 z-0">
         <PlaybackPosterBackdrop previewUrl={previewUrl} posterUrl={posterUrl} visible={showPosterBackdrop} />
@@ -1697,8 +1706,9 @@ function WatchDesktopClient() {
           "watch-controls-overlay absolute inset-0 z-20 flex flex-col justify-between",
           (showControls || error) && "watch-controls-visible",
         )}
+        onClick={handleControlsBackdropClick}
       >
-        <div className="watch-chrome-top pointer-events-auto px-4 pb-12 pt-4 sm:px-6 sm:pt-5">
+        <div className="watch-chrome-top px-4 pb-12 pt-4 sm:px-6 sm:pt-5">
           <div className="mx-auto flex max-w-7xl items-center gap-3">
             <WatchControlHint
               label={mediaId ? "Back to details" : "Back home"}
@@ -1765,7 +1775,7 @@ function WatchDesktopClient() {
           </div>
         )}
 
-        <div className="watch-chrome-bottom pointer-events-auto px-4 pb-4 pt-16 sm:px-6 sm:pb-5">
+        <div className="watch-chrome-bottom px-4 pb-4 pt-16 sm:px-6 sm:pb-5">
           <div className="mx-auto max-w-7xl">
             {canOpenChapters && (
               <button
