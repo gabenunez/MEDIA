@@ -50,6 +50,21 @@ Hello`;
     expect(shiftVttTimestamps(source, -0.1)).toContain("0:00.900 --> 0:01.900");
   });
 
+  it("keeps STYLE blocks while shifting styled cues", () => {
+    const source = `WEBVTT
+
+STYLE
+::cue(.lead) { color: #ffcc00; }
+
+1
+00:10:00.000 --> 00:10:02.000
+<c.lead>Hello</c>`;
+    const shifted = shiftVttByOffset(source, 600);
+    expect(shifted).toContain("::cue(.lead) { color: #ffcc00; }");
+    expect(shifted).toContain("<c.lead>Hello</c>");
+    expect(shifted).toContain("0:00.000 --> 0:02.000");
+  });
+
   it("drops cues that end before the offset", () => {
     const source = `WEBVTT
 

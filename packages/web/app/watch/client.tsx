@@ -8,6 +8,7 @@ import Link from "next/link";
 import type Hls from "hls.js";
 import {
   ArrowLeft,
+  AudioLines,
   Info,
   ListVideo,
   Loader2,
@@ -74,6 +75,12 @@ import { useNextEpisodeCountdown } from "@/lib/use-next-episode-countdown";
 import { NextEpisodeCountdownOverlay } from "@/components/next-episode-countdown";
 import { cn, formatDuration, resolveWatchInitialResumeSeconds } from "@/lib/utils";
 import { formatDynamicRangeChromeSuffix } from "@media-app/shared";
+import {
+  audioTrackRole,
+  formatAudioTrackDetail,
+  formatAudioTrackLanguage,
+} from "@/lib/audio-tracks";
+import { detectClientCapabilities } from "@/lib/client-capabilities";
 import { Button } from "@/components/ui/button";
 import { CastButton } from "@/components/cast-button";
 import { PlaybackPosterBackdrop } from "@/components/playback-poster-backdrop";
@@ -195,6 +202,9 @@ function WatchDesktopClient() {
   const [sourceWidth, setSourceWidth] = useState<number | null>(null);
   const [transcodingEnabled, setTranscodingEnabled] = useState(true);
   const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
+  const [audioMenuOpen, setAudioMenuOpen] = useState(false);
+  const [selectedAudioTrackIndex, setSelectedAudioTrackIndex] = useState<number | null>(null);
+  const [playbackAudioTrackIndex, setPlaybackAudioTrackIndex] = useState<number | null>(null);
   const [chapterMenuOpen, setChapterMenuOpen] = useState(false);
   const [buffering, setBuffering] = useState(false);
   const [bufferingMidPlayback, setBufferingMidPlayback] = useState(false);
@@ -249,16 +259,7 @@ function WatchDesktopClient() {
     });
   }, []);
 
-  const playbackStream = useMemo(
-    () => resolvePlaybackStream(quality, streamInfo),
-    [quality, streamInfo],
-  );
-  const usingHlsPlayback = playbackStream.usingHls;
   const watchItemKey = `${type}:${fileId}`;
-  if (boundWatchItemKey === watchItemKey && initialResumeSeconds !== null &&
-      !qualityHandoffInFlightRef.current) {
-    usingHlsRef.current = usingHlsPlayback;
-  }
   playbackHasBegunRef.current = playbackHasBegun;
 
   if (boundWatchItemKey !== watchItemKey) {
@@ -267,6 +268,7 @@ function WatchDesktopClient() {
     setBoundWatchItemKey(watchItemKey);
     setStreamInfo(null);
     setChapterMenuOpen(false);
+    setAudioMenuOpen(false);
     setInitialResumeSeconds(null);
     setPlaybackHasBegun(false);
     setPosterPath(posterPathForWatchItem(mediaDetail, type, fileId));
@@ -312,6 +314,29 @@ function WatchDesktopClient() {
     0,
     { displayMode: "dom-overlay" },
   );
+  const audioTracks = useMemo(() => streamInfo?.audioTracks ?? [], [streamInfo?.audioTracks]);
+  const defaultAudioTrack = audioTracks.find((track) => track.streamIndex === streamInfo?.audioStreamIndex) ??
+    audioTracks.find((track) => track.isDefault) ?? audioTracks[0] ?? null;
+  const activeAudioTrack = audioTracks.find((track) => track.index === selectedAudioTrackIndex) ?? defaultAudioTrack;
+  const hasAlternateAudio = audioTracks.length > 1;
+  const canSwitchAudio = Boolean(
+    transcodingEnabled && hasAlternateAudio && !offlineObjectUrl,
+  );
+  const activeSubtitleTrack = subtitles.find((track) => track.id === activeSubtitle) ?? null;
+  const burnSubtitleId = activeSubtitleTrack?.kind === "bitmap" ? activeSubtitleTrack.id : null;
+  const playbackStream = useMemo(
+    () => resolvePlaybackStream(quality, streamInfo, {
+      audioTrackIndex: playbackAudioTrackIndex,
+      defaultAudioTrackIndex: defaultAudioTrack?.index ?? null,
+      burnSubtitleId,
+    }),
+    [quality, streamInfo, playbackAudioTrackIndex, defaultAudioTrack?.index, burnSubtitleId],
+  );
+  const usingHlsPlayback = playbackStream.usingHls;
+  if (boundWatchItemKey === watchItemKey && initialResumeSeconds !== null &&
+      !qualityHandoffInFlightRef.current) {
+    usingHlsRef.current = usingHlsPlayback;
+  }
   const subtitleSync = useSubtitleSync(activeSubtitle);
 
   useEffect(() => {
@@ -361,6 +386,7 @@ function WatchDesktopClient() {
   useDocumentTitle(title || null);
 
   const desktopWatchPanelOpen = chapterMenuOpen || watchMenuOpen({
+    audioMenuOpen,
     subtitleMenuOpen,
     qualityMenuOpen,
     volumeMenuOpen,
@@ -559,6 +585,73 @@ function WatchDesktopClient() {
     [fileId, revealControls, type, requestStreamRestartAt],
   );
 
+  const restartPlaybackForTrackChange = useCallback(() => {
+    if (!playbackHasBegunRef.current) return;
+    const video = videoRef.current;
+    if (!video) return;
+    const absoluteTime = getPlaybackRestartSeconds({
+      usingHls: usingHlsRef.current,
+      hlsStartOffset: hlsStartOffsetRef.current,
+      relativeSeconds: video.currentTime,
+      stableAbsoluteSeconds: lastStableAbsoluteSecondsRef.current,
+    });
+    lastStableAbsoluteSecondsRef.current = absoluteTime;
+    requestStreamRestartAt(absoluteTime);
+    qualityHandoffRef.current = true;
+    qualityHandoffInFlightRef.current = true;
+  }, [requestStreamRestartAt]);
+
+  const changeAudioTrack = useCallback(
+    (trackIndex: number) => {
+      const track = audioTracks.find((option) => option.index === trackIndex);
+      if (!track || !canSwitchAudio) return;
+      if (playbackAudioTrackIndex !== trackIndex) {
+        restartPlaybackForTrackChange();
+        setSelectedAudioTrackIndex(trackIndex);
+        setPlaybackAudioTrackIndex(trackIndex);
+      }
+      setAudioMenuOpen(false);
+      setQualityMenuOpen(false);
+      setSubtitleMenuOpen(false);
+      setError(null);
+      revealControls(true);
+    },
+    [
+      audioTracks,
+      canSwitchAudio,
+      playbackAudioTrackIndex,
+      restartPlaybackForTrackChange,
+      revealControls,
+    ],
+  );
+
+  const selectSubtitle = useCallback(
+    (subtitleId: number | null) => {
+      const nextTrack = subtitles.find((track) => track.id === subtitleId) ?? null;
+      if (nextTrack?.kind === "bitmap" && (!transcodingEnabled || offlineObjectUrl)) {
+        setError("Enable transcoding to display bitmap subtitles.");
+        return;
+      }
+      const nextBurnId = nextTrack?.kind === "bitmap" ? nextTrack.id : null;
+      if (nextBurnId !== burnSubtitleId) {
+        restartPlaybackForTrackChange();
+      }
+      setActiveSubtitle(subtitleId);
+      setSubtitleMenuOpen(false);
+      setError(null);
+      revealControls(true);
+    },
+    [
+      burnSubtitleId,
+      offlineObjectUrl,
+      restartPlaybackForTrackChange,
+      revealControls,
+      setActiveSubtitle,
+      subtitles,
+      transcodingEnabled,
+    ],
+  );
+
   useEffect(() => {
     playbackRequestedRef.current = true;
     setStreamGeneration(0);
@@ -634,8 +727,14 @@ function WatchDesktopClient() {
     let cancelled = false;
     setInitialResumeSeconds(null);
 
-    api
-      .getStreamInfo(fileId, type === "movie" ? "movie" : "episode")
+    detectClientCapabilities()
+      .then((capabilities) =>
+        api.getStreamInfo(
+          fileId,
+          type === "movie" ? "movie" : "episode",
+          capabilities,
+        ),
+      )
       .then((info) => {
         if (cancelled || info.id !== fileId) return;
         setStreamInfo(info);
@@ -647,6 +746,12 @@ function WatchDesktopClient() {
         setSourceWidth(info.width ?? null);
         setSourceDurationMs(info.durationMs ?? 0);
         setTranscodingEnabled(info.transcodingEnabled);
+        const tracks = info.audioTracks ?? [];
+        const preferredAudio = tracks.find(
+          (track) => track.streamIndex === info.audioStreamIndex,
+        ) ?? tracks.find((track) => track.isDefault) ?? tracks[0] ?? null;
+        setSelectedAudioTrackIndex(null);
+        setPlaybackAudioTrackIndex(preferredAudio?.index ?? null);
 
         const session = resolveWatchSessionQuality(info, {
           itemType: type === "movie" ? "movie" : "episode",
@@ -810,6 +915,8 @@ function WatchDesktopClient() {
           usingHls ? startAt : undefined,
           streamGeneration,
           stream.hlsQuality,
+          playbackAudioTrackIndex,
+          burnSubtitleId,
         );
 
     let cancelled = false;
@@ -1023,7 +1130,7 @@ function WatchDesktopClient() {
       if (qualityHandoffRef.current) return;
       releaseVideo();
     };
-  }, [fileId, type, quality, streamGeneration, initialResumeSeconds, streamInfo, offlineObjectUrl, offlineReady, isPlaybackRequested]);
+  }, [fileId, type, quality, streamGeneration, initialResumeSeconds, streamInfo, offlineObjectUrl, offlineReady, isPlaybackRequested, playbackAudioTrackIndex, burnSubtitleId]);
 
   // Keep the buffer status bar in sync on a steady cadence. Buffer events
   // (`progress`, hls.js BUFFER_APPENDED) are sparse and browser-throttled, and
@@ -2023,6 +2130,84 @@ function WatchDesktopClient() {
                   onCycle={cycleVideoDisplayModeSetting}
                 />
 
+                {hasAlternateAudio && (
+                  <div className="relative">
+                    <WatchControlHint
+                      label={
+                        activeAudioTrack
+                          ? `Audio: ${formatAudioTrackLanguage(activeAudioTrack)}`
+                          : "Audio"
+                      }
+                    >
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                          "watch-control-btn",
+                          activeAudioTrack &&
+                            defaultAudioTrack &&
+                            activeAudioTrack.index !== defaultAudioTrack.index &&
+                            "border-primary/70 bg-primary/15 text-white",
+                        )}
+                        onClick={() => {
+                          setAudioMenuOpen((open) => !open);
+                          setSubtitleMenuOpen(false);
+                          setSubtitleAppearanceOpen(false);
+                          setQualityMenuOpen(false);
+                          setVolumeMenuOpen(false);
+                        }}
+                        disabled={!canSwitchAudio}
+                        aria-label={
+                          activeAudioTrack
+                            ? `Audio: ${formatAudioTrackLanguage(activeAudioTrack)}`
+                            : "Audio tracks"
+                        }
+                      >
+                        <AudioLines className="h-4 w-4" />
+                      </Button>
+                    </WatchControlHint>
+                    {audioMenuOpen && (
+                      <div className="watch-menu-panel absolute bottom-full right-0 z-50 mb-2.5 min-w-64 max-w-[min(90vw,22rem)] p-1.5">
+                        {audioTracks.map((track) => {
+                          const selected = activeAudioTrack?.index === track.index;
+                          const role = audioTrackRole(track);
+                          return (
+                            <button
+                              key={track.index}
+                              type="button"
+                              className="watch-menu-item flex w-full items-center justify-between gap-3 text-left"
+                              data-active={selected ? "true" : undefined}
+                              disabled={!canSwitchAudio}
+                              onClick={() => changeAudioTrack(track.index)}
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate">
+                                  {formatAudioTrackLanguage(track)}
+                                </span>
+                                <span className="watch-menu-muted block text-xs">
+                                  {[formatAudioTrackDetail(track), role]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </span>
+                              </span>
+                              {selected ? (
+                                <span className="shrink-0 text-xs text-primary" aria-hidden="true">
+                                  ✓
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                        {!canSwitchAudio ? (
+                          <p className="watch-menu-muted px-3 py-1.5 text-xs">
+                            Enable transcoding to switch between audio tracks.
+                          </p>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="relative">
                   <WatchControlHint
                     label={activeSubtitle !== null ? "Subtitles on" : "Subtitles"}
@@ -2039,6 +2224,7 @@ function WatchDesktopClient() {
                         setSubtitleMenuOpen(opening);
                         if (!opening) setSubtitleAppearanceOpen(false);
                         setQualityMenuOpen(false);
+                        setAudioMenuOpen(false);
                         setVolumeMenuOpen(false);
                       }}
                       aria-label={activeSubtitle !== null ? "Subtitles on" : "Subtitles"}
@@ -2064,10 +2250,7 @@ function WatchDesktopClient() {
                             <button
                               className="watch-menu-item"
                               data-active={activeSubtitle === null ? "true" : undefined}
-                              onClick={() => {
-                                setActiveSubtitle(null);
-                                setSubtitleMenuOpen(false);
-                              }}
+                              onClick={() => selectSubtitle(null)}
                             >
                               Off
                             </button>
@@ -2077,12 +2260,14 @@ function WatchDesktopClient() {
                               <button
                                 className="watch-menu-item break-words text-left"
                                 data-active={activeSubtitle === sub.id ? "true" : undefined}
-                                onClick={() => {
-                                  setActiveSubtitle(sub.id);
-                                  setSubtitleMenuOpen(false);
-                                }}
+                                disabled={
+                                  sub.kind === "bitmap" &&
+                                  (!transcodingEnabled || Boolean(offlineObjectUrl))
+                                }
+                                onClick={() => selectSubtitle(sub.id)}
                               >
                                 {formatSubtitleLabel(sub)}
+                                {sub.kind === "bitmap" ? " · Bitmap" : sub.styled ? " · Styled" : ""}
                               </button>
                               {isOnlineSubtitleSource(sub.source) && (
                                 <button
@@ -2098,12 +2283,18 @@ function WatchDesktopClient() {
                             </div>
                           ))}
                           {subtitleSync.enabled ? (
-                            <SubtitleSyncControls
-                              enabled
-                              offsetSeconds={subtitleSync.offsetSeconds}
-                              onAdjust={subtitleSync.adjust}
-                              onReset={subtitleSync.reset}
-                            />
+                            activeSubtitleTrack?.kind === "bitmap" ? (
+                              <p className="watch-menu-muted px-3 py-1.5 text-xs">
+                                Bitmap subtitles are timed by the stream and cannot be shifted here.
+                              </p>
+                            ) : (
+                              <SubtitleSyncControls
+                                enabled
+                                offsetSeconds={subtitleSync.offsetSeconds}
+                                onAdjust={subtitleSync.adjust}
+                                onReset={subtitleSync.reset}
+                              />
+                            )
                           ) : null}
                           <div className="watch-menu-divider" />
                           <button
@@ -2140,6 +2331,7 @@ function WatchDesktopClient() {
                         setQualityMenuOpen((open) => !open);
                         setSubtitleMenuOpen(false);
                         setSubtitleAppearanceOpen(false);
+                        setAudioMenuOpen(false);
                         setVolumeMenuOpen(false);
                       }}
                       disabled={Boolean(offlineObjectUrl) || (!transcodingEnabled && quality === "original")}
@@ -2238,8 +2430,7 @@ function WatchDesktopClient() {
         opensubtitlesConfigured={opensubtitlesConfigured}
         wyzieConfigured={wyzieConfigured}
         onDownloaded={(track) => {
-          setActiveSubtitle(track.id);
-          setSubtitleMenuOpen(false);
+          selectSubtitle(track.id);
           void refreshSubtitles(track);
         }}
       />

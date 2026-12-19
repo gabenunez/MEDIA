@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createClientCapabilities } from "@media-app/shared";
 import { api } from "./api";
 
 /** Read the `start` query param from a streamUrl result. */
@@ -65,5 +66,40 @@ describe("api.streamUrl start offset", () => {
   it("carries the selected audio track through HLS streams", () => {
     const url = api.streamUrl(7, "episode", "original", 61.25, undefined, "remux", 2);
     expect(new URLSearchParams(url.split("?")[1]).get("audio")).toBe("2");
+  });
+});
+
+describe("api.streamUrl audio and bitmap subtitle parameters", () => {
+  it("carries both an alternate audio track and a burned bitmap track", () => {
+    const url = api.streamUrl(7, "movie", "original", 61.25, undefined, "1080p", 2, 17);
+    const params = new URLSearchParams(url.split("?")[1]);
+    expect(params.get("audio")).toBe("2");
+    expect(params.get("burn")).toBe("17");
+  });
+});
+
+
+describe("api.getStreamInfo capability probe", () => {
+  it("serializes detected capabilities into the stream info request", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 7 }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const caps = createClientCapabilities({
+      videoCodecs: ["h264", "hevc"],
+      audioCodecs: ["aac", "eac3"],
+      containers: ["mp4"],
+    });
+    await api.getStreamInfo(7, "movie", caps);
+    const url = String(fetchMock.mock.calls[0]?.[0] ?? "");
+    const params = new URLSearchParams(url.split("?")[1]);
+    expect(JSON.parse(params.get("caps") ?? "{}")).toMatchObject({
+      version: 1,
+      videoCodecs: ["h264", "hevc"],
+      audioCodecs: ["aac", "eac3"],
+    });
+    vi.unstubAllGlobals();
   });
 });

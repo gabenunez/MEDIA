@@ -64,6 +64,7 @@ export const NON_VIDEO_EXTENSIONS = new Set([
   ".idx",
   ".sup",
   ".smi",
+  ".sup",
   ".txt",
   // Audio
   ".mp3",
@@ -196,6 +197,7 @@ export const SUBTITLE_EXTENSIONS = new Set([
   ".sub",
   ".idx",
   ".smi",
+  ".sup",
 ]);
 
 export const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";

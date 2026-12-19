@@ -129,7 +129,9 @@ All API keys are optional for playback.
 | **Google Chromecast** | Cast from the web player to a Chromecast device | Built in; FFmpeg is required for formats Chromecast cannot play directly |
 | **MEDIA! on Android TV** | Send playback from a phone or browser to a TV on the same network | Use the cast button on the watch page while the TV app is open |
 
-Also built in: FFmpeg HLS remuxing and CPU or hardware-accelerated transcoding (VideoToolbox, VAAPI, Quick Sync, NVENC, and AMF when available), embedded and external subtitles, local `theme.mp3` support, PWA installation, offline downloads on phones, and optional timeline preview generation. The server prepares compact preview sprites in the background, one file at a time, so a newly added title may not have previews on its first play.
+Also built in: FFmpeg HLS remuxing and CPU or hardware-accelerated transcoding (VideoToolbox, VAAPI, Quick Sync, NVENC, and AMF when available), runtime client capability detection, selectable audio tracks on web and TV, styled ASS/SSA/SRT subtitles, bitmap PGS/DVD/VobSub burn-in, a live **Settings → Playback sessions** dashboard, local `theme.mp3` support, PWA installation, offline downloads on phones, and optional timeline preview generation. The server prepares compact preview sprites in the background, one file at a time, so a newly added title may not have previews on its first play.
+
+See the [playback guide](docs/playback.md) for codec detection, audio switching, styled and bitmap subtitle behavior, and session telemetry.
 
 ## Android TV app
 

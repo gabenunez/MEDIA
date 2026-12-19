@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { detectClientCapabilities } from "@/lib/client-capabilities";
 import { routes } from "@/lib/routes";
 import {
   findNextEpisode,
@@ -63,8 +64,10 @@ export function useNextEpisodeCountdown(options: {
   );
 
   const warmNextEpisodeStream = useCallback((next: NextEpisodeInfo) => {
-    void api
-      .getStreamInfo(next.episode.id, "episode")
+    void detectClientCapabilities()
+      .then((capabilities) =>
+        api.getStreamInfo(next.episode.id, "episode", capabilities),
+      )
       .then((info) => {
         const initial = resolveWatchSessionQuality(info, {
           itemType: "episode",

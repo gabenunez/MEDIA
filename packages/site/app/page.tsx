@@ -64,6 +64,11 @@ export default async function HomePage() {
           <p>Bring over watched titles and resume points.</p>
           <Link className="text-link" href="/plex/">Switch from Plex <ArrowRight aria-hidden="true" /></Link>
         </div>
+        <div>
+          <h2>Every track, handled</h2>
+          <p>Switch audio, keep styled subtitles, and burn in bitmap captions when a device needs them.</p>
+          <Link className="text-link" href="/docs/#tracks-subtitles">Playback details <ArrowRight aria-hidden="true" /></Link>
+        </div>
       </section>
 
       {latestRelease ? (

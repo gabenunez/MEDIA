@@ -81,9 +81,14 @@ export function useSubtitleTracks(
         });
         setOpensubtitlesConfigured(data.opensubtitlesConfigured);
         setWyzieConfigured(Boolean(data.wyzieConfigured));
-        prefetchSubtitleTracks(tracks.map((track) => track.id));
+        prefetchSubtitleTracks(
+          tracks.filter((track) => track.kind !== "bitmap").map((track) => track.id),
+        );
         const storedId = readStoredSubtitleSelection(fileId, type);
-        if (storedId && tracks.some((track) => track.id === storedId)) {
+        if (
+          storedId &&
+          tracks.some((track) => track.id === storedId && track.kind !== "bitmap")
+        ) {
           void prefetchSubtitleVtt(storedId);
         }
       } catch (err) {
@@ -97,9 +102,10 @@ export function useSubtitleTracks(
   );
 
   const prefetchMenuTracks = useCallback(() => {
-    prefetchSubtitleTracks(subtitlesRef.current.map((track) => track.id));
+    const textTracks = subtitlesRef.current.filter((track) => track.kind !== "bitmap");
+    prefetchSubtitleTracks(textTracks.map((track) => track.id));
     const activeId = activeSubtitleRef.current;
-    if (activeId != null) {
+    if (activeId != null && textTracks.some((track) => track.id === activeId)) {
       void prefetchSubtitleVtt(activeId);
     }
   }, []);
@@ -135,6 +141,15 @@ export function useSubtitleTracks(
     const activeTrack = subtitlesRef.current.find((track) => track.id === subtitleId);
     const label = activeTrack?.language ?? "Subtitles";
     const shouldApply = () => generation === syncGenerationRef.current;
+
+    if (activeTrack?.kind === "bitmap") {
+      if (!shouldApply()) return;
+      setActiveVtt(null);
+      setSubtitleError(null);
+      if (video) clearWebSubtitleTracksFromVideo(video);
+      revokeObjectUrl();
+      return;
+    }
 
     if (subtitleId == null) {
       if (!shouldApply()) return;
@@ -178,7 +193,8 @@ export function useSubtitleTracks(
       setSubtitleError(null);
       setActiveSubtitle(subtitleId);
 
-      if (subtitleId == null) {
+      const selected = subtitlesRef.current.find((track) => track.id === subtitleId);
+      if (subtitleId == null || selected?.kind === "bitmap") {
         setActiveVtt(null);
         if (attachToVideo) {
           const video = videoRef.current;

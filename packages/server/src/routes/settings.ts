@@ -11,7 +11,13 @@ import type { MetadataService } from "../services/metadata.js";
 import type { ThemeService } from "../services/themes.js";
 import { getBrowseShortcuts } from "../config.js";
 import { browseDirectory, validateLibraryPath } from "../utils/paths.js";
-import { checkFfmpegAvailable } from "../utils/ffmpeg.js";
+import {
+  checkFfmpegAvailable,
+  getTranscodeSessionReport,
+  isTranscodeInProgress,
+  stopAllHlsSessions,
+  stopHlsSession,
+} from "../utils/ffmpeg.js";
 import { getLibraryItemCounts } from "../services/library-stats.js";
 import { libraries, scanJobs } from "../db/schema.js";
 import { eq, inArray, max } from "drizzle-orm";
@@ -197,6 +203,30 @@ export async function settingsRoutes(
       success: true,
       hardwareAcceleration: await getHardwareAcceleration(configManager.get().transcoding),
     };
+  });
+
+  app.get("/api/settings/transcode-sessions", async () => {
+    return getTranscodeSessionReport();
+  });
+
+  app.delete<{ Params: { id: string } }>(
+    "/api/settings/transcode-sessions/:id",
+    async (request, reply) => {
+      const { id } = request.params;
+      if (!/^[a-z0-9-]{1,160}$/.test(id)) {
+        return reply.status(400).send({ error: "Invalid transcode session id" });
+      }
+      if (!isTranscodeInProgress(id)) {
+        return reply.status(404).send({ error: "Transcode session is not active" });
+      }
+      stopHlsSession(id, "Stopped from settings");
+      return { success: true, report: getTranscodeSessionReport() };
+    },
+  );
+
+  app.post("/api/settings/transcode-sessions/stop-all", async () => {
+    stopAllHlsSessions("Stopped from settings");
+    return { success: true, report: getTranscodeSessionReport() };
   });
 
   app.put<{ Body: { path?: string } }>(

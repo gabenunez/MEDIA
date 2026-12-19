@@ -90,3 +90,13 @@ Straddle
     expect(parseWebVttCues(shifted)[0]?.text).toBe("Straddle");
   });
 });
+
+describe("styled SRT markup", () => {
+  it("converts legacy font colors into styled WebVTT classes", () => {
+    const vtt = convertSrtToVtt(`1
+00:00:01,000 --> 00:00:02,000
+<font color="#ff0000">Alert</font> <i>now</i>`);
+    expect(vtt).toContain("::cue(.srt-color-ff0000) { color: #ff0000; }");
+    expect(vtt).toContain("<c.srt-color-ff0000>Alert</c> <i>now</i>");
+  });
+});

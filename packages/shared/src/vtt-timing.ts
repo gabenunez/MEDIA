@@ -71,7 +71,12 @@ function shiftVttDocument(vtt: string, deltaSeconds: number): string {
     if (!block.trim()) continue;
 
     const upper = block.trimStart().toUpperCase();
-    if (upper.startsWith("WEBVTT") && !block.includes("-->")) {
+    if (
+      (upper.startsWith("WEBVTT") && !block.includes("-->")) ||
+      upper.startsWith("STYLE") ||
+      upper.startsWith("NOTE") ||
+      upper.startsWith("REGION")
+    ) {
       shiftedBlocks.push(block);
       continue;
     }

@@ -1,7 +1,8 @@
 "use client";
 
-import { findActiveCueTexts, parseWebVttCues } from "@media-app/shared";
+import { findActiveCues, parseStyledWebVttCues, type WebVttCue } from "@media-app/shared";
 import { subtitleLookupSeconds } from "@/lib/subtitle-sync";
+import { subtitleCuePlacementStyle } from "@/lib/subtitle-overlay-layout";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useSubtitleStyles } from "@/components/subtitle-style-settings";
 import { playbackSubtitleAppearance } from "@/lib/subtitle-styles";
@@ -29,9 +30,9 @@ export function WebSubtitleCueOverlay({
   className?: string;
 }) {
   const { styles } = useSubtitleStyles();
-  const [lines, setLines] = useState<string[]>([]);
+  const [activeCues, setActiveCues] = useState<WebVttCue[]>([]);
   const [playbackReady, setPlaybackReady] = useState(false);
-  const cues = useMemo(() => (vtt ? parseWebVttCues(vtt) : []), [vtt]);
+  const cues = useMemo(() => (vtt ? parseStyledWebVttCues(vtt) : []), [vtt]);
   const getPlaybackSecondsRef = useRef(getPlaybackSeconds);
   getPlaybackSecondsRef.current = getPlaybackSeconds;
   const syncDelayRef = useRef(syncDelaySeconds);
@@ -65,7 +66,7 @@ export function WebSubtitleCueOverlay({
 
   useEffect(() => {
     if (cues.length === 0) {
-      setLines([]);
+      setActiveCues([]);
       return;
     }
 
@@ -73,8 +74,8 @@ export function WebSubtitleCueOverlay({
     let pollTimer: ReturnType<typeof setInterval> | null = null;
 
     const update = () => {
-      setLines(
-        findActiveCueTexts(
+      setActiveCues(
+        findActiveCues(
           cues,
           subtitleLookupSeconds(getPlaybackSecondsRef.current(), syncDelayRef.current),
         ),
@@ -134,36 +135,62 @@ export function WebSubtitleCueOverlay({
     };
   }, [videoRef, cues, playbackReady, getPlaybackSeconds, syncDelaySeconds]);
 
-  if (hidden || !playbackReady || lines.length === 0) return null;
+  if (hidden || !playbackReady || activeCues.length === 0) return null;
 
   const appearance = playbackSubtitleAppearance(styles);
 
   return (
     <div
-      className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-20 z-[15] flex justify-center px-6 sm:bottom-24 sm:px-10",
-        className,
-      )}
+      className={cn("pointer-events-none absolute inset-0 z-[15]", className)}
       role="region"
       aria-live="polite"
       aria-atomic="true"
       aria-label="Subtitles"
     >
-      <div
-        className="max-w-4xl text-center text-balance whitespace-pre-wrap"
-        style={{
-          color: appearance.color,
-          backgroundColor: appearance.backgroundColor,
-          fontSize: appearance.fontSize,
-          fontFamily: appearance.fontFamily,
-          textShadow: appearance.textShadow,
-          lineHeight: appearance.lineHeight,
-          padding: appearance.padding,
-          borderRadius: appearance.borderRadius,
-        }}
-      >
-        {lines.join("\n")}
-      </div>
+      {activeCues.map((cue, cueIndex) => {
+        const placement = subtitleCuePlacementStyle(cue);
+        const segments = cue.segments?.length
+          ? cue.segments
+          : [{ text: cue.text }];
+        return (
+          <div
+            key={`${cue.start}-${cue.end}-${cueIndex}`}
+            className="absolute px-6 sm:px-10"
+            style={placement}
+          >
+            <div
+              className="mx-auto inline-block max-w-4xl whitespace-pre-wrap text-balance"
+              style={{
+                color: appearance.color,
+                backgroundColor: appearance.backgroundColor,
+                fontSize: appearance.fontSize,
+                fontFamily: appearance.fontFamily,
+                textShadow: appearance.textShadow,
+                lineHeight: appearance.lineHeight,
+                padding: appearance.padding,
+                borderRadius: appearance.borderRadius,
+              }}
+            >
+              {segments.map((segment, segmentIndex) => (
+                <span
+                  key={segmentIndex}
+                  style={{
+                    color: segment.color ?? appearance.color,
+                    backgroundColor: segment.backgroundColor,
+                    fontFamily: segment.fontFamily ?? appearance.fontFamily,
+                    fontSize: segment.fontSize,
+                    fontWeight: segment.fontWeight,
+                    fontStyle: segment.fontStyle,
+                    textDecoration: segment.textDecoration,
+                  }}
+                >
+                  {segment.text}
+                </span>
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -1,0 +1,68 @@
+# Playback, tracks, and subtitle rendering
+
+MEDIA! chooses the least expensive playback path the current client can actually decode. Direct play stays first, HLS remux is used when only the container or audio needs changing, and a full HLS transcode is reserved for incompatible video, bitmap subtitles, or an explicit quality tier.
+
+## Dynamic client capabilities
+
+On web and web-based TV views, the player probes the current runtime before loading stream metadata. The probe checks:
+
+- Video codecs through `HTMLVideoElement.canPlayType`, `MediaSource.isTypeSupported`, and `MediaCapabilities.decodingInfo` when available.
+- Audio codecs with the same native tests, including AAC, AC-3, E-AC-3, DTS, TrueHD, FLAC, Opus, Vorbis, and PCM.
+- Container support for MP4/M4V, MOV, WebM, and Matroska when the browser reports it.
+- Native HLS support and Media Source availability.
+
+The result is serialized as a versioned capability report and sent with `GET /api/stream/:fileId/info`. The server validates and clamps the report, then resolves `originalPlaybackMode`, `directPlayAudioSupported`, and `directPlayVideoSupported` for that client. Older clients or requests without a report continue to use the conservative static allowlist.
+
+Native Android TV playback continues to use ExoPlayer's native codec path, which can decode formats a WebView cannot.
+
+## Audio tracks
+
+Every audio stream reported by `ffprobe` is listed in the player. The desktop web player shows an audio button only when the file has more than one selectable track. Android TV exposes the same tracks in its Audio drawer.
+
+When transcoding is enabled, selecting another track restarts at the current position with the chosen stream:
+
+- H.264 video is copied into HLS with the selected audio converted to stereo AAC.
+- HEVC video is copied when the client reports HEVC support; otherwise it is transcoded at the source-matched tier.
+- Non-copyable video is transcoded at the source-matched quality.
+- On native Android TV direct play, ExoPlayer can switch an embedded track in place when its bridge supports it.
+
+## Text and styled subtitles
+
+MEDIA! accepts external, embedded, and online text subtitles:
+
+- SRT and WebVTT.
+- Embedded SubRip and MP4 `mov_text` tracks.
+- ASS and SSA styled dialogue.
+
+ASS/SSA is converted into styled WebVTT rather than flattened to plain text. The converter preserves timing, bold, italic, underline, strikeout, authored colors and transparency, font family, font size, alignment, and `\pos` placement where the WebVTT output can represent them. SRT `<font color>` markup is mapped to WebVTT classes. The web overlay renders those classes, inline emphasis, and cue placement directly so styling survives in the DOM overlay and in native TextTrack rendering.
+
+User appearance settings still control overall size, font, color, opacity, background, and edge treatment unless the authored subtitle supplies a more specific style. The web DOM overlay renders the full generated style set; native player support for advanced WebVTT CSS classes can vary by platform.
+
+## Bitmap subtitles
+
+Bitmap subtitle codecs cannot be represented as WebVTT text. MEDIA! detects these formats and exposes them as explicit bitmap tracks:
+
+- Embedded PGS (`hdmv_pgs_subtitle`), DVD/DVB subtitles, XSUB, and VobSub.
+- External PGS `.sup` files.
+- External VobSub pairs with matching `.idx` and `.sub` files.
+
+Selecting a bitmap track starts an HLS transcode at the current position and burns the bitmap into the video with FFmpeg's overlay filter. The selected stream is marked on the HLS session, and hardware encoders receive the same filtered input as the CPU encoder. Bitmap subtitles need transcoding enabled; the player explains this instead of silently hiding the track.
+
+Bitmap burn-in has intentional limitations:
+
+- Timing and positioning are baked into the encoded video, so the in-player subtitle offset controls are hidden.
+- The track is not available on downloaded offline files.
+- Selecting or clearing a bitmap track restarts the stream at the current playback position.
+- Burned bitmap output goes through the normal CPU or hardware H.264 encoder path.
+
+## Playback session dashboard
+
+Open **Settings → Playback sessions** to see live HLS activity. The dashboard polls the server every two seconds and shows:
+
+- Active and starting transcodes/remuxes, with media title and episode label.
+- Quality tier, CPU or hardware encoder, selected audio track, and burned bitmap subtitle.
+- Encoded duration, progress, segment count, elapsed time, and hardware fallback details.
+- A Stop action for one session or all active sessions.
+- A short in-memory history of recently completed, failed, or stopped sessions.
+
+The list is intentionally limited to HLS work because direct play and native in-place audio switching do not start an encoder. Session history is kept in memory and resets when the MEDIA! server restarts.

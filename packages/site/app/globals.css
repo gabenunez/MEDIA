@@ -177,8 +177,8 @@ h1 { text-wrap: balance; }
 }
 .home-highlights {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(24px, 4vw, 64px);
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: clamp(20px, 3vw, 48px);
   padding: 30px 0 52px;
   border-top: 1px solid var(--line);
 }

@@ -1,5 +1,6 @@
 import { cachedFetch, invalidateApiCache } from "./api-cache";
 import { withBasePath } from "./base-path";
+import { serializeClientCapabilities, type ClientCapabilities } from "@media-app/shared";
 import type {
   HardwareAccelerationBackend,
   LibraryScanResult,
@@ -7,6 +8,7 @@ import type {
   MediaChapter,
   ResolvedHardwareAccelerationBackend,
   ServerStatus,
+  TranscodeSessionReport,
 } from "@media-app/shared";
 export type { ServerStatus } from "@media-app/shared";
 
@@ -260,6 +262,14 @@ export interface SubtitleTrack {
   language: string;
   label?: string | null;
   source?: "external" | "embedded" | "opensubtitles" | "wyzie";
+  /** Subtitle codec or extension reported by discovery. */
+  codec?: string | null;
+  /** Text tracks render in the overlay; bitmap tracks require FFmpeg burn-in. */
+  kind?: "text" | "bitmap";
+  /** ASS/SSA or styled SRT/WebVTT markup is preserved. */
+  styled?: boolean;
+  /** Absolute embedded stream index, when applicable. */
+  streamIndex?: number | null;
 }
 
 export interface SubtitleSearchResult {
@@ -397,6 +407,8 @@ export interface StreamInfo {
   directPlayAudioSupported: boolean;
   directPlayVideoSupported?: boolean;
   originalPlaybackMode?: "direct" | "remux" | "transcode" | "unsupported";
+  /** True when the server resolved playback from this client's runtime probe. */
+  capabilitiesApplied?: boolean;
   nativeTvPlaybackMode?: "direct" | "remux" | "transcode" | "unsupported";
   dynamicRange?: {
     dolbyVision: boolean;
@@ -697,6 +709,18 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ fanart_api_key }),
     }),
+  getTranscodeSessions: () =>
+    fetchApi<TranscodeSessionReport>("/api/settings/transcode-sessions"),
+  stopTranscodeSession: (id: string) =>
+    fetchApi<{ success: boolean; report: TranscodeSessionReport }>(
+      `/api/settings/transcode-sessions/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    ),
+  stopAllTranscodeSessions: () =>
+    fetchApi<{ success: boolean; report: TranscodeSessionReport }>(
+      "/api/settings/transcode-sessions/stop-all",
+      { method: "POST" },
+    ),
   listSubtitles: (fileId: number, type: "movie" | "episode") =>
     fetchApi<{
       tracks: SubtitleTrack[];
@@ -866,8 +890,17 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data),
     }),
-  getStreamInfo: (fileId: number, type: "movie" | "episode") =>
-    fetchApi<StreamInfo>(`/api/stream/${fileId}/info?type=${type}`),
+  getStreamInfo: (
+    fileId: number,
+    type: "movie" | "episode",
+    clientCapabilities?: ClientCapabilities | null,
+  ) => {
+    const params = new URLSearchParams({ type });
+    if (clientCapabilities) {
+      params.set("caps", serializeClientCapabilities(clientCapabilities));
+    }
+    return fetchApi<StreamInfo>(`/api/stream/${fileId}/info?${params.toString()}`);
+  },
   stopStream: (fileId: number, type: "movie" | "episode") =>
     fetchApi<{ success: boolean }>(`/api/stream/${fileId}/stop`, {
       method: "POST",
@@ -891,8 +924,9 @@ export const api = {
     cacheKey?: number,
     hlsQuality?: StreamQuality | "remux",
     audioTrackIndex?: number | null,
+    burnSubtitleId?: number | null,
   ) => {
-    if (quality === "original" && !hlsQuality) {
+    if (quality === "original" && !hlsQuality && burnSubtitleId == null) {
       return apiUrl(`/api/stream/${fileId}?type=${type}`);
     }
     const effectiveQuality = hlsQuality ?? quality;
@@ -904,6 +938,9 @@ export const api = {
     params.set("start", String(Math.round(start * 1000) / 1000));
     if (audioTrackIndex != null && Number.isInteger(audioTrackIndex) && audioTrackIndex >= 0) {
       params.set("audio", String(audioTrackIndex));
+    }
+    if (burnSubtitleId != null && Number.isInteger(burnSubtitleId) && burnSubtitleId > 0) {
+      params.set("burn", String(burnSubtitleId));
     }
     if (cacheKey !== undefined) {
       params.set("_", String(cacheKey));

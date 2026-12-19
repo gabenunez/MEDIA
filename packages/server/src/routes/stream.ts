@@ -3,7 +3,7 @@ import path from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import mime from "mime-types";
 import type { AppConfig } from "@media-app/shared";
-import { getAvailableQualities, isBrowserDirectPlayAudioSupported, isBrowserDirectPlayVideoSupported, isHlsVideoCopySupported, parseHlsQuality, parseTranscodeQuality, resolveNativeTvPlaybackMode, resolveOriginalPlaybackMode } from "@media-app/shared";
+import { clientSupportsAudioCodec, clientSupportsVideoCodec, getAvailableQualities, isBrowserDirectPlayAudioSupported, isBrowserDirectPlayVideoSupported, isHlsVideoCopySupported, parseClientCapabilities, parseHlsQuality, parseTranscodeQuality, pickTranscodeQualityForPlayback, resolveClientPlaybackMode, resolveNativeTvPlaybackMode } from "@media-app/shared";
 import type { DatabaseInstance } from "../db/index.js";
 import type { FanartArtworkService } from "../services/fanart-artwork.js";
 import type { SubtitleService } from "../services/subtitles.js";
@@ -21,6 +21,8 @@ import {
 } from "../db/schema.js";
 import { and, eq } from "drizzle-orm";
 import {
+  annotateHlsSession,
+  markHlsSessionActive,
   startHlsTranscodeWithFallback,
   startHlsRemux,
   resolveHlsSession,
@@ -35,9 +37,11 @@ import {
   stopTranscodeSessionsForFile,
   probeFile,
   stopHlsSession,
+  type BurnSubtitleInput,
 } from "../utils/ffmpeg.js";
 import { getCachedThumbnailPaths, thumbnailCacheDir } from "../utils/thumbnails.js";
 import { createStreamSessionId } from "../utils/stream-session.js";
+import { subtitleTrackDescriptor } from "../services/subtitles.js";
 import { createReadaheadStream } from "../utils/readahead-stream.js";
 import { getCastBaseUrl, toAbsoluteUrl } from "../utils/network.js";
 import {
@@ -60,6 +64,8 @@ interface StreamQuery {
   base?: string;
   start?: string;
   castToken?: string;
+  caps?: string;
+  burn?: string;
 }
 
 interface StreamStopBody {
@@ -240,6 +246,74 @@ export async function streamRoutes(
     return probe?.height ?? null;
   }
 
+  async function resolvePlaybackTitle(
+    fileId: number,
+    type: "movie" | "episode",
+  ): Promise<{ title: string; episodeLabel: string | null }> {
+    if (type === "movie") {
+      const row = await db
+        .select({ title: mediaItems.title })
+        .from(movieFiles)
+        .innerJoin(mediaItems, eq(movieFiles.mediaItemId, mediaItems.id))
+        .where(eq(movieFiles.id, fileId))
+        .limit(1)
+        .then((rows) => rows[0]);
+      return { title: row?.title ?? `Movie ${fileId}`, episodeLabel: null };
+    }
+    const row = await db
+      .select({
+        title: mediaItems.title,
+        episodeTitle: tvEpisodes.title,
+        seasonNumber: tvSeasons.seasonNumber,
+        episodeNumber: tvEpisodes.episodeNumber,
+      })
+      .from(tvEpisodes)
+      .innerJoin(tvSeasons, eq(tvEpisodes.seasonId, tvSeasons.id))
+      .innerJoin(mediaItems, eq(tvSeasons.mediaItemId, mediaItems.id))
+      .where(eq(tvEpisodes.id, fileId))
+      .limit(1)
+      .then((rows) => rows[0]);
+    const episodeLabel = row
+      ? `S${String(row.seasonNumber).padStart(2, "0")}E${String(row.episodeNumber).padStart(2, "0")}${row.episodeTitle ? ` · ${row.episodeTitle}` : ""}`
+      : null;
+    return { title: row?.title ?? `Episode ${fileId}`, episodeLabel };
+  }
+
+  async function resolveBurnSubtitle(
+    fileId: number,
+    type: "movie" | "episode",
+    subtitleId: number,
+  ): Promise<{ input: BurnSubtitleInput; label: string } | null> {
+    const row = await db.query.subtitles.findFirst({
+      where: eq(subtitles.id, subtitleId),
+    });
+    if (!row) return null;
+    const owned = type === "movie"
+      ? row.movieFileId === fileId
+      : row.episodeId === fileId;
+    if (!owned) return null;
+    const descriptor = subtitleTrackDescriptor(row);
+    if (descriptor.kind !== "bitmap") {
+      throw new Error("Only bitmap subtitles can be burned into the video");
+    }
+    if (row.source === "embedded") {
+      if (descriptor.streamIndex == null) {
+        throw new Error("Embedded subtitle stream index is missing");
+      }
+      return {
+        input: { streamIndex: descriptor.streamIndex },
+        label: row.label ?? `Embedded ${descriptor.streamIndex}`,
+      };
+    }
+    if (!fs.existsSync(row.pathOrIndex)) {
+      throw new Error("Subtitle file is missing");
+    }
+    return {
+      input: { filePath: row.pathOrIndex },
+      label: row.label ?? descriptor.codec.toUpperCase(),
+    };
+  }
+
   async function resolvePlaybackArtwork(
     fileId: number,
     type: "movie" | "episode",
@@ -332,6 +406,7 @@ export async function streamRoutes(
       // Avoid double ffprobe (metadata then probe) which magnifies load on seek storms.
       const probe = await probeFile(file.filePath, { includeChapters: true });
       const metadata = await resolveStreamMetadata(file, probe);
+      const clientCapabilities = parseClientCapabilities(request.query.caps);
 
       const [artwork, progress] = await Promise.all([
         resolvePlaybackArtwork(fileId, type),
@@ -365,18 +440,21 @@ export async function streamRoutes(
         fps: metadata.fps ?? probe?.fps ?? null,
         availableQualities: getAvailableQualities(metadata.height, metadata.width),
         transcodingEnabled: config.transcoding.enabled,
-        directPlayAudioSupported: isBrowserDirectPlayAudioSupported(
-          metadata.audioCodec,
-        ),
-        directPlayVideoSupported: isBrowserDirectPlayVideoSupported(
-          metadata.videoCodec,
-        ),
-        originalPlaybackMode: resolveOriginalPlaybackMode({
+        directPlayAudioSupported: clientCapabilities
+          ? clientSupportsAudioCodec(clientCapabilities, metadata.audioCodec)
+          : isBrowserDirectPlayAudioSupported(metadata.audioCodec),
+        directPlayVideoSupported: clientCapabilities
+          ? clientSupportsVideoCodec(clientCapabilities, metadata.videoCodec, metadata.height)
+          : isBrowserDirectPlayVideoSupported(metadata.videoCodec),
+        originalPlaybackMode: resolveClientPlaybackMode({
+          capabilities: clientCapabilities,
           audioCodec: metadata.audioCodec,
           videoCodec: metadata.videoCodec,
           transcodingEnabled: config.transcoding.enabled,
           fileName: path.basename(file.filePath),
+          sourceHeight: metadata.height,
         }),
+        capabilitiesApplied: Boolean(clientCapabilities),
         nativeTvPlaybackMode: resolveNativeTvPlaybackMode({
           audioCodec: metadata.audioCodec,
           videoCodec: metadata.videoCodec,
@@ -553,8 +631,9 @@ export async function streamRoutes(
 
       const fileId = parseInt(request.params.fileId, 10);
       const type = request.query.type ?? "movie";
-      const hlsQuality = parseHlsQuality(request.query.quality) ?? "720p";
+      let hlsQuality = parseHlsQuality(request.query.quality) ?? "720p";
       const requestedAudioTrack = parseAudioTrackIndex(request.query.audio);
+      const burnSubtitleId = parseAudioTrackIndex(request.query.burn);
       const file = await resolveFile(fileId, type);
 
       if (!file || !fs.existsSync(file.filePath)) {
@@ -569,6 +648,26 @@ export async function streamRoutes(
         ? probe?.audioTracks.find((track) => track.index === requestedAudioTrack)
         : undefined;
       const audioStreamIndex = selectedAudioStream?.streamIndex ?? probe?.audioStreamIndex;
+      let burnedSubtitle: { input: BurnSubtitleInput; label: string } | null = null;
+      if (burnSubtitleId != null) {
+        try {
+          burnedSubtitle = await resolveBurnSubtitle(fileId, type, burnSubtitleId);
+        } catch (err) {
+          return reply.status(400).send({
+            error: err instanceof Error ? err.message : "Invalid subtitle selection",
+          });
+        }
+        if (!burnedSubtitle) {
+          return reply.status(404).send({ error: "Subtitle track not found" });
+        }
+        if (hlsQuality === "remux") {
+          hlsQuality = pickTranscodeQualityForPlayback(
+            getAvailableQualities(metadata.height, metadata.width),
+            metadata.height,
+            metadata.width,
+          );
+        }
+      }
 
       if (hlsQuality !== "remux" && !parseTranscodeQuality(hlsQuality)) {
         return reply.status(400).send({
@@ -583,6 +682,7 @@ export async function streamRoutes(
         hlsQuality,
         startSeconds,
         requestedAudioTrack,
+        burnSubtitleId,
       );
       const outputDir = path.join(config.transcoding.cache_dir, sessionId);
 
@@ -661,6 +761,7 @@ export async function streamRoutes(
             timeoutMs: 90_000,
             minSegments,
             allowHardware: !isResume,
+            burnSubtitle: burnedSubtitle?.input ?? null,
           });
           session = started.session;
           ready = started.ready;
@@ -675,6 +776,32 @@ export async function streamRoutes(
           request.log.error({ sessionId, logTail }, "Transcoding failed to start");
           return reply.status(500).send({ error: "Transcoding failed to start" });
         }
+      }
+
+      const playbackTitle = await resolvePlaybackTitle(fileId, type);
+      const preferredAudio = selectedAudioStream ??
+        probe?.audioTracks.find((track) => track.streamIndex === probe?.audioStreamIndex) ??
+        probe?.audioTracks.find((track) => track.isDefault) ??
+        probe?.audioTracks[0];
+      const audioTrackLabel = preferredAudio
+        ? [preferredAudio.language, preferredAudio.title, preferredAudio.codec]
+            .filter(Boolean)
+            .join(" · ")
+        : null;
+      annotateHlsSession(sessionId, {
+        mediaType: type,
+        fileId,
+        title: playbackTitle.title,
+        episodeLabel: playbackTitle.episodeLabel,
+        audioTrackIndex: requestedAudioTrack ?? preferredAudio?.index ?? null,
+        audioTrackLabel,
+        burnedSubtitleId: burnSubtitleId,
+        burnedSubtitleLabel: burnedSubtitle?.label ?? null,
+        startSeconds,
+        sourceDurationSeconds: sourceDurationSeconds > 0 ? sourceDurationSeconds : null,
+      });
+      if (isTranscodeInProgress(sessionId)) {
+        markHlsSessionActive(sessionId);
       }
 
       let inProgress = isTranscodeInProgress(sessionId);
@@ -727,11 +854,14 @@ export async function streamRoutes(
       const audioSuffix = requestedAudioTrack != null
         ? `&audio=${requestedAudioTrack}`
         : "";
+      const burnSuffix = burnSubtitleId != null
+        ? `&burn=${burnSubtitleId}`
+        : "";
 
       const rewritten = playlist.replace(
         /segment_\d+\.ts/g,
         (match) => {
-          const query = `type=${type}&quality=${hlsQuality}&start=${Math.floor(startSeconds)}${audioSuffix}${tokenSuffix}`;
+          const query = `type=${type}&quality=${hlsQuality}&start=${Math.floor(startSeconds)}${audioSuffix}${burnSuffix}${tokenSuffix}`;
           if (useAbsolute) {
             // castBase already includes public_prefix when configured.
             return toAbsoluteUrl(
@@ -769,12 +899,14 @@ export async function streamRoutes(
       const quality = parseHlsQuality(request.query.quality) ?? "720p";
       const startSeconds = parseStartSeconds(request.query.start);
       const audioTrackIndex = parseAudioTrackIndex(request.query.audio);
+      const burnSubtitleId = parseAudioTrackIndex(request.query.burn);
       const sessionId = createStreamSessionId(
         type,
         fileId,
         quality,
         startSeconds,
         audioTrackIndex,
+        burnSubtitleId,
       );
       const outputDir = path.join(config.transcoding.cache_dir, sessionId);
 
@@ -875,6 +1007,14 @@ export async function subtitleRoutes(
         return reply.status(404).send({ error: "Subtitle not found" });
       }
 
+      const descriptor = subtitleTrackDescriptor(subtitle);
+      if (descriptor.kind === "bitmap") {
+        return reply.status(409).send({
+          error: "Bitmap subtitles require video burn-in",
+          codec: descriptor.codec,
+          kind: descriptor.kind,
+        });
+      }
       try {
         const content = await subtitleService.getSubtitleContent(subtitle);
         if (!subtitleHasContent(content)) {

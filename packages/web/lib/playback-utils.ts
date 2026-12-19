@@ -385,12 +385,16 @@ function effectiveOriginalPlaybackMode(
   streamInfo: StreamInfo,
   options?: { forceRemux?: boolean },
 ): ReturnType<typeof resolveOriginalPlaybackMode> {
-  const mode = resolveOriginalPlaybackMode({
-    audioCodec: streamInfo.audioCodec,
-    videoCodec: streamInfo.videoCodec,
-    transcodingEnabled: streamInfo.transcodingEnabled,
-    fileName: streamInfo.fileName,
-  });
+  const capabilitiesApplied = streamInfo.capabilitiesApplied === true;
+  const mode =
+    capabilitiesApplied && streamInfo.originalPlaybackMode
+      ? streamInfo.originalPlaybackMode
+      : resolveOriginalPlaybackMode({
+          audioCodec: streamInfo.audioCodec,
+          videoCodec: streamInfo.videoCodec,
+          transcodingEnabled: streamInfo.transcodingEnabled,
+          fileName: streamInfo.fileName,
+        });
 
   // Native ExoPlayer decodes HEVC, AC3, DTS, etc. — direct play at source resolution.
   if (nativeTvPlayerAvailable()) {
@@ -445,7 +449,11 @@ function effectiveOriginalPlaybackMode(
     return nativeMode;
   }
 
-  if (mode === "direct" && !browserSupportsDirectPlayVideo(streamInfo.videoCodec)) {
+  if (
+    !capabilitiesApplied &&
+    mode === "direct" &&
+    !browserSupportsDirectPlayVideo(streamInfo.videoCodec)
+  ) {
     if (!streamInfo.transcodingEnabled) return "unsupported";
     if (isHlsVideoCopySupported(streamInfo.videoCodec)) return "remux";
     return "transcode";
@@ -455,6 +463,7 @@ function effectiveOriginalPlaybackMode(
 
   const videoCodec = normalizeCodecName(streamInfo.videoCodec);
   if (
+    !capabilitiesApplied &&
     (videoCodec === "hevc" || videoCodec === "h265") &&
     !browserSupportsHevcPlayback()
   ) {
@@ -471,15 +480,78 @@ function effectiveOriginalPlaybackMode(
   return mode;
 }
 
+export interface PlaybackStreamOptions {
+  forceRemux?: boolean;
+  /** Requested audio track; switching away from the default needs a new stream. */
+  audioTrackIndex?: number | null;
+  /** Server-preferred audio track for the source file. */
+  defaultAudioTrackIndex?: number | null;
+  /** Bitmap subtitle that must be burned into re-encoded video. */
+  burnSubtitleId?: number | null;
+}
+
 export function resolvePlaybackStream(
   quality: StreamQuality,
   streamInfo: StreamInfo | null,
-  options?: { forceRemux?: boolean },
+  options?: PlaybackStreamOptions,
 ): {
   usingHls: boolean;
   hlsQuality?: PlaybackHlsQuality;
   audioCompatNotice: string | null;
 } {
+  if (streamInfo && options?.burnSubtitleId != null) {
+    if (!streamInfo.transcodingEnabled) {
+      return {
+        usingHls: false,
+        audioCompatNotice:
+          "Enable transcoding to display bitmap subtitles. They are rendered into the video stream.",
+      };
+    }
+    return {
+      usingHls: true,
+      hlsQuality: pickTranscodeQualityForPlayback(
+        streamInfo.availableQualities,
+        streamInfo.height,
+        streamInfo.width,
+      ),
+      audioCompatNotice: null,
+    };
+  }
+
+  if (
+    streamInfo &&
+    options?.audioTrackIndex != null &&
+    options.defaultAudioTrackIndex != null &&
+    options.audioTrackIndex !== options.defaultAudioTrackIndex &&
+    quality === "original"
+  ) {
+    if (!streamInfo.transcodingEnabled) {
+      return {
+        usingHls: false,
+        audioCompatNotice: "Enable transcoding to switch between audio tracks.",
+      };
+    }
+    const codec = normalizeCodecName(streamInfo.videoCodec);
+    const capsAllowHevc = streamInfo.capabilitiesApplied
+      ? streamInfo.directPlayVideoSupported !== false
+      : browserSupportsHevcPlayback();
+    const canCopyVideo =
+      isHlsVideoCopySupported(streamInfo.videoCodec) &&
+      ((codec !== "hevc" && codec !== "h265") || capsAllowHevc || isTvClient());
+    if (canCopyVideo) {
+      return { usingHls: true, hlsQuality: "remux", audioCompatNotice: null };
+    }
+    return {
+      usingHls: true,
+      hlsQuality: pickTranscodeQualityForPlayback(
+        streamInfo.availableQualities,
+        streamInfo.height,
+        streamInfo.width,
+      ),
+      audioCompatNotice: null,
+    };
+  }
+
   if (quality !== "original") {
     // "4K" transcode tier on a 4K source re-encodes for no benefit and often fails on TV.
     // Use source direct/remux instead when native ExoPlayer is available.

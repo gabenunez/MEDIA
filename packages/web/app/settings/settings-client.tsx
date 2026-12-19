@@ -31,6 +31,7 @@ import { UpdateManager } from "@/components/update-manager";
 import { SettingsSection } from "@/components/settings-shell";
 import { AliasManager } from "@/components/alias-manager";
 import { PhoneDownloadsSettings } from "@/components/phone-downloads-settings";
+import { TranscodeSessionsSettings } from "@/components/transcode-sessions-settings";
 import { useDocumentTitle } from "@/lib/use-document-title";
 
 export function SettingsClient() {
@@ -637,6 +638,8 @@ export function SettingsClient() {
             </SettingsSection>
 
             <PhoneDownloadsSettings />
+
+            <TranscodeSessionsSettings />
 
             <SettingsSection icon={Database} title="System status">
               <div className="space-y-1">

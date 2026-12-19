@@ -1823,3 +1823,102 @@ describe("posterPathForWatchItem", () => {
     expect(posterPathForWatchItem(null, "episode", 1)).toBeNull();
   });
 });
+
+describe("playback stream audio and bitmap subtitle requirements", () => {
+  it("forces a source-matched transcode when a bitmap subtitle is burned in", () => {
+    const result = resolvePlaybackStream(
+      "original",
+      makeStreamInfo({
+        videoCodec: "h264",
+        audioCodec: "aac",
+        fileName: "movie.mp4",
+        height: 1080,
+        width: 1920,
+        availableQualities: ["original", "480p", "720p", "1080p"],
+      }),
+      { burnSubtitleId: 17 },
+    );
+    expect(result).toEqual({
+      usingHls: true,
+      hlsQuality: "1080p",
+      audioCompatNotice: null,
+    });
+  });
+
+  it("blocks bitmap burn-in when transcoding is disabled", () => {
+    const result = resolvePlaybackStream(
+      "original",
+      makeStreamInfo({ transcodingEnabled: false }),
+      { burnSubtitleId: 17 },
+    );
+    expect(result.usingHls).toBe(false);
+    expect(result.audioCompatNotice).toMatch(/bitmap subtitles/i);
+  });
+
+  it("switches an alternate audio track through remux when the video can be copied", () => {
+    const result = resolvePlaybackStream(
+      "original",
+      makeStreamInfo({
+        videoCodec: "h264",
+        audioCodec: "aac",
+        fileName: "movie.mp4",
+        originalPlaybackMode: "direct",
+      }),
+      { audioTrackIndex: 1, defaultAudioTrackIndex: 0 },
+    );
+    expect(result).toEqual({
+      usingHls: true,
+      hlsQuality: "remux",
+      audioCompatNotice: null,
+    });
+  });
+
+  it("transcodes audio switching when the source video cannot be copied", () => {
+    const result = resolvePlaybackStream(
+      "original",
+      makeStreamInfo({
+        videoCodec: "mpeg4",
+        audioCodec: "aac",
+        fileName: "movie.avi",
+        availableQualities: ["original", "480p", "720p"],
+        height: 720,
+        width: 1280,
+      }),
+      { audioTrackIndex: 1, defaultAudioTrackIndex: 0 },
+    );
+    expect(result).toMatchObject({ usingHls: true, hlsQuality: "720p" });
+  });
+
+  it("does not remux HEVC for an audio switch when the capability probe rejected it", () => {
+    const result = resolvePlaybackStream(
+      "original",
+      makeStreamInfo({
+        videoCodec: "hevc",
+        audioCodec: "eac3",
+        fileName: "movie.mp4",
+        originalPlaybackMode: "transcode",
+        directPlayVideoSupported: false,
+        capabilitiesApplied: true,
+        availableQualities: ["original", "480p", "720p", "1080p"],
+        height: 1080,
+        width: 1920,
+      }),
+      { audioTrackIndex: 1, defaultAudioTrackIndex: 0 },
+    );
+    expect(result).toMatchObject({ usingHls: true, hlsQuality: "1080p" });
+  });
+
+  it("trusts a dynamic server capability result over the static allowlist", () => {
+    const result = resolvePlaybackStream(
+      "original",
+      makeStreamInfo({
+        videoCodec: "hevc",
+        audioCodec: "eac3",
+        fileName: "movie.mp4",
+        originalPlaybackMode: "direct",
+        capabilitiesApplied: true,
+      }),
+    );
+    expect(result.usingHls).toBe(false);
+  });
+});

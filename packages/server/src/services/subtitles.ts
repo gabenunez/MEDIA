@@ -2,9 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { eq, and, or } from "drizzle-orm";
 import {
+  convertAssToVtt,
   convertSrtToVtt,
+  convertSubtitleToVtt,
+  isBitmapSubtitleCodec,
   isOnlineSubtitleSource,
+  isStyledSubtitleCodec,
   isSubtitleFile,
+  normalizeSubtitleCodec,
+  subtitleCodecFromPath,
+  subtitleKindForCodec,
 } from "@media-app/shared";
 import type { AppConfig } from "@media-app/shared";
 import type { DatabaseInstance } from "../db/index.js";
@@ -72,12 +79,88 @@ function displayLanguage(code: string): string {
   return LANGUAGE_MAP[code.toLowerCase()] ?? code;
 }
 
+export interface EmbeddedSubtitleLocation {
+  streamIndex: number;
+  codec: string | null;
+  kind: "text" | "bitmap";
+}
+
+export function parseEmbeddedSubtitleLocation(
+  cachePath: string,
+): EmbeddedSubtitleLocation | null {
+  const versioned = cachePath.match(
+    /_sub_(\d+)\.([a-z0-9_]+)\.(vtt|bitmap)$/i,
+  );
+  if (versioned) {
+    const codec = normalizeSubtitleCodec(versioned[2]);
+    return {
+      streamIndex: parseInt(versioned[1]!, 10),
+      codec,
+      kind: versioned[3]!.toLowerCase() === "bitmap"
+        ? "bitmap"
+        : subtitleKindForCodec(codec),
+    };
+  }
+  const legacy = cachePath.match(/_sub_(\d+)\.vtt$/i);
+  if (legacy) {
+    return {
+      streamIndex: parseInt(legacy[1]!, 10),
+      codec: null,
+      kind: "text",
+    };
+  }
+  return null;
+}
+
+export function subtitleTrackDescriptor(
+  subtitle: Pick<typeof subtitles.$inferSelect, "source" | "pathOrIndex">,
+) {
+  if (subtitle.source === "embedded") {
+    const embedded = parseEmbeddedSubtitleLocation(subtitle.pathOrIndex);
+    const codec = embedded?.codec ?? "webvtt";
+    return {
+      codec,
+      kind: embedded?.kind ?? "text" as const,
+      styled: isStyledSubtitleCodec(codec),
+      streamIndex: embedded?.streamIndex ?? null,
+    };
+  }
+
+  const codec = subtitleCodecFromPath(subtitle.pathOrIndex) ?? "webvtt";
+  return {
+    codec,
+    kind: subtitleKindForCodec(codec),
+    styled: isStyledSubtitleCodec(codec),
+    streamIndex: null,
+  };
+}
+
+function embeddedCachePath(
+  type: "movie" | "episode",
+  fileId: number,
+  streamIndex: number,
+  codec: string | null,
+): { path: string; kind: "text" | "bitmap" } {
+  const normalized = normalizeSubtitleCodec(codec) ?? "embedded";
+  const safeCodec = normalized.replace(/[^a-z0-9]+/g, "_").slice(0, 40) || "embedded";
+  const kind = subtitleKindForCodec(normalized);
+  return {
+    kind,
+    path: `${type}_${fileId}_sub_${streamIndex}.${safeCodec}.${kind === "bitmap" ? "bitmap" : "vtt"}`,
+  };
+}
+
 export function subtitleToTrack(subtitle: typeof subtitles.$inferSelect) {
+  const descriptor = subtitleTrackDescriptor(subtitle);
   return {
     id: subtitle.id,
     language: subtitle.language,
     label: subtitle.label,
     source: subtitle.source,
+    codec: descriptor.codec,
+    kind: descriptor.kind,
+    styled: descriptor.styled,
+    streamIndex: descriptor.streamIndex,
   };
 }
 
@@ -171,6 +254,11 @@ export class SubtitleService {
   private async rowHasContent(
     subtitle: typeof subtitles.$inferSelect,
   ): Promise<boolean> {
+    const descriptor = subtitleTrackDescriptor(subtitle);
+    if (descriptor.kind === "bitmap") {
+      if (subtitle.source === "embedded") return descriptor.streamIndex != null;
+      return fs.existsSync(subtitle.pathOrIndex);
+    }
     try {
       const content = await this.getSubtitleContent(subtitle);
       return subtitleHasContent(content);
@@ -386,18 +474,32 @@ export class SubtitleService {
 
       const entryBase = path.basename(entry, path.extname(entry));
       if (
-        entryBase === base ||
-        entryBase.startsWith(`${base}.`) ||
-        entryBase.startsWith(`${base}_`)
+        entryBase !== base &&
+        !entryBase.startsWith(`${base}.`) &&
+        !entryBase.startsWith(`${base}_`)
       ) {
-        const fullPath = path.join(dir, entry);
-        const raw = readSubtitleText(fullPath);
-        if (raw == null) continue;
-        const content = entry.toLowerCase().endsWith(".srt")
-          ? this.convertSrtToVtt(raw)
-          : raw;
-        if (!subtitleHasContent(content)) continue;
+        continue;
+      }
 
+      const ext = path.extname(entry).toLowerCase();
+      const fullPath = path.join(dir, entry);
+      const codec = subtitleCodecFromPath(entry);
+
+      // A text `.sub` next to a VobSub `.idx` is part of the bitmap pair, not
+      // a second subtitle track. The `.idx` pass below registers the pair.
+      if (ext === ".sub" && fs.existsSync(`${fullPath.slice(0, -4)}.idx`)) {
+        continue;
+      }
+
+      if (ext === ".idx") {
+        if (!fs.existsSync(`${fullPath.slice(0, -4)}.sub`)) continue;
+      }
+      if (isBitmapSubtitleCodec(codec)) {
+        try {
+          if (fs.statSync(fullPath).size === 0) continue;
+        } catch {
+          continue;
+        }
         await this.db.insert(subtitles).values({
           movieFileId: ids.movieFileId ?? null,
           episodeId: ids.episodeId ?? null,
@@ -406,6 +508,47 @@ export class SubtitleService {
           source: "external",
           pathOrIndex: fullPath,
         });
+        continue;
+      }
+
+      const raw = readSubtitleText(fullPath);
+      if (raw == null) continue;
+      const content = convertSubtitleToVtt(raw, entry);
+      if (!subtitleHasContent(content)) continue;
+
+      await this.db.insert(subtitles).values({
+        movieFileId: ids.movieFileId ?? null,
+        episodeId: ids.episodeId ?? null,
+        language: parseSubtitleLanguage(entry),
+        label: entry,
+        source: "external",
+        pathOrIndex: fullPath,
+      });
+    }
+  }
+
+  private async extractTextSubtitleToCache(
+    videoPath: string,
+    streamIndex: number,
+    codec: string | null,
+    cachePath: string,
+  ): Promise<void> {
+    const normalized = normalizeSubtitleCodec(codec);
+    const styled = normalized === "ass" || normalized === "ssa";
+    const temporary = `${cachePath}.source${styled ? ".ass" : ".srt"}`;
+    try {
+      await extractEmbeddedSubtitle(videoPath, streamIndex, temporary);
+      const raw = readSubtitleText(temporary);
+      if (raw == null) throw new Error("Extracted subtitle is empty");
+      const vtt = styled ? convertAssToVtt(raw) : convertSrtToVtt(raw);
+      fs.writeFileSync(cachePath, vtt, "utf-8");
+    } finally {
+      if (fs.existsSync(temporary)) {
+        try {
+          fs.unlinkSync(temporary);
+        } catch {
+          // ignore cleanup errors
+        }
       }
     }
   }
@@ -417,26 +560,39 @@ export class SubtitleService {
     probe: ProbeResult,
   ): Promise<void> {
     for (const stream of probe.subtitleStreams) {
-      const cachePath = path.join(
-        this.cacheDir,
-        `${type}_${fileId}_sub_${stream.index}.vtt`,
-      );
+      const location = embeddedCachePath(type, fileId, stream.index, stream.codec ?? null);
+      const cachePath = path.join(this.cacheDir, location.path);
 
       try {
-        if (!fs.existsSync(cachePath)) {
-          await extractEmbeddedSubtitle(filePath, stream.index, cachePath);
-        }
-
-        const content = readSubtitleText(cachePath);
-        if (content == null || !subtitleHasContent(content)) {
-          if (fs.existsSync(cachePath)) {
-            try {
-              fs.unlinkSync(cachePath);
-            } catch {
-              // ignore cleanup errors
+        if (location.kind === "text") {
+          if (!fs.existsSync(cachePath)) {
+            const legacyPath = path.join(
+              this.cacheDir,
+              `${type}_${fileId}_sub_${stream.index}.vtt`,
+            );
+            if (fs.existsSync(legacyPath)) {
+              fs.renameSync(legacyPath, cachePath);
+            } else {
+              await this.extractTextSubtitleToCache(
+                filePath,
+                stream.index,
+                stream.codec ?? null,
+                cachePath,
+              );
             }
           }
-          continue;
+
+          const content = readSubtitleText(cachePath);
+          if (content == null || !subtitleHasContent(content)) {
+            if (fs.existsSync(cachePath)) {
+              try {
+                fs.unlinkSync(cachePath);
+              } catch {
+                // ignore cleanup errors
+              }
+            }
+            continue;
+          }
         }
 
         await this.db.insert(subtitles).values({
@@ -455,20 +611,15 @@ export class SubtitleService {
     }
   }
 
-  private parseEmbeddedStreamIndex(cachePath: string): number | null {
-    const match = cachePath.match(/_sub_(\d+)\.vtt$/);
-    return match ? parseInt(match[1], 10) : null;
-  }
-
   private async ensureEmbeddedExtracted(
     subtitle: typeof subtitles.$inferSelect,
   ): Promise<void> {
     const cachePath = subtitle.pathOrIndex;
     if (fs.existsSync(cachePath)) return;
 
-    const streamIndex = this.parseEmbeddedStreamIndex(cachePath);
-    if (streamIndex === null) {
-      throw new Error("Invalid embedded subtitle cache path");
+    const location = parseEmbeddedSubtitleLocation(cachePath);
+    if (!location || location.kind === "bitmap") {
+      throw new Error("Bitmap subtitle requires FFmpeg burn-in");
     }
 
     let videoPath: string | undefined;
@@ -488,7 +639,12 @@ export class SubtitleService {
       throw new Error("Video file not found for embedded subtitle");
     }
 
-    await extractEmbeddedSubtitle(videoPath, streamIndex, cachePath);
+    await this.extractTextSubtitleToCache(
+      videoPath,
+      location.streamIndex,
+      location.codec,
+      cachePath,
+    );
   }
 
   /**
@@ -577,21 +733,21 @@ export class SubtitleService {
 
   async getSubtitleContent(subtitle: typeof subtitles.$inferSelect): Promise<string> {
     const filePath = subtitle.pathOrIndex;
+    const descriptor = subtitleTrackDescriptor(subtitle);
+    if (descriptor.kind === "bitmap") {
+      throw new Error("Bitmap subtitles are rendered by the video player");
+    }
 
     if (subtitle.source === "embedded") {
       await this.ensureEmbeddedExtracted(subtitle);
       return fs.readFileSync(filePath, "utf-8");
     }
 
-    if (filePath.endsWith(".vtt")) {
+    if (filePath.toLowerCase().endsWith(".vtt")) {
       return fs.readFileSync(filePath, "utf-8");
     }
 
     const content = fs.readFileSync(filePath, "utf-8");
-    if (filePath.endsWith(".srt")) {
-      return convertSrtToVtt(content);
-    }
-
-    return content;
+    return convertSubtitleToVtt(content, filePath);
   }
 }

@@ -42,6 +42,20 @@ export const FAQ_ITEMS: FaqItem[] = [
       "Yes. MEDIA! detects VideoToolbox on macOS and compatible VAAPI, Intel Quick Sync, NVIDIA NVENC, or AMD AMF encoders on supported hosts, runs a startup encode before enabling one, and automatically falls back to CPU encoding if hardware initialization or an encode fails. Hardware devices must be passed into Docker containers; compatible files still direct-play or remux without re-encoding.",
   },
   {
+    id: "tracks-subtitles",
+    category: "Playback",
+    question: "Can I switch audio tracks and use styled or bitmap subtitles?",
+    answer:
+      "Yes. The web player probes the current browser for supported codecs and containers, then direct-plays when possible or remuxes/transcodes only what is needed. Files with multiple audio mixes show an audio selector on desktop web and TV. SRT and ASS/SSA dialogue keep supported emphasis, colors, fonts, and placement, while bitmap tracks such as PGS, DVD/DVB subtitles, SUP, and VobSub pairs are burned into HLS video when transcoding is enabled.",
+  },
+  {
+    id: "playback-sessions",
+    category: "Playback",
+    question: "Can I see what is currently transcoding?",
+    answer:
+      "Open Settings → Playback sessions to see active HLS transcodes and remuxes, including quality, audio selection, burned subtitles, CPU or hardware encoder, progress, elapsed time, and recent errors or fallbacks. You can stop one session or all active sessions there. Direct-play streams do not need an encoder and are not listed.",
+  },
+  {
     id: "naming",
     category: "Libraries",
     question: "How should I name movies and TV folders?",

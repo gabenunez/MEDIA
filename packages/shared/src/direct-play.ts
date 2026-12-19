@@ -1,3 +1,4 @@
+import type { ClientCapabilities } from "./client-capabilities.js";
 import type { StreamQuality, TranscodeQuality } from "./stream-quality.js";
 import { getSourceResolutionTier, tierToTranscodeQuality } from "./stream-quality.js";
 
@@ -152,6 +153,91 @@ export function containerPrefersHlsRemux(fileName?: string | null): boolean {
   if (!fileName?.trim()) return false;
   const ext = fileName.toLowerCase().slice(fileName.lastIndexOf("."));
   return ext.length > 1 && !FASTSTART_FRIENDLY_CONTAINER_EXTS.has(ext);
+}
+
+
+/** Whether a detected client reported direct support for this codec. */
+export function clientSupportsVideoCodec(
+  capabilities: ClientCapabilities,
+  videoCodec?: string | null,
+  sourceHeight?: number | null,
+): boolean {
+  const normalized = normalizeCodecName(videoCodec);
+  if (!normalized) return false;
+  if (
+    capabilities.maxVideoHeight != null &&
+    sourceHeight != null &&
+    sourceHeight > capabilities.maxVideoHeight + 8
+  ) {
+    return false;
+  }
+  return capabilities.videoCodecs.includes(normalized);
+}
+
+/** Whether a detected client reported direct support for this audio codec. */
+export function clientSupportsAudioCodec(
+  capabilities: ClientCapabilities,
+  audioCodec?: string | null,
+): boolean {
+  const normalized = normalizeCodecName(audioCodec);
+  if (!normalized) return false;
+  const wanted = normalized === "mp4a" ? "aac" : normalized;
+  return capabilities.audioCodecs.includes(wanted) ||
+    capabilities.audioCodecs.includes(normalized);
+}
+
+function fileContainer(fileName?: string | null): string | null {
+  if (!fileName?.trim()) return null;
+  const base = fileName.toLowerCase().split(/[?#]/, 1)[0] ?? fileName;
+  const dot = base.lastIndexOf(".");
+  if (dot === -1 || dot === base.length - 1) return null;
+  return base.slice(dot + 1);
+}
+
+export function clientSupportsContainer(
+  capabilities: ClientCapabilities,
+  fileName?: string | null,
+): boolean {
+  const container = fileContainer(fileName);
+  if (!container) return true;
+  return capabilities.containers.includes(container);
+}
+
+/**
+ * Decide direct/remux/transcode from a runtime browser probe. Without a probe,
+ * use the conservative codec allowlist for old clients.
+ */
+export function resolveClientPlaybackMode(options: {
+  capabilities?: ClientCapabilities | null;
+  audioCodec?: string | null;
+  videoCodec?: string | null;
+  transcodingEnabled: boolean;
+  fileName?: string | null;
+  sourceHeight?: number | null;
+}): OriginalPlaybackMode {
+  const capabilities = options.capabilities;
+  if (!capabilities) {
+    return resolveOriginalPlaybackMode(options);
+  }
+
+  const videoOk = clientSupportsVideoCodec(
+    capabilities,
+    options.videoCodec,
+    options.sourceHeight,
+  );
+  const audioOk = clientSupportsAudioCodec(capabilities, options.audioCodec);
+  const containerOk = clientSupportsContainer(capabilities, options.fileName);
+
+  if (videoOk && audioOk && containerOk) {
+    return "direct";
+  }
+  if (!options.transcodingEnabled) {
+    return "unsupported";
+  }
+  if (videoOk && isHlsVideoCopySupported(options.videoCodec)) {
+    return "remux";
+  }
+  return "transcode";
 }
 
 export function resolveOriginalPlaybackMode(options: {

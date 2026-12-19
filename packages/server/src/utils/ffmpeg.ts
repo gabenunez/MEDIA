@@ -2,7 +2,7 @@ import { execFile, execSync, spawn, type ChildProcess } from "node:child_process
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { HlsQuality, MediaAudioTrack, MediaChapter, TranscodeQuality, TranscodingConfig } from "@media-app/shared";
+import type { HlsQuality, MediaAudioTrack, MediaChapter, TranscodeQuality, TranscodingConfig, TranscodeSessionReport } from "@media-app/shared";
 import {
   TRANSCODE_PRESETS,
   effectiveTranscodeHeight,
@@ -18,9 +18,13 @@ import {
   resolveHardwareVideoEncoderPlan,
   type HardwareVideoEncoderPlan,
 } from "./hardware-acceleration.js";
+import {
+  transcodeSessionTracker,
+  type TranscodeSessionMetadata,
+} from "./transcode-session-tracker.js";
 
 const execFileAsync = promisify(execFile);
-const MAX_CONCURRENT_TRANSCODES = 4;
+export const MAX_CONCURRENT_TRANSCODES = 4;
 // A well-buffered 4K client may go several minutes without requesting a new
 // playlist or segment. Do not kill its encoder while playback is still valid.
 const IDLE_SESSION_MS = 10 * 60 * 1000;
@@ -294,6 +298,29 @@ export async function probeFile(
   }
 }
 
+export function buildSubtitleExtractArgs(
+  filePath: string,
+  streamIndex: number,
+  outputPath: string,
+): string[] {
+  const lower = outputPath.toLowerCase();
+  const format = lower.endsWith(".ass")
+    ? "ass"
+    : lower.endsWith(".srt")
+      ? "srt"
+      : "webvtt";
+  return [
+    "-y",
+    "-i",
+    filePath,
+    "-map",
+    `0:${streamIndex}`,
+    "-f",
+    format,
+    outputPath,
+  ];
+}
+
 export function extractEmbeddedSubtitle(
   filePath: string,
   streamIndex: number,
@@ -303,16 +330,7 @@ export function extractEmbeddedSubtitle(
   return saveSubtitleOneAtATime(
     () =>
       new Promise((resolve, reject) => {
-        const args = [
-          "-y",
-          "-i",
-          filePath,
-          "-map",
-          `0:${streamIndex}`,
-          "-f",
-          "webvtt",
-          outputPath,
-        ];
+        const args = buildSubtitleExtractArgs(filePath, streamIndex, outputPath);
 
         const proc = spawn("ffmpeg", args, { stdio: "ignore" });
         const timer = setTimeout(() => {
@@ -339,6 +357,13 @@ export interface HlsResumePoint {
   offsetSeconds: number;
   /** Next `segment_%03d.ts` index append_list will write. Not passed as `-start_number` — ffmpeg adds that on top of the existing count and skips ahead. */
   startNumber: number;
+}
+
+export interface BurnSubtitleInput {
+  /** Absolute stream index inside the primary video file. */
+  streamIndex?: number | null;
+  /** External subtitle file (for example PGS `.sup` or VobSub `.idx`). */
+  filePath?: string | null;
 }
 
 export interface HlsSession {
@@ -661,12 +686,26 @@ function hlsMuxArgs(
   return args;
 }
 
+function lastFfmpegLogLine(outputDir: string): string | null {
+  try {
+    return fs.readFileSync(path.join(outputDir, "ffmpeg.log"), "utf-8")
+      .trim()
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .at(-1)
+      ?.slice(0, 240) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function startHlsProcess(
   sessionId: string,
   outputDir: string,
   playlistPath: string,
   args: string[],
   label: "transcode" | "remux",
+  quality: string = label,
 ): HlsSession {
   const logStream = fs.openSync(`${outputDir}/ffmpeg.log`, "a");
   let logClosed = false;
@@ -687,11 +726,21 @@ function startHlsProcess(
     lastServedSegmentIndex: -1,
   };
   activeSessions.set(sessionId, session);
+  transcodeSessionTracker.start(sessionId, {
+    kind: label,
+    quality,
+    encoder: label === "remux" ? "copy" : "libx264",
+  });
 
   child.on("close", (code) => {
     closeLog();
     writeExitCode(outputDir, code);
     activeSessions.delete(sessionId);
+    transcodeSessionTracker.finish(
+      sessionId,
+      code,
+      code === 0 ? null : lastFfmpegLogLine(outputDir) ?? `FFmpeg exited with code ${code ?? "signal"}`,
+    );
     if (code !== 0 && code !== null) {
       console.warn(`HLS ${label} exited with code ${code} for session ${sessionId}`);
     }
@@ -700,6 +749,7 @@ function startHlsProcess(
     closeLog();
     writeExitCode(outputDir, -1);
     activeSessions.delete(sessionId);
+    transcodeSessionTracker.finish(sessionId, -1, err.message);
     console.warn(`HLS ${label} failed for session ${sessionId}:`, err.message);
   });
 
@@ -718,6 +768,7 @@ export function startHlsTranscode(
   dynamicRange?: VideoDynamicRange | null,
   resume: HlsResumePoint | null = null,
   hardwarePlan: HardwareVideoEncoderPlan | null = null,
+  burnSubtitle: BurnSubtitleInput | null = null,
 ): HlsSession {
   enforceTranscodeCapacity(sessionId);
   stopHlsSession(sessionId);
@@ -745,9 +796,23 @@ export function startHlsTranscode(
     dynamicRange,
     resume,
     hardwarePlan,
+    burnSubtitle,
   });
 
-  return startHlsProcess(sessionId, outputDir, playlistPath, args, "transcode");
+  const session = startHlsProcess(
+    sessionId,
+    outputDir,
+    playlistPath,
+    args,
+    "transcode",
+    quality,
+  );
+  transcodeSessionTracker.annotate(sessionId, {
+    encoder: hardwarePlan?.encoder ?? "libx264",
+    hardwareAccelerated: Boolean(hardwarePlan),
+    hardwareBackend: hardwarePlan?.backend ?? null,
+  });
+  return session;
 }
 
 export function buildHlsTranscodeArgs(options: {
@@ -762,6 +827,7 @@ export function buildHlsTranscodeArgs(options: {
   dynamicRange?: VideoDynamicRange | null;
   resume?: HlsResumePoint | null;
   hardwarePlan?: HardwareVideoEncoderPlan | null;
+  burnSubtitle?: BurnSubtitleInput | null;
 }): string[] {
   const {
     filePath,
@@ -775,6 +841,7 @@ export function buildHlsTranscodeArgs(options: {
     dynamicRange,
     resume = null,
     hardwarePlan = null,
+    burnSubtitle = null,
   } = options;
   const preset = TRANSCODE_PRESETS[quality];
   const height = effectiveTranscodeHeight(quality, sourceHeight);
@@ -786,21 +853,39 @@ export function buildHlsTranscodeArgs(options: {
   if (hardwarePlan) args.push(...hardwarePlan.inputArgs);
   const videoFilter = hardwarePlan?.filter
     ?? buildTranscodeVideoFilter(height, dynamicRange, sourceHeight);
+  const externalSubtitlePath = burnSubtitle?.filePath?.trim() || null;
+  const embeddedSubtitleIndex =
+    !externalSubtitlePath && burnSubtitle?.streamIndex != null
+      ? burnSubtitle.streamIndex
+      : null;
+  const burnsSubtitle = Boolean(externalSubtitlePath || embeddedSubtitleIndex != null);
   // 4K re-encodes must stay ahead of realtime or the client buffer never grows.
   // Prefer speed over compression efficiency at 2160p; lower tiers keep veryfast.
   const x264Preset = quality === "2160p" ? "ultrafast" : "veryfast";
   const x264Tune = quality === "2160p" ? ["-tune", "zerolatency"] : [];
 
+  args.push("-i", filePath);
+  if (externalSubtitlePath) {
+    if (seekSeconds > 0) args.push("-ss", String(seekSeconds));
+    args.push("-i", externalSubtitlePath);
+  }
   args.push(
-    "-i",
-    filePath,
-    "-map",
-    "0:v:0",
+    ...(burnsSubtitle ? ["-map", "[vout]"] : ["-map", "0:v:0"]),
     ...audioMapArgs(audioStreamIndex),
     "-fflags",
     "+genpts",
-    "-vf",
-    videoFilter,
+  );
+  if (burnsSubtitle) {
+    const subtitleInput = externalSubtitlePath ? "[1:s:0]" : `[0:${embeddedSubtitleIndex}]`;
+    args.push(
+      "-filter_complex",
+      `[0:v:0]${subtitleInput}overlay=eof_action=pass:shortest=0,${videoFilter}[vout]`,
+      "-sn",
+    );
+  } else {
+    args.push("-vf", videoFilter);
+  }
+  args.push(
     ...(hardwarePlan
       ? hardwarePlan.codecArgs
       : [
@@ -875,6 +960,7 @@ export async function startHlsTranscodeWithFallback(options: {
   timeoutMs?: number;
   minSegments?: number;
   allowHardware?: boolean;
+  burnSubtitle?: BurnSubtitleInput | null;
 }, dependencies: {
   resolveHardwarePlan?: typeof resolveHardwareVideoEncoderPlan;
   startTranscode?: typeof startHlsTranscode;
@@ -902,6 +988,7 @@ export async function startHlsTranscodeWithFallback(options: {
     timeoutMs = 90_000,
     minSegments = 2,
     allowHardware = true,
+    burnSubtitle = null,
   } = options;
   const height = effectiveTranscodeHeight(quality, sourceHeight);
   const preset = TRANSCODE_PRESETS[quality];
@@ -935,6 +1022,7 @@ export async function startHlsTranscodeWithFallback(options: {
     dynamicRange,
     resume,
     plan,
+    burnSubtitle,
   );
 
   let session = start(hardwarePlan);
@@ -960,6 +1048,12 @@ export async function startHlsTranscodeWithFallback(options: {
   );
   stopSession(sessionId);
   session = start(null);
+  transcodeSessionTracker.annotate(sessionId, {
+    encoder: "libx264",
+    hardwareAccelerated: false,
+    hardwareBackend: null,
+    fallbackReason,
+  });
   ready = await waitForReady(
     outputDir,
     timeoutMs,
@@ -1043,7 +1137,7 @@ export function startHlsRemux(
     ...hlsMuxArgs(outputDir, playlistPath, segmentDuration, resume),
   );
 
-  return startHlsProcess(sessionId, outputDir, playlistPath, args, "remux");
+  return startHlsProcess(sessionId, outputDir, playlistPath, args, "remux", "remux");
 }
 
 export function resolveHlsSession(
@@ -1372,13 +1466,68 @@ export function isTranscodeInProgress(sessionId: string): boolean {
 
 export function getHlsSession(sessionId: string): HlsSession | undefined {
   const session = activeSessions.get(sessionId);
-  if (session) session.lastAccess = Date.now();
+  if (session) {
+    session.lastAccess = Date.now();
+    transcodeSessionTracker.touch(sessionId);
+  }
   return session;
 }
 
-export function stopHlsSession(sessionId: string): void {
+export function annotateHlsSession(
+  sessionId: string,
+  metadata: Partial<TranscodeSessionMetadata>,
+): void {
+  transcodeSessionTracker.annotate(sessionId, metadata);
+}
+
+export function markHlsSessionActive(sessionId: string): void {
+  transcodeSessionTracker.markActive(sessionId);
+}
+
+export function touchHlsSession(sessionId: string): void {
+  transcodeSessionTracker.touch(sessionId);
+}
+
+export function getTranscodeSessionReport(): TranscodeSessionReport {
+  const sessions = transcodeSessionTracker.snapshots((snapshot) => {
+    const active = activeSessions.get(snapshot.id);
+    if (!active) return {};
+    let producedSeconds: number | null = null;
+    try {
+      const raw = fs.readFileSync(active.playlistPath, "utf-8");
+      const parsed = parseFfmpegPlaylist(raw);
+      if (parsed) producedSeconds = sumPlaylistDurationSeconds(parsed.segments);
+    } catch {
+      producedSeconds = null;
+    }
+    return {
+      producedSeconds,
+      segmentsProduced: listHlsSegments(active.outputDir).length,
+      lastServedSegmentIndex: active.lastServedSegmentIndex,
+      processAlive: processIsAlive(active),
+      lastAccessAtMs: active.lastAccess,
+    };
+  });
+  const activeCount = sessions.filter(
+    (session) => session.phase === "active" || session.phase === "starting",
+  ).length;
+  const hardwareActiveCount = sessions.filter(
+    (session) =>
+      (session.phase === "active" || session.phase === "starting") &&
+      session.hardwareAccelerated,
+  ).length;
+  return {
+    sessions,
+    activeCount,
+    hardwareActiveCount,
+    limit: MAX_CONCURRENT_TRANSCODES,
+  };
+}
+
+export function stopHlsSession(sessionId: string, reason = "Stopped"): void {
   const session = activeSessions.get(sessionId);
   if (!session) return;
+  transcodeSessionTracker.stop(sessionId, reason);
   try {
     session.process?.kill("SIGTERM");
   } catch {
@@ -1395,9 +1544,9 @@ export function stopHlsSession(sessionId: string): void {
 }
 
 /** Stop every tracked HLS encoder during an orderly server shutdown. */
-export function stopAllHlsSessions(): void {
+export function stopAllHlsSessions(reason = "Stopped"): void {
   for (const sessionId of [...activeSessions.keys()]) {
-    stopHlsSession(sessionId);
+    stopHlsSession(sessionId, reason);
   }
 }
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, BookOpen, KeyRound, LifeBuoy, Server, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, BookOpen, Captions, KeyRound, LifeBuoy, Server, ShieldCheck } from "lucide-react";
 import { JsonLd } from "@/components/json-ld";
 import { GITHUB_BLOB, GITHUB_ISSUES } from "@/lib/content";
 import { FAQ_ITEMS } from "@/lib/docs";
@@ -8,7 +8,7 @@ import { faqPageSchema } from "@/lib/structured-data";
 export const metadata = {
   title: "Documentation & FAQ",
   description:
-    "Learn how MEDIA! handles remote access, HTTPS, transcoding, library naming, backups, updates, Plex migration, external services, and privacy.",
+    "Learn how MEDIA! handles playback, codec detection, audio and subtitle tracks, remote access, HTTPS, transcoding, backups, updates, Plex migration, and privacy.",
   alternates: { canonical: "/docs/" },
 };
 
@@ -18,6 +18,12 @@ const guides = [
     icon: Server,
     title: "Install",
     body: "Docker Compose, Linux VPS, source builds, and Android TV pairing.",
+  },
+  {
+    href: `${GITHUB_BLOB}/docs/playback.md`,
+    icon: Captions,
+    title: "Playback",
+    body: "Dynamic codec detection, audio tracks, styled and bitmap subtitles, and live session telemetry.",
   },
   {
     href: "/plex/",

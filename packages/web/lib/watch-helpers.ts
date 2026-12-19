@@ -13,6 +13,10 @@ export interface SubtitleTrack {
   language: string;
   label?: string | null;
   source?: "external" | "embedded" | "opensubtitles" | "wyzie";
+  codec?: string | null;
+  kind?: "text" | "bitmap";
+  styled?: boolean;
+  streamIndex?: number | null;
 }
 
 export const QUALITY_FALLBACK_ORDER: StreamQuality[] = [
@@ -44,9 +48,19 @@ export function subtitleTrackTitle(sub: SubtitleTrack): string {
 }
 
 export function subtitleTrackDetail(sub: SubtitleTrack): string {
-  if (sub.label?.trim()) return sub.label.trim().slice(0, 48);
-  if (isOnlineSubtitleSource(sub.source)) return "Online";
-  return sub.source === "embedded" ? "Embedded" : "File";
+  const base = sub.label?.trim()
+    ? sub.label.trim().slice(0, 48)
+    : isOnlineSubtitleSource(sub.source)
+      ? "Online"
+      : sub.source === "embedded"
+        ? "Embedded"
+        : "File";
+  const format = sub.kind === "bitmap"
+    ? "Bitmap"
+    : sub.styled
+      ? "Styled"
+      : null;
+  return format ? `${base} · ${format}` : base;
 }
 
 export function nextFallbackQuality(

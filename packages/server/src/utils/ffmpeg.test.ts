@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildHlsTranscodeArgs,
+  buildSubtitleExtractArgs,
   generateHlsPlaylist,
   isTranscodeComplete,
   normalizeAudioTracks,
@@ -68,6 +69,86 @@ describe("HLS transcode command arguments", () => {
   });
 });
 
+describe("subtitle extraction and burn-in arguments", () => {
+  it("uses the output extension to preserve ASS styling or convert text to SRT", () => {
+    expect(buildSubtitleExtractArgs("/movies/a.mkv", 4, "/tmp/a.ass")).toEqual(
+      expect.arrayContaining(["-map", "0:4", "-f", "ass", "/tmp/a.ass"]),
+    );
+    expect(buildSubtitleExtractArgs("/movies/a.mkv", 2, "/tmp/a.srt")).toEqual(
+      expect.arrayContaining(["-map", "0:2", "-f", "srt", "/tmp/a.srt"]),
+    );
+    expect(buildSubtitleExtractArgs("/movies/a.mkv", 3, "/tmp/a.vtt")).toEqual(
+      expect.arrayContaining(["-map", "0:3", "-f", "webvtt", "/tmp/a.vtt"]),
+    );
+  });
+
+  it("burns an embedded bitmap subtitle after scaling through the selected video filter", () => {
+    const args = buildHlsTranscodeArgs({
+      filePath: "/movies/a.mkv",
+      outputDir: "/tmp/session",
+      playlistPath: "/tmp/session/master.m3u8",
+      segmentDuration: 6,
+      quality: "720p",
+      sourceHeight: 1080,
+      burnSubtitle: { streamIndex: 4 },
+    });
+    expect(args).toEqual(expect.arrayContaining([
+      "-map", "[vout]",
+      "-filter_complex",
+      "[0:v:0][0:4]overlay=eof_action=pass:shortest=0,scale=-2:720[vout]",
+      "-sn",
+    ]));
+    expect(args).not.toContain("-vf");
+  });
+
+  it("keeps the hardware encoder filter after the subtitle overlay", () => {
+    const args = buildHlsTranscodeArgs({
+      filePath: "/movies/a.mkv",
+      outputDir: "/tmp/session",
+      playlistPath: "/tmp/session/master.m3u8",
+      segmentDuration: 6,
+      quality: "1080p",
+      sourceHeight: 1080,
+      burnSubtitle: { streamIndex: 3 },
+      hardwarePlan: {
+        backend: "vaapi",
+        codec: "h264",
+        encoder: "h264_vaapi",
+        inputArgs: ["-init_hw_device", "vaapi=va:/dev/dri/renderD128", "-filter_hw_device", "va"],
+        filter: "scale=-2:1080,format=nv12,hwupload",
+        codecArgs: ["-c:v", "h264_vaapi", "-b:v", "5500k"],
+      },
+    });
+    expect(args).toContain(
+      "[0:v:0][0:3]overlay=eof_action=pass:shortest=0,scale=-2:1080,format=nv12,hwupload[vout]",
+    );
+    expect(args).toEqual(expect.arrayContaining(["-c:v", "h264_vaapi"]));
+  });
+
+  it("adds an external bitmap subtitle input and aligns its seek with the video", () => {
+    const args = buildHlsTranscodeArgs({
+      filePath: "/movies/a.mkv",
+      outputDir: "/tmp/session",
+      playlistPath: "/tmp/session/master.m3u8",
+      segmentDuration: 6,
+      quality: "1080p",
+      sourceHeight: 1080,
+      startSeconds: 123,
+      burnSubtitle: { filePath: "/movies/a.idx" },
+    });
+    const firstInput = args.indexOf("-i");
+    const secondInput = args.indexOf("-i", firstInput + 1);
+    expect(args.slice(firstInput, secondInput)).toEqual(expect.arrayContaining([
+      "-i", "/movies/a.mkv",
+    ]));
+    expect(args.slice(secondInput, secondInput + 4)).toEqual([
+      "-i", "/movies/a.idx", "-map", "[vout]",
+    ]);
+    expect(args.filter((value) => value === "-ss")).toHaveLength(2);
+    expect(args).toContain("[0:v:0][1:s:0]overlay=eof_action=pass:shortest=0,scale=-2:1080[vout]");
+  });
+});
+
 describe("hardware transcode startup fallback", () => {
   it("retries CPU immediately when a hardware encoder fails before producing segments", async () => {
     const dir = createTempHlsDir();
@@ -105,6 +186,7 @@ describe("hardware transcode startup fallback", () => {
       quality: "720p",
       sourceHeight: 1080,
       transcoding: { hardware_acceleration: "nvenc" },
+      burnSubtitle: { streamIndex: 4 },
     }, {
       resolveHardwarePlan: vi.fn(async () => plan),
       startTranscode,
@@ -116,6 +198,8 @@ describe("hardware transcode startup fallback", () => {
     expect(startTranscode).toHaveBeenCalledTimes(2);
     expect(startTranscode.mock.calls[0]?.[10]).toEqual(plan);
     expect(startTranscode.mock.calls[1]?.[10]).toBeNull();
+    expect(startTranscode.mock.calls[0]?.[11]).toEqual({ streamIndex: 4 });
+    expect(startTranscode.mock.calls[1]?.[11]).toEqual({ streamIndex: 4 });
     expect(waitForReady).toHaveBeenCalledTimes(2);
     expect(stopSession).toHaveBeenCalledWith("session");
     expect(markFailed).toHaveBeenCalledWith("nvenc", expect.stringContaining("exited with code 1"));

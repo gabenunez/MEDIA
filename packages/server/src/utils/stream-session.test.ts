@@ -22,6 +22,12 @@ describe("createStreamSessionId", () => {
       "movie-42-remux-90-audio2",
     );
   });
+
+  it("isolates bitmap subtitle burn-in sessions", () => {
+    expect(createStreamSessionId("movie", 42, "720p", 90, 2, 17)).toBe(
+      "movie-42-720p-90-audio2-burn17",
+    );
+  });
 });
 
 describe("createStreamSessionPrefix", () => {
