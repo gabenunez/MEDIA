@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.402 — 2026-12-19
+
+### Clear logos
+
+- Fixed web media titles exposing the text heading before an available clear logo painted. Titles now hide text immediately whenever artwork exists and only fall back to text after every logo source fails.
+- TV titles keep a blank loading state while logo dimensions are measured, so text never flashes before the logo either. Titles also react when a newly available logo arrives instead of waiting for the next visit.
+- This release updates the web app and advances its service-worker cache version. The Android TV APK stays at 1.5.39.
+
 ## 0.1.401 — 2026-12-19
 
 ### Video player

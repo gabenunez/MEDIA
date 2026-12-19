@@ -1,6 +1,6 @@
 {
   "name": "@media-app/site",
-  "version": "0.1.401",
+  "version": "0.1.402",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3001",
