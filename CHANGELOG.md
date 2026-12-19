@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.406 — 2026-12-19
+
+### TV reconnect state
+
+- Android TV APK 1.5.40 now intercepts main-frame HTTP 404, 408, and 5xx responses during a server restart. It replaces the broken 404/gateway page with a focused native dialog offering **Try again** and **Change server**.
+- The TV web shell now detects failed API requests, browser offline events, navigation failures, gateway 502/503/504 responses, and exhausted HLS transport retries. It shows a full-screen reconnect state, traps D-pad focus, blocks Back, raises over native video, and retries automatically with backoff.
+- Catalog and settings pages reload fresh data after reconnection. Watch pages recover in place and restart playback from the last known position if the outage caused a playback error.
+- HLS now distinguishes transport/gateway outages from ordinary media 404/500 errors so a bad stream URL does not trigger the global reconnect flow.
+- Updated the README, playback guide, and marketing FAQ. Android TV is updated to 1.5.40 (versionCode 56); update the APK alongside the server to receive the native reconnect dialog.
+
 ## 0.1.405 — 2026-12-19
 
 ### Playback tracks, subtitles, and sessions
