@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.401 — 2026-12-19
+
+### Video player
+
+- Fixed the desktop web player controls not responding or appearing. The visible control overlay now owns pointer input directly, hidden controls no longer intercept clicks, and clicking the player background toggles play or pause.
+- Pointer movement and presses now reveal the player chrome reliably, restoring Play/Pause, timeline progress, seeking, and menu clicks.
+- This release updates the web app and advances its service-worker cache version. The Android TV APK stays at 1.5.39.
+
 ## 0.1.400 — 2026-12-19
 
 ### Home
