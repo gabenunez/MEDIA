@@ -6,6 +6,7 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import org.json.JSONObject
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object SubtitleStyleMapper {
     private val colorRgb =
         mapOf(

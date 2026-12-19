@@ -1,39 +1,73 @@
-# Android TV quality
+# Android TV quality and Play Store readiness
 
-The release baseline is Tier 3 (TV Ready) in the [Android TV quality guidelines](https://developer.android.com/docs/quality-guidelines/tv-app-quality). Tiers 2 and 1 describe optional capabilities. The bundle includes a Baseline Profile, and the app uses the system recognizer and a foreground MediaSession. LAN HTTP and phone pairing are available in the sideload build. The browser-to-TV handoff is a MEDIA! feature; it does not implement Google Cast Connect. Engage SDK is not integrated.
+Last audited **December 19, 2026** against the [Android TV app quality guidelines](https://developer.android.com/docs/quality-guidelines/tv-app-quality) (updated December 2, 2026), the [TV icon guidelines](https://developer.android.com/design/ui/tv/guides/system/tv-app-icon-guidelines), the [TV memory limits](https://developer.android.com/training/tv/playback/memory), and Google Play's [target API requirement](https://developer.android.com/google/play/requirements/target-sdk).
 
-| Checklist criteria | What to verify |
+The release target is **Tier 3 — TV Ready**, which is the submission baseline. Tier 2 and Tier 1 contain optional capabilities. The Play release currently targets Android TV API 34, which satisfies the TV-specific Play requirement through the current 2026 policy; recheck Google's deadline before each future release.
+
+## Tier 3 checklist audit
+
+| Criteria | Compliance evidence |
 | --- | --- |
-| TV-LM, TV-LB, TV-BN, TV-ML, TV-MT, TV-PS | Install on Android TV and open MEDIA! from the launcher. The manifest declares Leanback, makes touch hardware optional, and supports Android API 21 and later. The launcher uses an adaptive icon and a 320 × 180 xhdpi banner with the MEDIA! name. |
-| TV-LS, TV-LO, TV-OV, TV-TR, TV-DP, TV-DM, TV-DB | Use just D-pad, OK and Back. Pair or enter an address, browse, search, open a title, use player menus, and change servers through the left rail. Back should close the current layer, return to Home, and then leave for the Android TV launcher. Check focus and screen edges at 720p and 1080p; also check UHD artwork at 4K. |
-| TV-WB, TV-NP, TV-PC, TV-PP, TV-BU, TV-BY | Web content stays in the in-app WebView. With player controls hidden, press OK to pause/resume and Left/Right to seek. Check the dedicated Play/Pause key too. During active video the app keeps the display awake. Pausing, leaving the video, or switching apps should allow ambient mode; returning should leave the title paused. Video has no background service or system playback card. |
-| TV-PN | The Play build does not publish to the optional system Watch Next row. Before enabling it, implement cross-device progress, next/new episode publication, and series deduplication, and verify certified launcher behavior. Sideload builds retain local launcher integration. In-app Continue Watching works independently. |
-| TV-ME | Profile on a real device that reports `ActivityManager.isLowRamDevice()`. Use the [Android TV memory measurement procedure](https://developer.android.com/training/tv/playback/memory) during browsing, playback, and transitions. Screen resolution or the emulator heap size does not establish compliance with this limit. |
-| TV-G1, TV-G6 | Submit the Android App Bundle. The bundle currently contains no app-supplied native libraries, so there are no ABI-specific libraries or native segments to align. Repeat bundle inspection whenever native dependencies are added, and test on 32-bit and 16 KB page-size devices for release. |
-| TV-G2, TV-G3, TV-G4, TV-G5 | The Play build requires HTTPS and contains a privacy notice. The matching [public privacy policy draft](android-tv-privacy.md) needs the publisher's confirmation and a public URL. In Play Console, verify Data safety and other policy declarations and the listing, upload at least one unaltered high-resolution Android TV screenshot, and provide an externally reachable HTTPS demo server with a test catalog and review credentials. Give reviewers both the full server address and the password through App access. |
+| TV-LM, TV-LB, TV-BN | `SetupActivity` declares `ACTION_MAIN` + `LEANBACK_LAUNCHER`. The manifest uses an adaptive launcher icon without the deprecated `roundIcon`, and density-specific `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/tv_banner.png` files at 160×90 through 640×360 include the MEDIA! name. |
+| TV-LS, TV-LO, TV-TR, TV-OV, TV-DP, TV-DM, TV-DB | Both activities are landscape-only, opaque, and full-screen. Web transforms, focus paths, setup controls, dialogs, and player chrome use at least a 5% horizontal/vertical safe area on TV. Remote Back unwinds menus, returns to Home, then exits to the TV launcher. All app actions remain reachable without a Menu key. |
+| TV-ML, TV-MT, TV-PS | The manifest declares Leanback and makes touch, telephony, camera, Bluetooth, NFC, GPS, microphone, and generic sensor hardware optional. `minSdk` is 21, below the API 31 ceiling. |
+| TV-NP | Google Play builds publish no system Watch Next or preview-channel rows and do not package `androidx.tvprovider`, its restricted APIs, or `READ_EPG_DATA`/`WRITE_EPG_DATA`. Video pauses when the app leaves the foreground and no media service continues playing in the background. Sideload/debug builds retain local launcher integration separately. |
+| TV-PC, TV-PP | Native D-pad injection maps Center to play/pause and Left/Right to seek when chrome is hidden. Dedicated Rewind, Fast Forward, Play, Pause, and Play/Pause remote keys are forwarded to the player. |
+| TV-BU, TV-BY | `FLAG_KEEP_SCREEN_ON` is held only for active foreground video playback, including buffering/seeking. Pausing, leaving the player, or switching apps clears it and permits Ambient Mode. |
+| TV-WB | All web content stays in the in-app WebView. Main-frame navigation is blocked for other hosts or disallowed schemes. |
+| TV-ME | `ActivityManager.isLowRamDevice()` is included in the allocator policy. Low-RAM devices cap ExoPlayer's buffer at 24 MB; active memory pressure caps it at 64 MB; playback gates and chunk sizes are derived from the resulting capacity and covered by unit tests. A physical 1 GB low-RAM TV is still required for final memory-profiler evidence. |
+| TV-G1, TV-G6 | Release verification builds an Android App Bundle. The app ships no `lib/**.so` native libraries, so all bundle APKs support 32-bit, 64-bit, and 16 KB page-size runtimes. `minSdk=21`, `targetSdk=34`, `versionCode=57`, `versionName=1.5.41`. |
+| TV-G2 | The release `network_security_config` compiles with `cleartextTrafficPermitted=false`; only sideload/debug allow LAN HTTP. Release accepts HTTPS only, blocks non-HTTPS playback, excludes app preferences from backup/device transfer, and packages only `INTERNET`, `ACCESS_NETWORK_STATE`, and AndroidX's non-exported dynamic-receiver permission. |
+| TV-G3, Android lint | `./gradlew :app:lintRelease` passes with **0 errors**. Remaining warnings are non-blocking dependency-update notices, intentional inlined MediaFormat constants, API-version attributes ignored by old releases, obsolete SDK guards, and a harmless root-frame optimization note. |
+| TV-G4, TV-G5 | The Play Console still needs a current unaltered 1920×1080 TV screenshot and App Access credentials for an externally reachable HTTPS demo server. These are listing/reviewer assets and cannot be completed from the repository alone. |
 
-Game controls, ads, Live-tab feeds, audio-only background playback, and Picture-in-Picture do not apply to this app.
+Advertising, game-controller, Live-tab, audio-only background, and Picture-in-Picture criteria do not apply.
 
-## Verified on the Android TV emulator
+## Checks completed for 1.5.41
 
-- **720p:** Manual sign-in, D-pad access to Server settings, Back to the launcher, and the full first Home shelf in a 640 × 360 WebView. Native playback also worked when the test server required no password.
-- **1080p:** Opened a movie using D-pad and played it in ExoPlayer. Left and Right sought backward and forward, Center and the Play/Pause key paused and resumed, and Back returned to the launcher. Android held the display awake only during playback. Switching to Home removed the media session; returning to the app left the movie paused.
-- **4K:** The emulator's display mode was 3840 × 2160 while Android kept the WebView surface at 1920 × 1080. The hero requested and loaded the original 3840-pixel image, the first shelf fit below it, and D-pad and Back worked.
+- `./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :app:bundleRelease :app:assembleSideload` passes.
+- Release AAB: `packages/android-tv/app/build/outputs/bundle/release/app-release.aab` (7.8 MB), SHA-256 `8390f0f2a2f5b1263fe8ce34e6c5ca0b3328de4e7baf29fd21a6b25b1a30a999`.
+- The AAB contains no `base/lib/` or `.so` entries and includes Baseline Profile metadata.
+- Release badging reports `minSdkVersion=21`, `targetSdkVersion=34`, version `1.5.41` (57), and no TV EPG permissions.
+- Compiled release network config reports `cleartextTrafficPermitted=false`; sideload reports `true`.
+- Connected Hisense Android TV (Android 11/API 30, 1920×1080, density 320) was used to inspect device constraints and verify 1.5.40 installation. Install 1.5.41 with `pnpm tv-deploy:release` before final device QA.
 
-## Play artifact verification
+Previously verified emulator flows remain applicable: 720p setup/Home/Back, 1080p D-pad playback/seeking/play-pause/Ambient behavior, 4K artwork loading, and 16 KB-page Android 16 runtime installation with no native libraries. A physical low-RAM TV was not available for the final TV-ME profiler capture.
 
-The pre-release verification used `com.media.app` version `1.5.35` (51), App Bundle SHA-256 `b249259bc52f9fe333a1a74cd55e4b010522921b9fa488dd46945aa828c7e4fe`. Bundletool validated it and extracted the same APK for `armeabi-v7a`, `x86`, `arm64-v8a`, and `x86_64`. It contains no app native libraries. The extracted APKs used a local test signature; the AAB was unsigned.
+## Signs the Play upload bundle
 
-- **Android TV, 1080p:** Installed the APK extracted from the bundle. Android lists its Leanback launcher entry. D-pad reached the privacy notice, and entering a plain HTTP server address produced the HTTPS error without connecting. Captured an unaltered 1920 × 1080 setup screenshot.
-- **16 KB runtime:** Installed the same APK on Google's ARM64 Android 16 handset image. `getconf PAGE_SIZE` reported `16384`. HTTPS sign-in and native video playback both worked against the fixture server. Its test CA was trusted by that emulator only and was not packaged in the app.
+The release build signs automatically when all four Play upload-key values are supplied through Gradle properties or environment variables:
 
-Full release verification is still open. The architecture check verifies Play package delivery; it is not a test of playback on a 32-bit runtime. No physical low-RAM TV or device lab was available to measure TV-ME. The Play Console draft, its public privacy URL, Data safety and App access, screenshot upload, and Play review have not been verified.
+```sh
+export MEDIA_UPLOAD_STORE_FILE=/absolute/path/to/upload-keystore.jks
+export MEDIA_UPLOAD_STORE_PASSWORD=…
+export MEDIA_UPLOAD_KEY_ALIAS=…
+export MEDIA_UPLOAD_KEY_PASSWORD=…
 
-## Build the Android artifacts
+cd packages/android-tv
+./gradlew :app:clean :app:bundleRelease
+```
+
+Without those values, `app-release.aab` is built unsigned and is not ready to upload. The Gradle build fails fast if only part of the signing configuration is provided. Enroll in Play App Signing and keep the upload keystore outside the repository.
+
+## Play Console submission checklist
+
+These are external release steps and are not verifiable from the repository:
+
+1. Upload the signed `app-release.aab` to a testing track first and run the Play pre-launch report.
+2. Set the public privacy policy URL to `https://www.projectmedia.app/privacy/` and confirm the in-app privacy notice matches it.
+3. Complete Data safety, including the user-configured server connection, stored server address/session token, Android system speech recognizer used by voice search, and the absence of app analytics or ads.
+4. Populate App Access with the full HTTPS demo-server address and test password so reviewers can reach the complete experience.
+5. Upload at least one unaltered, high-resolution Android TV screenshot from 1.5.41 after installing it on the reference TV.
+6. Recheck the target API requirement and Play policy deadlines before each later release.
+
+## Build artifacts
 
 ```sh
 cd packages/android-tv
-./gradlew :app:testDebugUnitTest :app:assembleDebug :app:bundleRelease
+./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :app:bundleRelease :app:assembleSideload
 ```
 
-The Play bundle is `app/build/outputs/bundle/release/app-release.aab`. Sign it with your Play upload key before uploading. `assembleSideload` produces the separately debug-signed `app/build/outputs/apk/sideload/app-sideload.apk` for ADB installs.
+- Play bundle: `app/build/outputs/bundle/release/app-release.aab`
+- Release APK (verification only): `app/build/outputs/apk/release/app-release-unsigned.apk`
+- Sideload/debug-signed APK: `app/build/outputs/apk/sideload/app-sideload.apk`

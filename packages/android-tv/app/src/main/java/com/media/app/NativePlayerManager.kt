@@ -30,6 +30,7 @@ import androidx.media3.ui.SubtitleView
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class NativePlayerManager(
     private val playerView: PlayerView,
     private val emitJs: (String) -> Unit,
@@ -38,7 +39,7 @@ class NativePlayerManager(
     private val onScreenAwakeChanged: () -> Unit = {},
     /** Content frame rate in fps (0 = reset to the display's default mode). */
     private val onContentFrameRateChanged: (Float) -> Unit = {},
-    private val watchNextManager: WatchNextManager? = null,
+    private val watchNextManager: WatchNextPublisher? = null,
 ) {
     /** Last fps we told the Activity about, so we don't re-apply every tick. */
     private var lastReportedFrameRate: Float = 0f
@@ -605,6 +606,7 @@ class NativePlayerManager(
         val usedHeap = (runtime.totalMemory() - runtime.freeMemory()).coerceAtLeast(0L)
         var availSystem = 0L
         var lowMemory = false
+        var lowRamDevice = false
         try {
             val am =
                 playerView.context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
@@ -613,6 +615,7 @@ class NativePlayerManager(
                 am.getMemoryInfo(info)
                 availSystem = info.availMem
                 lowMemory = info.lowMemory
+                lowRamDevice = am.isLowRamDevice
             }
         } catch (_: Exception) {
             // Fall through — budget still uses heap headroom.
@@ -625,13 +628,15 @@ class NativePlayerManager(
                 lowMemory = lowMemory,
                 hls = hls,
                 uhd = uhd,
+                lowRamDevice = lowRamDevice,
             )
         Log.i(
             TAG,
             "Buffer profile uhd=$uhd hls=$hls targetMb=${profile.targetBufferBytes / (1024 * 1024)} " +
                 "minMs=${profile.minBufferMs} maxMs=${profile.maxBufferMs} " +
                 "heapMaxMb=${maxHeap / (1024 * 1024)} heapUsedMb=${usedHeap / (1024 * 1024)} " +
-                "sysAvailMb=${availSystem / (1024 * 1024)} lowMemory=$lowMemory",
+                "sysAvailMb=${availSystem / (1024 * 1024)} lowMemory=$lowMemory " +
+                "lowRamDevice=$lowRamDevice",
         )
         return profile
     }

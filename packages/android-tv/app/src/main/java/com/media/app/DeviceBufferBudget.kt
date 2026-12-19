@@ -28,12 +28,14 @@ data class DeviceBufferProfile(
 )
 
 object DeviceBufferBudget {
-    /** Floor — still enough for a short hysteresis band on weak devices. */
-    const val MIN_TARGET_BYTES = 160L * 1024L * 1024L
+    /** Floor for normal devices while still leaving a usable hysteresis band. */
+    const val MIN_TARGET_BYTES = 64L * 1024L * 1024L
     /** Cap — avoid recreating the old unbounded ~512MB path. */
     const val MAX_TARGET_BYTES = 384L * 1024L * 1024L
-    /** When ActivityManager reports lowMemory, keep the ceiling tighter. */
-    const val LOW_MEMORY_TARGET_BYTES = 192L * 1024L * 1024L
+    /** When ActivityManager reports active memory pressure, keep the ceiling tight. */
+    const val LOW_MEMORY_TARGET_BYTES = 64L * 1024L * 1024L
+    /** Low-RAM TV policy keeps ExoPlayer's allocator near the 15–25 MB target. */
+    const val LOW_RAM_TARGET_BYTES = 24L * 1024L * 1024L
 
     private const val HEAP_HEADROOM_FRACTION = 0.45
     private const val SYSTEM_AVAIL_FRACTION = 0.18
@@ -45,6 +47,7 @@ object DeviceBufferBudget {
         lowMemory: Boolean,
         hls: Boolean,
         uhd: Boolean,
+        lowRamDevice: Boolean = false,
     ): DeviceBufferProfile {
         val heapHeadroom = (maxHeapBytes - usedHeapBytes).coerceAtLeast(0L)
         val fromHeap = (heapHeadroom.toDouble() * HEAP_HEADROOM_FRACTION).toLong()
@@ -60,7 +63,9 @@ object DeviceBufferBudget {
                 else -> (fromHeap + fromSystem) / 2L
             }
         target = target.coerceIn(MIN_TARGET_BYTES, MAX_TARGET_BYTES)
-        if (lowMemory) {
+        if (lowRamDevice) {
+            target = min(target, LOW_RAM_TARGET_BYTES)
+        } else if (lowMemory) {
             target = min(target, LOW_MEMORY_TARGET_BYTES)
         }
 
@@ -84,13 +89,16 @@ object DeviceBufferBudget {
         val minMs =
             (capacityAt100Ms * 0.55)
                 .roundToInt()
-                .coerceIn(8_000, 28_000)
-                .coerceAtMost(max(8_000, capacityAt100Ms - 4_000))
+                .coerceIn(1_000, 28_000)
+                .coerceAtMost(max(1_000, capacityAt100Ms - 1_500))
         val maxFromBudget = durationMsForBytes(target, 55.0)
         val maxMs =
             max(minMs + 12_000, maxFromBudget)
                 .coerceIn(minMs + 8_000, 96_000)
-        val backMs = (minMs * 0.45).roundToInt().coerceIn(4_000, 16_000)
+        val backMs =
+            (minMs * 0.45)
+                .roundToInt()
+                .coerceIn(1_000, min(16_000, minMs))
         val chunk =
             when {
                 // Larger ranges reduce connection/reopen gaps without increasing the
@@ -99,7 +107,9 @@ object DeviceBufferBudget {
                 target >= 240L * 1024L * 1024L -> 24L * 1024L * 1024L
                 else -> 16L * 1024L * 1024L
             }
-        val stallAhead = min(8_000L, (minMs * 0.55).roundToInt().toLong()).coerceAtLeast(4_000L)
+        val stallAhead =
+            min(8_000L, (minMs * 0.55).roundToInt().toLong())
+                .coerceIn(500L, max(500L, (minMs - 500).toLong()))
         val gates = playbackGates(minMs, hls)
 
         return if (hls) {
@@ -133,17 +143,21 @@ object DeviceBufferBudget {
         val minMs =
             (capacityAt25Ms * 0.72)
                 .roundToInt()
-                .coerceIn(36_000, 120_000)
-                .coerceAtMost(max(36_000, capacityAt25Ms - 6_000))
+                .coerceIn(1_000, 120_000)
+                .coerceAtMost(max(1_000, capacityAt25Ms - 1_500))
         val maxFromBudget = durationMsForBytes(target, 10.0)
         val maxMs =
             max(minMs + 8_000, maxFromBudget)
                 .coerceIn(minMs + 6_000, 180_000)
         val backMs =
             if (hls) {
-                (minMs * 0.55).roundToInt().coerceIn(30_000, 90_000)
+                (minMs * 0.55)
+                    .roundToInt()
+                    .coerceIn(1_000, min(90_000, minMs))
             } else {
-                (minMs * 0.30).roundToInt().coerceIn(18_000, 45_000)
+                (minMs * 0.30)
+                    .roundToInt()
+                    .coerceIn(1_000, min(45_000, minMs))
             }
         val chunk =
             when {
@@ -153,7 +167,8 @@ object DeviceBufferBudget {
             }
         // Was 60s against ~110s min — keep ~55% of min so healthy HD isn't "always draining".
         val stallAhead =
-            min(60_000L, (minMs * 0.55).roundToInt().toLong()).coerceAtLeast(20_000L)
+            min(60_000L, (minMs * 0.55).roundToInt().toLong())
+                .coerceIn(500L, max(500L, (minMs - 500).toLong()))
         val gates = playbackGates(minMs, hls)
 
         return if (hls) {

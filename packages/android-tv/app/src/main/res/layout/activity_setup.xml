@@ -2,7 +2,6 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/media_background"
     android:clipToPadding="false"
     android:fillViewport="true">
 
@@ -44,7 +43,7 @@
                         android:fontFamily="sans-serif-black"
                         android:includeFontPadding="false"
                         android:letterSpacing="-0.04"
-                        android:text="MEDIA"
+                        android:text="@string/brand_media"
                         android:textColor="@color/media_text"
                         android:textSize="20sp" />
 
@@ -54,7 +53,7 @@
                         android:fontFamily="sans-serif-black"
                         android:includeFontPadding="false"
                         android:letterSpacing="-0.04"
-                        android:text="!"
+                        android:text="@string/brand_bang"
                         android:textColor="@color/media_hero_accent"
                         android:textSize="20sp" />
                 </LinearLayout>
@@ -232,7 +231,7 @@
                             android:layout_height="@dimen/tv_setup_control_height"
                             android:background="@drawable/tv_setup_input_background"
                             android:fontFamily="sans-serif"
-                            android:hint="@string/host_hint"
+                            android:importantForAutofill="no"
                             android:imeOptions="actionNext"
                             android:inputType="textUri"
                             android:paddingHorizontal="12dp"
@@ -262,7 +261,7 @@
                             android:layout_height="@dimen/tv_setup_control_height"
                             android:background="@drawable/tv_setup_input_background"
                             android:fontFamily="sans-serif"
-                            android:hint="@string/port_hint"
+                            android:importantForAutofill="no"
                             android:imeOptions="actionDone"
                             android:inputType="number"
                             android:paddingHorizontal="12dp"
@@ -295,7 +294,6 @@
                         android:layout_height="@dimen/tv_setup_control_height"
                         android:background="@drawable/tv_setup_input_background"
                         android:fontFamily="sans-serif"
-                        android:hint="@string/password_hint"
                         android:imeOptions="actionDone"
                         android:importantForAutofill="no"
                         android:inputType="textPassword"

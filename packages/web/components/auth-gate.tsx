@@ -230,7 +230,7 @@ function LoginGate({
     <div
       className={cn(
         "fixed inset-0 z-[200] flex items-center justify-center bg-background px-4",
-        onTv && "tv-ui",
+        onTv && "tv-ui tv-login-gate",
       )}
       data-tv-login-gate={onTv ? "" : undefined}
     >

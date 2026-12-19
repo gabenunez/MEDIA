@@ -3,6 +3,7 @@ package com.media.app
 import android.app.Activity
 import android.os.Build
 import android.view.Display
+import androidx.annotation.RequiresApi
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -59,6 +60,7 @@ class DisplayFrameRateMatcher(private val activity: Activity) {
     }
 
     fun reset() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
         val restore = originalPreference ?: return
         originalPreference = null
         setPreferredModeId(restore)
@@ -75,6 +77,7 @@ class DisplayFrameRateMatcher(private val activity: Activity) {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.M)
     private fun setPreferredModeId(modeId: Int) {
         activity.runOnUiThread {
             val params = activity.window.attributes

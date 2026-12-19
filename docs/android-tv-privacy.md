@@ -8,4 +8,4 @@ If you use voice search, Android’s system speech recognizer processes your spe
 
 On the TV, sign out to remove the saved server and login from MEDIA!, or clear the app’s data in Android settings. These actions do not delete records from the configured server. Contact the server operator for questions about those records, including access, retention and deletion.
 
-For privacy questions about the TV app, use the developer contact listed on the MEDIA! Google Play listing.
+The published policy is also available at https://www.projectmedia.app/privacy/. For privacy questions about the TV app, use the developer contact listed on the MEDIA! Google Play listing.

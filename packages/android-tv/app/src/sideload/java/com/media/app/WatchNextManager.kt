@@ -1,5 +1,6 @@
 package com.media.app
 
+import android.annotation.SuppressLint
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -24,19 +25,20 @@ import java.util.concurrent.Executors
  * Real TVs often allow insert but not query, so a URI lookup every 15s used
  * to create duplicate cards. Persist the row id and delete extras.
  */
-class WatchNextManager(context: Context) {
+@SuppressLint("RestrictedApi")
+class WatchNextManager(context: Context) : WatchNextPublisher {
     private val appContext = context.applicationContext
     private val resolver = appContext.contentResolver
     private val prefs: SharedPreferences =
         appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val homeChannel = HomeChannelManager(appContext)
 
-    fun update(
+    override fun update(
         payload: PlaybackPayload,
         positionMs: Long,
         durationMs: Long,
-        ended: Boolean = false,
-        engagedAtMs: Long = System.currentTimeMillis(),
+        ended: Boolean,
+        engagedAtMs: Long,
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         publisher.execute {

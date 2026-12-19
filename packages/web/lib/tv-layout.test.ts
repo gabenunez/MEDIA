@@ -24,7 +24,7 @@ describe("TV living-room catalog scale", () => {
     expect(parseRem(tvUi["--tv-poster-width"])).toBe(TV_LIVING_ROOM_LAYOUT.posterWidthRem);
     expect(parseRem(tvUi["--tv-grid-poster-min"])).toBe(TV_LIVING_ROOM_LAYOUT.gridPosterMinRem);
     expect(parseRem(tvUi["--tv-browse-card-min"])).toBe(TV_LIVING_ROOM_LAYOUT.browseCardMinRem);
-    expect(parseRem(tvUi["--tv-page-gutter"])).toBe(TV_LIVING_ROOM_LAYOUT.pageGutterRem);
+    expect(tvUi["--tv-page-gutter"]).toBe("5vw");
     expect(parseRem(tvUi["--tv-row-gap"])).toBe(TV_LIVING_ROOM_LAYOUT.rowGapRem);
     expect(parseRem(tvUi["--tv-section-gap"])).toBe(TV_LIVING_ROOM_LAYOUT.sectionGapRem);
     expect(parseRem(tvUi["--tv-scroll-pad-top"])).toBe(
@@ -43,11 +43,7 @@ describe("TV living-room catalog scale", () => {
     expect(parseRem(readCssCustomProps(main)["--tv-main-padding-top"])).toBe(
       TV_LIVING_ROOM_LAYOUT.mainPadTopRem,
     );
-    expect(main).toMatch(
-      new RegExp(
-        `padding-block:\\s*var\\(--tv-main-padding-top\\) ${TV_LIVING_ROOM_LAYOUT.mainPadBottomRem}rem`,
-      ),
-    );
+    expect(main).toMatch(/padding-block:\s*var\(--tv-main-padding-top\)\s+max\(0\.8rem,\s*5vh\)/);
   });
 
   it("keeps two home rows inside a 1080p TV viewport", () => {

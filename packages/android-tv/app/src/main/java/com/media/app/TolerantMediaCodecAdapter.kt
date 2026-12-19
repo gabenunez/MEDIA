@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
  * Media3 1.4 has no setter for the codec adapter. Override the protected
  * factory so video configure can drop color keys this TV's decoder rejects.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class TvRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
     override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory {
         return TolerantMediaCodecAdapterFactory(super.getCodecAdapterFactory())
@@ -22,6 +23,7 @@ internal class TvRenderersFactory(context: Context) : DefaultRenderersFactory(co
  * format includes color metadata (this set reports BT.709 with SMPTE 170M).
  * Retry that one configure without the color keys.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class TolerantMediaCodecAdapterFactory(
     private val delegate: MediaCodecAdapter.Factory,
 ) : MediaCodecAdapter.Factory {

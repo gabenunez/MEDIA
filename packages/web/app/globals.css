@@ -160,7 +160,7 @@
     --tv-poster-width: 7rem;
     --tv-grid-poster-min: 9rem;
     --tv-browse-card-min: 14rem;
-    --tv-page-gutter: 2rem;
+    --tv-page-gutter: 5vw;
     --tv-row-gap: 1rem;
     --tv-section-gap: 0.65rem;
     --tv-scroll-pad-top: 0.25rem;
@@ -192,7 +192,7 @@
   /* Shared spacing rhythm for every TV view. */
   .tv-ui > main {
     --tv-main-padding-top: 0.55rem;
-    padding-block: var(--tv-main-padding-top) 0.8rem;
+    padding-block: var(--tv-main-padding-top) max(0.8rem, 5vh);
   }
 
   .tv-ui [data-tv-scroll-viewport],
@@ -337,7 +337,7 @@
   }
 
   :is(.tv-ui, .catalog-ui) .tv-home-page {
-    --tv-page-gutter: clamp(1.125rem, 4vw, 6rem);
+    --tv-page-gutter: 5vw;
     --tv-home-shelf-gap: clamp(0.8rem, 2vh, 2rem);
     --tv-home-tile-gap: clamp(0.625rem, 1.1vw, 1.6rem);
     --tv-home-wide-tiles: 5;
@@ -666,7 +666,7 @@
   }
 
   .tv-ui .tv-page {
-    padding-block: 1rem;
+    padding-block: max(1rem, 5vh);
   }
 
   .tv-ui .tv-page > header,
@@ -675,7 +675,7 @@
   }
 
   .tv-ui .tv-collection-page {
-    padding-top: 0.625rem;
+    padding-top: max(0.625rem, 5vh);
   }
 
   .tv-ui .tv-collection-page > header {
@@ -1316,7 +1316,7 @@
 
   /* —— TV Settings: compact scan dashboard —— */
   .tv-library-settings-page {
-    padding-bottom: 1.15rem;
+    padding-bottom: max(1.15rem, 5vh);
   }
 
   .tv-settings-stack {
@@ -1822,9 +1822,9 @@
   }
 
   :is(.tv-ui, .catalog-ui) .tv-media-page {
-    --tv-page-gutter: clamp(1.125rem, 4vw, 6rem);
+    --tv-page-gutter: 5vw;
     margin-top: calc(-1 * var(--tv-main-padding-top));
-    padding-bottom: 1.5rem;
+    padding-bottom: max(1.5rem, 5vh);
   }
 
   .tv-ui main:has(> .tv-media-page[data-tv-series-page]:not([data-tv-series-related])) {
@@ -2128,7 +2128,7 @@
   :is(.tv-ui, .catalog-ui) .tv-media-split {
     position: relative;
     isolation: isolate;
-    padding: clamp(0.8rem, 3vh, 2.5rem) var(--tv-page-gutter) 0;
+    padding: max(5vh, clamp(0.8rem, 3vh, 2.5rem)) var(--tv-page-gutter) 0;
   }
 
   :is(.tv-ui, .catalog-ui) .tv-media-split > .tv-media-header {
@@ -2287,7 +2287,7 @@
     }
 
     .tv-ui .tv-media-split {
-      padding-top: 0.4rem;
+      padding-top: max(0.4rem, 5vh);
     }
 
     .tv-ui .tv-media-split .tv-media-header-copy {
@@ -2507,9 +2507,13 @@
     opacity: 0;
   }
 
+  .tv-login-gate {
+    padding: 5vh 5vw;
+  }
+
   .tv-ui .tv-login-card {
-    width: min(28rem, 92vw);
-    max-height: calc(100dvh - 1rem);
+    width: min(28rem, 100%);
+    max-height: calc(100dvh - 10vh);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: clamp(1rem, 4vh, 2rem);
@@ -3477,8 +3481,8 @@
     --tv-watch-icon-size: 32px;
     --tv-watch-label-size: 16px;
     --tv-watch-gap: 12px;
-    --tv-watch-inset: 24px;
-    --tv-watch-bottom-inset: max(var(--tv-watch-gap), env(safe-area-inset-bottom, 0px));
+    --tv-watch-inset: max(24px, 5vw);
+    --tv-watch-bottom-inset: max(var(--tv-watch-gap), 5vh, env(safe-area-inset-bottom, 0px));
     --tv-watch-transport-height: var(--tv-watch-play-size);
     --tv-watch-scrub-size: 24px;
     --tv-watch-track-size: 6px;
@@ -3502,7 +3506,7 @@
       --tv-watch-icon-size: 64px;
       --tv-watch-label-size: 32px;
       --tv-watch-gap: 24px;
-      --tv-watch-inset: 48px;
+      --tv-watch-inset: max(48px, 5vw);
       --tv-watch-scrub-size: 48px;
       --tv-watch-track-size: 12px;
       --tv-watch-playhead-size: 36px;
@@ -3517,7 +3521,7 @@
       --tv-watch-icon-size: 28px;
       --tv-watch-label-size: 14px;
       --tv-watch-gap: 8px;
-      --tv-watch-inset: 12px;
+      --tv-watch-inset: max(12px, 5vw);
     }
   }
 
@@ -4489,14 +4493,14 @@
     z-index: 300;
     display: grid;
     place-items: center;
-    padding: clamp(1rem, 4vw, 3rem);
+    padding: 5vh 5vw;
     background:
       radial-gradient(circle at 50% 28%, hsl(var(--primary) / 0.14), transparent 44%),
       hsl(var(--background));
   }
 
   .tv-connection-card {
-    width: min(38rem, 92vw);
+    width: min(38rem, 100%);
     padding: clamp(1.35rem, 4.2vh, 2.6rem) clamp(1.25rem, 4vw, 2.75rem);
     border-radius: clamp(1.2rem, 2.4vw, 1.75rem);
     background: linear-gradient(150deg, hsl(var(--card) / 0.98), hsl(var(--muted) / 0.72));

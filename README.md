@@ -158,7 +158,9 @@ adb install packages/android-tv/app/build/outputs/apk/sideload/app-sideload.apk
 
 Open **MEDIA!** from the Android TV launcher, then scan the QR code with your phone or enter the server address and port with the remote. Sideload builds support LAN connections over HTTP. To change servers later, open the left navigation rail and choose **Server settings → Change server**.
 
-For a debug build, use `pnpm android:build`; the output is `packages/android-tv/app/build/outputs/apk/debug/app-debug.apk`. Use `pnpm android:bundle` to create the unsigned Play bundle, which requires an HTTPS server address and includes the privacy notice. See the [Android TV quality checklist](docs/android-tv-quality.md) for release and Play submission details.
+For a debug build, use `pnpm android:build`; the output is `packages/android-tv/app/build/outputs/apk/debug/app-debug.apk`. Use `pnpm android:bundle` to create the Play bundle at `packages/android-tv/app/build/outputs/bundle/release/app-release.aab`. Set `MEDIA_UPLOAD_STORE_FILE`, `MEDIA_UPLOAD_STORE_PASSWORD`, `MEDIA_UPLOAD_KEY_ALIAS`, and `MEDIA_UPLOAD_KEY_PASSWORD` to sign it with the Play upload key; without them the bundle is unsigned. Play builds enforce HTTPS, omit sideload-only HTTP and Watch Next support, and include the privacy notice.
+
+The [Android TV quality checklist](docs/android-tv-quality.md) records the current Tier 3 audit, lint and bundle verification, Play Console submission steps, and remaining device-lab checks.
 
 ## Development
 

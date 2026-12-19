@@ -112,7 +112,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread { updateKeepScreenOn() }
             },
             watchNextManager = if (resources.getBoolean(R.bool.publish_launcher_watch_next)) {
-                WatchNextManager(this)
+                createWatchNextPublisher(this)
             } else null,
         )
 

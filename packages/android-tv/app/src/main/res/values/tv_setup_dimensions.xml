@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="tv_setup_gutter">20dp</dimen>
-    <dimen name="tv_setup_page_pad">10dp</dimen>
+    <dimen name="tv_setup_gutter">32dp</dimen>
+    <dimen name="tv_setup_page_pad">18dp</dimen>
     <dimen name="tv_setup_gap">10dp</dimen>
     <dimen name="tv_setup_field_gap">3dp</dimen>
     <dimen name="tv_setup_qr_size">92dp</dimen>

@@ -7,6 +7,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import java.io.IOException
 
 /** Injects session cookie on every HTTP request (manifest + HLS segments). */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class AuthenticatedHttpDataSourceFactory(
     private val sessionToken: String?,
     private val transferListener: DiagTransferListener? = null,
@@ -47,6 +48,7 @@ class AuthenticatedHttpDataSourceFactory(
  * @param chunkBytes When > 0, clamp progressive Range opens to this size so a
  *   hung socket cannot outlive one chunk. Use 0 for HLS (already segmented).
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun authenticatedMediaSourceFactory(
     sessionToken: String?,
     transferListener: DiagTransferListener? = null,

@@ -11,6 +11,7 @@ import java.io.EOFException
  * Returning the first Range's length or EOF makes the extractor treat a
  * normal boundary as a truncated file (or the end of the title).
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class ChunkedHttpDataSource(
     private val upstream: HttpDataSource,
     private val maxChunkBytes: Long,
@@ -66,6 +67,7 @@ class ChunkedHttpDataSource(
     }
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class ChunkedHttpDataSourceFactory(
     private val upstream: HttpDataSource.Factory,
     private val maxChunkBytes: Long,

@@ -1,5 +1,6 @@
 package com.media.app
 
+import android.annotation.SuppressLint
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -22,6 +23,7 @@ import androidx.tvprovider.media.tv.TvContractCompat.PreviewPrograms
  * Google TV hides uncertified apps from the system Play Next row. A preview
  * channel is the row sideloaded apps are actually allowed to show on home.
  */
+@SuppressLint("RestrictedApi")
 class HomeChannelManager(private val context: Context) {
     private val resolver = context.contentResolver
     private val prefs: SharedPreferences =

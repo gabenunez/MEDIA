@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Logs progressive/HLS HTTP transfer open/close with Range offsets and measured
  * throughput. Quiet on byte ticks — only start/end/error.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class DiagTransferListener : TransferListener {
     private data class OpenTransfer(
         val startedAtMs: Long,
@@ -62,7 +63,9 @@ class DiagTransferListener : TransferListener {
         bytesTransferred: Int,
     ) {
         if (!isNetwork || bytesTransferred <= 0) return
-        bytesBySource.merge(source, bytesTransferred.toLong()) { a, b -> a + b }
+        synchronized(bytesBySource) {
+            bytesBySource[source] = (bytesBySource[source] ?: 0L) + bytesTransferred.toLong()
+        }
         bytesInFlight = bytesBySource.values.sum()
         lastByteAtMs = System.currentTimeMillis()
         PlaybackDiag.noteTransferProgress(bytesTransferred.toLong())

@@ -77,6 +77,30 @@ class DeviceBufferBudgetTest {
     }
 
     @Test
+    fun lowRamDeviceUsesTheTightAllocatorCeilingAndKeepsPlaybackInvariants() {
+        for (uhd in listOf(false, true)) {
+            val profile =
+                DeviceBufferBudget.resolve(
+                    maxHeapBytes = 768L * 1024L * 1024L,
+                    usedHeapBytes = 64L * 1024L * 1024L,
+                    availSystemBytes = 2L * 1024L * 1024L * 1024L,
+                    lowMemory = false,
+                    hls = false,
+                    uhd = uhd,
+                    lowRamDevice = true,
+                )
+            assertEquals(DeviceBufferBudget.LOW_RAM_TARGET_BYTES.toInt(), profile.targetBufferBytes)
+            assertExoPlayerLoadControlInvariants(profile)
+            val bitrate = if (uhd) 100.0 else 25.0
+            val capacity = DeviceBufferBudget.durationMsForBytes(profile.targetBufferBytes.toLong(), bitrate)
+            assertTrue(
+                "min=${profile.minBufferMs} capacity=$capacity uhd=$uhd",
+                profile.minBufferMs < capacity,
+            )
+        }
+    }
+
+    @Test
     fun tightMemoryStillMeetsFloorAndInvariant() {
         val profile =
             DeviceBufferBudget.resolve(

@@ -3,16 +3,53 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val uploadStoreFile = providers.gradleProperty("MEDIA_UPLOAD_STORE_FILE")
+    .orElse(providers.environmentVariable("MEDIA_UPLOAD_STORE_FILE"))
+    .orNull
+val uploadStorePassword = providers.gradleProperty("MEDIA_UPLOAD_STORE_PASSWORD")
+    .orElse(providers.environmentVariable("MEDIA_UPLOAD_STORE_PASSWORD"))
+    .orNull
+val uploadKeyAlias = providers.gradleProperty("MEDIA_UPLOAD_KEY_ALIAS")
+    .orElse(providers.environmentVariable("MEDIA_UPLOAD_KEY_ALIAS"))
+    .orNull
+val uploadKeyPassword = providers.gradleProperty("MEDIA_UPLOAD_KEY_PASSWORD")
+    .orElse(providers.environmentVariable("MEDIA_UPLOAD_KEY_PASSWORD"))
+    .orNull
+val uploadSigningValues = listOf(
+    uploadStoreFile,
+    uploadStorePassword,
+    uploadKeyAlias,
+    uploadKeyPassword,
+)
+val hasUploadSigning = uploadSigningValues.all { !it.isNullOrBlank() }
+if (uploadSigningValues.any { !it.isNullOrBlank() } && !hasUploadSigning) {
+    throw GradleException(
+        "Incomplete Play upload signing configuration. Set MEDIA_UPLOAD_STORE_FILE, " +
+            "MEDIA_UPLOAD_STORE_PASSWORD, MEDIA_UPLOAD_KEY_ALIAS, and MEDIA_UPLOAD_KEY_PASSWORD.",
+    )
+}
+
 android {
     namespace = "com.media.app"
     compileSdk = 34
+
+    signingConfigs {
+        if (hasUploadSigning) {
+            create("release") {
+                storeFile = rootProject.file(uploadStoreFile!!)
+                storePassword = uploadStorePassword
+                keyAlias = uploadKeyAlias
+                keyPassword = uploadKeyPassword
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.media.app"
         minSdk = 21
         targetSdk = 34
-        versionCode = 56
-        versionName = "1.5.40"
+        versionCode = 57
+        versionName = "1.5.41"
         resValue("bool", "publish_launcher_watch_next", "true")
         resValue("bool", "allow_cleartext_server", "true")
         ndk {
@@ -26,6 +63,9 @@ android {
             // Play Next requires cross-device and series updates we don't yet publish.
             resValue("bool", "publish_launcher_watch_next", "false")
             resValue("bool", "allow_cleartext_server", "false")
+            if (hasUploadSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -38,6 +78,10 @@ android {
             resValue("bool", "allow_cleartext_server", "true")
             matchingFallbacks += "release"
         }
+    }
+
+    sourceSets {
+        getByName("debug").java.srcDir("src/sideload/java")
     }
 
     bundle {
@@ -64,7 +108,6 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.activity:activity-ktx:1.9.2")
     implementation("androidx.leanback:leanback:1.0.0")
-    implementation("androidx.tvprovider:tvprovider:1.0.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.google.zxing:core:3.5.3")
@@ -77,6 +120,8 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3Version")
     implementation("androidx.media3:media3-effect:$media3Version")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    debugImplementation("androidx.tvprovider:tvprovider:1.0.0")
+    add("sideloadImplementation", "androidx.tvprovider:tvprovider:1.0.0")
 
     testImplementation("junit:junit:4.13.2")
 }

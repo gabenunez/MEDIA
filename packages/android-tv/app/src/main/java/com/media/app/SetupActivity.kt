@@ -1,5 +1,6 @@
 package com.media.app
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
@@ -138,7 +139,7 @@ class SetupActivity : AppCompatActivity() {
         val openKeyboard = {
             field.requestFocus()
             field.post {
-                val imm = getSystemService(InputMethodManager::class.java)
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                 imm.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
             }
         }
@@ -182,7 +183,7 @@ class SetupActivity : AppCompatActivity() {
         }
 
         val pairingUrl = "http://$localIp:${PairingServer.PORT}/?token=$pairingToken"
-        pairingUrlText.text = "$localIp:${PairingServer.PORT}"
+        pairingUrlText.text = getString(R.string.pairing_address, localIp, PairingServer.PORT)
         QrCodeGenerator.create(pairingUrl, 512)?.let { qrCodeImage.setImageBitmap(it) }
 
         pairingServer = PairingServer(
