@@ -11,7 +11,6 @@ import { ScanStatusProvider } from "@/components/scan-status-provider";
 import { UpdateStatusProvider } from "@/components/update-status-provider";
 import { UpdateModal } from "@/components/update-modal";
 import { Navbar } from "@/components/navbar";
-import { ScanStatusBar } from "@/components/scan-status-bar";
 import { TvShell } from "@/components/tv/tv-shell";
 import { TvBootReadyProvider } from "@/components/tv/tv-boot-ready";
 import { TvModeProvider, useTvMode } from "@/lib/tv-mode";
@@ -51,7 +50,6 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     <PwaRegister />
                     <Navbar />
                     <PwaInstallBanner />
-                    <ScanStatusBar />
                     <main id="main-content" tabIndex={-1} className="catalog-ui">{children}</main>
                   </div>
                 )}

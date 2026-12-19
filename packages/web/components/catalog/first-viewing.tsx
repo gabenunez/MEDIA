@@ -4,9 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { ArrowRight, AudioLines, Captions, ChevronDown, ExternalLink, Film, FolderOpen, Images, Play, Sparkles } from "lucide-react";
 import { LibraryForm } from "@/components/library-form";
-import { ScanProgressBanner } from "@/components/scan-progress";
 import { Button } from "@/components/ui/button";
-import type { ServerStatus } from "@/lib/api";
 import { routes } from "@/lib/routes";
 import styles from "./first-viewing.module.css";
 
@@ -19,7 +17,7 @@ const extras = [
 
 type FirstViewingProps = { onDismiss: () => void } & (
   | { stage: "library"; onLibrarySaved: () => Promise<void> }
-  | { stage: "scan"; scan?: ServerStatus["activeScan"]; empty: boolean }
+  | { stage: "scan"; empty: boolean }
   | { stage: "ready"; title: string; href: string; tmdbConfigured: boolean }
 );
 
@@ -73,8 +71,7 @@ export function FirstViewing(props: FirstViewingProps) {
         ) : stage === "scan" ? (
           <>
             <p className={styles.step}>02 <span>·</span> Finding your titles</p>
-            {props.scan && <ScanProgressBanner scan={props.scan} className="mt-4" />}
-            {!props.scan && !props.empty && (
+            {!props.empty && (
               <p role="status" className="mt-3 text-sm text-muted-foreground">Waiting for the first titles to appear…</p>
             )}
             <div className="mt-4 flex flex-wrap gap-2">

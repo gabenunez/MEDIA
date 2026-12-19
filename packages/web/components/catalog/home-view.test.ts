@@ -8,13 +8,14 @@ import { TvHomeSpotlight } from "@/components/tv/tv-home-spotlight";
 import { HomeView } from "./home-view";
 
 const mode = vi.hoisted(() => ({ tv: true }));
+const live = vi.hoisted(() => ({ isScanning: false }));
 vi.mock("@/lib/tv-mode", () => ({ useTvMode: () => mode.tv }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/components/auth-gate", () => ({
   useAuth: () => ({ loading: false, required: false, authenticated: true }),
 }));
 vi.mock("@/lib/use-live-home-data", () => ({
-  useLiveHomeData: (data: HomeData) => ({ data, loaded: true }),
+  useLiveHomeData: (data: HomeData) => ({ data, loaded: true, isScanning: live.isScanning }),
 }));
 vi.mock("@/components/navbar", () => ({ LibraryIcon: () => null }));
 
@@ -160,6 +161,24 @@ it("uses the same spotlight on web and exposes shelf and setup links without scr
     expect(container.querySelector(".catalog-home-notices a")?.getAttribute("href")).toMatch(/^\/settings\/?#api-keys$/);
     expect([...container.querySelectorAll("a")].some((link) => /^\/browse\/?$/.test(link.getAttribute("href") ?? ""))).toBe(true);
   } finally {
+    mode.tv = true;
+  }
+});
+
+it("does not render the library scan loader in web home chrome", () => {
+  mode.tv = false;
+  live.isScanning = true;
+  try {
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(
+      createElement(HomeView, { initialData: { ...home, tmdbConfigured: true } }),
+    );
+
+    expect(container.textContent).not.toContain("Scan in progress");
+    expect(container.textContent).not.toContain("Scanning");
+    expect(container.querySelector(".catalog-home-notices")).toBeNull();
+  } finally {
+    live.isScanning = false;
     mode.tv = true;
   }
 });

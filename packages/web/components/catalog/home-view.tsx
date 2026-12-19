@@ -2,9 +2,8 @@
 
 import { useEffect, useLayoutEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { Heart, Layers, Loader2, Play, Sparkles } from "lucide-react";
+import { Heart, Layers, Play, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth-gate";
-import { ScanProgressBanner } from "@/components/scan-progress";
 import { ContinuePoster } from "@/components/catalog/continue-poster";
 import { routes } from "@/lib/routes";
 import { HomeLoadingSkeleton } from "@/lib/route-loading";
@@ -33,7 +32,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const isTv = useTvMode();
   const { loading: authLoading, required, authenticated } = useAuth();
   const unlocked = !authLoading && (!required || authenticated);
-  const { data, loaded, status, activeScan, isScanning, refreshAfterLibraryChange } = useLiveHomeData(initialData);
+  const { data, loaded, status, isScanning, refreshAfterLibraryChange } = useLiveHomeData(initialData);
   const [showBrowseRow, setShowBrowseRow] = useState(false);
   const [firstViewing, setFirstViewing] = useState(false);
   const continueWatching = data?.continueWatching ?? [];
@@ -143,7 +142,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     }
     if (firstViewing && !showFirstLibrary) {
       const empty = !isScanning && liveLibraries.some((lib) => lib.lastScannedAt) && showEmptyLibrary;
-      return <FirstViewing key="scan" stage="scan" scan={activeScan} empty={empty} onDismiss={dismiss} />;
+      return <FirstViewing key="scan" stage="scan" empty={empty} onDismiss={dismiss} />;
     }
     if (showFirstLibrary) {
       return (
@@ -208,20 +207,11 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       {spotlight && <TvHomeSpotlight featured={spotlight} tv={isTv} />}
       {!spotlight && <h1 className="sr-only">MEDIA!</h1>}
 
-      {!isTv && (isScanning || showMetadataTip) && (
+      {!isTv && showMetadataTip && (
         <div className="catalog-home-notices mb-5 space-y-3">
-          {activeScan ? (
-            <ScanProgressBanner scan={activeScan} className="max-w-2xl" />
-          ) : isScanning ? (
-            <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Scan in progress
-            </p>
-          ) : null}
-          {showMetadataTip && (
-            <p className="max-w-2xl rounded-xl bg-card/70 p-4 text-sm text-muted-foreground">
-              Want posters and descriptions? Add a TMDB key in <TvFocusLink href={routes.apiKeys()} className="font-semibold text-foreground underline">API key settings</TvFocusLink>.
-            </p>
-          )}
+          <p className="max-w-2xl rounded-xl bg-card/70 p-4 text-sm text-muted-foreground">
+            Want posters and descriptions? Add a TMDB key in <TvFocusLink href={routes.apiKeys()} className="font-semibold text-foreground underline">API key settings</TvFocusLink>.
+          </p>
         </div>
       )}
 
