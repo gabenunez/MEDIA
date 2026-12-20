@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
+import { promisify } from "node:util";
 import {
   HARDWARE_ACCELERATION_BACKENDS,
   type HardwareAccelerationBackend,
@@ -11,6 +12,7 @@ const CAPABILITY_CACHE_MS = 5 * 60 * 1000;
 const COMMAND_TIMEOUT_MS = 12_000;
 const COMMAND_MAX_BUFFER = 2 * 1024 * 1024;
 const DEFAULT_VAAPI_DEVICE = "/dev/dri/renderD128";
+const execFileAsync = promisify(execFile);
 
 type HardwareBackend = Exclude<ResolvedHardwareAccelerationBackend, "none">;
 export type VideoEncoderCodec = "h264" | "hevc";
@@ -123,22 +125,9 @@ function runDefaultCommand(
   args: string[],
   options?: { timeout?: number },
 ): Promise<HardwareCommandResult> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      command,
-      args,
-      {
-        timeout: options?.timeout ?? COMMAND_TIMEOUT_MS,
-        maxBuffer: COMMAND_MAX_BUFFER,
-      },
-      (error, stdout, stderr) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        resolve({ stdout: String(stdout), stderr: String(stderr) });
-      },
-    );
+  return execFileAsync(command, args, {
+    timeout: options?.timeout ?? COMMAND_TIMEOUT_MS,
+    maxBuffer: COMMAND_MAX_BUFFER,
   });
 }
 
@@ -245,13 +234,13 @@ export function buildHardwareSmokeTestArgs(
 }
 
 function cleanFailureReason(error: unknown): string {
-  const raw = error as { message?: unknown; stderr?: unknown } | null;
+  const raw = error as { stderr?: unknown } | null;
   const stderr = typeof raw?.stderr === "string" ? raw.stderr : "";
   const message = stderr.trim() || (error instanceof Error ? error.message : String(error));
   const firstLine = message
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .find(Boolean) ?? "hardware encoder test failed";
+    .find((line) => line && !line.startsWith("Command failed:")) ?? "hardware encoder test failed";
   return firstLine.slice(0, 240);
 }
 
@@ -306,13 +295,13 @@ export async function detectHardwareAcceleration(
   }
 
   const requestedOrder = hardwareCandidates(requested, platform);
-  const probeOrder = requestedOrder;
   const available: HardwareBackend[] = [];
   const reasons: string[] = [];
   const tested = new Map<HardwareBackend, boolean>();
 
-  for (const backend of probeOrder) {
+  for (const backend of requestedOrder) {
     const device = deviceForBackend(backend, options.device);
+    const previousFailure = options.failedBackends?.get(backend) ?? runtimeFailures.get(backend);
     const unavailable = backendUnavailableReason({
       backend,
       platform,
@@ -320,10 +309,10 @@ export async function detectHardwareAcceleration(
       encoders,
       device,
       deviceExists,
-      failed: options.failedBackends?.get(backend) ?? runtimeFailures.get(backend),
+      failed: previousFailure,
     });
     if (unavailable) {
-      if (requestedOrder.includes(backend)) reasons.push(unavailable);
+      if (requested !== "auto" || previousFailure) reasons.push(unavailable);
       tested.set(backend, false);
       continue;
     }
@@ -335,9 +324,7 @@ export async function detectHardwareAcceleration(
       available.push(backend);
     } catch (error) {
       tested.set(backend, false);
-      if (requestedOrder.includes(backend)) {
-        reasons.push(`${backend}: ${cleanFailureReason(error)}`);
-      }
+      if (requested !== "auto") reasons.push(`${backend}: ${cleanFailureReason(error)}`);
     }
   }
 
@@ -365,7 +352,9 @@ export async function detectHardwareAcceleration(
     hevcEncoder: null,
     available: orderedAvailable,
     device: null,
-    reason: reasons[0] ?? "No hardware encoder passed the startup test; using CPU encoding",
+    reason: reasons[0] ?? (requested === "auto"
+      ? "No compatible hardware encoder detected; using CPU encoding"
+      : "Hardware encoder startup test failed; using CPU encoding"),
   };
 }
 

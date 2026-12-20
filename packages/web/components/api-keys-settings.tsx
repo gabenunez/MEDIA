@@ -15,6 +15,7 @@ type ApiKeysSettingsProps = {
 
 export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
   const section = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
   const [tmdbKey, setTmdbKey] = useState("");
   const [fanartKey, setFanartKey] = useState("");
   const [osKey, setOsKey] = useState("");
@@ -29,12 +30,29 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
   const [osMessage, setOsMessage] = useState<string | null>(null);
   const [wyzieMessage, setWyzieMessage] = useState<string | null>(null);
 
+  const configuredCount = [
+    settings.metadata.tmdbConfigured,
+    settings.metadata.fanartConfigured,
+    settings.subtitles.opensubtitlesConfigured,
+    settings.subtitles.wyzieConfigured,
+  ].filter(Boolean).length;
+  const apiKeyStatus = configuredCount === 0
+    ? "Not configured"
+    : configuredCount === 4
+      ? "All configured"
+      : `${configuredCount} of 4 configured`;
+
   useEffect(() => {
     // Settings loads asynchronously, so the anchor may not exist when navigation runs.
-    if (window.location.hash === `#${API_KEYS_SECTION_ID}`) {
+    const revealFromHash = () => {
+      if (window.location.hash !== `#${API_KEYS_SECTION_ID}`) return;
+      setExpanded(true);
       section.current?.scrollIntoView({ block: "start", behavior: "instant" });
       section.current?.focus({ preventScroll: true });
-    }
+    };
+    revealFromHash();
+    window.addEventListener("hashchange", revealFromHash);
+    return () => window.removeEventListener("hashchange", revealFromHash);
   }, []);
 
   const handleSaveTmdbKey = async () => {
@@ -135,6 +153,11 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
       id={API_KEYS_SECTION_ID}
       tabIndex={-1}
       className="scroll-mt-24 focus:outline-none"
+      collapsible
+      open={expanded}
+      onOpenChange={setExpanded}
+      status={apiKeyStatus}
+      statusTone={configuredCount === 4 ? "positive" : "neutral"}
       icon={KeyRound}
       title="API keys"
       description="Connect external services for posters and descriptions, TV theme music, and online subtitle search. All keys are free."

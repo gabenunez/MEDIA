@@ -231,6 +231,31 @@ export function SettingsClient() {
   };
 
   const initialLoad = loading && !settings;
+  const hardwareReport = settings?.hardwareAcceleration;
+  const hardwareRequestedFailed = Boolean(
+    hardwareReport &&
+      hardwareReport.requested !== "auto" &&
+      hardwareReport.requested !== "none" &&
+      hardwareReport.active !== hardwareReport.requested,
+  );
+  const hardwareStatus = hardwareDirty.current
+    ? "Unsaved changes"
+    : !hardwareReport
+      ? "Checking…"
+      : hardwareRequestedFailed
+        ? "Encoder unavailable"
+        : hardwareReport.active === "none"
+          ? "CPU · libx264"
+          : `${hardwareAccelerationLabel(hardwareReport.active)} · ${hardwareReport.encoder}`;
+  const hardwareStatusTone = hardwareDirty.current || hardwareRequestedFailed
+    ? "attention"
+    : hardwareReport?.active !== "none" ? "positive" : "neutral";
+  const ffmpegReady = Boolean(settings?.ffmpegAvailable);
+  const plexStatus = plexPreview?.detected
+    ? "Database found"
+    : initialLoad || plexLoading
+      ? "Checking…"
+      : "Optional";
 
   return (
     <div className="space-y-4">
@@ -273,6 +298,10 @@ export function SettingsClient() {
       <SettingsSection
         icon={History}
         title="Import from Plex"
+        collapsible
+        defaultOpen={false}
+        status={plexStatus}
+        statusTone={plexPreview?.detected ? "positive" : "neutral"}
         description="Detect a local Plex Media Server library database and copy resume points and watched state into MEDIA!."
       >
         {initialLoad ? (
@@ -505,12 +534,21 @@ export function SettingsClient() {
           <>
             <ApiKeysSettings settings={settings} onChange={() => loadSettings()} />
 
-            <SettingsSection icon={Globe} title="Reverse proxy">
-              <p className="text-sm text-muted-foreground">
-                Public URL prefix when MEDIA! is served behind Apache or nginx (for example{" "}
-                <code className="text-foreground">/reel</code>). Leave empty when using the direct
-                port URL.
-              </p>
+            <SettingsSection
+              icon={Globe}
+              title="Reverse proxy"
+              collapsible
+              defaultOpen={false}
+              status={settings.publicPrefix?.trim() || "Direct URL"}
+              statusTone={settings.publicPrefix?.trim() ? "positive" : "neutral"}
+              description={
+                <>
+                  Public URL prefix when MEDIA! is served behind Apache or nginx (for example{" "}
+                  <code className="text-foreground">/reel</code>). Leave empty when using the direct
+                  port URL.
+                </>
+              }
+            >
               <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="flex-1">
                   <label className="mb-1.5 block text-sm font-medium" htmlFor="public-prefix">
@@ -549,6 +587,10 @@ export function SettingsClient() {
             <SettingsSection
               icon={Cpu}
               title="Video encoding"
+              collapsible
+              defaultOpen={hardwareRequestedFailed}
+              status={hardwareStatus}
+              statusTone={hardwareStatusTone}
               description="Hardware encoding speeds up browser, cast, and offline transcodes. Compatible input video is always copied without re-encoding, and CPU encoding remains the automatic fallback."
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -641,7 +683,15 @@ export function SettingsClient() {
 
             <TranscodeSessionsSettings />
 
-            <SettingsSection icon={Database} title="System status">
+            <SettingsSection
+              icon={Database}
+              title="System status"
+              collapsible
+              defaultOpen={!ffmpegReady}
+              status={ffmpegReady ? "FFmpeg ready" : "FFmpeg missing"}
+              statusTone={ffmpegReady ? "positive" : "attention"}
+              description="Check FFmpeg and your connected metadata and subtitle services."
+            >
               <div className="space-y-1">
                 <StatusRow
                   label="FFmpeg"

@@ -42,6 +42,11 @@ export function AliasManager({
   const [message, setMessage] = useState<string | null>(null);
   const { pendingDownloads } = useScanStatus();
   const pendingSummary = summarizePendingDownloads(pendingDownloads);
+  const pendingStatus = pendingDownloads.length === 0
+    ? "Optional"
+    : pendingDownloads.length === 1
+      ? pendingSummary.statusLabel
+      : `${pendingDownloads.length} ${pendingSummary.statusLabel.toLowerCase()}`;
 
   useEffect(() => {
     setPath(initialPath);
@@ -121,6 +126,10 @@ export function AliasManager({
 
   return (
     <SettingsSection
+      collapsible
+      defaultOpen={false}
+      status={pendingStatus}
+      statusTone={pendingDownloads.length > 0 ? "positive" : "neutral"}
       icon={Link2}
       title="Missing download aliases"
       description="Point MEDIA! at your download folder, scan for media files that do not yet have a library alias, then create the missing ones."

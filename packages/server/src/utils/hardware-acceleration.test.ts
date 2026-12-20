@@ -33,7 +33,11 @@ function fakeFfmpeg(options: {
     const encoderIndex = args.indexOf("-c:v");
     const encoder = encoderIndex >= 0 ? args[encoderIndex + 1] : "";
     if (options.failSmoke?.includes(encoder)) {
-      throw Object.assign(new Error("device unavailable"), { stderr: "device unavailable" });
+      throw new Error([
+        `Command failed: ffmpeg ${args.join(" ")}`,
+        `[${encoder} @ 0x1234] Cannot load libnvidia-encode.so.1`,
+        "Error opening output files: Operation not permitted",
+      ].join("\n"));
     }
     return { stdout: "", stderr: "" };
   });
@@ -142,7 +146,28 @@ describe("hardware backend selection", () => {
       }),
     });
     expect(report.active).toBe("none");
-    expect(report.reason).toContain("device unavailable");
+    expect(report.reason).toBe("nvenc: [h264_nvenc @ 0x1234] Cannot load libnvidia-encode.so.1");
+  });
+
+  it("falls back to CPU without reporting encoder errors when automatic detection finds no compatible GPU", async () => {
+    const run = fakeFfmpeg({
+      hwaccels: ["cuda", "qsv", "vaapi"],
+      encoders: ["h264_nvenc", "h264_qsv", "h264_vaapi"],
+      failSmoke: ["h264_nvenc"],
+    });
+    const report = await detectHardwareAcceleration({
+      platform: "linux",
+      deviceExists: () => false,
+      run,
+    });
+    expect(report).toMatchObject({
+      requested: "auto",
+      active: "none",
+      encoder: "libx264",
+      available: [],
+      reason: "No compatible hardware encoder detected; using CPU encoding",
+    });
+    expect(vi.mocked(run).mock.calls.some(([, args]) => args.includes("h264_nvenc"))).toBe(true);
   });
 
   it("does not retry a backend that failed during an earlier transcode", async () => {
