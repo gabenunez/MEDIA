@@ -6,7 +6,7 @@ import { getLatestReleases, formatReleaseDate } from "@/lib/github";
 import { IS_BETA } from "@/lib/content";
 import { softwareApplicationSchema } from "@/lib/structured-data";
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
 export const metadata = {
   alternates: { canonical: "/" },
