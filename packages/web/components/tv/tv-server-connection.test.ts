@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   getAuthStatus: vi.fn(),
   raiseNativeWebOverlay: vi.fn(),
   focusTvItem: vi.fn(),
+  focusPrimaryContentItem: vi.fn(),
+  getLastTvFocus: vi.fn(),
   markTvBootContentReady: vi.fn(),
   openAccountMenu: vi.fn(),
 }));
@@ -20,7 +22,11 @@ vi.mock("@/lib/android-bridge", () => ({
   getAndroidTvAccountAction: () => mocks.openAccountMenu,
   raiseNativeWebOverlay: mocks.raiseNativeWebOverlay,
 }));
-vi.mock("@/lib/tv-focus", () => ({ focusTvItem: mocks.focusTvItem }));
+vi.mock("@/lib/tv-focus", () => ({
+  focusPrimaryContentItem: mocks.focusPrimaryContentItem,
+  focusTvItem: mocks.focusTvItem,
+  getLastTvFocus: mocks.getLastTvFocus,
+}));
 vi.mock("@/lib/tv-boot-ready", () => ({
   markTvBootContentReady: mocks.markTvBootContentReady,
 }));
@@ -69,6 +75,8 @@ describe("TV server connection overlay", () => {
     });
     mocks.raiseNativeWebOverlay.mockReset();
     mocks.focusTvItem.mockReset();
+    mocks.focusPrimaryContentItem.mockReset();
+    mocks.getLastTvFocus.mockReset().mockReturnValue(null);
     mocks.markTvBootContentReady.mockReset();
     mocks.openAccountMenu.mockReset();
   });
@@ -123,6 +131,88 @@ describe("TV server connection overlay", () => {
       expect(mocks.getAuthStatus).toHaveBeenCalledOnce();
       expect(container.querySelector("[data-tv-connection-overlay]")).toBeNull();
     } finally {
+      await cleanup();
+    }
+  });
+
+  it("moves and activates focus inside the overlay even without the TV shell", async () => {
+    reportServerUnreachable("api");
+    const { container, cleanup } = await renderConnectionOverlay();
+    try {
+      await act(async () => {
+        vi.advanceTimersByTime(20);
+      });
+      const retry = container.querySelector<HTMLButtonElement>("[data-tv-connection-primary]")!;
+      const server = [...container.querySelectorAll<HTMLButtonElement>("[data-tv-item]")]
+        .find((button) => button.textContent?.includes("Server settings"))!;
+      retry.getBoundingClientRect = () => new DOMRect(40, 40, 100, 44);
+      server.getBoundingClientRect = () => new DOMRect(164, 40, 164, 44);
+      retry.setAttribute("data-tv-focused", "");
+      mocks.focusTvItem.mockClear();
+
+      window.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        bubbles: true,
+        cancelable: true,
+      }));
+      expect(mocks.focusTvItem).toHaveBeenCalledWith(server);
+
+      retry.removeAttribute("data-tv-focused");
+      server.setAttribute("data-tv-focused", "");
+      mocks.focusTvItem.mockClear();
+      window.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "ArrowLeft",
+        bubbles: true,
+        cancelable: true,
+      }));
+      expect(mocks.focusTvItem).toHaveBeenCalledWith(retry);
+
+      retry.setAttribute("data-tv-focused", "");
+      server.removeAttribute("data-tv-focused");
+      mocks.openAccountMenu.mockClear();
+      window.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        bubbles: true,
+        cancelable: true,
+      }));
+      server.setAttribute("data-tv-focused", "");
+      retry.removeAttribute("data-tv-focused");
+      window.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      }));
+      expect(mocks.openAccountMenu).toHaveBeenCalledOnce();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("restores catalog focus after the reconnect overlay closes", async () => {
+    const main = document.createElement("main");
+    const previous = document.createElement("button");
+    previous.setAttribute("data-tv-item", "");
+    main.append(previous);
+    document.body.prepend(main);
+    mocks.getLastTvFocus.mockReturnValue(previous);
+    reportServerUnreachable("api");
+    const { cleanup } = await renderConnectionOverlay();
+    try {
+      await act(async () => {
+        vi.advanceTimersByTime(20);
+      });
+      mocks.focusTvItem.mockClear();
+
+      await act(async () => {
+        reportServerReachable();
+        await Promise.resolve();
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(20);
+      });
+      expect(mocks.focusTvItem).toHaveBeenCalledWith(previous);
+    } finally {
+      main.remove();
       await cleanup();
     }
   });

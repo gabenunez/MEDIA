@@ -26,7 +26,7 @@ import {
   type ServerConnectionSnapshot,
 } from "@/lib/server-connection";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
-import { focusTvItem } from "@/lib/tv-focus";
+import { focusPrimaryContentItem, focusTvItem, getLastTvFocus } from "@/lib/tv-focus";
 import { useTvMode } from "@/lib/tv-mode";
 import { TvFocusButton } from "@/components/tv/tv-focus-link";
 
@@ -125,6 +125,55 @@ export function ServerConnectionProvider({ children }: { children: ReactNode }) 
   );
 }
 
+function activeConnectionOverlayItem(overlay: HTMLElement): HTMLElement | null {
+  const active = document.activeElement;
+  if (
+    active instanceof HTMLElement &&
+    overlay.contains(active) &&
+    active.hasAttribute("data-tv-item")
+  ) {
+    return active;
+  }
+  return (
+    overlay.querySelector<HTMLElement>("[data-tv-item][data-tv-focused]") ??
+    overlay.querySelector<HTMLElement>("[data-tv-connection-primary]") ??
+    overlay.querySelector<HTMLElement>("[data-tv-item]")
+  );
+}
+
+function nextConnectionOverlayItem(
+  overlay: HTMLElement,
+  current: HTMLElement,
+  direction: "left" | "right" | "up" | "down",
+): HTMLElement {
+  const items = Array.from(overlay.querySelectorAll<HTMLElement>("[data-tv-item]"))
+    .filter((item) => item.tabIndex >= 0 && item.getBoundingClientRect().width > 0);
+  const rect = current.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let best: HTMLElement | null = null;
+  let bestScore = Infinity;
+  for (const item of items) {
+    if (item === current) continue;
+    const other = item.getBoundingClientRect();
+    const ox = other.left + other.width / 2;
+    const oy = other.top + other.height / 2;
+    if (direction === "left" && ox >= cx - 4) continue;
+    if (direction === "right" && ox <= cx + 4) continue;
+    if (direction === "up" && oy >= cy - 4) continue;
+    if (direction === "down" && oy <= cy + 4) continue;
+    const horizontal = direction === "left" || direction === "right";
+    const primary = horizontal ? Math.abs(ox - cx) : Math.abs(oy - cy);
+    const secondary = horizontal ? Math.abs(oy - cy) : Math.abs(ox - cx);
+    const score = primary + secondary * 3;
+    if (score < bestScore) {
+      best = item;
+      bestScore = score;
+    }
+  }
+  return best ?? current;
+}
+
 export function TvServerUnreachableOverlay() {
   const isTv = useTvMode();
   const { snapshot, checking, retryNow } = useServerConnectionState();
@@ -134,6 +183,7 @@ export function TvServerUnreachableOverlay() {
 
   useEffect(() => {
     if (!visible) return;
+    const previousFocus = getLastTvFocus();
     markTvBootContentReady();
     raiseNativeWebOverlay();
     setOpenAccountMenu(() => getAndroidTvAccountAction());
@@ -148,7 +198,53 @@ export function TvServerUnreachableOverlay() {
       if (window.__mediaHandleBack === blockBack) {
         window.__mediaHandleBack = previousBackHandler;
       }
+      // Removing the focused overlay button sends focus to body. Restore the
+      // last catalog control (or the page's first action) after reconnect.
+      window.requestAnimationFrame(() => {
+        if (document.querySelector("[data-tv-connection-overlay]")) return;
+        const restore =
+          previousFocus?.isConnected &&
+          !previousFocus.closest("[data-tv-connection-overlay]") &&
+          previousFocus.closest("main") &&
+          !previousFocus.closest("[inert]")
+            ? previousFocus
+            : null;
+        if (restore) {
+          focusTvItem(restore);
+        } else {
+          focusPrimaryContentItem();
+        }
+      });
     };
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const isEnter =
+        event.key === "Enter" || event.key === "NumpadEnter" || event.key === "Select";
+      const direction =
+        event.key === "ArrowLeft" ? "left" :
+        event.key === "ArrowRight" ? "right" :
+        event.key === "ArrowUp" ? "up" :
+        event.key === "ArrowDown" ? "down" : null;
+      if (!isEnter && !direction) return;
+      const overlay = document.querySelector<HTMLElement>("[data-tv-connection-overlay]");
+      const active = overlay ? activeConnectionOverlayItem(overlay) : null;
+      if (!overlay || !active) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      if (isEnter) {
+        if (active.tagName === "BUTTON" || active.tagName === "A") active.click();
+        return;
+      }
+      if (!direction) return;
+      focusTvItem(nextConnectionOverlayItem(overlay, active, direction));
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [visible]);
 
   if (!visible) return null;

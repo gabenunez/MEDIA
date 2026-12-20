@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMediaRouteId } from "@/lib/use-route-params";
 import { useIsClient } from "@/lib/use-browser-pathname";
-import { ArrowLeft, Check, Ellipsis, Play, ScanSearch, VolumeX } from "lucide-react";
+import { ArrowLeft, Check, Ellipsis, Music2, Play, ScanSearch, VolumeX } from "lucide-react";
 import { TV_HERO_IMAGE_QUALITY, TV_LIST_IMAGE_QUALITY, TV_UHD_HERO_MEDIA, tvImageUrl } from "@/lib/tv-image";
 import { routes } from "@/lib/routes";
 import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
@@ -15,7 +15,7 @@ import { TvEpisodeActions } from "@/components/tv/tv-episode-actions";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow, tvScrollRowClassName } from "@/components/tv/tv-row";
-import { ThemeMusicProvider, ThemeMusicWaveform, useThemeMusic } from "@/components/theme-music-player";
+import { ThemeMusicProvider, useThemeMusic } from "@/components/theme-music-player";
 import { useThemeMusicSettings } from "@/components/theme-music-settings";
 import { FixMatchDialog } from "@/components/fix-match-dialog";
 import { episodeStatusLabel, formatWatchLength, canResumePlayback } from "@/lib/utils";
@@ -57,12 +57,11 @@ function ThemeMusicPageControl() {
       }}
       className={cn(
         "tv-media-theme-control",
-        isPlaying && "is-playing",
         !enabled && "is-muted",
       )}
     >
-      <span className="tv-media-theme-signal" aria-hidden="true">
-        {enabled ? <><i /><i /><i /><i /></> : <VolumeX />}
+      <span className="tv-media-theme-icon" aria-hidden="true">
+        {enabled ? <Music2 /> : <VolumeX />}
       </span>
       <span className="tv-media-theme-label">Theme music</span>
       <span className="tv-media-theme-separator" aria-hidden="true">·</span>
@@ -353,7 +352,6 @@ function TvMediaViewContent({
     nextDuration,
   );
   const showRelated = (web || !serverShell) && related.length > 0;
-  const showThemeWaveform = media.hasThemeMusic && (includeTheme || serverShell);
   const showThemeControl = includeTheme && media.hasThemeMusic;
   const needsMatch = Boolean(media.needsMatch) || !media.tmdbId;
 
@@ -381,13 +379,6 @@ function TvMediaViewContent({
         />
       ) : null}
       <div className="tv-media-scrim absolute inset-0" />
-      {showThemeWaveform && (
-        <ThemeMusicWaveform
-          variant="ambient"
-          showPeakMarks={false}
-          className={showSeasons ? "tv-media-theme-ambient tv-media-theme-ambient--series" : "tv-media-theme-ambient tv-media-theme-ambient--movie"}
-        />
-      )}
     </div>
   );
 
@@ -486,21 +477,19 @@ function TvMediaViewContent({
                 </TvFocusLink>
               )}
               <TvFavoriteButton mediaId={media.id} initialFavorite={media.isFavorite} />
-              <TvFocusButton
-                ref={moreButton}
-                onClick={() => setTitleMenu("more")}
-                aria-haspopup="dialog"
-                aria-expanded={titleMenu === "more"}
-                className="inline-flex items-center justify-center gap-2"
-              >
-                <Ellipsis aria-hidden="true" className="size-5" /> More
-              </TvFocusButton>
-            </div>
-            {showThemeControl && (
-              <div data-tv-row="" data-tv-content-row="" className="tv-media-theme-row">
-                <ThemeMusicPageControl />
+              <div className="tv-media-more-stack flex flex-col items-start gap-2 self-start">
+                <TvFocusButton
+                  ref={moreButton}
+                  onClick={() => setTitleMenu("more")}
+                  aria-haspopup="dialog"
+                  aria-expanded={titleMenu === "more"}
+                  className="inline-flex items-center justify-center gap-2"
+                >
+                  <Ellipsis aria-hidden="true" className="size-5" /> More
+                </TvFocusButton>
+                {showThemeControl && <ThemeMusicPageControl />}
               </div>
-            )}
+            </div>
             {movieProgress && (
               <div className="tv-media-progress">
                 <progress max={100} value={movieProgress.percent} aria-label="Playback progress" />

@@ -214,6 +214,84 @@ it("crosses the split view without losing the episode or changing seasons on foc
   }
 });
 
+it("moves Down from More to the theme control stacked beneath it", () => {
+  document.body.innerHTML = `<div id="nav"></div><main>
+    <div data-tv-row data-tv-content-row data-tv-wrap-nav>
+      <button id="play" data-tv-item>Play</button>
+      <button id="favorite" data-tv-item>Favorite</button>
+      <div class="tv-media-more-stack">
+        <button id="more" data-tv-item>More</button>
+        <button id="theme" data-tv-item>Theme music</button>
+      </div>
+    </div>
+  </main>`;
+  const root = createRoot(document.querySelector("#nav")!);
+  let time = 100;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => (time += 100));
+  try {
+    flushSync(() => root.render(createElement(TvSpatialNav, { children: null })));
+    const more = document.querySelector<HTMLButtonElement>("#more")!;
+    const theme = document.querySelector<HTMLButtonElement>("#theme")!;
+    const favorite = document.querySelector<HTMLButtonElement>("#favorite")!;
+    document.querySelector<HTMLButtonElement>("#play")!.getBoundingClientRect =
+      () => new DOMRect(40, 200, 110, 44);
+    favorite.getBoundingClientRect = () => new DOMRect(160, 200, 160, 44);
+    more.getBoundingClientRect = () => new DOMRect(330, 200, 120, 44);
+    theme.getBoundingClientRect = () => new DOMRect(330, 256, 280, 44);
+
+    focusTvItem(more);
+    more.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement).toBe(theme);
+    theme.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(document.activeElement).toBe(more);
+    more.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    expect(document.activeElement).toBe(favorite);
+  } finally {
+    root.unmount();
+    clock.mockRestore();
+    document.body.replaceChildren();
+  }
+});
+
+it("returns Up from watch drawer options to the active tab", () => {
+  document.body.innerHTML = `<div id="nav"></div>
+    <div data-tv-watch-menu data-tv-prefer-selected>
+      <div data-tv-row data-tv-content-row data-tv-wrap-nav data-tv-watch-tabs>
+        <button data-tv-item data-tv-watch-tab-active>Audio</button>
+        <button data-tv-item>Subtitles</button>
+        <button data-tv-item>Appearance</button>
+      </div>
+      <div data-tv-row data-tv-content-row data-tv-vertical>
+        <button data-tv-item data-tv-selected>English</button>
+        <button data-tv-item>Spanish</button>
+      </div>
+    </div>`;
+  const root = createRoot(document.querySelector("#nav")!);
+  let time = 100;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => (time += 100));
+  try {
+    flushSync(() => root.render(createElement(TvSpatialNav, { children: null })));
+    const [audio, subtitles, appearance, english, spanish] = document.querySelectorAll("button");
+    audio.getBoundingClientRect = () => new DOMRect(20, 20, 100, 44);
+    subtitles.getBoundingClientRect = () => new DOMRect(132, 20, 110, 44);
+    appearance.getBoundingClientRect = () => new DOMRect(254, 20, 130, 44);
+    english.getBoundingClientRect = () => new DOMRect(20, 90, 650, 44);
+    spanish.getBoundingClientRect = () => new DOMRect(20, 144, 650, 44);
+
+    focusTvItem(spanish);
+    spanish.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(document.activeElement).toBe(english);
+    english.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(document.activeElement).toBe(audio);
+    expect(document.activeElement).not.toBe(subtitles);
+    expect(document.activeElement).not.toBe(appearance);
+  } finally {
+    root.unmount();
+    clock.mockRestore();
+    document.body.replaceChildren();
+  }
+});
+
 it("returns to the page header when Up reaches the first row of a marked vertical list", () => {
   document.body.innerHTML = `<div id="nav"></div><main data-tv-scroll-viewport>
     <header style="height:80px">Settings</header>
@@ -248,29 +326,58 @@ it("returns to the page header when Up reaches the first row of a marked vertica
   }
 });
 
-it("moves remote focus into the server-unavailable overlay and activates Retry", () => {
-  document.body.innerHTML = `<div id="nav"></div><main>
-      <button id="old" data-tv-item>Old content</button>
-    </main>
+it("moves remote focus through the server-unavailable overlay and traps it there", () => {
+  document.body.innerHTML = `<div id="nav"></div>
+    <aside data-tv-rail><div data-tv-row data-tv-nav-row data-tv-vertical>
+      <a id="home" data-tv-item href="#">Home</a>
+    </div></aside>
+    <main><button id="old" data-tv-item>Old content</button></main>
     <div data-tv-connection-overlay>
       <div data-tv-row data-tv-wrap-nav>
         <button data-tv-item data-tv-connection-primary>Try again</button>
+        <button id="server" data-tv-item>Server settings</button>
       </div>
     </div>`;
   const root = createRoot(document.querySelector("#nav")!);
   const clock = vi.spyOn(performance, "now").mockReturnValue(100);
+  const key = (target: Element, name: string) =>
+    target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
   try {
     flushSync(() => root.render(createElement(TvSpatialNav, { children: null })));
     const old = document.querySelector<HTMLButtonElement>("#old")!;
     const retry = document.querySelector<HTMLButtonElement>("[data-tv-connection-primary]")!;
+    const server = document.querySelector<HTMLButtonElement>("#server")!;
+    const home = document.querySelector<HTMLAnchorElement>("#home")!;
     const clicked = vi.fn();
     retry.addEventListener("click", clicked);
+    retry.getBoundingClientRect = () => new DOMRect(40, 40, 100, 44);
+    server.getBoundingClientRect = () => new DOMRect(164, 40, 164, 44);
+    document.body.tabIndex = -1;
     focusTvItem(old);
 
-    old.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    key(old, "ArrowRight");
     expect(document.activeElement).toBe(retry);
 
-    retry.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    // Android TV WebView can fall back to body while the visual ring stays on
+    // a button. Right/Left must continue from that visible overlay control.
+    document.body.focus();
+    retry.setAttribute("data-tv-focused", "");
+    key(retry, "ArrowRight");
+    expect(document.activeElement).toBe(server);
+
+    document.body.focus();
+    server.setAttribute("data-tv-focused", "");
+    key(server, "ArrowLeft");
+    expect(document.activeElement).toBe(retry);
+
+    // Left at the first overlay action must never open the hidden catalog rail.
+    document.body.focus();
+    retry.setAttribute("data-tv-focused", "");
+    key(retry, "ArrowLeft");
+    expect(document.activeElement).toBe(retry);
+    expect(document.activeElement).not.toBe(home);
+
+    key(retry, "Enter");
     expect(clicked).toHaveBeenCalledOnce();
   } finally {
     root.unmount();

@@ -138,23 +138,11 @@ describe("TV media detail layouts", () => {
     );
   });
 
-  it("stretches the ambient theme waveform across a positioning wrapper", () => {
-    const themePlayer = readFileSync(
-      path.join(webRoot, "components/theme-music-player.tsx"),
-      "utf8",
-    );
-    const ambientReturn = themePlayer.match(/if \(ambient\) \{([\s\S]*?)\n  \}\n\n  return \(/)?.[1];
-
-    expect(ambientReturn).toContain('<div className={className} aria-hidden="true">');
-    expect(ambientReturn).toContain(
-      'className="pointer-events-none block h-full w-full"',
-    );
-    expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-theme-ambient--movie {")).toMatch(
-      /left:\s*clamp/,
-    );
-    expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-theme-ambient--movie {")).toMatch(
-      /right:\s*clamp/,
-    );
+  it("keeps media detail backdrops free of ambient waveform art", () => {
+    expect(mediaView).not.toContain("ThemeMusicWaveform");
+    expect(mediaView).not.toContain("tv-media-theme-ambient");
+    expect(css).not.toContain(".tv-media-theme-ambient");
+    expect(css).not.toContain("tv-theme-music-bar");
   });
 
   it("shows episode names and progress without fetching episode overviews", () => {
@@ -202,6 +190,9 @@ describe("TV media detail layouts", () => {
     expect(episodeHeader).toMatch(/background:\s*transparent/);
     expect(episodeHeader).not.toMatch(/background:\s*hsl/);
     expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-episode-list {")).toMatch(/padding-bottom:\s*0\.75rem/);
+    expect(extractCssBlock(css, ".tv-ui .tv-media-episode-list {")).toMatch(
+      /padding-block:\s*0\.1875rem\s+max\(0\.75rem,\s*5vh\)/,
+    );
     expect(css).toMatch(/\.tv-media-split \.tv-media-episode-list\s*\{[^}]*overflow-y:\s*auto/);
     expect(mediaView).toMatch(/data-tv-series-page=/);
     expect(mediaView).toMatch(/ref=\{episodeListRef\}[\s\S]{0,80}data-tv-scroll-viewport/);

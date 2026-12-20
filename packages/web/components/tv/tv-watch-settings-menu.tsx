@@ -93,6 +93,7 @@ export function TvWatchDrawer({
             data-tv-row=""
             data-tv-content-row=""
             data-tv-wrap-nav=""
+            data-tv-watch-tabs=""
             aria-label={`${title} sections`}
             className="tv-watch-drawer-tabs"
           >

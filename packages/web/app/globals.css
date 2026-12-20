@@ -1986,7 +1986,7 @@
   :is(.tv-ui, .catalog-ui) .tv-media-actions {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.5rem;
   }
 
@@ -2006,48 +2006,12 @@
     min-height: 3rem;
   }
 
-  /* Ambient Score: the live theme waveform stays inside the identity side
-     of the page and never crosses the episode column. */
-  :is(.tv-ui, .catalog-ui) .tv-media-theme-ambient {
-    position: absolute;
-    z-index: 3;
-    pointer-events: none;
-    background: radial-gradient(ellipse at 55% 100%, hsl(var(--primary) / 0.2), transparent 68%);
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 16%, #000 86%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, #000 16%, #000 86%, transparent 100%);
-    filter: drop-shadow(0 0 1rem hsl(var(--primary) / 0.18));
-  }
-
-  :is(.tv-ui, .catalog-ui) .tv-media-theme-ambient--movie {
-    left: clamp(2rem, 8vw, 9rem);
-    right: clamp(1rem, 4vw, 3rem);
-    bottom: clamp(0.8rem, 3vh, 2.2rem);
-    height: clamp(5rem, 12vh, 8rem);
-    opacity: 0.86;
-  }
-
-  :is(.tv-ui, .catalog-ui) .tv-media-theme-ambient--series {
-    left: clamp(1.25rem, 3vw, 3.5rem);
-    bottom: clamp(1rem, 4vh, 3rem);
-    width: min(46vw, 40rem);
-    height: clamp(7rem, 24vh, 15rem);
-    opacity: 0.76;
-    background: radial-gradient(ellipse at 44% 92%, hsl(var(--primary) / 0.24), transparent 68%);
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 74%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 74%, transparent 100%);
-  }
-
-  :is(.tv-ui, .catalog-ui) .tv-media-theme-row {
-    display: flex;
-    margin-top: clamp(0.55rem, 1.4vh, 0.95rem);
-  }
-
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-media-theme-control {
     display: inline-flex;
     width: max-content;
     max-width: 100%;
     align-items: center;
-    gap: 0.52em;
+    gap: 0.46em;
     min-height: clamp(2.15rem, 4.5vh, 2.8rem);
     padding: 0.3em 0.72em;
     border-radius: 999px;
@@ -2058,41 +2022,22 @@
     line-height: 1.1;
   }
 
-  .tv-media-theme-signal {
+  .tv-media-theme-icon {
     display: inline-flex;
-    width: 1.45em;
-    height: 1.08em;
+    width: 1.15em;
+    height: 1.15em;
     flex: none;
     align-items: center;
     justify-content: center;
-    gap: 0.13em;
     color: hsl(var(--primary));
   }
 
-  .tv-media-theme-signal i {
-    display: block;
-    width: 0.16em;
-    height: 0.42em;
-    border-radius: 999px;
-    background: currentColor;
-    transform-origin: center;
+  .tv-media-theme-icon svg {
+    width: 100%;
+    height: 100%;
   }
 
-  .tv-media-theme-signal i:nth-child(2) { height: 0.9em; }
-  .tv-media-theme-signal i:nth-child(3) { height: 0.64em; }
-  .tv-media-theme-signal i:nth-child(4) { height: 1.02em; }
-  .tv-media-theme-signal svg { width: 1.12em; height: 1.12em; }
-
-  .tv-media-theme-control.is-playing .tv-media-theme-signal i {
-    animation: tv-theme-music-bar 700ms ease-in-out infinite alternate;
-  }
-
-  .tv-media-theme-control.is-playing .tv-media-theme-signal i:nth-child(1) { animation-delay: -450ms; }
-  .tv-media-theme-control.is-playing .tv-media-theme-signal i:nth-child(2) { animation-delay: -160ms; }
-  .tv-media-theme-control.is-playing .tv-media-theme-signal i:nth-child(3) { animation-delay: -590ms; }
-  .tv-media-theme-control.is-playing .tv-media-theme-signal i:nth-child(4) { animation-delay: -280ms; }
-
-  .tv-media-theme-control.is-muted .tv-media-theme-signal {
+  .tv-media-theme-control.is-muted .tv-media-theme-icon {
     color: hsl(var(--muted-foreground) / 0.58);
   }
 
@@ -2111,18 +2056,6 @@
 
   .tv-media-theme-control.is-muted .tv-media-theme-action {
     color: hsl(var(--foreground) / 0.72);
-  }
-
-  @keyframes tv-theme-music-bar {
-    from { transform: scaleY(0.42); }
-    to { transform: scaleY(1); }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .tv-media-theme-control.is-playing .tv-media-theme-signal i {
-      animation: none;
-      transform: scaleY(0.68);
-    }
   }
 
   :is(.tv-ui, .catalog-ui) .tv-media-split {
@@ -2197,7 +2130,8 @@
 
   .tv-ui .tv-media-episode-list {
     gap: 0.5rem;
-    padding-block: 0.1875rem;
+    /* Keep the focused row inside the 5% living-room safe area. */
+    padding-block: 0.1875rem max(0.75rem, 5vh);
   }
 
   :is(.tv-ui, .catalog-ui) .tv-media-episode-header .tv-section-heading {
@@ -2296,7 +2230,7 @@
 
     .tv-ui .tv-media-episode-list {
       gap: 0.375rem;
-      padding-block: 0.625rem 0.3125rem;
+      padding-block: 0.625rem max(0.3125rem, 5vh);
     }
 
     .tv-ui [data-tv-vertical] [data-tv-item].tv-media-episode {

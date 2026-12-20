@@ -31,9 +31,22 @@ Advertising, game-controller, Live-tab, audio-only background, and Picture-in-Pi
 - Launcher icon and banner resources use the canonical MEDIA! artwork: adaptive and legacy icons match the site/PWA icon, the monochrome layer preserves the same `M!` geometry, and TV banners reproduce `docs/brand/media-logo.svg`.
 - Release badging reports `minSdkVersion=21`, `targetSdkVersion=34`, version `1.5.42` (58), and no TV EPG permissions.
 - Compiled release network config reports `cleartextTrafficPermitted=false`; sideload reports `true`.
-- Connected Hisense Android TV (Android 11/API 30, 1920×1080, density 320) was used to inspect device constraints and verify 1.5.40 installation. Install 1.5.42 with `pnpm tv-deploy:release` before final device QA.
+- Connected Hisense Android TV (Android 11/API 30, 1920×1080, density 320) was used to verify the 1.5.42 sideload installation and physical D-pad/Back behavior: hero focus moved to Details, Down reached the full Continue Watching card, Left opened the hidden sidebar, and Back restored the Home card.
 
 Previously verified emulator flows remain applicable: 720p setup/Home/Back, 1080p D-pad playback/seeking/play-pause/Ambient behavior, 4K artwork loading, and 16 KB-page Android 16 runtime installation with no native libraries. A physical low-RAM TV was not available for the final TV-ME profiler capture.
+
+## TV usability audit — December 19, 2026
+
+Reviewed the 1.5.42 Android TV shell and rebuilt TV web UI on the Android TV API 36 emulator at 1920×1080 / 320 dpi and 1280×720 / 240 dpi. The pass covered setup, Home, sidebar, Library, Favorites, Search, Settings, movie and 25-episode series pages, playback chrome, subtitles, appearance, quality, multi-track audio, and server-loss recovery.
+
+Fixes made from the audit:
+
+- The server-unreachable overlay now owns D-pad focus instead of relying on the TV shell staying mounted. Right moves from **Try again** to **Server settings**, Enter opens the native server menu, Left/Up/Down remain trapped in the overlay, and reconnecting restores a visible focus target or reloads the catalog with its initial focus.
+- Long episode lists reserve `max(0.75rem, 5vh)` bottom padding. On a 25-episode season the focused bottom row cleared the screen edge by 65 px at 1080p (about 6%) and 47 px at 720p (about 6.5%), with whole rows visible and no cropped titles or images.
+- Player drawers return focus to the active tab when pressing Up from a track list. The Audio action appears only when alternate tracks exist, and moving focus never changes the selected track, checkmark, status pill, or playback choice until Enter is pressed.
+- The transport row remains inside the viewport at both tested resolutions. On the narrower 720p CSS width the Quality label collapses to its icon while the current quality stays visible in the player header and the control keeps its accessible label.
+
+The full web suite passes (76 files, 602 tests), including regressions for reconnect-overlay focus, active player-tab navigation, safe-area padding, and the Option B drawers.
 
 ## Signs the Play upload bundle
 

@@ -81,6 +81,19 @@ function getRowItems(row: Element) {
   return Array.from(row.querySelectorAll<HTMLElement>("[data-tv-item]")).filter(isTvFocusable);
 }
 
+/** Android TV WebView can drop activeElement to body while visual focus stays put. */
+function getConnectionOverlayFocus(
+  overlay: HTMLElement,
+  active: HTMLElement | null,
+): HTMLElement | null {
+  if (active && overlay.contains(active) && active.hasAttribute("data-tv-item")) return active;
+  return (
+    overlay.querySelector<HTMLElement>("[data-tv-item][data-tv-focused]") ??
+    overlay.querySelector<HTMLElement>("[data-tv-connection-primary]") ??
+    overlay.querySelector<HTMLElement>("[data-tv-item]")
+  );
+}
+
 function getContentRows() {
   const now = performance.now();
   if (contentRowsCache && now - contentRowsCacheAt < CONTENT_ROWS_CACHE_MS) {
@@ -387,8 +400,10 @@ function moveHorizontal(active: HTMLElement, direction: "left" | "right") {
 }
 
 function itemEnteringRow(row: HTMLElement, items: HTMLElement[], active: HTMLElement, direction: "up" | "down") {
-  if (row.hasAttribute("data-tv-media-seasons")) {
-    return items.find((item) => item.hasAttribute("data-tv-selected")) ?? items[0];
+  if (row.hasAttribute("data-tv-media-seasons") || row.hasAttribute("data-tv-watch-tabs")) {
+    return items.find((item) =>
+      item.hasAttribute("data-tv-selected") || item.hasAttribute("data-tv-watch-tab-active"),
+    ) ?? items[0];
   }
   if (row.hasAttribute("data-tv-grid")) {
     return tvGridEdgeRowItem(items, active, direction === "down" ? "first" : "last");
@@ -524,15 +539,12 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
         "[data-tv-connection-overlay]",
       );
       if (connectionOverlay) {
-        const primary = connectionOverlay.querySelector<HTMLElement>(
-          "[data-tv-connection-primary]",
+        const focused = getConnectionOverlayFocus(
+          connectionOverlay,
+          document.activeElement as HTMLElement | null,
         );
-        if (primary) focusItem(primary);
-        const focused = document.activeElement as HTMLElement | null;
-        return focused && connectionOverlay.contains(focused) &&
-          focused.hasAttribute("data-tv-item")
-          ? focused
-          : null;
+        if (focused) focusItem(focused);
+        return focused;
       }
 
       const loginGate = document.querySelector<HTMLElement>("[data-tv-login-gate]");
@@ -582,18 +594,38 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
       let active =
         getWatchPlayerFocusedItem() ?? (document.activeElement as HTMLElement | null);
 
-      // An outage overlay owns every remote press while visible. This also
-      // covers views that keep their previous focus target mounted behind it.
-      if (
-        connectionOverlay &&
-        (!active || !connectionOverlay.contains(active))
-      ) {
+      // An outage overlay owns every remote press while visible. Android TV
+      // WebView can leave activeElement on body while the visual focus lives on
+      // an overlay button, so resolve that visual focus before acting.
+      if (connectionOverlay) {
         e.preventDefault();
         e.stopPropagation();
-        const primary = connectionOverlay.querySelector<HTMLElement>(
-          "[data-tv-connection-primary]",
+        const activeInside = Boolean(
+          active?.hasAttribute("data-tv-item") && connectionOverlay.contains(active),
         );
-        if (primary) focusItem(primary);
+        const overlayFocus = activeInside
+          ? active
+          : connectionOverlay.querySelector<HTMLElement>("[data-tv-item][data-tv-focused]");
+        if (!overlayFocus) {
+          const primary = connectionOverlay.querySelector<HTMLElement>(
+            "[data-tv-connection-primary]",
+          );
+          if (primary) focusItem(primary);
+          return;
+        }
+        active = overlayFocus;
+        if (isEnter) {
+          if (overlayFocus.tagName === "BUTTON" || overlayFocus.tagName === "A") {
+            overlayFocus.click();
+          }
+          return;
+        }
+        const direction =
+          e.key === "ArrowLeft" ? "left" :
+          e.key === "ArrowRight" ? "right" :
+          e.key === "ArrowUp" ? "up" : "down";
+        const next = findNextByGeometry(active, direction) ?? active;
+        focusItem(next);
         return;
       }
 
