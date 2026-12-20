@@ -2,9 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
+import Markdown, { type Components } from "react-markdown";
 import type { ChangelogRelease } from "@/lib/changelog";
 
 const pageSize = 12;
+
+const inlineMarkdown: Components = {
+  p: ({ children }) => <span>{children}</span>,
+};
 
 export function ChangelogExplorer({ releases }: { releases: ChangelogRelease[] }) {
   const [query, setQuery] = useState("");
@@ -61,7 +66,11 @@ export function ChangelogExplorer({ releases }: { releases: ChangelogRelease[] }
                 <section className="release-section" key={section.title}>
                   <h2>{section.title}</h2>
                   <ul>
-                    {section.items.map((item) => <li key={item}>{item}</li>)}
+                    {section.items.map((item) => (
+                      <li key={item}>
+                        <Markdown components={inlineMarkdown}>{item}</Markdown>
+                      </li>
+                    ))}
                   </ul>
                 </section>
               ))}

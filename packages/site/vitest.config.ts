@@ -4,6 +4,6 @@ export default defineConfig({
   test: {
     name: "@media-app/site",
     environment: "node",
-    include: ["lib/**/*.test.ts"],
+    include: ["lib/**/*.test.ts", "components/**/*.test.ts"],
   },
 });
