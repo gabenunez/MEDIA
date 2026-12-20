@@ -7,7 +7,7 @@ import { routes } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useTvMode } from "@/lib/tv-mode";
-import { useMobileClient } from "@/lib/use-mobile-client";
+import { useOfflineDownloadsSupported } from "@/lib/use-mobile-client";
 import { TvInfoPage } from "@/components/tv/tv-page-header";
 import {
   deleteAllOfflineDownloads,
@@ -34,7 +34,7 @@ import {
 
 export function DownloadsClient() {
   const isTvMode = useTvMode();
-  const isMobile = useMobileClient();
+  const supportsOfflineDownloads = useOfflineDownloadsSupported();
   useDocumentTitle("Downloads");
   const [items, setItems] = useState<OfflineItem[]>([]);
   const [transfers, setTransfers] = useState<OfflineTransfer[]>([]);
@@ -43,7 +43,7 @@ export function DownloadsClient() {
   const [removingId, setRemovingId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isTvMode || !isMobile) return;
+    if (isTvMode || !supportsOfflineDownloads) return;
     let cancelled = false;
     const objectUrls: string[] = [];
 
@@ -85,7 +85,7 @@ export function DownloadsClient() {
       unsubTx();
       for (const url of objectUrls) URL.revokeObjectURL(url);
     };
-  }, [isTvMode, isMobile]);
+  }, [isTvMode, supportsOfflineDownloads]);
 
   const totalBytes = useMemo(() => sumOfflineBytes(items), [items]);
   const activeTransfers = transfers.filter(
@@ -96,13 +96,15 @@ export function DownloadsClient() {
   );
 
   if (isTvMode) {
-    return <TvInfoPage title="Downloads"><p>Use MEDIA! on your phone to save titles for offline viewing.</p></TvInfoPage>;
+    return <TvInfoPage title="Downloads"><p>Use MEDIA! in a browser to save titles for offline viewing.</p></TvInfoPage>;
   }
 
-  if (!isMobile) {
+  if (!supportsOfflineDownloads) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-10 text-muted-foreground">
-        Downloads are for phones and the Home Screen app.
+        Offline copies are available on Android phones and tablets. On iPhone, iPad, or
+        desktop, open a movie or episode and choose <strong className="text-foreground">Download</strong> to
+        save the original video directly to your device.
       </div>
     );
   }
@@ -200,8 +202,8 @@ export function DownloadsClient() {
             <Download className="mx-auto mb-4 h-12 w-12 text-accent" />
             <h2 className="mb-2 text-xl font-semibold">Nothing on this device</h2>
             <p className="mb-6 text-muted-foreground">
-              Open a movie or episode and tap Download. Files stay under 500 MB
-              so they fit on an iPhone.
+              Open a movie or episode and choose Save offline. You can also download
+              the original file directly from the player.
             </p>
             <Button asChild>
               <Link href={routes.home()}>Browse home</Link>

@@ -106,6 +106,7 @@ import {
 } from "@/lib/watch-helpers";
 import { FileDetailsDialog } from "@/components/file-details-dialog";
 import { VideoDisplayModeButton } from "@/components/video-display-mode-button";
+import { DirectDownloadButton } from "@/components/direct-download-button";
 import { OfflineDownloadButton } from "@/components/offline-download-button";
 import {
   getOfflineItem,
@@ -2368,11 +2369,21 @@ function WatchDesktopClient() {
                 <TvCastButton onCast={handleTvCast} className="watch-control-btn" />
 
                 {fileId && !Number.isNaN(fileId) ? (
-                  <OfflineDownloadButton
-                    fileId={fileId}
-                    type={type === "movie" ? "movie" : "episode"}
-                    size="sm"
-                  />
+                  <>
+                    <WatchControlHint label="Download original video">
+                      <DirectDownloadButton
+                        fileId={fileId}
+                        type={type === "movie" ? "movie" : "episode"}
+                        size="sm"
+                        className="watch-control-btn"
+                      />
+                    </WatchControlHint>
+                    <OfflineDownloadButton
+                      fileId={fileId}
+                      type={type === "movie" ? "movie" : "episode"}
+                      size="sm"
+                    />
+                  </>
                 ) : null}
 
                 <WatchControlHint label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}>

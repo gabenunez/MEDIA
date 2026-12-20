@@ -64,8 +64,8 @@ export default async function HomePage() {
           <p>Add your movie and TV folders. Your files stay where they are.</p>
         </div>
         <div>
-          <h2>Watch offline</h2>
-          <p>Download movies and episodes to your phone before you go.</p>
+          <h2>Download anywhere</h2>
+          <p>Save original movies and episodes directly to your phone or computer.</p>
         </div>
         <div>
           <h2>Keep your Plex progress</h2>

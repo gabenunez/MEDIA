@@ -58,8 +58,8 @@ export function PwaInstallBanner() {
           <p className="text-sm font-medium">Save MEDIA! to your phone</p>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {ios
-              ? "In Safari, tap Share, then Add to Home Screen. Downloads stay on this iPhone, compressed under 500 MB so they fit."
-              : "Install the app, then download compressed titles to watch offline."}
+              ? "In Safari, tap Share, then Add to Home Screen for an app-like experience."
+              : "Install the app, then save compressed titles for offline viewing."}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

@@ -263,7 +263,7 @@ export async function writeOfflineVideoFromResponse(
     create: true,
   })) as WritableFileHandle;
   if (typeof handle.createWritable !== "function") {
-    throw new Error("This iOS version cannot save videos in the app. Update iOS, then Add to Home Screen.");
+    throw new Error("This browser cannot save videos offline. Download the original video directly from the player instead.");
   }
 
   const existing = await handle.getFile();

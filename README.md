@@ -39,7 +39,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **Playback built for real libraries** | FFmpeg handles HLS remuxing and CPU or hardware-accelerated transcoding, with direct play, quality selection, multiple audio tracks, embedded subtitles, online subtitle search, chapters, and timeline previews. |
 | **Libraries and custom Decks** | Scan existing movie and TV folders, combine selected libraries into custom Decks, mark favorites, and move between titles without reorganizing your files. |
 | **Useful live activity** | Downloads show Downloading, Unpacking, and Finishing while files remain out of your library. Library scans show their current phase, message, and percentage, and completed scan results stay available in Settings. |
-| **Casting and offline viewing** | Cast from the web player to Chromecast, send playback from a phone or browser to the Android TV app, or download titles to a phone for offline viewing. |
+| **Casting and downloads** | Cast from the web player to Chromecast, send playback from a phone or browser to the Android TV app, download original videos directly to your phone or computer, or save compressed titles for offline viewing on Android. |
 | **Built for switching from Plex** | Reuse your existing folders and import watched status and resume points from a Plex database. |
 
 ## Install
@@ -132,7 +132,7 @@ All API keys are optional for playback.
 | **Google Chromecast** | Cast from the web player to a Chromecast device | Built in; FFmpeg is required for formats Chromecast cannot play directly |
 | **MEDIA! on Android TV** | Send playback from a phone or browser to a TV on the same network | Use the cast button on the watch page while the TV app is open |
 
-Also built in: FFmpeg HLS remuxing and CPU or hardware-accelerated transcoding (VideoToolbox, VAAPI, Quick Sync, NVENC, and AMF when available), runtime client capability detection, selectable audio tracks on web and TV, styled ASS/SSA/SRT subtitles, bitmap PGS/DVD/VobSub burn-in, a live **Settings → Playback sessions** dashboard, local `theme.mp3` support, PWA installation, offline downloads on phones, and optional timeline preview generation. The server prepares compact preview sprites in the background, one file at a time, so a newly added title may not have previews on its first play.
+Also built in: FFmpeg HLS remuxing and CPU or hardware-accelerated transcoding (VideoToolbox, VAAPI, Quick Sync, NVENC, and AMF when available), runtime client capability detection, selectable audio tracks on web and TV, styled ASS/SSA/SRT subtitles, bitmap PGS/DVD/VobSub burn-in, a live **Settings → Playback sessions** dashboard, local `theme.mp3` support, PWA installation, offline downloads on Android, direct downloads on phones and desktop, and optional timeline preview generation. The server prepares compact preview sprites in the background, one file at a time, so a newly added title may not have previews on its first play. Videos can be downloaded directly from the web player to phones and desktop, with compressed offline libraries available on Android.
 
 See the [playback guide](docs/playback.md) for codec detection, audio switching, styled and bitmap subtitle behavior, and session telemetry.
 
