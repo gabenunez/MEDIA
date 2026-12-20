@@ -13,7 +13,7 @@ import {
 } from "@/lib/offline-downloads";
 import { cn } from "@/lib/utils";
 import { useTvMode } from "@/lib/tv-mode";
-import { useMobileClient } from "@/lib/use-mobile-client";
+import { useOfflineDownloadsSupported } from "@/lib/use-mobile-client";
 import type { OfflineWatchType } from "@/lib/offline-storage";
 import {
   REMOVE_LOCAL_DOWNLOAD_CONFIRM,
@@ -32,14 +32,14 @@ export function OfflineDownloadButton({
   className?: string;
 }) {
   const isTvMode = useTvMode();
-  const isMobile = useMobileClient();
+  const supportsOfflineDownloads = useOfflineDownloadsSupported();
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [label, setLabel] = useState("Download");
+  const [label, setLabel] = useState("Save offline");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isTvMode || !isMobile) return;
+    if (isTvMode || !supportsOfflineDownloads) return;
     let cancelled = false;
     const refresh = () => {
       void getOfflineItem(type, fileId).then((item) => {
@@ -57,7 +57,7 @@ export function OfflineDownloadButton({
           setLabel(`Saved · ${formatDownloadSize(item.bytes)}`);
           setError(null);
         } else {
-          setLabel("Download");
+          setLabel("Save offline");
         }
       });
     };
@@ -69,9 +69,9 @@ export function OfflineDownloadButton({
       unsubLib();
       unsubTx();
     };
-  }, [fileId, type, isTvMode, isMobile]);
+  }, [fileId, type, isTvMode, supportsOfflineDownloads]);
 
-  if (isTvMode || !isMobile) return null;
+  if (isTvMode || !supportsOfflineDownloads) return null;
 
   const onClick = async (event: React.MouseEvent) => {
     event.preventDefault();

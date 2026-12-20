@@ -8,6 +8,7 @@ import {
   isStandalonePwa,
   readCachedAuthStatus,
   shouldOfferPwaInstall,
+  supportsOfflineDownloads,
 } from "./pwa";
 
 describe("isIosDevice", () => {
@@ -50,6 +51,36 @@ describe("isMobileClient", () => {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
     });
     expect(isMobileClient()).toBe(false);
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: original,
+    });
+  });
+});
+
+describe("supportsOfflineDownloads", () => {
+  it("uses direct downloads instead of the offline library on iPhone", () => {
+    const original = navigator.userAgent;
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15",
+    });
+    expect(supportsOfflineDownloads()).toBe(false);
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: original,
+    });
+  });
+
+  it("keeps the offline library on Android phones", async () => {
+    const { supportsOfflineDownloads } = await import("./pwa");
+    const original = navigator.userAgent;
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36",
+    });
+    expect(supportsOfflineDownloads()).toBe(true);
     Object.defineProperty(navigator, "userAgent", {
       configurable: true,
       value: original,

@@ -5,7 +5,7 @@ export function isIosDevice(): boolean {
   return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 }
 
-/** Phones and tablets that should offer offline downloads (not desktop or TV). */
+/** Phone and tablet clients detected from the browser. */
 export function isMobileClient(): boolean {
   if (typeof navigator === "undefined") return false;
   if (isIosDevice()) return true;
@@ -13,6 +13,11 @@ export function isMobileClient(): boolean {
   if (/Android/i.test(ua)) return true;
   if (/Mobile|Opera Mini|IEMobile|Windows Phone/i.test(ua)) return true;
   return false;
+}
+
+/** In-app offline storage is supported on phones and tablets other than iOS. */
+export function supportsOfflineDownloads(): boolean {
+  return isMobileClient() && !isIosDevice();
 }
 
 export function isStandalonePwa(): boolean {

@@ -11,12 +11,12 @@ import { UpdateAvailableButton } from "@/components/update-available-button";
 import { isNavActive } from "@/lib/nav-utils";
 import { prefetchCatalogHref, prefetchTvRoute } from "@/lib/prefetch-artwork";
 import { routes } from "@/lib/routes";
-import { useMobileClient } from "@/lib/use-mobile-client";
+import { useOfflineDownloadsSupported } from "@/lib/use-mobile-client";
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const isMobile = useMobileClient();
+  const supportsOfflineDownloads = useOfflineDownloadsSupported();
   const homeActive = isNavActive(pathname, "/");
 
   // Home JSON and artwork, warmed while the user is anywhere else — including
@@ -66,7 +66,7 @@ export function Navbar() {
 
           <nav aria-label="Main" className={mainNavGroupClassName}>
             <NavTab href={routes.home()} icon={Home} label="Home" active={homeActive} compact />
-            {isMobile ? (
+            {supportsOfflineDownloads ? (
               <NavTab
                 href={routes.downloads()}
                 icon={Download}
