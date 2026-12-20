@@ -21,7 +21,7 @@ export function GET() {
   const updated = isoDate(releases[0]?.date ?? "2026-01-01");
   const entries = releases.slice(0, 20).map((release) => {
     const url = `${GITHUB_RELEASES}/tag/v${release.version}`;
-    const beta = isBetaVersion(release.version);
+    const beta = release.isBeta ?? isBetaVersion(release.version);
     const summary = release.sections
       .flatMap((section) => section.items.map((item) => `${section.title}: ${item}`))
       .join(" ");

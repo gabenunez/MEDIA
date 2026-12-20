@@ -41,3 +41,29 @@ describe("parseChangelog", () => {
     ]);
   });
 });
+
+describe("beta release markers", () => {
+  it("preserves an explicit beta marker for versions beyond the legacy 0.1.x range", () => {
+    const releases = parseChangelog(`# Changelog
+
+## 1.0.1 — 2026-12-20
+
+> **Beta release.** Optional build.
+
+### Changes
+
+- Beta item
+
+## 1.0.0 — 2026-12-19
+
+### Changes
+
+- Stable item
+`);
+
+    expect(releases.map((release) => [release.version, release.isBeta])).toEqual([
+      ["1.0.1", true],
+      ["1.0.0", undefined],
+    ]);
+  });
+});

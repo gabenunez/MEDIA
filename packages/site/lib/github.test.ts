@@ -48,6 +48,6 @@ describe("getLatestRelease", () => {
     const release = await getLatestRelease();
 
     expect(release?.source).toBe("changelog");
-    expect(release?.isPrerelease).toBe(false);
+    expect(release?.isPrerelease).toBe(true);
   });
 });

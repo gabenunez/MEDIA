@@ -14,7 +14,7 @@ export const metadata = {
 export default function ChangelogPage() {
   const releases = getChangelogReleases().map((release) => ({
     ...release,
-    isBeta: isBetaVersion(release.version),
+    isBeta: release.isBeta ?? isBetaVersion(release.version),
   }));
 
   return (

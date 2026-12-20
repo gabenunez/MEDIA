@@ -33,7 +33,7 @@ function changelogFallback(): LatestRelease | null {
     publishedAt: latest.date,
     url: `${GITHUB_RELEASES}/tag/${tag}`,
     highlight,
-    isPrerelease: isBetaVersion(latest.version),
+    isPrerelease: latest.isBeta ?? isBetaVersion(latest.version),
     source: "changelog",
   };
 }

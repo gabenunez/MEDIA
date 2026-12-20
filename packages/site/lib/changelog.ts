@@ -21,6 +21,7 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
     const header = headers[index];
     const next = headers[index + 1];
     const body = markdown.slice((header.index ?? 0) + header[0].length, next?.index ?? markdown.length);
+    const isBeta = /^>\s*\*\*Beta\b/im.test(body);
     const sections: ChangelogSection[] = [];
     let section: ChangelogSection | null = null;
     let currentItem: string | null = null;
@@ -52,6 +53,7 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
     releases.push({
       version: header[1] ?? "",
       date: header[2]?.trim() ?? "",
+      ...(isBeta ? { isBeta: true } : {}),
       sections,
     });
   }
