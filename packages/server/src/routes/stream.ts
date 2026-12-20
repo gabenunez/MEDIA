@@ -9,7 +9,6 @@ import type { FanartArtworkService } from "../services/fanart-artwork.js";
 import type { SubtitleService } from "../services/subtitles.js";
 import type { ThumbnailBackfill } from "../services/thumbnail-backfill.js";
 import { parseHttpRange } from "../utils/http-range.js";
-import { attachmentContentDisposition } from "../utils/content-disposition.js";
 import { subtitleHasContent } from "../utils/subtitle-content.js";
 import { shiftVttByOffset, shiftVttTimestamps } from "@media-app/shared";
 import {
@@ -67,7 +66,6 @@ interface StreamQuery {
   castToken?: string;
   caps?: string;
   burn?: string;
-  download?: string;
 }
 
 interface StreamStopBody {
@@ -568,16 +566,8 @@ export async function streamRoutes(
       if (!stats) {
         return reply.status(404).send({ error: "File not found" });
       }
-      const download = request.query.download === "1";
-      if (download) {
-        reply.header(
-          "Content-Disposition",
-          attachmentContentDisposition(path.basename(file.filePath)),
-        );
-        reply.header("Cache-Control", "private, no-store");
-      }
       const etag = strongEtagForSize(stats.size, stats.mtimeMs);
-      if (!download) trackStream(request, reply);
+      trackStream(request, reply);
       setStrongEtag(reply, etag);
       if (matchConditionalGet(request, reply, etag)) return;
 

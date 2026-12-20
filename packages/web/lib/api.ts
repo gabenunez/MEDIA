@@ -858,8 +858,6 @@ export const api = {
       method: "DELETE",
     }),
   offlineFileUrl: (id: string) => apiUrl(`/api/offline/jobs/${id}/file`),
-  originalDownloadUrl: (fileId: number, type: "movie" | "episode") =>
-    apiUrl(`/api/stream/${fileId}?type=${type}&download=1`),
   saveProgress: (
     data: {
       itemType: "movie" | "episode";

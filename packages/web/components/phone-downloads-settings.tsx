@@ -12,16 +12,16 @@ import {
 } from "@/lib/offline-downloads";
 import { formatDownloadSize, sumOfflineBytes } from "@/lib/offline-library";
 import { useTvMode } from "@/lib/tv-mode";
-import { useOfflineDownloadsSupported } from "@/lib/use-mobile-client";
+import { useMobileClient } from "@/lib/use-mobile-client";
 
 export function PhoneDownloadsSettings() {
   const isTvMode = useTvMode();
-  const supportsOfflineDownloads = useOfflineDownloadsSupported();
+  const isMobile = useMobileClient();
   const [count, setCount] = useState(0);
   const [bytes, setBytes] = useState(0);
 
   useEffect(() => {
-    if (isTvMode || !supportsOfflineDownloads) return;
+    if (isTvMode || !isMobile) return;
     const refresh = () => {
       void listOfflineItems().then((items) => {
         setCount(items.length);
@@ -30,15 +30,15 @@ export function PhoneDownloadsSettings() {
     };
     refresh();
     return subscribeOfflineLibrary(refresh);
-  }, [isTvMode, supportsOfflineDownloads]);
+  }, [isTvMode, isMobile]);
 
-  if (isTvMode || !supportsOfflineDownloads) return null;
+  if (isTvMode || !isMobile) return null;
 
   return (
     <SettingsSection
       icon={HardDrive}
       title="Downloads on this device"
-      description="Compressed copies saved for offline viewing on this Android device. Removing them only frees local space — the server library is untouched."
+      description="Compressed copies saved for offline. Removing them only frees space on this phone or browser — the server library is untouched."
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm">

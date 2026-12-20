@@ -104,7 +104,7 @@ async function waitForReadyJob(id: string): Promise<OfflineJob> {
       message:
         job.status === "queued"
           ? "Waiting to compress…"
-          : `Compressing for offline viewing… ${Math.round(job.progress * 100)}%`,
+          : `Compressing for iPhone… ${Math.round(job.progress * 100)}%`,
       estimatedBytes: job.estimatedBytes,
       bytes: job.bytes,
     });
@@ -138,7 +138,7 @@ async function downloadReadyFile(job: OfflineJob): Promise<number> {
         fileId: job.fileId,
         phase: "downloading",
         progress: total > 0 ? written / total : 0,
-        message: "Saving to this device…",
+        message: "Saving to this iPhone…",
         estimatedBytes: job.estimatedBytes,
         bytes: written,
       });
@@ -156,7 +156,7 @@ export async function startOfflineDownload(input: {
     return;
   }
   if (!canStoreOfflineVideos()) {
-    throw new Error("This browser cannot save videos offline");
+    throw new Error("This browser cannot store videos offline");
   }
 
   setTransfer({
@@ -174,7 +174,7 @@ export async function startOfflineDownload(input: {
     const writable = await hasOpfsWritable();
     if (!writable) {
       throw new Error(
-        "This browser cannot save videos offline. You can still download the original video directly from the player.",
+        "Saving videos needs iOS 16.4+ and Add to Home Screen. Update iOS, then share → Add to Home Screen.",
       );
     }
     await requestPersistentStorage();
@@ -188,8 +188,8 @@ export async function startOfflineDownload(input: {
       progress: job.progress,
       message:
         job.status === "ready"
-          ? "Saving to this device…"
-          : "Compressing for offline viewing…",
+          ? "Saving to this iPhone…"
+          : "Compressing under 500 MB…",
       estimatedBytes: job.estimatedBytes,
       bytes: job.bytes,
     });

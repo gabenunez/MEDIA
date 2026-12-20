@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: APP_NAME,
     short_name: APP_NAME,
-    description: "Self-hosted movies and TV — stream, cast, and download to your devices.",
+    description: "Self-hosted movies and TV — install and watch compressed downloads offline.",
     start_url: home,
     scope: home,
     display: "standalone",
