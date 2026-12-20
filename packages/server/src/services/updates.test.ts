@@ -31,9 +31,10 @@ afterEach(() => {
 });
 
 describe("normalizeReleaseTag", () => {
-  it("accepts tags with or without a v prefix", () => {
+  it("accepts stable and prerelease tags with or without a v prefix", () => {
     expect(normalizeReleaseTag("v1.0.0")).toBe("v1.0.0");
     expect(normalizeReleaseTag("1.0.0")).toBe("v1.0.0");
+    expect(normalizeReleaseTag("1.0.2-beta.1")).toBe("v1.0.2-beta.1");
   });
 
   it("rejects invalid tags", () => {
@@ -55,22 +56,28 @@ describe("selectLatestRelease", () => {
   });
 
   it("includes prereleases when beta releases are enabled", () => {
-    const beta = release("2.0.0", true);
+    const beta = release("1.0.2-beta.2", true);
     const selected = selectLatestRelease([
-      release("1.2.0"),
-      release("2.0.0", false, { draft: true }),
+      release("1.0.1"),
+      release("1.0.2-beta.1", true),
+      release("1.0.3-beta.1", false, { draft: true }),
       beta,
-      release("1.9.0"),
+      release("1.0.0"),
     ], true);
 
     expect(selected).toBe(beta);
   });
 
-  it("ignores non-semver tags", () => {
+  it("prefers a stable release over its older prerelease", () => {
+    const stable = release("1.0.2");
     expect(selectLatestRelease([
-      release("nightly"),
-      release("1.0.0-beta.1", true),
-    ], true)).toBeNull();
+      release("1.0.2-beta.2", true),
+      stable,
+    ], true)).toBe(stable);
+  });
+
+  it("ignores non-semver tags", () => {
+    expect(selectLatestRelease([release("nightly")], true)).toBeNull();
   });
 });
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Bump patch version and prepend a CHANGELOG section for automated releases.
+ * Bump the channel version and prepend a CHANGELOG section for automated releases.
  *
  * Environment:
+ *   RELEASE_CHANNEL — stable or beta (default: stable)
  *   PR_TITLE  — merged pull request title (optional)
  *   PR_BODY   — merged pull request body (optional, first non-empty line used)
  *
@@ -31,21 +32,41 @@ function writeJson(filePath, value) {
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function bumpPatch(version) {
-  const parts = version.split(".").map((part) => parseInt(part, 10) || 0);
-  if (parts.length < 3) {
-    throw new Error(`Expected semver X.Y.Z, got ${version}`);
+function parseVersion(version) {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(version);
+  if (!match) throw new Error(`Expected semver X.Y.Z or X.Y.Z-beta.N, got ${version}`);
+  return {
+    core: `${match[1]}.${match[2]}.${match[3]}`,
+    patch: Number(match[3]),
+    prerelease: match[4] ?? null,
+  };
+}
+
+function bumpStable(version) {
+  const parsed = parseVersion(version);
+  return parsed.prerelease
+    ? parsed.core
+    : `${parsed.core.split(".").slice(0, 2).join(".")}.${parsed.patch + 1}`;
+}
+
+function bumpBeta(version) {
+  const parsed = parseVersion(version);
+  if (parsed.prerelease) {
+    const beta = /^beta\.(\d+)$/.exec(parsed.prerelease);
+    if (!beta) throw new Error(`Expected a beta.N prerelease, got ${version}`);
+    return `${parsed.core}-beta.${Number(beta[1]) + 1}`;
   }
-  parts[2] += 1;
-  return parts.join(".");
+  return `${parsed.core.split(".").slice(0, 2).join(".")}.${parsed.patch + 1}-beta.1`;
 }
 
 function latestVersionTag() {
   try {
-    const output = execSync("git tag -l 'v*' --sort=-version:refname", {
+    const output = execSync("git tag --merged HEAD -l 'v*' --sort=-version:refname", {
       encoding: "utf8",
     }).trim();
-    const tags = output.split("\n").filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag));
+    const tags = output
+      .split("\n")
+      .filter((tag) => /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(tag));
     return tags[0] ?? null;
   } catch {
     return null;
@@ -113,9 +134,12 @@ function buildChangelogBody({ prTitle, prBodyLine, commits }) {
   return bullets.join("\n");
 }
 
-function prependChangelog(version, body) {
+function prependChangelog(version, body, channel) {
   const today = new Date().toISOString().slice(0, 10);
-  const section = `## ${version} — ${today}\n\n### Changes\n\n${body}\n\n`;
+  const betaNote = channel === "beta"
+    ? "> **Beta release.** Optional prerelease build.\n\n"
+    : "";
+  const section = `## ${version} — ${today}\n\n${betaNote}### Changes\n\n${body}\n\n`;
   const changelogPath = path.join(process.cwd(), "CHANGELOG.md");
   const markdown = fs.readFileSync(changelogPath, "utf8");
   const marker = "# Changelog";
@@ -146,16 +170,20 @@ function writeGithubOutput(version) {
   fs.appendFileSync(outputPath, `tag=v${version}\n`);
 }
 
+const channel = process.env.RELEASE_CHANNEL === "beta" ? "beta" : "stable";
 const prTitle = process.env.PR_TITLE?.trim() ?? "";
 const prBodyLine = firstBodyLine(process.env.PR_BODY ?? "");
 const currentVersion = readJson(path.join(process.cwd(), "package.json")).version;
-const nextVersion = bumpPatch(currentVersion);
+const nextVersion = channel === "beta"
+  ? bumpBeta(currentVersion)
+  : bumpStable(currentVersion);
 const tag = latestVersionTag();
 const commits = commitsSinceTag(tag);
 
 prependChangelog(
   nextVersion,
   buildChangelogBody({ prTitle, prBodyLine, commits }),
+  channel,
 );
 setVersion(nextVersion);
 
