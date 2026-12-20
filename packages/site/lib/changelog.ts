@@ -9,6 +9,7 @@ export interface ChangelogSection {
 export interface ChangelogRelease {
   version: string;
   date: string;
+  isBeta?: boolean;
   sections: ChangelogSection[];
 }
 

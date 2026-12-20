@@ -1,5 +1,5 @@
 import { CodeBlock } from "@/components/code-block";
-import { DOCKER_IMAGE, GITHUB_REPO } from "@/lib/content";
+import { DOCKER_IMAGE, GITHUB_REPO, IS_BETA } from "@/lib/content";
 
 const compose = `services:
   media:
@@ -27,7 +27,9 @@ adb install packages/android-tv/app/build/outputs/apk/sideload/app-sideload.apk`
 
 export const metadata = {
   title: "Install",
-  description: "Set up a MEDIA! server with Docker, on Linux, or from source, then connect your Android TV.",
+  description: IS_BETA
+    ? "Install the MEDIA! beta with Docker, on Linux, or from source, then connect your Android TV."
+    : "Set up a MEDIA! server with Docker, on Linux, or from source, then connect your Android TV.",
   alternates: { canonical: "/install/" },
 };
 
@@ -38,6 +40,15 @@ export default function InstallPage() {
         <h1>Install MEDIA!</h1>
         <p>Set up the server on the computer that can access your media folders.</p>
       </header>
+
+      {IS_BETA ? (
+        <div className="beta-callout" role="note">
+          <span className="beta-badge">Beta</span>
+          <p>
+            MEDIA! is currently in open beta. These steps work today, but setup details and features may change before the first stable release.
+          </p>
+        </div>
+      ) : null}
 
       <section id="docker" className="docker-guide" aria-labelledby="docker-title">
         <div className="prose">

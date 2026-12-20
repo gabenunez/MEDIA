@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Code2, HeartHandshake, MonitorPlay, ShieldCheck, Sparkles, Wallet } from "lucide-react";
+import { IS_BETA } from "@/lib/content";
 
 export const metadata = {
   title: "Why MEDIA!",
@@ -32,7 +33,7 @@ const principles = [
   {
     icon: Code2,
     title: "Built in the open",
-    body: "Source code, issues, release history, and changelog are public on GitHub. Updates publish regularly and can be reviewed before you install them.",
+    body: "Source code, issues, release history, and changelog are public on GitHub. Beta builds publish regularly and can be reviewed before you install them.",
   },
   {
     icon: HeartHandshake,
@@ -45,7 +46,7 @@ export default function WhyPage() {
   return (
     <div className="container guide guide-narrow">
       <header className="page-heading">
-        <p className="eyebrow">Why MEDIA! exists</p>
+        <p className="eyebrow">{IS_BETA ? "Open beta · Why MEDIA! exists" : "Why MEDIA! exists"}</p>
         <h1>A movie night should not come with a subscription.</h1>
         <p>
           MEDIA! started because Plex was becoming out of reach. We wanted a solid alternative that stayed completely free, looked good on the biggest screen in the house, and respected the library we had already built.
@@ -86,10 +87,16 @@ export default function WhyPage() {
       <section className="why-cta" aria-label="Get started with MEDIA!">
         <div>
           <h2>Ready to make your library feel like home?</h2>
-          <p>Install with Docker Compose, bring your folders, and start watching.</p>
+          <p>
+            {IS_BETA
+              ? "Try the beta with Docker Compose, bring your folders, and help shape the first stable release."
+              : "Install with Docker Compose, bring your folders, and start watching."}
+          </p>
         </div>
         <div className="why-cta-actions">
-          <Link className="button button-primary" href="/install/">Install MEDIA! <ArrowRight aria-hidden="true" /></Link>
+          <Link className="button button-primary" href="/install/">
+            {IS_BETA ? "Install the beta" : "Install MEDIA!"} <ArrowRight aria-hidden="true" />
+          </Link>
           <Link className="button button-secondary" href="/docs/">Read the docs</Link>
         </div>
       </section>

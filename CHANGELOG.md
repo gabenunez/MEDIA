@@ -1,5 +1,7 @@
 # Changelog
 
+> **Beta:** Every release listed here is a beta build. The first stable release has not shipped yet.
+
 ## 0.1.409 — 2026-12-19
 
 ### TV usability and theme music

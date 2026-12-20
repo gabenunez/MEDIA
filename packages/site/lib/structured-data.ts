@@ -1,4 +1,4 @@
-import { SITE_URL } from "@/lib/content";
+import { IS_BETA, SITE_URL } from "@/lib/content";
 import type { FaqItem } from "@/lib/docs";
 import type { LatestRelease } from "@/lib/github";
 
@@ -9,8 +9,9 @@ export function softwareApplicationSchema(latestRelease?: LatestRelease | null) 
     name: "MEDIA!",
     applicationCategory: "MultimediaApplication",
     operatingSystem: "Docker, Linux, Web, Android TV",
-    description:
-      "A completely free, open-source, self-hosted media server for movies and TV with a polished web and Android TV experience.",
+    description: IS_BETA
+      ? "A completely free, open-source, self-hosted media server for movies and TV, currently in open beta with web and Android TV apps."
+      : "A completely free, open-source, self-hosted media server for movies and TV with a polished web and Android TV experience.",
     url: `${SITE_URL}/`,
     downloadUrl: "https://github.com/gabenunez/MEDIA",
     codeRepository: "https://github.com/gabenunez/MEDIA",

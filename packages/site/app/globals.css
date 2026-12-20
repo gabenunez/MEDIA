@@ -76,6 +76,22 @@ h1 { text-wrap: balance; }
   letter-spacing: -0.055em;
 }
 .brand span { color: var(--lime); }
+.brand-lockup { display: inline-flex; align-items: center; gap: 10px; }
+.beta-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 9px;
+  border: 1px solid rgb(217 255 92 / 0.34);
+  border-radius: 999px;
+  background: rgb(217 255 92 / 0.1);
+  color: var(--lime);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
 .site-nav { display: flex; flex-wrap: wrap; gap: clamp(12px, 2.4vw, 28px); align-items: center; justify-content: flex-end; }
 .site-nav a, .site-footer a {
   display: inline-flex;
@@ -163,6 +179,16 @@ h1 { text-wrap: balance; }
   line-height: 1.6;
 }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.beta-note {
+  max-width: 44ch;
+  margin-top: 18px;
+  padding-left: 13px;
+  border-left: 2px solid var(--lime);
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+.beta-note strong { color: var(--text); }
 .hero-preview img {
   width: 100%;
   border: 1px solid var(--line);
@@ -217,6 +243,17 @@ h1 { text-wrap: balance; }
   background: var(--surface);
 }
 .guide-note h2 { font-size: 1.12rem; }
+.beta-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-bottom: clamp(28px, 4vw, 42px);
+  padding: 17px 19px;
+  border: 1px solid rgb(217 255 92 / 0.22);
+  border-radius: 14px;
+  background: rgb(217 255 92 / 0.055);
+}
+.beta-callout p { color: var(--muted); font-size: 0.92rem; line-height: 1.58; }
 
 .docker-guide {
   display: grid;
@@ -317,6 +354,7 @@ h1 { text-wrap: balance; }
 .search-field input::placeholder { color: var(--muted); }
 .changelog-count { flex: none; color: var(--muted); font-size: 0.86rem; }
 .release-version { display: inline-flex; align-items: center; gap: 8px; }
+.beta-label { color: var(--lime); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .latest-label { color: var(--cyan); font-size: 0.76rem; font-weight: 600; }
 .release-list time { color: var(--muted); font-size: 0.83rem; font-weight: 500; white-space: nowrap; }
 .release-section { margin-top: 10px; }

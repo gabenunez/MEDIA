@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
+import { IS_BETA } from "@/lib/content";
 
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 };
 export const OG_IMAGE_CONTENT_TYPE = "image/png";
@@ -78,6 +79,22 @@ function Brand() {
       >
         MEDIA<span style={{ color: colors.lime }}>!</span>
       </div>
+      {IS_BETA ? (
+        <div
+          style={{
+            padding: "5px 9px",
+            borderRadius: 99,
+            border: "1px solid rgba(217, 255, 92, 0.34)",
+            background: "rgba(217, 255, 92, 0.1)",
+            color: colors.lime,
+            fontSize: 10.5,
+            fontWeight: 900,
+            letterSpacing: 1.4,
+          }}
+        >
+          BETA
+        </div>
+      ) : null}
       <div
         style={{
           width: 1,
@@ -447,9 +464,9 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v0.1.393", label: "Unified activity notices", color: colors.cyan },
-    { version: "v0.1.391", label: "Couch-first settings refresh", color: colors.cyanSoft },
-    { version: "v0.1.390", label: "Player drawers & audio tracks", color: colors.lime },
+    { version: "v0.1.409", label: "TV usability and theme music", color: colors.cyan },
+    { version: "v0.1.408", label: "Android TV brand icon", color: colors.cyanSoft },
+    { version: "v0.1.407", label: "Android TV Play readiness", color: colors.lime },
   ];
   return (
     <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 430, height: 388 }}>
@@ -480,7 +497,7 @@ function ChangelogVisual() {
       >
         <div style={{ display: "flex", alignItems: "center" }}>
           <div style={{ fontSize: 14, fontWeight: 600, letterSpacing: 1.8, color: colors.cyan }}>
-            LATEST RELEASES
+            {IS_BETA ? "LATEST BETA RELEASES" : "LATEST RELEASES"}
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 0, marginTop: 25 }}>
@@ -513,7 +530,9 @@ function ChangelogVisual() {
         </div>
         <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ width: 8, height: 8, borderRadius: 99, background: colors.lime }} />
-          <span style={{ fontSize: 14, color: colors.muted }}>Published on GitHub with every release</span>
+          <span style={{ fontSize: 14, color: colors.muted }}>
+            {IS_BETA ? "Beta builds published on GitHub" : "Published on GitHub with every release"}
+          </span>
         </div>
       </div>
     </div>

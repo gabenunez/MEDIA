@@ -1,12 +1,15 @@
 export const dynamic = "force-static";
 
 import type { MetadataRoute } from "next";
+import { IS_BETA } from "@/lib/content";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "MEDIA!",
-    short_name: "MEDIA!",
-    description: "Self-hosted movies and TV.",
+    name: IS_BETA ? "MEDIA! Beta" : "MEDIA!",
+    short_name: IS_BETA ? "MEDIA! Beta" : "MEDIA!",
+    description: IS_BETA
+      ? "Self-hosted movies and TV, currently in open beta."
+      : "Self-hosted movies and TV.",
     start_url: "/",
     display: "standalone",
     background_color: "#071011",

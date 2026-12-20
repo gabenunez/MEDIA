@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { Brand } from "@/components/brand";
+import { IS_BETA } from "@/lib/content";
 
 export function SiteHeader() {
   return (
     <header className="site-header">
       <div className="container site-header-inner">
-        <Brand />
+        <div className="brand-lockup">
+          <Brand />
+          {IS_BETA ? <span className="beta-badge">Beta</span> : null}
+        </div>
         <nav className="site-nav" aria-label="Primary navigation">
           <Link href="/why/">Why MEDIA!</Link>
           <Link href="/install/">Install</Link>

@@ -2,8 +2,9 @@
 # Create a GitHub release from CHANGELOG.md without GitHub Actions.
 #
 # Usage:
-#   ./scripts/release.sh           # release package.json version (v0.1.45)
-#   ./scripts/release.sh v0.1.45   # release an explicit tag
+#   ./scripts/release.sh                    # beta release package.json version
+#   ./scripts/release.sh v0.1.45            # beta release an explicit tag
+#   ./scripts/release.sh --stable v0.2.0    # publish a stable release
 #
 # Requires: git, node, pnpm, gh (https://cli.github.com/) authenticated for the repo.
 set -euo pipefail
@@ -14,7 +15,37 @@ cd "$ROOT"
 # shellcheck source=lib/ui.sh
 source "$ROOT/scripts/lib/ui.sh"
 
-TAG="${1:-}"
+CHANNEL="${MEDIA_RELEASE_CHANNEL:-beta}"
+TAG=""
+for arg in "$@"; do
+  case "$arg" in
+    --beta)
+      CHANNEL="beta"
+      ;;
+    --stable)
+      CHANNEL="stable"
+      ;;
+    -h|--help)
+      sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    -*)
+      media_fail "Unknown option: $arg"
+      ;;
+    *)
+      if [[ -n "$TAG" ]]; then
+        media_fail "Only one tag can be released at a time (got: $TAG and $arg)"
+      fi
+      TAG="$arg"
+      ;;
+  esac
+done
+
+case "$CHANNEL" in
+  beta|stable) ;;
+  *) media_fail "Release channel must be beta or stable (got: $CHANNEL)" ;;
+esac
+
 if [[ -z "$TAG" ]]; then
   VERSION="$(node -e "console.log(require('./package.json').version)")"
   TAG="v${VERSION}"
@@ -56,11 +87,19 @@ media_ok "Pushed to GitHub"
 
 media_step "Publishing GitHub release for $TAG"
 if gh release view "$TAG" >/dev/null 2>&1; then
-  gh release edit "$TAG" --title "MEDIA! $TAG" --notes-file "$NOTES_FILE"
-  media_ok "Updated existing release $TAG"
+  if [[ "$CHANNEL" == "beta" ]]; then
+    gh release edit "$TAG" --title "MEDIA! $TAG" --notes-file "$NOTES_FILE" --prerelease --latest=false
+  else
+    gh release edit "$TAG" --title "MEDIA! $TAG" --notes-file "$NOTES_FILE" --prerelease=false --latest
+  fi
+  media_ok "Updated existing $CHANNEL release $TAG"
 else
-  gh release create "$TAG" --title "MEDIA! $TAG" --notes-file "$NOTES_FILE" --verify-tag
-  media_ok "Created release $TAG"
+  if [[ "$CHANNEL" == "beta" ]]; then
+    gh release create "$TAG" --title "MEDIA! $TAG" --notes-file "$NOTES_FILE" --verify-tag --prerelease --latest=false
+  else
+    gh release create "$TAG" --title "MEDIA! $TAG" --notes-file "$NOTES_FILE" --verify-tag
+  fi
+  media_ok "Created $CHANNEL release $TAG"
 fi
 
 media_ok "Done. Installs can update with: MEDIA_RELEASE_TAG=$TAG bash scripts/update.sh"

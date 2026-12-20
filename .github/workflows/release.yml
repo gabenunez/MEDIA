@@ -4,6 +4,16 @@ on:
   pull_request:
     types: [closed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel
+        required: true
+        default: beta
+        type: choice
+        options:
+          - beta
+          - stable
 
 concurrency:
   group: release-main
@@ -14,7 +24,7 @@ permissions:
 
 jobs:
   release:
-    if: github.event.pull_request.merged == true
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
@@ -67,6 +77,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
           VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_CHANNEL: ${{ github.event.inputs.channel || vars.RELEASE_CHANNEL || 'beta' }}
         run: |
           node scripts/extract-changelog.mjs "$TAG" > release-notes.md
-          gh release create "$TAG" --title "MEDIA! $TAG" --notes-file release-notes.md
+          if [[ "$RELEASE_CHANNEL" == "stable" ]]; then
+            gh release create "$TAG" --title "MEDIA! $TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" --title "MEDIA! $TAG" --notes-file release-notes.md --prerelease --latest=false
+          fi

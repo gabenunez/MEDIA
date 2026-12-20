@@ -2,17 +2,22 @@ import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { SITE_URL } from "@/lib/content";
+import { IS_BETA, SITE_URL } from "@/lib/content";
 import "./globals.css";
+
+const productName = IS_BETA ? "MEDIA! Beta" : "MEDIA!";
+const defaultTitle = `${productName} — Self-hosted movies and TV`;
+const siteDescription = IS_BETA
+  ? "MEDIA! is a self-hosted media server in open beta for Android TV, your phone, and the web."
+  : "Stream your own movies and TV on Android TV, your phone, or the web with a free media server you run yourself.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "MEDIA! — Self-hosted movies and TV",
-    template: "%s · MEDIA!",
+    default: defaultTitle,
+    template: `%s · ${productName}`,
   },
-  description:
-    "Stream your own movies and TV on Android TV, your phone, or the web with a free media server you run yourself.",
+  description: siteDescription,
   applicationName: "MEDIA!",
   keywords: ["self-hosted media server", "Plex alternative", "Android TV", "home theater", "movie library"],
   icons: {
@@ -20,16 +25,15 @@ export const metadata: Metadata = {
     apple: "/app-icon.png",
   },
   openGraph: {
-    title: "MEDIA! — Self-hosted movies and TV",
-    description:
-      "Stream your own movies and TV on Android TV, your phone, or the web.",
+    title: defaultTitle,
+    description: siteDescription,
     type: "website",
     siteName: "MEDIA!",
   },
   twitter: {
     card: "summary_large_image",
-    title: "MEDIA! — Self-hosted movies and TV",
-    description: "Stream your own movies and TV on Android TV, your phone, or the web.",
+    title: defaultTitle,
+    description: siteDescription,
   },
 };
 

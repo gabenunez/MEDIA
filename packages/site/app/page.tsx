@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Github } from "lucide-react";
 import { JsonLd } from "@/components/json-ld";
 import { getLatestRelease, formatReleaseDate } from "@/lib/github";
+import { IS_BETA } from "@/lib/content";
 import { softwareApplicationSchema } from "@/lib/structured-data";
 
 export const revalidate = 3600;
@@ -21,7 +22,9 @@ export default async function HomePage() {
       <section className="hero">
         <div className="container hero-inner">
           <div className="hero-copy">
-            <p className="eyebrow">Free and open source · No account required</p>
+            <p className="eyebrow">
+              {IS_BETA ? "Open beta" : "Free and open source"} · No account required
+            </p>
             <h1>Your movies <span>and TV.</span></h1>
             <p className="hero-lead">
               MEDIA! is a self-hosted media server with a couch-first Android TV experience and a polished web app. Completely free, with no subscription or paywall.
@@ -34,6 +37,11 @@ export default async function HomePage() {
                 Why MEDIA!
               </Link>
             </div>
+            {IS_BETA ? (
+              <p className="beta-note">
+                <strong>Open beta:</strong> expect frequent updates and rough edges while MEDIA! works toward its first stable release.
+              </p>
+            ) : null}
           </div>
 
           <figure className="hero-preview">
@@ -74,18 +82,24 @@ export default async function HomePage() {
       {latestRelease ? (
         <section className="container release-panel" aria-labelledby="latest-release-title">
           <div className="release-panel-copy">
-            <p className="eyebrow"><Github aria-hidden="true" /> Latest on GitHub</p>
+            <p className="eyebrow">
+              <Github aria-hidden="true" /> {latestRelease.isPrerelease ? "Latest beta on GitHub" : "Latest on GitHub"}
+            </p>
             <div className="release-panel-heading">
               <h2 id="latest-release-title">{latestRelease.tag}</h2>
+              {latestRelease.isPrerelease ? <span className="beta-badge">Beta</span> : null}
               {releaseDate ? <time dateTime={latestRelease.publishedAt ?? undefined}>{releaseDate}</time> : null}
             </div>
             <p>
-              {latestRelease.highlight ?? "Every release is published on GitHub with searchable notes in the changelog."}
+              {latestRelease.highlight
+                ?? (latestRelease.isPrerelease
+                  ? "Every beta build is published on GitHub with searchable notes in the changelog."
+                  : "Every release is published on GitHub with searchable notes in the changelog.")}
             </p>
           </div>
           <div className="release-panel-actions">
             <a className="button button-secondary" href={latestRelease.url}>
-              View release <ArrowUpRight aria-hidden="true" />
+              {latestRelease.isPrerelease ? "View beta release" : "View release"} <ArrowUpRight aria-hidden="true" />
             </a>
             <Link className="text-link" href="/changelog/">
               All releases <ArrowRight aria-hidden="true" />

@@ -5,9 +5,11 @@
 <p align="center"><strong>Your movies and TV. Your server. Your rules.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/gabenunez/MEDIA/releases"><img src="https://img.shields.io/github/v/release/gabenunez/MEDIA?style=flat-square&color=22d3c5" alt="Latest release"></a>
+  <a href="https://github.com/gabenunez/MEDIA/releases"><img src="https://img.shields.io/github/v/release/gabenunez/MEDIA?include_prereleases&style=flat-square&label=beta&color=22d3c5" alt="Latest beta release"></a>
   <a href="https://github.com/gabenunez/MEDIA/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabenunez/MEDIA/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
 </p>
+
+> **Beta:** MEDIA! is currently in open beta. Every published build is a beta release; the first stable release has not shipped yet.
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 

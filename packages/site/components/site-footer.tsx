@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Brand } from "@/components/brand";
-import { GITHUB_BLOB, GITHUB_ISSUES, GITHUB_REPO } from "@/lib/content";
+import { GITHUB_BLOB, GITHUB_ISSUES, GITHUB_REPO, IS_BETA } from "@/lib/content";
 
 export function SiteFooter() {
   return (
@@ -9,7 +9,10 @@ export function SiteFooter() {
       <div className="container site-footer-main">
         <div className="footer-intro">
           <Brand />
-          <p>Completely free, open-source movies and TV for the server you already run.</p>
+          <p>
+            Completely free, open-source movies and TV for the server you already run.
+            {IS_BETA ? " Currently in open beta." : null}
+          </p>
         </div>
         <nav className="footer-links" aria-label="Footer navigation">
           <div>

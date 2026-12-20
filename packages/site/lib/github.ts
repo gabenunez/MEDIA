@@ -1,7 +1,7 @@
-import { getChangelogReleases } from "@/lib/changelog";
-import { GITHUB_RELEASES } from "@/lib/content";
+import { getChangelogReleases } from "./changelog";
+import { GITHUB_RELEASES, isBetaVersion } from "./content";
 
-const LATEST_RELEASE_API = "https://api.github.com/repos/gabenunez/MEDIA/releases/latest";
+const LATEST_RELEASE_API = "https://api.github.com/repos/gabenunez/MEDIA/releases?per_page=1";
 
 export interface LatestRelease {
   tag: string;
@@ -10,6 +10,7 @@ export interface LatestRelease {
   publishedAt: string | null;
   url: string;
   highlight: string | null;
+  isPrerelease: boolean;
   source: "github" | "changelog";
 }
 
@@ -32,13 +33,15 @@ function changelogFallback(): LatestRelease | null {
     publishedAt: latest.date,
     url: `${GITHUB_RELEASES}/tag/${tag}`,
     highlight,
+    isPrerelease: isBetaVersion(latest.version),
     source: "changelog",
   };
 }
 
 /**
- * Read the latest public release from GitHub. If GitHub is unavailable during
- * a build, fall back to the checked-in changelog so the page still ships.
+ * Read the latest public release from GitHub, including pre-releases. If
+ * GitHub is unavailable during a build, fall back to the checked-in changelog
+ * so the page still ships.
  */
 export async function getLatestRelease(): Promise<LatestRelease | null> {
   try {
@@ -50,14 +53,17 @@ export async function getLatestRelease(): Promise<LatestRelease | null> {
       next: { revalidate: 3600 },
     });
     if (!response.ok) return changelogFallback();
-    const release = (await response.json()) as {
+    const releases = (await response.json()) as Array<{
       tag_name?: string;
       name?: string;
       published_at?: string | null;
       html_url?: string;
       body?: string | null;
-    };
-    if (!release.tag_name || !release.html_url) return changelogFallback();
+      prerelease?: boolean;
+      draft?: boolean;
+    }>;
+    const release = releases.find((entry) => !entry.draft && entry.tag_name && entry.html_url);
+    if (!release?.tag_name || !release.html_url) return changelogFallback();
     return {
       tag: release.tag_name,
       version: release.tag_name.replace(/^v/, ""),
@@ -65,6 +71,7 @@ export async function getLatestRelease(): Promise<LatestRelease | null> {
       publishedAt: release.published_at ?? null,
       url: release.html_url,
       highlight: firstReleaseHighlight(release.body),
+      isPrerelease: release.prerelease === true,
       source: "github",
     };
   } catch {

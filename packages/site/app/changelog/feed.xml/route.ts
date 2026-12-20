@@ -1,4 +1,4 @@
-import { GITHUB_RELEASES, SITE_URL } from "@/lib/content";
+import { GITHUB_RELEASES, IS_BETA, SITE_URL, isBetaVersion } from "@/lib/content";
 import { getChangelogReleases } from "@/lib/changelog";
 
 export const dynamic = "force-static";
@@ -21,11 +21,12 @@ export function GET() {
   const updated = isoDate(releases[0]?.date ?? "2026-01-01");
   const entries = releases.slice(0, 20).map((release) => {
     const url = `${GITHUB_RELEASES}/tag/v${release.version}`;
+    const beta = isBetaVersion(release.version);
     const summary = release.sections
       .flatMap((section) => section.items.map((item) => `${section.title}: ${item}`))
       .join(" ");
     return `  <entry>
-    <title>MEDIA! v${escapeXml(release.version)}</title>
+    <title>MEDIA! v${escapeXml(release.version)}${beta ? " (Beta)" : ""}</title>
     <id>${escapeXml(url)}</id>
     <link href="${escapeXml(url)}" />
     <updated>${escapeXml(isoDate(release.date))}</updated>
@@ -35,8 +36,8 @@ export function GET() {
 
   const body = `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
-  <title>MEDIA! releases</title>
-  <subtitle>Release notes and product updates from MEDIA!</subtitle>
+  <title>MEDIA! ${IS_BETA ? "beta " : ""}releases</title>
+  <subtitle>${IS_BETA ? "Beta release notes and product updates from MEDIA!" : "Release notes and product updates from MEDIA!"}</subtitle>
   <id>${escapeXml(`${SITE_URL}/changelog/feed.xml`)}</id>
   <link href="${escapeXml(`${SITE_URL}/changelog/feed.xml`)}" rel="self" />
   <link href="${escapeXml(`${SITE_URL}/changelog/`)}" rel="alternate" />
