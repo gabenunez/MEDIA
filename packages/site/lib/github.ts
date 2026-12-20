@@ -1,7 +1,7 @@
-import { getChangelogReleases } from "./changelog";
+import { getChangelogReleases, type ChangelogRelease } from "./changelog";
 import { GITHUB_RELEASES, isBetaVersion } from "./content";
 
-const LATEST_RELEASE_API = "https://api.github.com/repos/gabenunez/MEDIA/releases?per_page=1";
+const RELEASES_API = "https://api.github.com/repos/gabenunez/MEDIA/releases?per_page=100";
 
 export interface LatestRelease {
   tag: string;
@@ -14,38 +14,77 @@ export interface LatestRelease {
   source: "github" | "changelog";
 }
 
+export interface LatestReleases {
+  stable: LatestRelease | null;
+  beta: LatestRelease | null;
+}
+
+interface GitHubRelease {
+  tag_name?: string;
+  name?: string;
+  published_at?: string | null;
+  html_url?: string;
+  body?: string | null;
+  prerelease?: boolean;
+  draft?: boolean;
+}
+
 function firstReleaseHighlight(body: string | null | undefined): string | null {
   if (!body) return null;
   const line = body.split(/\r?\n/).find((entry) => entry.trim().startsWith("- "));
   return line ? line.trim().slice(2).replaceAll("**", "").trim() : null;
 }
 
-function changelogFallback(): LatestRelease | null {
-  const latest = getChangelogReleases()[0];
-  if (!latest) return null;
-  const firstSection = latest.sections[0];
+function fromGitHubRelease(release: GitHubRelease): LatestRelease | null {
+  if (release.draft || !release.tag_name || !release.html_url) return null;
+  return {
+    tag: release.tag_name,
+    version: release.tag_name.replace(/^v/, ""),
+    name: release.name || `MEDIA! ${release.tag_name}`,
+    publishedAt: release.published_at ?? null,
+    url: release.html_url,
+    highlight: firstReleaseHighlight(release.body),
+    isPrerelease: release.prerelease === true,
+    source: "github",
+  };
+}
+
+function fromChangelogRelease(release: ChangelogRelease, isPrerelease: boolean): LatestRelease {
+  const firstSection = release.sections[0];
   const highlight = firstSection?.items[0] ?? firstSection?.title ?? null;
-  const tag = `v${latest.version}`;
+  const tag = `v${release.version}`;
   return {
     tag,
-    version: latest.version,
+    version: release.version,
     name: `MEDIA! ${tag}`,
-    publishedAt: latest.date,
+    publishedAt: release.date,
     url: `${GITHUB_RELEASES}/tag/${tag}`,
     highlight,
-    isPrerelease: latest.isBeta ?? isBetaVersion(latest.version),
+    isPrerelease,
     source: "changelog",
   };
 }
 
+function changelogFallback(): LatestReleases {
+  const releases = getChangelogReleases().map((release) => ({
+    release,
+    isPrerelease: release.isBeta ?? isBetaVersion(release.version),
+  }));
+  const stable = releases.find((entry) => !entry.isPrerelease);
+  const beta = releases.find((entry) => entry.isPrerelease);
+  return {
+    stable: stable ? fromChangelogRelease(stable.release, false) : null,
+    beta: beta ? fromChangelogRelease(beta.release, true) : null,
+  };
+}
+
 /**
- * Read the latest public release from GitHub, including pre-releases. If
- * GitHub is unavailable during a build, fall back to the checked-in changelog
- * so the page still ships.
+ * Read the latest stable and latest beta releases from GitHub. If GitHub is
+ * unavailable during a build, use the checked-in changelog for both channels.
  */
-export async function getLatestRelease(): Promise<LatestRelease | null> {
+export async function getLatestReleases(): Promise<LatestReleases> {
   try {
-    const response = await fetch(LATEST_RELEASE_API, {
+    const response = await fetch(RELEASES_API, {
       headers: {
         Accept: "application/vnd.github+json",
         "User-Agent": "projectmedia.app",
@@ -53,27 +92,15 @@ export async function getLatestRelease(): Promise<LatestRelease | null> {
       next: { revalidate: 3600 },
     });
     if (!response.ok) return changelogFallback();
-    const releases = (await response.json()) as Array<{
-      tag_name?: string;
-      name?: string;
-      published_at?: string | null;
-      html_url?: string;
-      body?: string | null;
-      prerelease?: boolean;
-      draft?: boolean;
-    }>;
-    const release = releases.find((entry) => !entry.draft && entry.tag_name && entry.html_url);
-    if (!release?.tag_name || !release.html_url) return changelogFallback();
-    return {
-      tag: release.tag_name,
-      version: release.tag_name.replace(/^v/, ""),
-      name: release.name || `MEDIA! ${release.tag_name}`,
-      publishedAt: release.published_at ?? null,
-      url: release.html_url,
-      highlight: firstReleaseHighlight(release.body),
-      isPrerelease: release.prerelease === true,
-      source: "github",
-    };
+    const payload = (await response.json()) as GitHubRelease[];
+    if (!Array.isArray(payload)) return changelogFallback();
+    const releases = payload
+      .map(fromGitHubRelease)
+      .filter((release): release is LatestRelease => release !== null);
+    const stable = releases.find((release) => !release.isPrerelease) ?? null;
+    const beta = releases.find((release) => release.isPrerelease) ?? null;
+    if (!stable && !beta) return changelogFallback();
+    return { stable, beta };
   } catch {
     return changelogFallback();
   }

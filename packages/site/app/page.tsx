@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Github } from "lucide-react";
 import { JsonLd } from "@/components/json-ld";
-import { getLatestRelease, formatReleaseDate } from "@/lib/github";
+import { getLatestReleases, formatReleaseDate } from "@/lib/github";
 import { IS_BETA } from "@/lib/content";
 import { softwareApplicationSchema } from "@/lib/structured-data";
 
@@ -13,12 +13,15 @@ export const metadata = {
 };
 
 export default async function HomePage() {
-  const latestRelease = await getLatestRelease();
-  const releaseDate = formatReleaseDate(latestRelease?.publishedAt ?? null);
+  const { stable, beta } = await getLatestReleases();
+  const releases = [
+    ...(stable ? [{ key: "stable", label: "Latest stable on GitHub", release: stable }] : []),
+    ...(beta ? [{ key: "beta", label: "Latest beta on GitHub", release: beta }] : []),
+  ];
 
   return (
     <>
-      <JsonLd data={softwareApplicationSchema(latestRelease)} />
+      <JsonLd data={softwareApplicationSchema(stable)} />
       <section className="hero">
         <div className="container hero-inner">
           <div className="hero-copy">
@@ -79,28 +82,41 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {latestRelease ? (
-        <section className="container release-panel" aria-labelledby="latest-release-title">
-          <div className="release-panel-copy">
-            <p className="eyebrow">
-              <Github aria-hidden="true" /> {latestRelease.isPrerelease ? "Latest beta on GitHub" : "Latest on GitHub"}
-            </p>
-            <div className="release-panel-heading">
-              <h2 id="latest-release-title">{latestRelease.tag}</h2>
-              {latestRelease.isPrerelease ? <span className="beta-badge">Beta</span> : null}
-              {releaseDate ? <time dateTime={latestRelease.publishedAt ?? undefined}>{releaseDate}</time> : null}
-            </div>
-            <p>
-              {latestRelease.highlight
-                ?? (latestRelease.isPrerelease
-                  ? "Every beta build is published on GitHub with searchable notes in the changelog."
-                  : "Every release is published on GitHub with searchable notes in the changelog.")}
-            </p>
+      {releases.length > 0 ? (
+        <section className="container release-showcase" aria-labelledby="latest-releases-title">
+          <h2 id="latest-releases-title" className="sr-only">Latest stable and beta releases</h2>
+          <div className="release-grid">
+            {releases.map(({ key, label, release }) => {
+              const releaseDate = formatReleaseDate(release.publishedAt);
+              const isBeta = release.isPrerelease;
+              return (
+                <article className={`release-panel ${isBeta ? "release-panel-beta" : "release-panel-stable"}`} key={key}>
+                  <div className="release-panel-copy">
+                    <p className="eyebrow">
+                      <Github aria-hidden="true" /> {label}
+                    </p>
+                    <div className="release-panel-heading">
+                      <h3>{release.tag}</h3>
+                      {isBeta ? <span className="beta-badge">Beta</span> : null}
+                      {releaseDate ? <time dateTime={release.publishedAt ?? undefined}>{releaseDate}</time> : null}
+                    </div>
+                    <p>
+                      {release.highlight
+                        ?? (isBeta
+                          ? "Optional early builds are published on GitHub with searchable notes in the changelog."
+                          : "Every stable release is published on GitHub with searchable notes in the changelog.")}
+                    </p>
+                  </div>
+                  <div className="release-panel-actions">
+                    <a className="button button-secondary" href={release.url}>
+                      {isBeta ? "View beta release" : "View stable release"} <ArrowUpRight aria-hidden="true" />
+                    </a>
+                  </div>
+                </article>
+              );
+            })}
           </div>
-          <div className="release-panel-actions">
-            <a className="button button-secondary" href={latestRelease.url}>
-              {latestRelease.isPrerelease ? "View beta release" : "View release"} <ArrowUpRight aria-hidden="true" />
-            </a>
+          <div className="release-showcase-footer">
             <Link className="text-link" href="/changelog/">
               All releases <ArrowRight aria-hidden="true" />
             </Link>
