@@ -43,6 +43,12 @@ pnpm --filter @media-app/site build
 - Preserve existing design behavior without unrelated refactors.
 - By contributing, you agree that your contribution is licensed under the repository's [MIT License](LICENSE).
 
+## Release channels
+
+- Open prerelease work against the `beta` branch. Beta builds use SemVer prerelease versions such as `1.0.2-beta.1`.
+- Promote tested beta changes to `main` for stable releases. Stable versions use `X.Y.Z` and are the only versions published as `latest` Docker images.
+- Use the Release workflow to advance either channel; it checks out the matching branch and applies that channel's version bump and GitHub prerelease setting.
+
 ## Design and TV changes
 
 The project is built for remote-first TV use as well as the browser. Focus should move one predictable step per D-pad press, stay visible, and remain separate from selected states. Test TV changes on the Android TV emulator when available, including D-pad and Back behavior at 720p and 1080p.

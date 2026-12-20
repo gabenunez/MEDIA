@@ -76,12 +76,12 @@ describe("getLatestReleases", () => {
     const releases = await getLatestReleases();
 
     expect(releases.stable).toMatchObject({
-      tag: "v1.0.0",
+      tag: "v1.0.1",
       isPrerelease: false,
       source: "changelog",
     });
     expect(releases.beta).toMatchObject({
-      tag: "v1.0.1",
+      tag: "v1.0.2-beta.1",
       isPrerelease: true,
       source: "changelog",
     });

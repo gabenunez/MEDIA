@@ -552,7 +552,7 @@ function releaseVersion(release: GitHubRelease): string | null {
   const tag = release.tag_name?.trim();
   if (!tag) return null;
   const version = normalizeVersion(tag);
-  return /^\d+\.\d+\.\d+$/.test(version) ? version : null;
+  return /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version) ? version : null;
 }
 
 export function selectLatestRelease(
@@ -685,7 +685,7 @@ export async function checkForUpdates(
 export function normalizeReleaseTag(releaseTag: string): string {
   const trimmed = releaseTag.trim();
   const version = normalizeVersion(trimmed.replace(/^v/i, ""));
-  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
     throw new Error("Invalid release tag");
   }
   return `v${version}`;

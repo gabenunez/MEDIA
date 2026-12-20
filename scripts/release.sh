@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Create a GitHub release from CHANGELOG.md without GitHub Actions.
 #
-# Usage:
-#   ./scripts/release.sh                    # stable release package.json version
-#   ./scripts/release.sh v0.1.45            # stable release an explicit tag
-#   ./scripts/release.sh --beta v0.2.0      # publish a beta release
+# Usage (run from the matching release branch):
+#   ./scripts/release.sh                              # stable from main
+#   ./scripts/release.sh v1.0.2-beta.1                # beta from beta
+#   ./scripts/release.sh --beta v1.0.2-beta.1         # beta from beta
 #
 # Requires: git, node, pnpm, gh (https://cli.github.com/) authenticated for the repo.
 set -euo pipefail
@@ -46,12 +46,20 @@ case "$CHANNEL" in
   *) media_fail "Release channel must be beta or stable (got: $CHANNEL)" ;;
 esac
 
+BRANCH="$(git branch --show-current)"
+if [[ "$CHANNEL" == "stable" && "$BRANCH" != "main" ]]; then
+  media_fail "Stable releases must be cut from main (current branch: ${BRANCH:-detached})"
+fi
+if [[ "$CHANNEL" == "beta" && "$BRANCH" != "beta" ]]; then
+  media_fail "Beta releases must be cut from beta (current branch: ${BRANCH:-detached})"
+fi
+
 if [[ -z "$TAG" ]]; then
   VERSION="$(node -e "console.log(require('./package.json').version)")"
   TAG="v${VERSION}"
 fi
 
-if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
   media_fail "Tag must look like v0.1.45 (got: $TAG)"
 fi
 
@@ -80,8 +88,8 @@ else
   media_ok "Created tag $TAG"
 fi
 
-media_step "Pushing main and $TAG to origin"
-git push origin main
+media_step "Pushing $BRANCH and $TAG to origin"
+git push origin "$BRANCH"
 git push origin "$TAG"
 media_ok "Pushed to GitHub"
 

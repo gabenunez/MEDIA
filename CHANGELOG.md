@@ -2,9 +2,9 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
-## 1.0.1 — 2026-12-20
+## 1.0.2-beta.1 — 2026-12-20
 
-> **Beta release.** Optional early build with direct video downloads and website fixes.
+> **Beta release.** First prerelease using the dedicated `beta` branch and SemVer beta numbering.
 
 ### Direct downloads
 
@@ -15,8 +15,20 @@
 ### Website
 
 - Replaced the homepage **Watch offline** card with **Download anywhere**, pointing phone and desktop users to direct video downloads.
-- Changelog entries now render Markdown such as bold labels, inline code, and links.
-- Added explicit beta markers so future prereleases display correctly in the changelog and Atom feed.
+
+## 1.0.1 — 2026-12-20
+
+### Update channels and release tooling
+
+- Added SemVer prerelease ordering and `beta.N` version support across the updater, release scripts, and GitHub release workflow.
+- Beta releases now build from the dedicated `beta` branch with independent prerelease versions; stable releases publish from `main`.
+- Docker images now build from published GitHub releases. Only stable releases update `latest` and the major.minor image tag.
+
+### Website
+
+- Added separate **Latest stable** and **Latest beta** release cards to the homepage and clear release actions for each channel.
+- Changelog entries render Markdown such as bold labels, inline code, and links.
+- Added explicit beta markers so prereleases display correctly in the changelog and Atom feed.
 
 ## 1.0.0 — 2026-12-20
 
