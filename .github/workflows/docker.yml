@@ -3,6 +3,17 @@ name: Docker image
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to rebuild
+        required: true
+        default: v1.0.0
+      publish_latest:
+        description: Update latest and the stable major.minor tag
+        required: true
+        default: false
+        type: boolean
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
@@ -16,6 +27,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -36,10 +49,11 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=raw,value=latest,enable=${{ github.event.release.prerelease == false }}
+            type=raw,value=latest,enable=${{ (github.event_name == 'release' && github.event.release.prerelease == false) || (github.event_name == 'workflow_dispatch' && inputs.publish_latest) }}
+            type=raw,value=${{ github.event.release.tag_name || inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' }}
             type=ref,event=tag
             type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ (github.event_name == 'release' && github.event.release.prerelease == false) || (github.event_name == 'workflow_dispatch' && inputs.publish_latest) }}
             type=sha,format=short
 
       - name: Build and push
