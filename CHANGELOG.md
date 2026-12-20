@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.409 — 2026-12-19
+
+### TV usability and theme music
+
+- Fixed the Android TV reconnect overlay so it owns D-pad focus even when an offline navigation unmounts the TV shell. Left and Right now move between **Try again** and **Server settings**, Enter opens the native server menu, focus stays trapped in the overlay, and reconnecting restores or reloads a visible focus target.
+- Added a 5% bottom safe-area inset to long episode lists, keeping the focused episode whole and clear of the screen edge at both 1080p and 720p.
+- Fixed player-drawer navigation so Up returns to the active Audio, Subtitles, or Appearance tab. The Audio action remains hidden for single-track files, and moving focus no longer obscures the chosen track or status.
+- Removed the ambient theme waveform from TV show and movie pages and deleted its unused rendering code.
+- Moved the **Theme music** control directly underneath **More** with a static music-note icon. Down from More reaches Theme music, Up returns to More, and Left returns to Favorite.
+- Updated the Android TV quality audit with emulator and physical Hisense TV results. The Android TV APK binary remains at 1.5.42; deploy the updated web/TV assets with this release.
+
 ## 0.1.408 — 2026-12-19
 
 ### Android TV branding
