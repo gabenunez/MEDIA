@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { GITHUB_REPO, compareVersions, isNewerVersion, normalizeVersion } from "@media-app/shared";
@@ -9,10 +8,9 @@ import { resolveConfigDir } from "../utils/paths.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const GITHUB_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=100`;
 const CHECK_CACHE_MS = 15 * 60 * 1000;
 const REMOTE_FETCH_TIMEOUT_MS = 8_000;
-const GIT_REMOTE_TIMEOUT_MS = 12_000;
 
 async function fetchWithTimeout(
   url: string,
@@ -38,6 +36,8 @@ export interface UpdateStatus {
   currentVersion: string;
   latestVersion: string | null;
   latestReleaseName: string | null;
+  latestIsPrerelease: boolean;
+  includeBetaReleases: boolean;
   updateAvailable: boolean;
   releaseUrl: string | null;
   releaseNotes: string | null;
@@ -79,7 +79,7 @@ export interface UpdateProgress {
   logTail: string[];
 }
 
-interface GitHubRelease {
+export interface GitHubRelease {
   tag_name: string;
   name: string;
   html_url: string;
@@ -548,7 +548,34 @@ function isUpdateSupported(installDir: string): boolean {
   return fs.existsSync(updateScript) && fs.existsSync(installDir);
 }
 
-async function fetchLatestReleaseFromGitHubApi(): Promise<GitHubRelease | null> {
+function releaseVersion(release: GitHubRelease): string | null {
+  const tag = release.tag_name?.trim();
+  if (!tag) return null;
+  const version = normalizeVersion(tag);
+  return /^\d+\.\d+\.\d+$/.test(version) ? version : null;
+}
+
+export function selectLatestRelease(
+  releases: readonly GitHubRelease[],
+  includeBetaReleases = false,
+): GitHubRelease | null {
+  let latest: { release: GitHubRelease; version: string } | null = null;
+
+  for (const release of releases) {
+    if (!release || release.draft || (release.prerelease && !includeBetaReleases)) continue;
+    const version = releaseVersion(release);
+    if (!version) continue;
+    if (!latest || compareVersions(version, latest.version) > 0) {
+      latest = { release, version };
+    }
+  }
+
+  return latest?.release ?? null;
+}
+
+async function fetchLatestReleaseFromGitHubApi(
+  includeBetaReleases = false,
+): Promise<GitHubRelease | null> {
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
     "User-Agent": `MEDIA/${getCurrentVersion()}`,
@@ -558,7 +585,7 @@ async function fetchLatestReleaseFromGitHubApi(): Promise<GitHubRelease | null> 
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetchWithTimeout(GITHUB_API, { headers });
+  const res = await fetchWithTimeout(GITHUB_RELEASES_API, { headers });
 
   if (res.status === 404) {
     return null;
@@ -570,137 +597,16 @@ async function fetchLatestReleaseFromGitHubApi(): Promise<GitHubRelease | null> 
     throw new Error(`GitHub API error: ${detail}`);
   }
 
-  const release = (await res.json()) as GitHubRelease;
-  if (release.draft || release.prerelease) {
-    return null;
-  }
-
-  return release;
-}
-
-function fetchLatestTagFromGit(installDir: string): string | null {
-  if (!fs.existsSync(path.join(installDir, ".git"))) {
-    return null;
-  }
-
-  try {
-    execFileSync(
-      "git",
-      ["-C", installDir, "remote", "set-url", "origin", `https://github.com/${GITHUB_REPO}.git`],
-      { stdio: "ignore" },
-    );
-    return parseLatestTagFromLsRemote(
-      execFileSync(
-        "git",
-        ["-C", installDir, "ls-remote", "--tags", "origin"],
-        {
-          encoding: "utf8",
-          timeout: GIT_REMOTE_TIMEOUT_MS,
-          env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-        },
-      ),
-    );
-  } catch {
-    return null;
-  }
-}
-
-/** Latest semver tag from GitHub — works even when the install dir is not a git clone. */
-function fetchLatestTagRemote(): string | null {
-  try {
-    const stdout = execFileSync(
-      "git",
-      ["ls-remote", "--tags", `https://github.com/${GITHUB_REPO}.git`],
-      {
-        encoding: "utf8",
-        timeout: GIT_REMOTE_TIMEOUT_MS,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-      },
-    );
-    return parseLatestTagFromLsRemote(stdout);
-  } catch {
-    return null;
-  }
-}
-
-function parseLatestTagFromLsRemote(stdout: string): string | null {
-  const versions = stdout
-    .split("\n")
-    .map((line) => line.match(/refs\/tags\/v?(\d+\.\d+\.\d+)/)?.[1])
-    .filter((value): value is string => Boolean(value));
-
-  const unique = [...new Set(versions)];
-  unique.sort((a, b) => compareVersions(b, a));
-  return unique[0] ?? null;
-}
-
-function extractChangelogSection(markdown: string, version: string): string | null {
-  const escaped = version.replace(/\./g, "\\.");
-  const header = new RegExp(`^##\\s+${escaped}\\s*(?:—|-).*?$`, "m");
-  const match = markdown.match(header);
-  if (!match || match.index === undefined) {
-    return null;
-  }
-
-  const start = match.index + match[0].length;
-  const rest = markdown.slice(start);
-  const nextHeader = rest.search(/^##\s+\d+\.\d+\.\d+/m);
-  const section = (nextHeader === -1 ? rest : rest.slice(0, nextHeader)).trim();
-  return section || null;
-}
-
-async function fetchReleaseNotesFromChangelog(version: string): Promise<string | null> {
-  const tag = `v${version}`;
-  const urls = [
-    `https://raw.githubusercontent.com/${GITHUB_REPO}/${tag}/CHANGELOG.md`,
-    `https://raw.githubusercontent.com/${GITHUB_REPO}/main/CHANGELOG.md`,
-  ];
-
-  for (const url of urls) {
-    try {
-      const res = await fetchWithTimeout(url, {
-        headers: { "User-Agent": `MEDIA/${getCurrentVersion()}` },
-      });
-      if (!res.ok) continue;
-
-      const markdown = await res.text();
-      const section = extractChangelogSection(markdown, version);
-      if (section) return section;
-    } catch {
-      // try next URL
-    }
-  }
-
-  return null;
-}
-
-function resolveLatestFromTags(
-  installDir: string,
-  currentVersion: string,
-): {
-  latestVersion: string;
-  latestReleaseName: string;
-  releaseUrl: string;
-  updateAvailable: boolean;
-} | null {
-  const latest = fetchLatestTagFromGit(installDir) ?? fetchLatestTagRemote();
-  if (!latest) {
-    return null;
-  }
-
-  return {
-    latestVersion: latest,
-    latestReleaseName: `v${latest}`,
-    releaseUrl: `https://github.com/${GITHUB_REPO}/releases/tag/v${latest}`,
-    updateAvailable: isNewerVersion(latest, currentVersion),
-  };
+  const payload = (await res.json()) as unknown;
+  if (!Array.isArray(payload)) return null;
+  return selectLatestRelease(payload as GitHubRelease[], includeBetaReleases);
 }
 
 export async function checkForUpdates(
   force = false,
-  options: { includeReleaseNotes?: boolean } = {},
+  options: { includeBetaReleases?: boolean } = {},
 ): Promise<UpdateStatus> {
-  const includeReleaseNotes = options.includeReleaseNotes !== false;
+  const includeBetaReleases = options.includeBetaReleases === true;
   const installDir = detectInstallDir();
   const currentVersion = getCurrentVersion(installDir);
   const updateSupported = isUpdateSupported(installDir);
@@ -718,7 +624,8 @@ export async function checkForUpdates(
     !updateInProgress &&
     cachedCheck &&
     Date.now() - cachedCheck.at < CHECK_CACHE_MS &&
-    cachedCheck.status.currentVersion === currentVersion
+    cachedCheck.status.currentVersion === currentVersion &&
+    cachedCheck.status.includeBetaReleases === includeBetaReleases
   ) {
     return finalize({
       ...cachedCheck.status,
@@ -731,42 +638,35 @@ export async function checkForUpdates(
 
   let latestVersion: string | null = null;
   let latestReleaseName: string | null = null;
+  let latestIsPrerelease = false;
   let releaseUrl: string | null = null;
   let releaseNotes: string | null = null;
   let publishedAt: string | null = null;
   let updateAvailable = false;
   let updateCheckWarning: string | null = null;
 
-  const tagLatest = resolveLatestFromTags(installDir, currentVersion);
-  if (tagLatest) {
-    latestVersion = tagLatest.latestVersion;
-    latestReleaseName = tagLatest.latestReleaseName;
-    releaseUrl = tagLatest.releaseUrl;
-    updateAvailable = tagLatest.updateAvailable;
-    if (includeReleaseNotes) {
-      releaseNotes = await fetchReleaseNotesFromChangelog(tagLatest.latestVersion);
+  try {
+    const release = await fetchLatestReleaseFromGitHubApi(includeBetaReleases);
+    if (release) {
+      latestVersion = normalizeVersion(release.tag_name);
+      latestReleaseName = release.name || release.tag_name;
+      latestIsPrerelease = release.prerelease;
+      releaseUrl = release.html_url;
+      releaseNotes = release.body?.trim() || null;
+      publishedAt = release.published_at;
+      updateAvailable = isNewerVersion(latestVersion, currentVersion);
     }
-  } else {
-    try {
-      const release = await fetchLatestReleaseFromGitHubApi();
-      if (release) {
-        latestVersion = normalizeVersion(release.tag_name);
-        latestReleaseName = release.name || release.tag_name;
-        releaseUrl = release.html_url;
-        releaseNotes = release.body?.trim() || null;
-        publishedAt = release.published_at;
-        updateAvailable = isNewerVersion(latestVersion, currentVersion);
-      }
-    } catch (err) {
-      updateCheckWarning =
-        err instanceof Error ? err.message : "Update check failed";
-    }
+  } catch (err) {
+    updateCheckWarning =
+      err instanceof Error ? err.message : "Update check failed";
   }
 
   const status = finalize({
     currentVersion,
     latestVersion,
     latestReleaseName,
+    latestIsPrerelease,
+    includeBetaReleases,
     updateAvailable,
     releaseUrl,
     releaseNotes,
@@ -791,12 +691,15 @@ export function normalizeReleaseTag(releaseTag: string): string {
   return `v${version}`;
 }
 
-/** Fast validation for in-app apply — avoids changelog/GitHub fetches before responding. */
-export function prepareUpdateApply(requestedTag?: string | null): {
+/** Validate in-app apply, resolving the newest allowed release when no tag is supplied. */
+export async function prepareUpdateApply(
+  requestedTag?: string | null,
+  includeBetaReleases = false,
+): Promise<{
   releaseTag: string;
   installDir: string;
   currentVersion: string;
-} {
+}> {
   if (isUpdateInProgress()) {
     throw new Error("An update is already in progress");
   }
@@ -810,11 +713,16 @@ export function prepareUpdateApply(requestedTag?: string | null): {
   let releaseTag = requestedTag?.trim() || null;
 
   if (!releaseTag) {
-    const tagLatest = resolveLatestFromTags(installDir, currentVersion);
-    if (!tagLatest?.updateAvailable) {
+    let release: GitHubRelease | null = null;
+    try {
+      release = await fetchLatestReleaseFromGitHubApi(includeBetaReleases);
+    } catch {
+      throw new Error("Could not check for releases");
+    }
+    if (!release) {
       throw new Error("No release available to install");
     }
-    releaseTag = tagLatest.latestReleaseName;
+    releaseTag = release.tag_name;
   }
 
   releaseTag = normalizeReleaseTag(releaseTag);

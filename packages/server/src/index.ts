@@ -149,7 +149,7 @@ async function main() {
   await authRoutes(app, auth, configManager);
   await apiRoutes(app, db, config, scanner, metadata, themes, fanart, pendingDownloads);
   await settingsRoutes(app, db, configManager, scanner, metadata, themes);
-  await updateRoutes(app);
+  await updateRoutes(app, configManager);
   await castRoutes(app, db, config, auth);
   await streamRoutes(app, db, config, thumbnailBackfill, fanart);
   await offlineRoutes(app, db, config);

@@ -4,7 +4,7 @@ MEDIA! is self-hosted software that can expose media, account sessions, and conf
 
 ## Supported versions
 
-Security fixes are made against the latest published beta build on `main`.
+Security fixes are made against the latest stable release on `main`.
 
 ## Reporting a vulnerability
 

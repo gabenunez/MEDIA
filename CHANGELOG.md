@@ -1,6 +1,26 @@
 # Changelog
 
-> **Beta:** Every release listed here is a beta build. The first stable release has not shipped yet.
+> **1.0.0 is the first stable release.** Earlier 0.1.x releases remain available as beta history.
+
+## 1.0.0 — 2026-12-20
+
+### First stable release
+
+MEDIA! 1.0 is ready for everyday use as a self-hosted media server. The first stable release combines the complete beta line with final updates to encoder diagnostics, settings, and installation details.
+
+- **Web and Android TV:** Browse movies and shows, search your catalog, mark favorites, pick up with Continue Watching, and control playback with remote-first Android TV navigation.
+- **Playback that adapts:** Direct play, remux, and transcoding across browsers, casting, and offline downloads, with quality selection, multiple audio tracks, styled subtitles, bitmap subtitle burn-in, chapters, and live playback-session monitoring.
+- **Hardware encoding with safe fallback:** Automatic detection for Apple VideoToolbox, Intel Quick Sync, AMD VAAPI, NVIDIA NVENC, and AMD AMF keeps CPU encoding as the fallback. Automatic fallback stays quiet, while explicitly selected encoders report the real FFmpeg error when unavailable.
+- **Libraries and migration:** Scan existing movie and TV folders, build custom Decks, enrich titles with TMDB and fanart.tv, track pending downloads, and import watch history and resume points from Plex.
+- **Leaner settings:** Optional setup and diagnostics areas collapse into compact rows with status summaries. Active playback sessions, missing FFmpeg, and explicit encoder failures surface automatically.
+- **Optional beta updates:** Beta releases stay off by default. Enable **Beta releases** in **Settings → Updates** to include GitHub pre-releases in update checks and in-app updates.
+- **Canonical install paths:** Installation, update, and release links now use the `gabenunez/MEDIA` repository and `ghcr.io/gabenunez/media` container image.
+
+### Installing or upgrading
+
+- **Docker:** Use `ghcr.io/gabenunez/media:latest`, or pin `ghcr.io/gabenunez/media:v1.0.0` for reproducible deploys.
+- **Upgrading a beta Docker install:** Change `ghcr.io/gabenunez/media-app` to `ghcr.io/gabenunez/media` in `docker-compose.yml`, then run `docker compose pull && docker compose up -d`. Your config and data volumes carry over unchanged.
+- **Source and Linux installs:** Run `./update.sh` or use **Settings → Updates**. Existing Git remotes redirect automatically to the new repository name.
 
 ## 0.1.409 — 2026-12-19
 

@@ -20,6 +20,7 @@ type UpdateStatusContextValue = {
   loading: boolean;
   checking: boolean;
   refresh: (force?: boolean) => Promise<UpdateStatus | null>;
+  setIncludeBetaReleases: (include: boolean) => void;
   modalOpen: boolean;
   openModal: () => void;
   closeModal: () => void;
@@ -145,6 +146,11 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh, schedulePoll]);
 
+  const setIncludeBetaReleases = useCallback((include: boolean) => {
+    setStatus((previous) =>
+      previous ? { ...previous, includeBetaReleases: include } : previous,
+    );
+  }, []);
   const openModal = useCallback(() => setModalOpen(true), []);
   const closeModal = useCallback(() => setModalOpen(false), []);
 
@@ -155,6 +161,7 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
         loading,
         checking,
         refresh,
+        setIncludeBetaReleases,
         modalOpen,
         openModal,
         closeModal,

@@ -17,7 +17,7 @@ simple image pull — nothing is lost.
    ```yaml
    services:
      media:
-       image: ghcr.io/gabenunez/media-app:latest
+       image: ghcr.io/gabenunez/media:latest
        container_name: media
        restart: unless-stopped
        ports:
@@ -63,7 +63,7 @@ docker run -d --name media \
   -v /path/to/movies:/media/movies:ro \
   -v /path/to/tv:/media/tv:ro \
   --restart unless-stopped \
-  ghcr.io/gabenunez/media-app:latest
+  ghcr.io/gabenunez/media:latest
 ```
 
 ---
@@ -82,7 +82,7 @@ inside containers and points you to this command instead.
 Pin a specific version instead of `latest` for reproducible deploys:
 
 ```yaml
-image: ghcr.io/gabenunez/media-app:v0.1.161
+image: ghcr.io/gabenunez/media:v1.0.0
 ```
 
 ---

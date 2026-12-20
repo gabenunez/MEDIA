@@ -12,7 +12,7 @@ services:
   media:
     # Prebuilt image (recommended). To build from source instead, comment out
     # `image:` and uncomment `build: .`.
-    image: ghcr.io/gabenunez/media-app:latest
+    image: ghcr.io/gabenunez/media:latest
     # build: .
     container_name: media
     restart: unless-stopped

@@ -134,6 +134,9 @@ export async function settingsRoutes(
       passwordConfigured: Boolean(config.auth?.password_hash?.trim()),
       publicPrefix: config.server.public_prefix ?? "",
       downloadsDir: config.downloads_dir ?? "",
+      updates: {
+        includeBetaReleases: config.updates?.include_beta === true,
+      },
       metadata: {
         tmdbConfigured: tmdb.configured,
         tmdbApiKeyPreview: tmdb.preview,
@@ -176,6 +179,18 @@ export async function settingsRoutes(
           error: errorMessage(err, "Invalid public_prefix"),
         });
       }
+    },
+  );
+
+  app.put<{ Body: { include_beta_releases?: unknown } }>(
+    "/api/settings/updates",
+    async (request, reply) => {
+      const includeBeta = request.body?.include_beta_releases;
+      if (typeof includeBeta !== "boolean") {
+        return reply.status(400).send({ error: "include_beta_releases must be a boolean" });
+      }
+      configManager.setIncludeBetaReleases(includeBeta);
+      return { success: true, includeBetaReleases: includeBeta };
     },
   );
 

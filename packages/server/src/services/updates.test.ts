@@ -1,10 +1,39 @@
-import { describe, expect, it } from "vitest";
-import { normalizeReleaseTag, prepareUpdateApply } from "./updates.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  checkForUpdates,
+  normalizeReleaseTag,
+  prepareUpdateApply,
+  selectLatestRelease,
+  type GitHubRelease,
+} from "./updates.js";
+
+const originalFetch = globalThis.fetch;
+
+function release(
+  version: string,
+  prerelease = false,
+  overrides: Partial<GitHubRelease> = {},
+): GitHubRelease {
+  return {
+    tag_name: `v${version}`,
+    name: `MEDIA! v${version}`,
+    html_url: `https://github.com/gabenunez/MEDIA/releases/tag/v${version}`,
+    body: "",
+    published_at: "2026-12-20T12:00:00Z",
+    draft: false,
+    prerelease,
+    ...overrides,
+  };
+}
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
 
 describe("normalizeReleaseTag", () => {
   it("accepts tags with or without a v prefix", () => {
-    expect(normalizeReleaseTag("v0.1.70")).toBe("v0.1.70");
-    expect(normalizeReleaseTag("0.1.70")).toBe("v0.1.70");
+    expect(normalizeReleaseTag("v1.0.0")).toBe("v1.0.0");
+    expect(normalizeReleaseTag("1.0.0")).toBe("v1.0.0");
   });
 
   it("rejects invalid tags", () => {
@@ -12,9 +41,74 @@ describe("normalizeReleaseTag", () => {
   });
 });
 
+describe("selectLatestRelease", () => {
+  it("uses only stable releases by default", () => {
+    const stable = release("1.2.0");
+    const selected = selectLatestRelease([
+      release("2.0.0", true),
+      release("1.3.0", false, { draft: true }),
+      release("1.1.0"),
+      stable,
+    ]);
+
+    expect(selected).toBe(stable);
+  });
+
+  it("includes prereleases when beta releases are enabled", () => {
+    const beta = release("2.0.0", true);
+    const selected = selectLatestRelease([
+      release("1.2.0"),
+      release("2.0.0", false, { draft: true }),
+      beta,
+      release("1.9.0"),
+    ], true);
+
+    expect(selected).toBe(beta);
+  });
+
+  it("ignores non-semver tags", () => {
+    expect(selectLatestRelease([
+      release("nightly"),
+      release("1.0.0-beta.1", true),
+    ], true)).toBeNull();
+  });
+});
+
+describe("checkForUpdates", () => {
+  it("respects the beta release preference when checking GitHub", async () => {
+    const stable = release("99.1.0");
+    const beta = release("99.2.0", true);
+    const fetchMock = vi.fn().mockImplementation(async () =>
+      new Response(JSON.stringify([beta, stable]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    globalThis.fetch = fetchMock;
+
+    const stableOnly = await checkForUpdates(true, { includeBetaReleases: false });
+    const withBeta = await checkForUpdates(true, { includeBetaReleases: true });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.github.com/repos/gabenunez/MEDIA/releases?per_page=100",
+      expect.anything(),
+    );
+    expect(stableOnly).toMatchObject({
+      latestVersion: "99.1.0",
+      latestIsPrerelease: false,
+      includeBetaReleases: false,
+    });
+    expect(withBeta).toMatchObject({
+      latestVersion: "99.2.0",
+      latestIsPrerelease: true,
+      includeBetaReleases: true,
+    });
+  });
+});
+
 describe("prepareUpdateApply", () => {
-  it("rejects when already on the requested release", () => {
-    expect(() => prepareUpdateApply("v0.1.70")).toThrow(
+  it("rejects when already on the requested release", async () => {
+    await expect(prepareUpdateApply("v0.1.70")).rejects.toThrow(
       "You are already on the latest release",
     );
   });

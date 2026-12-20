@@ -1,0 +1,102 @@
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { UpdateStatus } from "@/lib/api";
+import { UpdateManager } from "./update-manager";
+
+vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+
+const mocks = vi.hoisted(() => ({
+  saveUpdateSettings: vi.fn(),
+  refresh: vi.fn(),
+  setIncludeBetaReleases: vi.fn(),
+  status: null as UpdateStatus | null,
+}));
+
+vi.mock("@/lib/api", () => ({
+  api: { saveUpdateSettings: mocks.saveUpdateSettings },
+}));
+vi.mock("@/components/update-status-provider", () => ({
+  useUpdateStatus: () => ({
+    status: mocks.status,
+    loading: false,
+    checking: false,
+    refresh: mocks.refresh,
+    setIncludeBetaReleases: mocks.setIncludeBetaReleases,
+  }),
+}));
+vi.mock("@/components/use-apply-update", () => ({
+  useApplyUpdate: () => ({
+    applying: false,
+    message: null,
+    error: null,
+    applyUpdate: vi.fn(),
+  }),
+}));
+
+const stableStatus: UpdateStatus = {
+  currentVersion: "1.0.0",
+  latestVersion: "1.0.0",
+  latestReleaseName: "MEDIA! v1.0.0",
+  latestIsPrerelease: false,
+  includeBetaReleases: false,
+  updateAvailable: false,
+  releaseUrl: "https://github.com/gabenunez/MEDIA/releases/tag/v1.0.0",
+  releaseNotes: null,
+  publishedAt: null,
+  updateSupported: true,
+  updateInProgress: false,
+  installDir: "/opt/media",
+  updateProgress: null,
+  updateCheckWarning: null,
+};
+
+beforeEach(() => {
+  document.body.innerHTML = "";
+  mocks.saveUpdateSettings.mockReset().mockResolvedValue({
+    success: true,
+    includeBetaReleases: true,
+  });
+  mocks.refresh.mockReset().mockResolvedValue({
+    ...stableStatus,
+    latestVersion: "1.1.0",
+    includeBetaReleases: true,
+    latestIsPrerelease: true,
+  });
+  mocks.setIncludeBetaReleases.mockReset();
+  mocks.status = stableStatus;
+});
+
+describe("UpdateManager beta releases setting", () => {
+  it("saves the opt-in and immediately refreshes update status", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(createElement(UpdateManager));
+    });
+
+    const sectionToggle = container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    await act(async () => sectionToggle.click());
+
+    const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const label = checkbox.closest("label");
+    expect(label?.textContent).toContain("Beta releases");
+    expect(checkbox.checked).toBe(false);
+
+    await act(async () => {
+      checkbox.click();
+      await Promise.resolve();
+    });
+
+    await vi.waitFor(() => {
+      expect(mocks.saveUpdateSettings).toHaveBeenCalledWith(true);
+      expect(mocks.setIncludeBetaReleases).toHaveBeenCalledWith(true);
+      expect(mocks.refresh).toHaveBeenCalledWith(true);
+    });
+    expect(container.textContent).toContain("Beta releases enabled");
+
+    await act(async () => root.unmount());
+  });
+});

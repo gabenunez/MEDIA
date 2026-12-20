@@ -67,6 +67,9 @@ export function normalizeConfig(raw: AppConfig, configDir: string): AppConfig {
   if (!config.auth) {
     config.auth = {};
   }
+  config.updates = {
+    include_beta: Boolean(config.updates?.include_beta),
+  };
   if (!config.subtitles) {
     config.subtitles = { opensubtitles_api_key: "", wyzie_api_key: "" };
   }
@@ -131,6 +134,9 @@ transcoding:
   hls_segment_duration: 6
   hardware_acceleration: auto
   cache_dir: ./data/transcode-cache
+
+updates:
+  include_beta: false
 
 data_dir: ./data
 `;
@@ -226,6 +232,11 @@ export class ConfigManager {
     this.save();
   }
 
+  setIncludeBetaReleases(includeBeta: boolean): void {
+    this.config.updates = { include_beta: includeBeta };
+    this.save();
+  }
+
   setDownloadsDir(folderPath: string | null): void {
     if (!folderPath?.trim()) {
       delete this.config.downloads_dir;
@@ -278,6 +289,9 @@ export class ConfigManager {
         : {}),
       auth: {
         password_hash: this.config.auth?.password_hash ?? "",
+      },
+      updates: {
+        include_beta: Boolean(this.config.updates?.include_beta),
       },
     };
 

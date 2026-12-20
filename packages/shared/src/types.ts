@@ -44,6 +44,10 @@ export interface AuthConfig {
   password_hash?: string;
 }
 
+export interface UpdatesConfig {
+  include_beta?: boolean;
+}
+
 export interface SubtitlesConfig {
   opensubtitles_api_key?: string;
   wyzie_api_key?: string;
@@ -59,6 +63,7 @@ export interface AppConfig {
   downloads_dir?: string;
   auth?: AuthConfig;
   subtitles?: SubtitlesConfig;
+  updates?: UpdatesConfig;
 }
 
 export interface ParsedMovie {

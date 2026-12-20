@@ -2,9 +2,9 @@
 # Create a GitHub release from CHANGELOG.md without GitHub Actions.
 #
 # Usage:
-#   ./scripts/release.sh                    # beta release package.json version
-#   ./scripts/release.sh v0.1.45            # beta release an explicit tag
-#   ./scripts/release.sh --stable v0.2.0    # publish a stable release
+#   ./scripts/release.sh                    # stable release package.json version
+#   ./scripts/release.sh v0.1.45            # stable release an explicit tag
+#   ./scripts/release.sh --beta v0.2.0      # publish a beta release
 #
 # Requires: git, node, pnpm, gh (https://cli.github.com/) authenticated for the repo.
 set -euo pipefail
@@ -15,7 +15,7 @@ cd "$ROOT"
 # shellcheck source=lib/ui.sh
 source "$ROOT/scripts/lib/ui.sh"
 
-CHANNEL="${MEDIA_RELEASE_CHANNEL:-beta}"
+CHANNEL="${MEDIA_RELEASE_CHANNEL:-stable}"
 TAG=""
 for arg in "$@"; do
   case "$arg" in
@@ -97,7 +97,7 @@ else
   if [[ "$CHANNEL" == "beta" ]]; then
     gh release create "$TAG" --title "MEDIA! $TAG" --notes-file "$NOTES_FILE" --verify-tag --prerelease --latest=false
   else
-    gh release create "$TAG" --title "MEDIA! $TAG" --notes-file "$NOTES_FILE" --verify-tag
+    gh release create "$TAG" --title "MEDIA! $TAG" --notes-file "$NOTES_FILE" --verify-tag --latest
   fi
   media_ok "Created $CHANNEL release $TAG"
 fi

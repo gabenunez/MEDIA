@@ -289,7 +289,7 @@ function HomeVisual() {
 function InstallVisual() {
   const lines = [
     { prompt: "$", text: "docker compose up -d", color: colors.text },
-    { prompt: ">", text: "Pulling ghcr.io/gabenunez/media-app", color: colors.muted },
+    { prompt: ">", text: "Pulling ghcr.io/gabenunez/media", color: colors.muted },
     { prompt: ">", text: "MEDIA! ready on port 8096", color: colors.cyan },
     { prompt: "$", text: "open http://localhost:8096", color: colors.text },
   ];
@@ -464,9 +464,9 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v0.1.409", label: "TV usability and theme music", color: colors.cyan },
-    { version: "v0.1.408", label: "Android TV brand icon", color: colors.cyanSoft },
-    { version: "v0.1.407", label: "Android TV Play readiness", color: colors.lime },
+    { version: "v1.0.0", label: "First stable release", color: colors.cyan },
+    { version: "v0.1.409", label: "TV usability and theme music", color: colors.cyanSoft },
+    { version: "v0.1.408", label: "Android TV brand icon", color: colors.lime },
   ];
   return (
     <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 430, height: 388 }}>

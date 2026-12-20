@@ -49,3 +49,18 @@ describe("transcoding configuration", () => {
     expect(normalizeConfig(raw, dir).transcoding.hardware_acceleration).toBe("auto");
   });
 });
+
+describe("update configuration", () => {
+  it("keeps beta releases disabled for legacy configs", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-config-"));
+    dirs.push(dir);
+    expect(normalizeConfig(rawConfig(), dir).updates?.include_beta).toBe(false);
+  });
+
+  it("preserves an explicit beta release opt-in", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-config-"));
+    dirs.push(dir);
+    const raw = { ...rawConfig(), updates: { include_beta: true } };
+    expect(normalizeConfig(raw, dir).updates?.include_beta).toBe(true);
+  });
+});

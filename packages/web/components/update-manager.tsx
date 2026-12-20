@@ -8,6 +8,7 @@ import {
   Loader2,
   RefreshCw,
 } from "lucide-react";
+import { api } from "@/lib/api";
 import { formatReleaseDate } from "@/lib/update-utils";
 import { useUpdateStatus } from "@/components/update-status-provider";
 import { useApplyUpdate } from "@/components/use-apply-update";
@@ -18,12 +19,20 @@ import { SettingsSection } from "@/components/settings-shell";
 import { cn } from "@/lib/utils";
 
 export function UpdateManager() {
-  const { status, loading, checking, refresh } = useUpdateStatus();
+  const { status, loading, checking, refresh, setIncludeBetaReleases } = useUpdateStatus();
   const { applying, message, error, applyUpdate } = useApplyUpdate();
   const [expanded, setExpanded] = useState(false);
+  const [savingBetaPreference, setSavingBetaPreference] = useState(false);
+  const [betaPreferenceMessage, setBetaPreferenceMessage] = useState<string | null>(null);
   const hadAttention = useRef(false);
 
   const releaseDate = formatReleaseDate(status?.publishedAt ?? null);
+  const includeBetaReleases = status?.includeBetaReleases ?? false;
+  const onNewerBuild = Boolean(
+    status?.latestVersion &&
+    status.currentVersion !== status.latestVersion &&
+    !status.updateAvailable,
+  );
   const needsAttention = Boolean(
     error || status?.updateAvailable || status?.updateInProgress || status?.updateCheckWarning,
   );
@@ -33,12 +42,14 @@ export function UpdateManager() {
       ? "Updating"
       : status?.updateAvailable
         ? status.latestVersion
-          ? `v${status.latestVersion} available`
+          ? `${status.latestIsPrerelease ? "Beta " : ""}v${status.latestVersion} available`
           : "Update available"
         : status?.updateCheckWarning
           ? "Check failed"
           : status?.latestVersion
-            ? "Up to date"
+            ? onNewerBuild
+              ? "Newer build"
+              : "Up to date"
             : "Unknown";
 
   useEffect(() => {
@@ -49,6 +60,27 @@ export function UpdateManager() {
     if (needsAttention && !hadAttention.current) setExpanded(true);
     hadAttention.current = needsAttention;
   }, [needsAttention]);
+
+  const handleBetaPreference = async (enabled: boolean) => {
+    setSavingBetaPreference(true);
+    setBetaPreferenceMessage(null);
+    try {
+      const result = await api.saveUpdateSettings(enabled);
+      setIncludeBetaReleases(result.includeBetaReleases);
+      setBetaPreferenceMessage(
+        result.includeBetaReleases
+          ? "Beta releases enabled. Checking for the newest beta build."
+          : "Beta releases disabled. Showing stable releases only.",
+      );
+      await refresh(true);
+    } catch (err) {
+      setBetaPreferenceMessage(
+        err instanceof Error ? err.message : "Failed to save update preference",
+      );
+    } finally {
+      setSavingBetaPreference(false);
+    }
+  };
 
   return (
     <SettingsSection
@@ -75,7 +107,12 @@ export function UpdateManager() {
               </p>
               {status?.latestVersion && (
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Latest release: v{status.latestVersion}
+                  {status.latestIsPrerelease
+                    ? "Latest beta"
+                    : includeBetaReleases
+                      ? "Latest release"
+                      : "Latest stable release"}
+                  : v{status.latestVersion}
                   {releaseDate ? ` · ${releaseDate}` : ""}
                 </p>
               )}
@@ -98,6 +135,28 @@ export function UpdateManager() {
             </Button>
           </div>
 
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-muted/25 px-4 py-3 text-sm">
+            <input
+              type="checkbox"
+              checked={includeBetaReleases}
+              disabled={savingBetaPreference || loading || status?.updateInProgress}
+              onChange={(event) => void handleBetaPreference(event.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-primary"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Beta releases</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                Include GitHub pre-releases when checking for updates. Beta builds may be less stable.
+              </span>
+            </span>
+            {savingBetaPreference ? (
+              <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+            ) : null}
+          </label>
+          {betaPreferenceMessage ? (
+            <p className="text-sm text-muted-foreground">{betaPreferenceMessage}</p>
+          ) : null}
+
           {status?.updateInProgress && status.updateProgress ? (
             <UpdateProgressPanel progress={status.updateProgress} />
           ) : status?.updateInProgress ? (
@@ -116,7 +175,7 @@ export function UpdateManager() {
           {status?.updateAvailable && !status.updateInProgress && (
             <div className="rounded-xl bg-accent/10 px-4 py-4">
               <p className="font-medium">
-                Update available: v{status.latestVersion}
+                {status.latestIsPrerelease ? "Beta update" : "Update"} available: v{status.latestVersion}
                 {status.latestReleaseName ? `: ${status.latestReleaseName}` : ""}
               </p>
               <ReleaseNotes
@@ -165,7 +224,9 @@ export function UpdateManager() {
               <CheckCircle2 className="h-4 w-4 text-accent" />
               {status.latestVersion ? (
                 <>
-                  You&apos;re on the latest release.
+                  {onNewerBuild
+                    ? "You're on a newer build than the latest stable release."
+                    : `You're on the latest ${includeBetaReleases ? "build" : "release"}.`}
                   {status.releaseUrl && (
                     <>
                       {" "}

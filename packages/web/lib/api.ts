@@ -244,6 +244,8 @@ export interface UpdateStatus {
   currentVersion: string;
   latestVersion: string | null;
   latestReleaseName: string | null;
+  latestIsPrerelease: boolean;
+  includeBetaReleases: boolean;
   updateAvailable: boolean;
   releaseUrl: string | null;
   releaseNotes: string | null;
@@ -828,6 +830,11 @@ export const api = {
     fetchApi<{ updateInProgress: boolean; progress: UpdateProgress | null }>(
       "/api/updates/progress",
     ),
+  saveUpdateSettings: (includeBetaReleases: boolean) =>
+    fetchApi<{ success: boolean; includeBetaReleases: boolean }>("/api/settings/updates", {
+      method: "PUT",
+      body: JSON.stringify({ include_beta_releases: includeBetaReleases }),
+    }),
   applyUpdate: (releaseTag?: string) =>
     fetchApi<{ success: boolean; message: string; releaseTag: string }>(
       "/api/updates/apply",

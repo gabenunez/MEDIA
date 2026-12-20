@@ -33,7 +33,7 @@ const principles = [
   {
     icon: Code2,
     title: "Built in the open",
-    body: "Source code, issues, release history, and changelog are public on GitHub. Beta builds publish regularly and can be reviewed before you install them.",
+    body: "Source code, issues, release history, and changelog are public on GitHub. Releases publish regularly and can be reviewed before you install them.",
   },
   {
     icon: HeartHandshake,

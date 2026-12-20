@@ -88,14 +88,14 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Maintenance",
     question: "How do updates work?",
     answer:
-      "Docker installs update with docker compose pull followed by docker compose up -d. Source and Linux installations can upgrade from Settings → Updates or run ./update.sh. The in-app updater is disabled inside containers and points back to Docker Compose. Current builds are beta releases and are published from GitHub with an Atom feed.",
+      "Docker installs update with docker compose pull followed by docker compose up -d. Source and Linux installations can upgrade from Settings → Updates or run ./update.sh. The in-app updater is disabled inside containers and points back to Docker Compose. Enable Beta releases in Settings → Updates to include GitHub pre-releases. Releases and an Atom feed are published from GitHub.",
   },
   {
     id: "release-status",
     category: "Maintenance",
-    question: "Is MEDIA! stable yet?",
+    question: "Is MEDIA! stable?",
     answer:
-      "Not yet. MEDIA! is currently in open beta, and every published build so far is a beta release. Back up your config and data before upgrading, review the changelog, and expect frequent changes while the project works toward its first stable release.",
+      "Yes. MEDIA! 1.0.0 is the first stable release. The earlier 0.1.x releases remain available as beta history in the changelog. Back up your config and data before upgrading.",
   },
   {
     id: "plex",

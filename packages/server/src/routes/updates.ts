@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { ConfigManager } from "../config.js";
 import {
   checkForUpdates,
   getUpdateProgress,
@@ -8,7 +9,7 @@ import {
 } from "../services/updates.js";
 import { errorMessage } from "./util.js";
 
-export async function updateRoutes(app: FastifyInstance) {
+export async function updateRoutes(app: FastifyInstance, configManager: ConfigManager) {
   app.get("/api/updates/progress", async () => ({
     updateInProgress: isUpdateInProgress(),
     progress: isUpdateInProgress() ? getUpdateProgress() : null,
@@ -16,14 +17,19 @@ export async function updateRoutes(app: FastifyInstance) {
 
   app.get<{ Querystring: { force?: string } }>("/api/updates/check", async (request) => {
     const force = request.query.force === "1";
-    return checkForUpdates(force);
+    return checkForUpdates(force, {
+      includeBetaReleases: configManager.get().updates?.include_beta === true,
+    });
   });
 
   app.post<{ Body: { releaseTag?: string } }>(
     "/api/updates/apply",
     async (request, reply) => {
       try {
-        const { releaseTag, installDir } = prepareUpdateApply(request.body?.releaseTag);
+        const { releaseTag, installDir } = await prepareUpdateApply(
+          request.body?.releaseTag,
+          configManager.get().updates?.include_beta === true,
+        );
         triggerUpdate(releaseTag, installDir);
 
         return {

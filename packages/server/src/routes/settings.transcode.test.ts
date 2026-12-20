@@ -18,6 +18,7 @@ describe("transcode session settings routes", () => {
   let db: DatabaseInstance;
   let sqlite: ReturnType<typeof runMigrations>["sqlite"];
   let dir: string;
+  let includeBetaReleases: boolean;
 
   beforeEach(async () => {
     transcodeSessionTracker.clear();
@@ -28,7 +29,8 @@ describe("transcode session settings routes", () => {
     );
     db = migrated.db;
     sqlite = migrated.sqlite;
-    const config = {
+    includeBetaReleases = false;
+    const config: AppConfig = {
       server: { port: 8096, host: "0.0.0.0" },
       libraries: [],
       metadata: { tmdb_api_key: "", language: "en-US" },
@@ -40,8 +42,15 @@ describe("transcode session settings routes", () => {
       },
       data_dir: dir,
       subtitles: {},
-    } satisfies AppConfig;
-    const manager = { get: () => config } as unknown as ConfigManager;
+      updates: { include_beta: false },
+    };
+    const manager = {
+      get: () => config,
+      setIncludeBetaReleases: (enabled: boolean) => {
+        includeBetaReleases = enabled;
+        config.updates = { include_beta: enabled };
+      },
+    } as unknown as ConfigManager;
     app = Fastify();
     await settingsRoutes(
       app,
@@ -58,6 +67,33 @@ describe("transcode session settings routes", () => {
     await app.close();
     sqlite.close();
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("saves the beta release preference and validates input", async () => {
+    const enabled = await app.inject({
+      method: "PUT",
+      url: "/api/settings/updates",
+      payload: { include_beta_releases: true },
+    });
+    expect(enabled.statusCode).toBe(200);
+    expect(enabled.json()).toEqual({ success: true, includeBetaReleases: true });
+    expect(includeBetaReleases).toBe(true);
+
+    const disabled = await app.inject({
+      method: "PUT",
+      url: "/api/settings/updates",
+      payload: { include_beta_releases: false },
+    });
+    expect(disabled.statusCode).toBe(200);
+    expect(includeBetaReleases).toBe(false);
+
+    const invalid = await app.inject({
+      method: "PUT",
+      url: "/api/settings/updates",
+      payload: { include_beta_releases: "yes" },
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json()).toEqual({ error: "include_beta_releases must be a boolean" });
   });
 
   it("returns active and recent playback session telemetry", async () => {
