@@ -8,3 +8,9 @@
 - Preserve intentional returns to the top: when Up lands on the lone top control, reveal the page header too if that control stays visible. Up at the first row should also offer a way back to the top.
 - Keep artwork and text readable while making space for useful content.
 - Test TV changes in the Android TV emulator whenever possible. Use D-pad and Back input at 720p and 1080p, and add a 4K check when changing artwork or layouts that depend on resolution. Check a real TV when available, and say when emulator testing was unavailable.
+
+# Releases
+
+- Before cutting a stable release, audit `README.md` and the promotional site in `packages/site` against the changes being released. Update feature lists, screenshots, installation and update instructions, FAQ/docs content, release cards, and structured metadata so nothing is stale.
+- Do the same README and website pass before a beta release whenever user-facing behavior, setup, settings, or screenshots have changed.
+- Commit the README and website updates before running `scripts/release.sh` so the release tag includes them, and run the site test, typecheck, and build checks in addition to the normal workspace validation.
