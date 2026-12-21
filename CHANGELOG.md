@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.8 — 2026-12-21
+
+> **Beta release.** Large profile photos can now be selected before client-side compression.
+
+### Profiles
+
+- Removed the 5 MB source-image restriction when choosing a profile picture. Larger photos are accepted and compressed in the browser to a lossless 512×512 PNG before upload.
+- Kept the server-side safety limit for the compressed upload payload.
+- Added validation coverage confirming large source images are accepted while unsupported file types are still rejected.
+
 ## 1.0.3-beta.7 — 2026-12-21
 
 > **Beta release.** A simpler Settings profile link and lossless profile picture uploads.
