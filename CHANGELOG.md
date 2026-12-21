@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.10 — 2026-12-21
+
+> **Beta release.** Hidden native scrollbars on web catalog shelves.
+
+### Web
+
+- Removed the native horizontal scrollbars that appeared beneath overflowing Continue Watching, Fresh from your library, Favorites, and other web catalog shelves.
+- Restored the shared hidden-scrollbar behavior for web and TV scroll rows while keeping horizontal scrolling, trackpad gesture support, touch swiping, and shelf arrow controls.
+- Added regression coverage confirming web shelves keep their horizontal overflow behavior without the thin native scrollbar styling.
+
 ## 1.0.3-beta.9 — 2026-12-21
 
 > **Beta release.** Zero-downtime blue/green upgrades with automatic recovery, failover, and rollback.

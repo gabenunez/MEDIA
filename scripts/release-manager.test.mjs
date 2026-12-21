@@ -2,26 +2,65 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const tempRoots = [];
 
-afterEach(() => {
-  for (const dir of tempRoots.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+function processesForPath(dir) {
+  try {
+    return execFileSync("ps", ["-axo", "pid=,command="], { encoding: "utf8" })
+      .split("\n")
+      .filter((line) => line.includes(dir))
+      .map((line) => Number(line.trim().split(/\s+/)[0]))
+      .filter((pid) => Number.isInteger(pid) && pid > 0 && pid !== process.pid);
+  } catch {
+    return [];
+  }
+}
+
+afterEach(async () => {
+  for (const dir of tempRoots.splice(0)) {
+    const pids = processesForPath(dir);
+    for (const pid of pids) {
+      try {
+        process.kill(pid, "SIGTERM");
+      } catch {
+        // already stopped
+      }
+    }
+    if (pids.length > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      for (const pid of processesForPath(dir)) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // already stopped
+        }
+      }
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 function freePort() {
   return new Promise((resolve, reject) => {
-    const server = http.createServer();
-    server.on("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      const port = typeof address === "object" && address ? address.port : 0;
-      server.close(() => resolve(port));
-    });
+    let attempts = 0;
+    const tryListen = () => {
+      attempts++;
+      const server = http.createServer();
+      const port = 20_000 + Math.floor(Math.random() * 25_000);
+      server.once("error", () => {
+        if (attempts < 20) tryListen();
+        else reject(new Error("Could not reserve a test port"));
+      });
+      server.listen(port, "127.0.0.1", () => {
+        server.close(() => resolve(port));
+      });
+    };
+    tryListen();
   });
 }
 
