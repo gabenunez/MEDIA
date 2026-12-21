@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.14 — 2026-12-21
+
+> **Beta release.** Balanced desktop Home artwork and contained shelf rows.
+
+### Web
+
+- Centered the desktop Home hero backdrop across the full hero width so featured artwork no longer anchors to the right edge.
+- Kept shelf rows inside the centered `80rem` container so cards no longer bleed or clip against the browser's right edge.
+- Updated hero image sizing hints for full-width desktop artwork while preserving the centered copy and section alignment.
+
 ## 1.0.3-beta.13 — 2026-12-21
 
 > **Beta release.** Stable artwork integration tests without real hardware encoder probes.
