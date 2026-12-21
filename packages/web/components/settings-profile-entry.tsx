@@ -3,23 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Camera, ChevronRight, Loader2, Users } from "lucide-react";
-import { PROFILE_AVATAR_MIME_TYPES } from "@media-app/shared";
 import { api } from "@/lib/api";
-import { ProfileAvatar } from "@/components/profile-avatar";
-import { ProfileAvatarCropper } from "@/components/profile-avatar-cropper";
-import { validateProfileAvatarFile } from "@/components/profile-avatar-picker";
+import { ProfileAvatarPicker } from "@/components/profile-avatar-picker";
 import { useProfiles } from "@/components/profile-provider";
 import { routes } from "@/lib/routes";
 
-const ACCEPT = PROFILE_AVATAR_MIME_TYPES.join(",");
+type PendingAvatarAction = "upload" | "remove" | null;
 
 export function SettingsProfileEntry() {
   const { profiles, currentProfile, upsertProfile } = useProfiles();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const verifyPinRef = useRef<HTMLInputElement>(null);
-  const [cropFile, setCropFile] = useState<File | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAvatarAction>(null);
   const [verifyPinOpen, setVerifyPinOpen] = useState(false);
   const [verifyPin, setVerifyPin] = useState("");
   const [verifyPinError, setVerifyPinError] = useState<string | null>(null);
@@ -31,16 +27,21 @@ export function SettingsProfileEntry() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
+  function clearPending() {
+    setVerifyPinOpen(false);
+    setVerifyPin("");
+    setVerifyPinError(null);
+    setPendingAction(null);
+    setSelectedFile(null);
+    setPreviewUrl(null);
+  }
+
   useEffect(() => {
     if (!verifyPinOpen) return;
     const frame = requestAnimationFrame(() => verifyPinRef.current?.focus({ preventScroll: true }));
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || saving) return;
-      setVerifyPinOpen(false);
-      setVerifyPin("");
-      setVerifyPinError(null);
-      setSelectedFile(null);
-      setPreviewUrl(null);
+      clearPending();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
@@ -57,35 +58,52 @@ export function SettingsProfileEntry() {
     try {
       const result = await api.uploadProfileAvatar(currentProfile.id, file, pin);
       upsertProfile(result.profile);
-      setVerifyPinOpen(false);
-      setVerifyPin("");
-      setVerifyPinError(null);
-      setSelectedFile(null);
-      setPreviewUrl(null);
+      clearPending();
       setError(null);
       setMessage("Profile picture updated.");
     } catch (err) {
       const nextError = err instanceof Error ? err.message : "Could not update profile picture";
-      if (pin !== undefined) {
-        setVerifyPinError(nextError);
-      } else {
+      if (pin !== undefined) setVerifyPinError(nextError);
+      else {
         setError(nextError);
-        setSelectedFile(null);
-        setPreviewUrl(null);
+        clearPending();
       }
     } finally {
       setSaving(false);
     }
   }
 
-  function acceptCroppedPicture(file: File, nextPreviewUrl: string) {
+  async function removeProfilePicture(pin?: string) {
+    if (!currentProfile) return;
+    setSaving(true);
+    if (pin !== undefined) setVerifyPinError(null);
+    else setError(null);
+    try {
+      const result = await api.deleteProfileAvatar(currentProfile.id, pin);
+      upsertProfile(result.profile);
+      clearPending();
+      setError(null);
+      setMessage("Profile picture removed.");
+    } catch (err) {
+      const nextError = err instanceof Error ? err.message : "Could not remove profile picture";
+      if (pin !== undefined) setVerifyPinError(nextError);
+      else {
+        setError(nextError);
+        clearPending();
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function choosePicture(file: File, nextPreviewUrl: string) {
     if (!currentProfile) {
       URL.revokeObjectURL(nextPreviewUrl);
       return;
     }
-    setCropFile(null);
     setSelectedFile(file);
     setPreviewUrl(nextPreviewUrl);
+    setPendingAction("upload");
     setMessage(null);
     setError(null);
     if (currentProfile.hasPin) {
@@ -94,6 +112,22 @@ export function SettingsProfileEntry() {
       setVerifyPinOpen(true);
     } else {
       void uploadProfilePicture(file);
+    }
+  }
+
+  function chooseRemove() {
+    if (!currentProfile) return;
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setPendingAction("remove");
+    setMessage(null);
+    setError(null);
+    if (currentProfile.hasPin) {
+      setVerifyPin("");
+      setVerifyPinError(null);
+      setVerifyPinOpen(true);
+    } else {
+      void removeProfilePicture();
     }
   }
 
@@ -121,35 +155,32 @@ export function SettingsProfileEntry() {
 
   if (!currentProfile) return null;
 
+  const avatarSrc = previewUrl ?? currentProfile.avatarPath;
+  const canSubmitPin = verifyPin.length >= 4 &&
+    !saving &&
+    (pendingAction === "remove" || Boolean(selectedFile));
+
   return (
     <div className="rounded-2xl bg-card/82 px-4 py-3 shadow-[0_18px_46px_rgba(0,0,0,0.16)]">
       <div className="flex items-center gap-3">
-        <button
-          type="button"
-          aria-label={`Change ${currentProfile.name}'s profile picture`}
-          disabled={saving}
-          onClick={() => fileInputRef.current?.click()}
-          className="group relative h-12 w-12 shrink-0 rounded-[28%] outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:cursor-wait"
-        >
-          <ProfileAvatar
-            name={currentProfile.name}
-            color={currentProfile.avatarColor}
-            src={previewUrl ?? currentProfile.avatarPath}
-            className="h-12 w-12 text-xl"
-          />
-          <span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground shadow-md ring-2 ring-card">
-            <Camera className="h-3 w-3" aria-hidden="true" />
-          </span>
-          {saving ? (
-            <span className="absolute inset-0 grid place-items-center rounded-[28%] bg-black/55 text-white">
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            </span>
-          ) : null}
-        </button>
+        <ProfileAvatarPicker
+          hasCustomAvatar={Boolean(avatarSrc)}
+          previewName={currentProfile.name}
+          previewColor={currentProfile.avatarColor}
+          src={avatarSrc}
+          className="h-12 w-12 text-xl"
+          onSelect={choosePicture}
+          onRemove={chooseRemove}
+          onError={(nextError) => {
+            setMessage(null);
+            setError(nextError);
+          }}
+          saving={saving}
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold">{currentProfile.name}</p>
           <p className="text-[11px] text-muted-foreground">
-            Click your icon to change your profile picture.
+            Click your icon to update your profile picture.
           </p>
         </div>
         <span className="hidden text-[10px] font-medium text-muted-foreground sm:inline">
@@ -160,49 +191,11 @@ export function SettingsProfileEntry() {
       {message ? <p className="mt-2 text-xs text-accent" role="status">{message}</p> : null}
       {error ? <p className="mt-2 text-xs text-red-400" role="alert">{error}</p> : null}
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept={ACCEPT}
-        aria-label="Upload profile picture"
-        className="sr-only"
-        disabled={saving}
-        onChange={(event) => {
-          const file = event.target.files?.[0] ?? null;
-          event.target.value = "";
-          if (!file) return;
-          const validationError = validateProfileAvatarFile(file);
-          if (validationError) {
-            setMessage(null);
-            setError(validationError);
-            return;
-          }
-          setMessage(null);
-          setError(null);
-          setCropFile(file);
-        }}
-      />
-
-      {cropFile ? (
-        <ProfileAvatarCropper
-          file={cropFile}
-          previewName={currentProfile.name}
-          previewColor={currentProfile.avatarColor}
-          onCancel={() => setCropFile(null)}
-          onApply={acceptCroppedPicture}
-        />
-      ) : null}
-
       {verifyPinOpen ? (
         <div
           className="fixed inset-0 z-[95] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
           onClick={() => {
-            if (saving) return;
-            setVerifyPinOpen(false);
-            setVerifyPin("");
-            setVerifyPinError(null);
-            setSelectedFile(null);
-            setPreviewUrl(null);
+            if (!saving) clearPending();
           }}
         >
           <form
@@ -214,8 +207,9 @@ export function SettingsProfileEntry() {
             onSubmit={(event) => {
               event.preventDefault();
               const pin = verifyPin.trim();
-              if (pin.length < 4 || !selectedFile || saving) return;
-              void uploadProfilePicture(selectedFile, pin);
+              if (!canSubmitPin) return;
+              if (pendingAction === "remove") void removeProfilePicture(pin);
+              else if (selectedFile) void uploadProfilePicture(selectedFile, pin);
             }}
           >
             <div className="flex items-start gap-3">
@@ -225,7 +219,7 @@ export function SettingsProfileEntry() {
               <div className="min-w-0 flex-1">
                 <h2 id="settings-verify-profile-pin-title" className="text-lg font-bold">Verify your PIN</h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Enter {currentProfile.name}&apos;s PIN to update your profile picture.
+                  Enter {currentProfile.name}&apos;s PIN to {pendingAction === "remove" ? "remove your profile picture" : "update your profile picture"}.
                 </p>
               </div>
             </div>
@@ -248,24 +242,18 @@ export function SettingsProfileEntry() {
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => {
-                  setVerifyPinOpen(false);
-                  setVerifyPin("");
-                  setVerifyPinError(null);
-                  setSelectedFile(null);
-                  setPreviewUrl(null);
-                }}
+                onClick={clearPending}
                 className="inline-flex h-10 items-center rounded-xl bg-muted/60 px-4 text-sm font-semibold text-foreground disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                disabled={verifyPin.length < 4 || !selectedFile || saving}
+                disabled={!canSubmitPin}
                 className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                Verify and upload
+                {pendingAction === "remove" ? "Verify and remove" : "Verify and upload"}
               </button>
             </div>
           </form>

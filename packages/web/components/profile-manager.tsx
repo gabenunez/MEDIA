@@ -993,11 +993,16 @@ function ProfileEditor({
   return (
     <div className="rounded-2xl bg-muted/25 p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <ProfileAvatar
-          name={draft.name || "?"}
-          color={draft.avatarColor}
+        <ProfileAvatarPicker
+          hasCustomAvatar={hasCustomAvatar}
+          previewName={draft.name}
+          previewColor={draft.avatarColor}
           src={avatarSrc}
           className="h-14 w-14 text-2xl"
+          onSelect={onAvatarSelect}
+          onRemove={onAvatarRemove}
+          onError={onAvatarError}
+          saving={saving}
         />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -1090,16 +1095,6 @@ function ProfileEditor({
           </div>
         </div>
       ) : null}
-
-      <ProfileAvatarPicker
-        hasCustomAvatar={hasCustomAvatar}
-        previewName={draft.name}
-        previewColor={draft.avatarColor}
-        onSelect={onAvatarSelect}
-        onRemove={onAvatarRemove}
-        onError={onAvatarError}
-        saving={saving}
-      />
 
       {!selfAdultLimited ? (
         <>

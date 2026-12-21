@@ -22,6 +22,13 @@ vi.mock("next/link", () => ({
   default: ({ href, children, ...props }: { href: string; children: ReactNode } & Record<string, unknown>) =>
     createElement("a", { href, ...props }, children),
 }));
+vi.mock("next/image", async () => {
+  const { createElement } = await import("react");
+  return {
+    default: ({ src, alt }: { src: string; alt?: string }) =>
+      createElement("img", { src, alt: alt ?? "" }),
+  };
+});
 vi.mock("@/components/profile-avatar-cropper", async () => {
   const { createElement } = await import("react");
   return {
@@ -92,12 +99,17 @@ describe("SettingsProfileEntry", () => {
       await act(async () => {
         root.render(createElement(SettingsProfileEntry));
       });
-      expect(container.textContent).toContain("Click your icon to change your profile picture.");
-      const avatarButton = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
-        .find((button) => button.getAttribute("aria-label") === "Change Gabe's profile picture")!;
+      expect(container.textContent).toContain("Click your icon to update your profile picture.");
+      const avatarButton = container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+      await act(async () => avatarButton.click());
+      const uploadOption = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+        .find((button) => button.textContent?.trim() === "Upload photo");
+      const removeOption = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+        .find((button) => button.textContent?.trim() === "Remove photo");
+      expect(removeOption?.disabled).toBe(true);
       const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]')!;
       const inputClick = vi.spyOn(fileInput, "click").mockImplementation(() => {});
-      await act(async () => avatarButton.click());
+      await act(async () => uploadOption?.click());
       expect(inputClick).toHaveBeenCalledTimes(1);
 
       Object.defineProperty(fileInput, "files", { value: [file], configurable: true });
@@ -129,6 +141,52 @@ describe("SettingsProfileEntry", () => {
         expect.objectContaining({ avatarPath: "/api/images/profile-avatar-1-test.webp" }),
       );
       expect(container.textContent).toContain("Profile picture updated.");
+    } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("offers Remove photo when a picture exists and removes it immediately", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const profile = {
+      id: 1,
+      name: "Gabe",
+      avatarColor: "cyan",
+      avatarPath: "/api/images/profile-avatar-1-old.webp",
+      hasPin: false,
+      isChild: false,
+    };
+    state.profiles = [profile];
+    state.currentProfile = profile;
+    const remove = vi.spyOn(api, "deleteProfileAvatar").mockResolvedValue({
+      success: true,
+      profile: { ...profile, avatarPath: null } as never,
+    });
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(SettingsProfileEntry));
+      });
+      const avatarButton = container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+      await act(async () => avatarButton.click());
+      const removeOption = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+        .find((button) => button.textContent?.trim() === "Remove photo");
+      expect(removeOption?.disabled).toBe(false);
+      await act(async () => removeOption?.click());
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(remove).toHaveBeenCalledWith(1, undefined);
+      expect(state.upsertProfile).toHaveBeenCalledWith(
+        expect.objectContaining({ avatarPath: null }),
+      );
+      expect(container.textContent).toContain("Profile picture removed.");
     } finally {
       await act(async () => root.unmount());
       vi.unstubAllGlobals();

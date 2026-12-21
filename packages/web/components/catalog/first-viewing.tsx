@@ -188,11 +188,23 @@ function ProfileSetupForm({ onSkip }: { onSkip: () => void }) {
         <div>
           <label htmlFor="onboarding-profile-name" className="text-xs font-semibold">Profile name</label>
           <div className="mt-2 flex items-center gap-3">
-            <ProfileAvatar
-              name={previewName}
-              color={avatarColor}
+            <ProfileAvatarPicker
+              hasCustomAvatar={Boolean(avatarFile)}
+              previewName={previewName}
+              previewColor={avatarColor}
               src={avatarPreviewUrl}
               className="h-12 w-12 text-xl"
+              onSelect={(file, previewUrl) => {
+                setError(null);
+                setAvatarFile(file);
+                setAvatarPreviewUrl(previewUrl);
+              }}
+              onRemove={() => {
+                setAvatarFile(null);
+                setAvatarPreviewUrl(null);
+              }}
+              onError={setError}
+              saving={saving}
             />
             <Input
               id="onboarding-profile-name"
@@ -229,23 +241,6 @@ function ProfileSetupForm({ onSkip }: { onSkip: () => void }) {
             })}
           </div>
         </fieldset>
-
-        <ProfileAvatarPicker
-          hasCustomAvatar={Boolean(avatarFile)}
-          previewName={name}
-          previewColor={avatarColor}
-          onSelect={(file, previewUrl) => {
-            setError(null);
-            setAvatarFile(file);
-            setAvatarPreviewUrl(previewUrl);
-          }}
-          onRemove={() => {
-            setAvatarFile(null);
-            setAvatarPreviewUrl(null);
-          }}
-          onError={setError}
-          saving={saving}
-        />
 
         {error ? <p className="text-xs text-red-400" role="alert">{error}</p> : null}
 
