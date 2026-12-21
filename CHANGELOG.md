@@ -2,6 +2,29 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.1 — 2026-12-21
+
+> **Beta release.** Profiles, child accounts, and playback fixes.
+
+### Profiles and child accounts
+
+- Added profiles with names, color avatars, and optional adult PINs. Each profile keeps its own watch progress, favorites, watched history, and Continue Watching.
+- Added child accounts with separate movie and TV rating limits, an option to hide unrated titles, and per-profile exclusions for individual movies or series.
+- Added profile selection and management across web and TV. Hidden titles stay out of Home, Browse, Search, Favorites, and Continue Watching without removing anything from the library.
+
+### Playback
+
+- Fixed resuming from **Continue Watching** in web browsers so player controls work without refreshing the page.
+- Fixed TV next-episode auto-play so the episode title appears immediately instead of briefly showing blank.
+
+### Updates
+
+- Fixed the **Beta releases** setting so the first click applies immediately.
+
+### Website
+
+- Refreshed release cards more frequently and revalidated them hourly.
+
 ## 1.0.2 — 2026-12-20
 
 ### Direct downloads
