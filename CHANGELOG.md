@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.12 — 2026-12-21
+
+> **Beta release.** Full-bleed desktop Home with edge-faded shelves and accurate zero-downtime update messaging.
+
+### Web
+
+- Made the desktop Home hero backdrop full-bleed while keeping the hero copy, section headings, controls, and first cards aligned to the centered `80rem` container.
+- Added a responsive right-edge fade to web Home shelves so partially visible next cards read as carousel overflow instead of hard-clipped artwork.
+- Kept mobile hero images full-width without the desktop mask and left Android TV layouts unchanged.
+
+### Updates
+
+- Updated in-app update messaging to reflect zero-downtime staged upgrades: the current version stays online while the new release is built and promoted, then the page refreshes automatically.
+- Added regression coverage for the update progress copy.
+
 ## 1.0.3-beta.11 — 2026-12-21
 
 > **Beta release.** Restored the centered desktop max-width container.
