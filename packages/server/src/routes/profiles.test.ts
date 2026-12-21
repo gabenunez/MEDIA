@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppConfig } from "@media-app/shared";
 import { eq } from "drizzle-orm";
@@ -20,6 +21,7 @@ import type { FanartArtworkService } from "../services/fanart-artwork.js";
 import type { MetadataService } from "../services/metadata.js";
 import type { ScannerService } from "../services/scanner.js";
 import type { ThemeService } from "../services/themes.js";
+import { hashPassword } from "../services/auth.js";
 import { apiRoutes } from "./api.js";
 
 vi.mock("../services/page-revalidate.js", () => ({
@@ -92,12 +94,336 @@ describe("user profiles", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it("seeds a main profile and migrates existing library data to it", async () => {
+  function configureMainProfile() {
+    db.update(profiles).set({ isConfigured: true }).where(eq(profiles.id, 1)).run();
+  }
+
+  it("seeds a hidden fallback profile and migrates existing library data to it", async () => {
     const main = await db.query.profiles.findFirst({ where: eq(profiles.id, 1) });
-    expect(main).toMatchObject({ name: "Main", isChild: false });
+    expect(main).toMatchObject({ name: "Main", isChild: false, isConfigured: false });
+  });
+
+  it("hides profiles until setup and adopts the fallback profile on first creation", async () => {
+    db.insert(watchProgress).values({
+      profileId: 1,
+      itemType: "movie",
+      itemId: 10,
+      positionMs: 5_000,
+      durationMs: 60_000,
+    }).run();
+
+    const before = await app.inject({ method: "GET", url: "/api/profiles" });
+    expect(before.json()).toEqual({
+      profiles: [],
+      currentProfileId: null,
+      selected: false,
+    });
+
+    const library = await app.inject({ method: "GET", url: "/api/search?q=Movie" });
+    expect(library.json().results.map((item: { title: string }) => item.title)).toEqual([
+      "G Movie",
+      "PG Movie",
+      "R Movie",
+      "Unrated Movie",
+    ]);
+
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/profiles",
+      payload: { name: "Gabe", avatarColor: "amber", isChild: false },
+    });
+    expect(created.statusCode).toBe(200);
+    expect(created.json().profile).toMatchObject({
+      id: 1,
+      name: "Gabe",
+      avatarColor: "amber",
+      isChild: false,
+    });
+    expect(await db.query.profiles.findFirst({ where: eq(profiles.id, 1) })).toMatchObject({
+      name: "Gabe",
+      isConfigured: true,
+    });
+    expect(await db.query.watchProgress.findMany()).toMatchObject([{ profileId: 1, positionMs: 5_000 }]);
+
+    const after = await app.inject({ method: "GET", url: "/api/profiles" });
+    expect(after.json().profiles.map((profile: { name: string }) => profile.name)).toEqual(["Gabe"]);
+    expect(after.json().currentProfileId).toBe(1);
+  });
+
+  it("requires an adult profile for the first setup", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/profiles",
+      payload: { name: "Maya", isChild: true, movieRatingLimit: "PG", tvRatingLimit: "TV-PG" },
+    });
+    expect(created.statusCode).toBe(400);
+    expect(created.json().error).toContain("Create an adult profile first");
+    expect(await db.query.profiles.findFirst({ where: eq(profiles.id, 1) })).toMatchObject({
+      isConfigured: false,
+    });
+  });
+
+  it("protects the owner and limits other adults to managing kids profiles", async () => {
+    configureMainProfile();
+    db.insert(profiles).values([
+      { id: 2, name: "Bella", avatarColor: "rose", isChild: false },
+      { id: 3, name: "Kennedy", avatarColor: "violet", isChild: true },
+    ]).run();
+
+    const ownerRename = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/1",
+      payload: { name: "Gabe" },
+    });
+    expect(ownerRename.statusCode).toBe(200);
+
+    const ownerToChild = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/1",
+      payload: { isChild: true },
+    });
+    expect(ownerToChild.statusCode).toBe(400);
+    expect(ownerToChild.json().error).toContain("owner profile must remain an adult");
+
+    const ownerEditsAdult = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/2",
+      payload: { name: "Bella Rose" },
+    });
+    expect(ownerEditsAdult.statusCode).toBe(200);
+
+    const adultEditsOwner = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/1",
+      headers: { cookie: "media_profile=2" },
+      payload: { name: "Not allowed" },
+    });
+    expect(adultEditsOwner.statusCode).toBe(403);
+
+    const adultEditsSelf = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/2",
+      headers: { cookie: "media_profile=2" },
+      payload: { name: "Not allowed" },
+    });
+    expect(adultEditsSelf.statusCode).toBe(403);
+
+    const adultEditsChild = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/3",
+      headers: { cookie: "media_profile=2" },
+      payload: { name: "Ken" },
+    });
+    expect(adultEditsChild.statusCode).toBe(200);
+
+    const adultPromotesChild = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/3",
+      headers: { cookie: "media_profile=2" },
+      payload: { isChild: false },
+    });
+    expect(adultPromotesChild.statusCode).toBe(403);
+
+    const adultCreatesAdult = await app.inject({
+      method: "POST",
+      url: "/api/profiles",
+      headers: { cookie: "media_profile=2" },
+      payload: { name: "Another Adult", isChild: false },
+    });
+    expect(adultCreatesAdult.statusCode).toBe(403);
+
+    const adultCreatesChild = await app.inject({
+      method: "POST",
+      url: "/api/profiles",
+      headers: { cookie: "media_profile=2" },
+      payload: { name: "Another Kid", isChild: true },
+    });
+    expect(adultCreatesChild.statusCode).toBe(200);
+
+    const adultModifiesOwnerExclusions = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/1/exclusions",
+      headers: { cookie: "media_profile=2" },
+      payload: { mediaItemId: 1 },
+    });
+    expect(adultModifiesOwnerExclusions.statusCode).toBe(403);
+
+    const adultModifiesChildExclusions = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/3/exclusions",
+      headers: { cookie: "media_profile=2" },
+      payload: { mediaItemId: 1 },
+    });
+    expect(adultModifiesChildExclusions.statusCode).toBe(200);
+
+    const adultDeletesOwner = await app.inject({
+      method: "DELETE",
+      url: "/api/profiles/1",
+      headers: { cookie: "media_profile=2" },
+    });
+    expect(adultDeletesOwner.statusCode).toBe(403);
+  });
+
+  it("requires the active profile PIN before creating or saving profiles", async () => {
+    configureMainProfile();
+    db.update(profiles)
+      .set({ pinHash: hashPassword("1234") })
+      .where(eq(profiles.id, 1))
+      .run();
+    db.insert(profiles).values({
+      id: 2,
+      name: "Bella",
+      avatarColor: "rose",
+      isChild: false,
+    }).run();
+
+    const missingPin = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/2",
+      payload: { name: "Bella Rose" },
+    });
+    expect(missingPin.statusCode).toBe(403);
+    expect(missingPin.json()).toMatchObject({ pinRequired: true });
+
+    const wrongPin = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/2",
+      payload: { name: "Bella Rose", verifyPin: "0000" },
+    });
+    expect(wrongPin.statusCode).toBe(401);
+    expect(wrongPin.json().error).toBe("Incorrect PIN");
+
+    const saved = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/2",
+      payload: { name: "Bella Rose", verifyPin: "1234" },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().profile.name).toBe("Bella Rose");
+
+    const createWithoutPin = await app.inject({
+      method: "POST",
+      url: "/api/profiles",
+      payload: { name: "Theo", isChild: true },
+    });
+    expect(createWithoutPin.statusCode).toBe(403);
+    expect(createWithoutPin.json()).toMatchObject({ pinRequired: true });
+
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/profiles",
+      payload: { name: "Theo", isChild: true, verifyPin: "1234" },
+    });
+    expect(created.statusCode).toBe(200);
+  });
+
+  it("uploads, optimizes, replaces, and removes custom profile pictures", async () => {
+    configureMainProfile();
+    const red = await sharp({
+      create: { width: 120, height: 80, channels: 3, background: "#ef4444" },
+    }).png().toBuffer();
+
+    const uploaded = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/1/avatar",
+      headers: { "content-type": "image/png" },
+      payload: red,
+    });
+    expect(uploaded.statusCode).toBe(200);
+    const firstPath = uploaded.json().profile.avatarPath as string;
+    expect(firstPath).toMatch(/^\/api\/images\/profile-avatar-1-.+\.webp$/);
+
+    const firstFile = path.join(dir, "cache", "images", path.basename(firstPath));
+    expect(fs.existsSync(firstFile)).toBe(true);
+    const served = await app.inject({ method: "GET", url: firstPath });
+    expect(served.statusCode).toBe(200);
+    expect(served.headers["content-type"]).toContain("image/webp");
+    expect(await sharp(served.rawPayload).metadata()).toMatchObject({
+      format: "webp",
+      width: 512,
+      height: 512,
+    });
+    expect((await app.inject({ method: "GET", url: "/api/profiles" })).json().profiles[0].avatarPath)
+      .toBe(firstPath);
+
+    const blue = await sharp({
+      create: { width: 80, height: 120, channels: 3, background: "#3b82f6" },
+    }).png().toBuffer();
+    const replaced = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/1/avatar",
+      headers: { "content-type": "image/png" },
+      payload: blue,
+    });
+    expect(replaced.statusCode).toBe(200);
+    const secondPath = replaced.json().profile.avatarPath as string;
+    const secondFile = path.join(dir, "cache", "images", path.basename(secondPath));
+    expect(secondPath).not.toBe(firstPath);
+    expect(fs.existsSync(firstFile)).toBe(false);
+    expect(fs.existsSync(secondFile)).toBe(true);
+
+    const removed = await app.inject({
+      method: "DELETE",
+      url: "/api/profiles/1/avatar",
+    });
+    expect(removed.statusCode).toBe(200);
+    expect(removed.json().profile.avatarPath).toBeNull();
+    expect(fs.existsSync(secondFile)).toBe(false);
+  });
+
+  it("requires PIN verification and valid image data for avatar changes", async () => {
+    configureMainProfile();
+    db.update(profiles)
+      .set({ pinHash: hashPassword("4321") })
+      .where(eq(profiles.id, 1))
+      .run();
+    const png = await sharp({
+      create: { width: 64, height: 64, channels: 3, background: "#22c55e" },
+    }).png().toBuffer();
+
+    const invalid = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/1/avatar",
+      headers: { "content-type": "image/png", "x-profile-pin": "4321" },
+      payload: Buffer.from("not an image"),
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json().error).toContain("valid JPG, PNG, WebP, or GIF");
+
+    const missingPin = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/1/avatar",
+      headers: { "content-type": "image/png" },
+      payload: png,
+    });
+    expect(missingPin.statusCode).toBe(403);
+    expect(missingPin.json()).toMatchObject({ pinRequired: true });
+
+    const wrongPin = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/1/avatar",
+      headers: { "content-type": "image/png", "x-profile-pin": "0000" },
+      payload: png,
+    });
+    expect(wrongPin.statusCode).toBe(401);
+
+    const uploaded = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/1/avatar",
+      headers: { "content-type": "image/png", "x-profile-pin": "4321" },
+      payload: png,
+    });
+    expect(uploaded.statusCode).toBe(200);
+
+    const removeWithoutPin = await app.inject({
+      method: "DELETE",
+      url: "/api/profiles/1/avatar",
+    });
+    expect(removeWithoutPin.statusCode).toBe(403);
   });
 
   it("creates a child profile with a chosen color, rating limits, PIN, and title exclusions", async () => {
+    configureMainProfile();
     const created = await app.inject({
       method: "POST",
       url: "/api/profiles",
@@ -168,6 +494,7 @@ describe("user profiles", () => {
   });
 
   it("shows unrated titles when the child profile turns off hide-unrated", async () => {
+    configureMainProfile();
     const created = await app.inject({
       method: "POST",
       url: "/api/profiles",
@@ -195,6 +522,7 @@ describe("user profiles", () => {
   });
 
   it("requires the profile PIN to switch and stores the chosen profile cookie", async () => {
+    configureMainProfile();
     const created = await app.inject({
       method: "POST",
       url: "/api/profiles",
@@ -227,6 +555,7 @@ describe("user profiles", () => {
   });
 
   it("scopes watch progress and favorites to the active profile", async () => {
+    configureMainProfile();
     db.insert(profiles).values({
       id: 2,
       name: "Maya",
@@ -300,6 +629,7 @@ describe("user profiles", () => {
   });
 
   it("keeps child accounts from changing profiles or exclusions", async () => {
+    configureMainProfile();
     db.insert(profiles).values({
       id: 2,
       name: "Maya",

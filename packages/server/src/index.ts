@@ -83,6 +83,7 @@ async function main() {
       "Origin",
       "Accept-Encoding",
       "Authorization",
+      "X-Profile-Pin",
     ],
     exposedHeaders: [
       "Content-Length",

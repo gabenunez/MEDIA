@@ -12,11 +12,14 @@ export const profiles = sqliteTable("profiles", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   avatarColor: text("avatar_color").notNull().default("cyan"),
+  avatarPath: text("avatar_path"),
   isChild: integer("is_child", { mode: "boolean" }).notNull().default(false),
   movieRatingLimit: text("movie_rating_limit").notNull().default("NC-17"),
   tvRatingLimit: text("tv_rating_limit").notNull().default("TV-MA"),
   hideUnrated: integer("hide_unrated", { mode: "boolean" }).notNull().default(false),
   pinHash: text("pin_hash"),
+  /** False only for the seeded fallback profile until a user sets one up. */
+  isConfigured: integer("is_configured", { mode: "boolean" }).notNull().default(true),
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),

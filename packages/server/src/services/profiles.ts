@@ -56,6 +56,7 @@ export interface PublicProfile {
   id: number;
   name: string;
   avatarColor: string;
+  avatarPath: string | null;
   isChild: boolean;
   movieRatingLimit: string;
   tvRatingLimit: string;
@@ -218,6 +219,7 @@ export function toPublicProfile(profile: ProfileRecord): PublicProfile {
     id: profile.id,
     name: profile.name,
     avatarColor: profile.avatarColor,
+    avatarPath: profile.avatarPath ?? null,
     isChild: profile.isChild,
     movieRatingLimit: profile.movieRatingLimit,
     tvRatingLimit: profile.tvRatingLimit,
@@ -249,10 +251,16 @@ export class ProfileService {
 
   async current(request: FastifyRequest): Promise<ProfileRecord> {
     const requested = readProfileCookie(request);
-    if (requested !== null) {
-      const found = await this.get(requested);
-      if (found) return found;
-    }
+    const requestedProfile = requested !== null ? await this.get(requested) : null;
+    if (requestedProfile?.isConfigured) return requestedProfile;
+
+    const configured = await this.db.query.profiles.findFirst({
+      where: eq(profiles.isConfigured, true),
+      orderBy: [profiles.id],
+    });
+    if (configured) return configured;
+    if (requestedProfile) return requestedProfile;
+
     const fallback = await this.get(DEFAULT_PROFILE_ID);
     if (fallback) return fallback;
     const anyProfile = await this.db.query.profiles.findFirst({
@@ -262,8 +270,17 @@ export class ProfileService {
     throw new Error("No profiles exist");
   }
 
+  async hasConfiguredProfiles(): Promise<boolean> {
+    const row = await this.db.query.profiles.findFirst({
+      columns: { id: true },
+      where: eq(profiles.isConfigured, true),
+    });
+    return Boolean(row);
+  }
+
   async listRecords(): Promise<ProfileRecord[]> {
     return this.db.query.profiles.findMany({
+      where: eq(profiles.isConfigured, true),
       orderBy: [profiles.id],
     });
   }

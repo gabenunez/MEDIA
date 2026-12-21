@@ -137,6 +137,7 @@ export function Navbar() {
                 <ProfileAvatar
                   name={currentProfile.name}
                   color={currentProfile.avatarColor}
+                  src={currentProfile.avatarPath}
                   className="h-7 w-7 text-xs"
                 />
                 <span className="hidden max-w-24 truncate lg:inline">{currentProfile.name}</span>
@@ -152,12 +153,17 @@ export function Navbar() {
                     <ProfileAvatar
                       name={currentProfile.name}
                       color={currentProfile.avatarColor}
+                      src={currentProfile.avatarPath}
                       className="h-11 w-11 text-lg"
                     />
                     <div className="min-w-0">
                       <div className="truncate text-sm font-bold">{currentProfile.name}</div>
                       <div className="mt-0.5 text-[11px] text-muted-foreground">
-                        {currentProfile.isChild ? "Kids profile" : "Adult profile"}
+                        {currentProfile.isChild
+                          ? "Kids profile"
+                          : currentProfile.id === 1
+                            ? "Owner profile"
+                            : "Adult profile"}
                       </div>
                       {currentProfile.isChild ? (
                         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -205,11 +211,11 @@ export function Navbar() {
                       Manage profiles
                     </Link>
                   )}
-                  <p className="px-2.5 pb-1 pt-2 text-[10px] leading-relaxed text-muted-foreground">
-                    {currentProfile.isChild
-                      ? "Switching to an adult profile requires its PIN when one is set."
-                      : "Profiles keep watch history, favorites, and child restrictions separate."}
-                  </p>
+                  {currentProfile.isChild ? (
+                    <p className="px-2.5 pb-1 pt-2 text-[10px] leading-relaxed text-muted-foreground">
+                      Switching to an adult profile requires its PIN when one is set.
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
             </div>

@@ -41,7 +41,9 @@ export function useMediaPageData(
   const validId = Number.isFinite(mediaId) ? mediaId : null;
   const profileContext = useOptionalProfiles();
   const usableInitialMedia =
-    !profileContext || profileContext.currentProfile?.id === 1 ? initialMedia : null;
+    !profileContext || !profileContext.currentProfile || profileContext.currentProfile.id === 1
+      ? initialMedia
+      : null;
   const seed = readSeed(validId, usableInitialMedia);
 
   const [snapshot, setSnapshot] = useState(() => ({

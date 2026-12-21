@@ -32,6 +32,7 @@ import { SettingsSection } from "@/components/settings-shell";
 import { AliasManager } from "@/components/alias-manager";
 import { PhoneDownloadsSettings } from "@/components/phone-downloads-settings";
 import { TranscodeSessionsSettings } from "@/components/transcode-sessions-settings";
+import { SettingsProfileEntry } from "@/components/settings-profile-entry";
 import { useDocumentTitle } from "@/lib/use-document-title";
 
 export function SettingsClient() {
@@ -259,6 +260,8 @@ export function SettingsClient() {
 
   return (
     <div className="space-y-4">
+      <SettingsProfileEntry />
+
       <Card className="min-h-[10rem]">
         <CardContent className="p-4 sm:p-5">
           {initialLoad ? (

@@ -11,6 +11,15 @@ export const PROFILE_AVATAR_COLORS = [
 
 export type ProfileAvatarColor = (typeof PROFILE_AVATAR_COLORS)[number];
 
+export const PROFILE_AVATAR_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+] as const;
+
+export const PROFILE_AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+
 export const MOVIE_RATINGS = ["G", "PG", "PG-13", "R", "NC-17"] as const;
 export const TV_RATINGS = ["TV-Y", "TV-Y7", "TV-G", "TV-PG", "TV-14", "TV-MA"] as const;
 

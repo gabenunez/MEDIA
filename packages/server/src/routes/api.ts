@@ -102,7 +102,7 @@ export async function apiRoutes(
   pendingDownloads?: PendingDownloadsService,
 ) {
   const profiles = new ProfileService(db);
-  await profileRoutes(app, db);
+  await profileRoutes(app, db, config);
 
   const logoFor = async (item: { id: number; type: "movie" | "tv"; tmdbId: number | null }) => {
     const cached = await fanart.cachedLogo(item);

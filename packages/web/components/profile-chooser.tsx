@@ -202,6 +202,7 @@ export function ProfileChooser({
                   <ProfileAvatar
                     name={profile.name}
                     color={profile.avatarColor}
+                    src={profile.avatarPath}
                     className={isTv ? "h-[clamp(3.25rem,10vh,5rem)] w-[clamp(3.25rem,10vh,5rem)] text-3xl" : "h-20 w-20 text-4xl"}
                   />
                   <span className={cn("font-bold tracking-[-0.025em]", isTv ? "mt-3 text-base" : "mt-4 text-lg sm:text-xl")}>
@@ -272,6 +273,7 @@ export function ProfileChooser({
               <ProfileAvatar
                 name={pinProfile.name}
                 color={pinProfile.avatarColor}
+                src={pinProfile.avatarPath}
                 className="h-11 w-11 text-lg"
               />
               <div className="min-w-0 flex-1">

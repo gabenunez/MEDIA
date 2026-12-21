@@ -484,6 +484,7 @@ export interface UserProfile {
   id: number;
   name: string;
   avatarColor: string;
+  avatarPath: string | null;
   isChild: boolean;
   movieRatingLimit: string;
   tvRatingLimit: string;
@@ -517,7 +518,7 @@ export interface ProfileSearchResult extends MediaItem {
 
 export interface ProfilesResponse {
   profiles: UserProfile[];
-  currentProfileId: number;
+  currentProfileId: number | null;
   selected: boolean;
 }
 
@@ -529,6 +530,7 @@ export interface ProfileCreateInput {
   tvRatingLimit?: string;
   hideUnrated?: boolean;
   pin?: string;
+  verifyPin?: string;
 }
 
 export interface ProfileUpdateInput extends Partial<ProfileCreateInput> {
@@ -580,6 +582,20 @@ export const api = {
     }),
   deleteProfile: (id: number) =>
     fetchApi<{ success: boolean }>(`/api/profiles/${id}`, { method: "DELETE" }),
+  uploadProfileAvatar: (id: number, file: File, verifyPin?: string) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>(`/api/profiles/${id}/avatar`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": file.type,
+        ...(verifyPin ? { "X-Profile-Pin": verifyPin } : {}),
+      },
+      body: file,
+    }),
+  deleteProfileAvatar: (id: number, verifyPin?: string) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>(`/api/profiles/${id}/avatar`, {
+      method: "DELETE",
+      ...(verifyPin ? { headers: { "X-Profile-Pin": verifyPin } } : {}),
+    }),
   switchProfile: (id: number, pin?: string) =>
     fetchApi<{ success: boolean; profile: UserProfile }>(`/api/profiles/${id}/switch`, {
       method: "POST",

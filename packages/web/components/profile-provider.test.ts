@@ -8,6 +8,7 @@ const mainProfile: UserProfile = {
   id: 1,
   name: "Main",
   avatarColor: "cyan",
+  avatarPath: null,
   isChild: false,
   movieRatingLimit: "NC-17",
   tvRatingLimit: "TV-MA",
@@ -57,6 +58,30 @@ afterEach(() => {
 });
 
 describe("ProfileProvider switching", () => {
+  it("leaves the current profile unset until a profile is configured", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const getProfiles = vi.spyOn(api, "getProfiles").mockResolvedValue({
+      profiles: [],
+      currentProfileId: null,
+      selected: false,
+    });
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(ProfileProvider, null, createElement(ProfileSwitchProbe)));
+      });
+      await act(async () => { await Promise.resolve(); });
+
+      expect(container.textContent).toContain("none:unselected");
+      expect(getProfiles).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("activates the switched profile immediately without refetching the list", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const getProfiles = vi.spyOn(api, "getProfiles").mockResolvedValue({
@@ -68,6 +93,7 @@ describe("ProfileProvider switching", () => {
       id: mayaProfile.id,
       name: mayaProfile.name,
       avatarColor: mayaProfile.avatarColor,
+      avatarPath: mayaProfile.avatarPath,
       isChild: mayaProfile.isChild,
       movieRatingLimit: mayaProfile.movieRatingLimit,
       tvRatingLimit: mayaProfile.tvRatingLimit,

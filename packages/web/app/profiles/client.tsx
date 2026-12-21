@@ -29,6 +29,7 @@ function ProfilesAdultLock() {
             <ProfileAvatar
               name={currentProfile.name}
               color={currentProfile.avatarColor}
+              src={currentProfile.avatarPath}
               className="h-10 w-10 text-lg"
             />
             <div>
@@ -52,7 +53,7 @@ function ProfilesAdultLock() {
 
 function ProfilesManagementPage() {
   useDocumentTitle("Profiles");
-  const { currentProfile } = useProfiles();
+  const { profiles, currentProfile } = useProfiles();
 
   if (currentProfile?.isChild) return <ProfilesAdultLock />;
 
@@ -63,15 +64,19 @@ function ProfilesManagementPage() {
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Household</p>
           <h1 className="mt-1 text-2xl font-bold tracking-[-0.03em] sm:text-3xl">Profiles</h1>
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Choose a profile, then decide what it can see. Adult controls stay in an adult profile.
+            {profiles.length === 0
+              ? "Create the owner profile first, then add adult and child profiles and choose what each can see."
+              : "Choose a profile, then decide what it can see. Adult controls stay in an adult profile."}
           </p>
         </div>
-        <Button asChild variant="secondary" size="sm">
-          <Link href={routes.profilesSwitch()}>
-            <Users className="h-4 w-4" aria-hidden="true" />
-            Switch profile
-          </Link>
-        </Button>
+        {profiles.length > 0 ? (
+          <Button asChild variant="secondary" size="sm">
+            <Link href={routes.profilesSwitch()}>
+              <Users className="h-4 w-4" aria-hidden="true" />
+              Switch profile
+            </Link>
+          </Button>
+        ) : null}
       </header>
       <ProfileManager />
     </div>

@@ -113,6 +113,20 @@
       "when": 1730000000015,
       "tag": "0015_content_rating_checked",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1730000000016,
+      "tag": "0016_profile_setup",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1730000000017,
+      "tag": "0017_profile_avatars",
+      "breakpoints": true
     }
   ]
 }

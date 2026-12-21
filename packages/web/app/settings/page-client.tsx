@@ -38,6 +38,7 @@ function ChildSettingsLock() {
             <ProfileAvatar
               name={currentProfile.name}
               color={currentProfile.avatarColor}
+              src={currentProfile.avatarPath}
               className="h-10 w-10 text-lg"
             />
             <div>

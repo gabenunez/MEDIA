@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Loader2,
+  Lock,
   Plus,
   Search,
   ShieldCheck,
@@ -25,6 +26,7 @@ import {
 import { invalidateApiCache } from "@/lib/api-cache";
 import { useProfiles } from "@/components/profile-provider";
 import { ProfileAvatar } from "@/components/profile-avatar";
+import { ProfileAvatarPicker } from "@/components/profile-avatar-picker";
 import { MediaImage } from "@/components/media-image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -67,6 +69,11 @@ function emptyDraft(color: string): ProfileDraft {
     pin: "",
     removePin: false,
   };
+}
+
+function profileRoleLabel(profile: { id: number; isChild: boolean }): "Owner" | "Adult" | "Kids" {
+  if (profile.isChild) return "Kids";
+  return profile.id === 1 ? "Owner" : "Adult";
 }
 
 function Toggle({
@@ -227,12 +234,22 @@ function ProfileTitleRow({
 
 export function ProfileManager() {
   const { profiles, currentProfile, upsertProfile, removeProfile } = useProfiles();
-  const [selectedId, setSelectedId] = useState<number | "new">(
-    () => currentProfile?.id ?? profiles[0]?.id ?? "new",
-  );
+  const actorIsOwner = currentProfile?.id === 1;
+  const initialSelectedId: number | "new" =
+    currentProfile && (actorIsOwner || currentProfile.isChild)
+      ? currentProfile.id
+      : profiles.find((profile) => actorIsOwner || profile.isChild)?.id ?? "new";
+  const [selectedId, setSelectedId] = useState<number | "new">(initialSelectedId);
   const [detail, setDetail] = useState<ProfileDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [draft, setDraft] = useState<ProfileDraft>(() => emptyDraft("cyan"));
+  const [draft, setDraft] = useState<ProfileDraft>(() => {
+    const base = emptyDraft("cyan");
+    const childOnly = initialSelectedId === "new" &&
+      profiles.length > 0 &&
+      currentProfile != null &&
+      !actorIsOwner;
+    return childOnly ? { ...base, isChild: true } : base;
+  });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -240,8 +257,15 @@ export function ProfileManager() {
   const [searchResults, setSearchResults] = useState<ProfileSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [removingId, setRemovingId] = useState<number | null>(null);
+  const [verifyDialogOpen, setVerifyDialogOpen] = useState(false);
+  const [verifyPin, setVerifyPin] = useState("");
+  const [verifyPinError, setVerifyPinError] = useState<string | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+  const [avatarRemove, setAvatarRemove] = useState(false);
   const searchRequest = useRef(0);
   const skipDetailLoadRef = useRef<number | null>(null);
+  const verifyPinRef = useRef<HTMLInputElement>(null);
 
   const loadDetail = useCallback(async (profileId: number) => {
     setLoadingDetail(true);
@@ -250,6 +274,9 @@ export function ProfileManager() {
       const next = await api.getProfile(profileId);
       setDetail(next);
       setDraft(draftFromProfile(next));
+      setAvatarFile(null);
+      setAvatarPreviewUrl(null);
+      setAvatarRemove(false);
       setMessage(null);
       setSearch("");
       setSearchResults([]);
@@ -274,12 +301,13 @@ export function ProfileManager() {
   }, [selectedId, loadDetail]);
 
   useEffect(() => {
-    if (selectedId === "new" && !profiles.length) return;
-    if (selectedId !== "new" && profiles.some((profile) => profile.id === selectedId)) return;
     if (selectedId === "new") return;
-    const fallback = currentProfile?.id ?? profiles[0]?.id;
+    if (profiles.some((profile) => profile.id === selectedId)) return;
+    const editable = profiles.filter((profile) => actorIsOwner || profile.isChild);
+    const fallback = editable.find((profile) => profile.id === currentProfile?.id)?.id ?? editable[0]?.id;
     if (fallback != null) setSelectedId(fallback);
-  }, [profiles, currentProfile?.id, selectedId]);
+    else if (profiles.length > 0) setSelectedId("new");
+  }, [actorIsOwner, profiles, currentProfile?.id, selectedId]);
 
   useEffect(() => {
     if (!detail) {
@@ -310,58 +338,136 @@ export function ProfileManager() {
     return () => window.clearTimeout(timer);
   }, [detail, search]);
 
+  useEffect(() => {
+    if (!verifyDialogOpen) return;
+    const frame = requestAnimationFrame(() => verifyPinRef.current?.focus({ preventScroll: true }));
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || saving) return;
+      setVerifyDialogOpen(false);
+      setVerifyPin("");
+      setVerifyPinError(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [saving, verifyDialogOpen]);
+
+  useEffect(() => () => {
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+  }, [avatarPreviewUrl]);
+
   const usedColors = useMemo(
     () => new Set(profiles.filter((profile) => profile.id !== detail?.id).map((profile) => profile.avatarColor)),
     [profiles, detail?.id],
   );
   const nextNewColor = PROFILE_AVATAR_COLORS.find((color) => !usedColors.has(color)) ?? "cyan";
+  const firstProfile = selectedId === "new" && profiles.length === 0;
+  const childOnlyNew = selectedId === "new" && profiles.length > 0 && currentProfile != null && !actorIsOwner;
+  const ownerProfile = selectedId !== "new" && detail?.id === 1;
+  const childRoleLocked = !actorIsOwner && selectedId !== "new" && detail?.isChild === true;
+  const avatarSrc = avatarPreviewUrl ?? (avatarRemove ? null : detail?.avatarPath ?? null);
+  const hasCustomAvatar = Boolean(
+    avatarFile || avatarPreviewUrl || (!avatarRemove && detail?.avatarPath),
+  );
 
   function chooseNewProfile() {
     setSelectedId("new");
     setDetail(null);
-    setDraft(emptyDraft(nextNewColor));
+    const next = emptyDraft(nextNewColor);
+    if (profiles.length > 0 && currentProfile != null && currentProfile.id !== 1) {
+      next.isChild = true;
+    }
+    setDraft(next);
+    setAvatarFile(null);
+    setAvatarPreviewUrl(null);
+    setAvatarRemove(false);
     setMessage(null);
     setError(null);
     setSearch("");
     setSearchResults([]);
   }
 
-  async function saveProfile() {
+  function selectAvatar(file: File, previewUrl: string) {
+    setError(null);
+    setMessage(null);
+    setAvatarFile(file);
+    setAvatarPreviewUrl(previewUrl);
+    setAvatarRemove(false);
+  }
+
+  function removeAvatar() {
+    setError(null);
+    setMessage(null);
+    setAvatarFile(null);
+    setAvatarPreviewUrl(null);
+    setAvatarRemove(Boolean(detail?.avatarPath));
+  }
+
+  async function saveProfile(verifyPinValue?: string) {
     const name = draft.name.trim();
     if (!name) {
       setError("Profile name is required");
       return;
     }
+    const requiresPin = Boolean(currentProfile?.hasPin);
+    if (requiresPin && verifyPinValue === undefined) {
+      setVerifyPin("");
+      setVerifyPinError(null);
+      setVerifyDialogOpen(true);
+      return;
+    }
     setSaving(true);
     setError(null);
     setMessage(null);
+    if (verifyPinValue !== undefined) setVerifyPinError(null);
     try {
       const creating = selectedId === "new";
       const payload = {
         name,
         avatarColor: draft.avatarColor,
-        isChild: draft.isChild,
+        isChild: firstProfile || ownerProfile
+          ? false
+          : childOnlyNew || childRoleLocked
+            ? true
+            : draft.isChild,
         movieRatingLimit: draft.movieRatingLimit,
         tvRatingLimit: draft.tvRatingLimit,
         hideUnrated: draft.hideUnrated,
         ...(draft.pin.trim() ? { pin: draft.pin.trim() } : {}),
         ...(draft.removePin ? { removePin: true } : {}),
+        ...(requiresPin && verifyPinValue ? { verifyPin: verifyPinValue } : {}),
       };
       const result =
         creating
           ? await api.createProfile(payload)
           : await api.updateProfile(selectedId, payload);
-      upsertProfile(result.profile);
-      setDetail(result.profile);
-      setDraft(draftFromProfile(result.profile));
-      if (result.profile.id !== selectedId) {
-        skipDetailLoadRef.current = result.profile.id;
-        setSelectedId(result.profile.id);
+      let savedProfile = result.profile;
+      if (avatarFile) {
+        savedProfile = (await api.uploadProfileAvatar(savedProfile.id, avatarFile, verifyPinValue)).profile;
+      } else if (avatarRemove) {
+        savedProfile = (await api.deleteProfileAvatar(savedProfile.id, verifyPinValue)).profile;
+      }
+      upsertProfile(savedProfile);
+      setDetail(savedProfile);
+      setDraft(draftFromProfile(savedProfile));
+      setAvatarFile(null);
+      setAvatarPreviewUrl(null);
+      setAvatarRemove(false);
+      if (savedProfile.id !== selectedId) {
+        skipDetailLoadRef.current = savedProfile.id;
+        setSelectedId(savedProfile.id);
       }
       invalidateApiCache();
+      setVerifyDialogOpen(false);
+      setVerifyPin("");
+      setVerifyPinError(null);
       setMessage(creating ? "Profile created." : "Profile saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save profile");
+      const message = err instanceof Error ? err.message : "Could not save profile";
+      if (verifyPinValue !== undefined) setVerifyPinError(message);
+      else setError(message);
     } finally {
       setSaving(false);
     }
@@ -437,42 +543,73 @@ export function ProfileManager() {
               <Users className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-base font-semibold">Manage profiles</h2>
+              <h2 className="text-base font-semibold">
+                {firstProfile ? "Set up your first profile" : "Manage profiles"}
+              </h2>
               <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
-                Choose a profile to edit its color, PIN, and child-account controls.
+                {firstProfile
+                  ? "Create the owner profile to get started. You can add adult and child profiles, ratings, and hidden titles next."
+                  : actorIsOwner
+                    ? "Choose a profile to edit its color, PIN, and controls. The Owner profile is protected from other accounts."
+                    : "Choose a Kids profile to edit its limits and hidden titles."}
               </p>
             </div>
           </div>
-          <Button type="button" size="sm" onClick={chooseNewProfile}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Add profile
-          </Button>
+          {!firstProfile ? (
+            <Button type="button" size="sm" onClick={chooseNewProfile}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {actorIsOwner ? "Add profile" : "Add child"}
+            </Button>
+          ) : null}
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2 rounded-2xl bg-muted/25 p-2">
-          {profiles.map((profile) => (
-            <button
-              key={profile.id}
-              type="button"
-              onClick={() => setSelectedId(profile.id)}
-              className={cn(
-                "flex h-11 items-center gap-2 rounded-xl px-2 pr-3 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55",
-                selectedId === profile.id
-                  ? "bg-card text-foreground shadow-sm ring-1 ring-primary/25"
-                  : "text-muted-foreground hover:bg-card/55 hover:text-foreground",
-              )}
-            >
-              <ProfileAvatar
-                name={profile.name}
-                color={profile.avatarColor}
-                className="h-7 w-7 text-xs"
-              />
-              <span>{profile.name}</span>
-              <span className={cn("text-[10px] font-medium", profile.isChild ? "text-accent" : "text-muted-foreground")}>
-                {profile.isChild ? "Kids" : profile.id === 1 ? "Adult" : "Standard"}
-              </span>
-            </button>
-          ))}
+        {!actorIsOwner && profiles.length > 0 ? (
+          <div className="mt-4 flex items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-[11px] text-muted-foreground">
+            <Lock className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span>
+              <span className="font-semibold text-foreground">View only:</span>{" "}
+              Only the owner can edit Owner and Adult profiles.
+            </span>
+          </div>
+        ) : null}
+
+        <div className={cn(
+          "flex flex-wrap gap-2 rounded-2xl bg-muted/25 p-2",
+          !actorIsOwner && profiles.length > 0 ? "mt-3" : "mt-4",
+        )}>
+          {profiles.map((profile) => {
+            const editable = !currentProfile || actorIsOwner || profile.isChild;
+            const role = profileRoleLabel(profile);
+            return (
+              <button
+                key={profile.id}
+                type="button"
+                aria-label={`${profile.name}, ${role} profile${editable ? "" : ", view only"}`}
+                disabled={!editable}
+                title={!editable ? "Only the owner can edit Owner and Adult profiles" : undefined}
+                onClick={() => setSelectedId(profile.id)}
+                className={cn(
+                  "flex h-11 items-center gap-2 rounded-xl px-2 pr-3 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55",
+                  selectedId === profile.id
+                    ? "bg-card text-foreground shadow-sm ring-1 ring-primary/25"
+                    : "text-muted-foreground hover:bg-card/55 hover:text-foreground",
+                  !editable && "cursor-not-allowed opacity-55 hover:bg-transparent hover:text-muted-foreground",
+                )}
+              >
+                <ProfileAvatar
+                  name={profile.name}
+                  color={profile.avatarColor}
+                  src={profile.avatarPath}
+                  className="h-7 w-7 text-xs"
+                />
+                <span>{profile.name}</span>
+                <span className={cn("text-[10px] font-medium", profile.isChild ? "text-accent" : "text-muted-foreground")}>
+                  {role}
+                </span>
+                {!editable ? <Lock className="h-3 w-3 text-muted-foreground" aria-hidden="true" /> : null}
+              </button>
+            );
+          })}
           {isNew ? (
             <div className="flex h-11 items-center gap-2 rounded-xl bg-card px-3 text-xs font-semibold ring-1 ring-primary/25">
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-muted/60 text-muted-foreground">
@@ -492,6 +629,13 @@ export function ProfileManager() {
               draft={draft}
               setDraft={setDraft}
               isNew
+              firstProfile={firstProfile}
+              forceChild={childOnlyNew}
+              avatarSrc={avatarSrc}
+              hasCustomAvatar={hasCustomAvatar}
+              onAvatarSelect={selectAvatar}
+              onAvatarRemove={removeAvatar}
+              onAvatarError={setError}
               onSave={() => void saveProfile()}
               onDiscard={chooseNewProfile}
               saving={saving}
@@ -501,6 +645,7 @@ export function ProfileManager() {
                 <ProfileAvatar
                   name={draft.name || "?"}
                   color={draft.avatarColor}
+                  src={avatarSrc}
                   className="h-14 w-14 text-2xl"
                 />
                 <div>
@@ -529,9 +674,19 @@ export function ProfileManager() {
               isNew={false}
               detail={detail}
               isCurrent={detail.id === currentProfile?.id}
+              ownerProfile={detail.id === 1}
+              childRoleLocked={childRoleLocked}
+              avatarSrc={avatarSrc}
+              hasCustomAvatar={hasCustomAvatar}
+              onAvatarSelect={selectAvatar}
+              onAvatarRemove={removeAvatar}
+              onAvatarError={setError}
               onSave={() => void saveProfile()}
               onDiscard={() => {
                 setDraft(draftFromProfile(detail));
+                setAvatarFile(null);
+                setAvatarPreviewUrl(null);
+                setAvatarRemove(false);
                 setError(null);
                 setMessage(null);
               }}
@@ -698,6 +853,81 @@ export function ProfileManager() {
           </div>
         ) : null}
       </CardContent>
+
+      {verifyDialogOpen && currentProfile ? (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => {
+            if (saving) return;
+            setVerifyDialogOpen(false);
+            setVerifyPin("");
+            setVerifyPinError(null);
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="verify-profile-pin-title"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const pin = verifyPin.trim();
+              if (pin.length < 4 || saving) return;
+              void saveProfile(pin);
+            }}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-card p-6 shadow-2xl ring-1 ring-border/80"
+          >
+            <div className="flex items-start gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                <Lock className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 id="verify-profile-pin-title" className="text-lg font-bold">Verify your PIN</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Enter {currentProfile.name}&apos;s PIN to {selectedId === "new" ? "create this profile" : "save changes"}.
+                </p>
+              </div>
+            </div>
+            <input
+              ref={verifyPinRef}
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={8}
+              value={verifyPin}
+              onChange={(event) => setVerifyPin(event.target.value.replace(/\D/g, ""))}
+              placeholder="4–8 digit PIN"
+              aria-label={`${currentProfile.name}'s PIN`}
+              className="mt-5 flex h-12 w-full rounded-xl bg-muted/50 px-4 text-base tracking-[0.25em] outline-none ring-primary/60 placeholder:tracking-normal focus:ring-2"
+            />
+            {verifyPinError ? (
+              <p className="mt-2 text-xs text-red-400" role="alert">{verifyPinError}</p>
+            ) : null}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  setVerifyDialogOpen(false);
+                  setVerifyPin("");
+                  setVerifyPinError(null);
+                }}
+                className="inline-flex h-10 items-center rounded-xl bg-muted/60 px-4 text-sm font-semibold text-foreground disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={verifyPin.length < 4 || saving}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
+              >
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                Verify and save
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -706,8 +936,17 @@ function ProfileEditor({
   draft,
   setDraft,
   isNew,
+  firstProfile,
+  forceChild,
   detail,
   isCurrent,
+  ownerProfile,
+  childRoleLocked,
+  avatarSrc,
+  hasCustomAvatar,
+  onAvatarSelect,
+  onAvatarRemove,
+  onAvatarError,
   onSave,
   onDiscard,
   onDelete,
@@ -716,8 +955,17 @@ function ProfileEditor({
   draft: ProfileDraft;
   setDraft: React.Dispatch<React.SetStateAction<ProfileDraft>>;
   isNew: boolean;
+  firstProfile?: boolean;
+  forceChild?: boolean;
   detail?: ProfileDetail;
   isCurrent?: boolean;
+  ownerProfile?: boolean;
+  childRoleLocked?: boolean;
+  avatarSrc?: string | null;
+  hasCustomAvatar: boolean;
+  onAvatarSelect: (file: File, previewUrl: string) => void;
+  onAvatarRemove: () => void;
+  onAvatarError: (message: string) => void;
   onSave: () => void;
   onDiscard: () => void;
   onDelete?: () => void;
@@ -734,6 +982,7 @@ function ProfileEditor({
         <ProfileAvatar
           name={draft.name || "?"}
           color={draft.avatarColor}
+          src={avatarSrc}
           className="h-14 w-14 text-2xl"
         />
         <div className="min-w-0 flex-1">
@@ -760,13 +1009,40 @@ function ProfileEditor({
         </div>
         <div className="flex items-center gap-3 rounded-xl bg-background/45 px-3 py-2.5">
           <div className="text-right">
-            <p className="text-xs font-semibold">Child account</p>
-            <p className="mt-0.5 text-[10px] text-muted-foreground">Apply content limits</p>
+            <p className="text-xs font-semibold">
+              {firstProfile
+                ? "Owner profile"
+                : ownerProfile
+                  ? "Owner profile"
+                  : forceChild
+                    ? "Child profile"
+                    : childRoleLocked
+                      ? "Child profile"
+                      : "Child account"}
+            </p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">
+              {firstProfile
+                ? "Full household control"
+                : ownerProfile
+                  ? "Protected from other profiles"
+                  : forceChild
+                    ? "New profiles from this account are kids"
+                    : childRoleLocked
+                      ? "Only the owner can make this an adult profile"
+                      : "Apply content limits"}
+            </p>
           </div>
           <Toggle
-            checked={draft.isChild}
+            checked={
+              firstProfile || ownerProfile
+                ? false
+                : forceChild || childRoleLocked
+                  ? true
+                  : draft.isChild
+            }
             onChange={(next) => update("isChild", next)}
             label="Child account"
+            disabled={firstProfile || ownerProfile || forceChild || childRoleLocked}
           />
         </div>
       </div>
@@ -774,7 +1050,7 @@ function ProfileEditor({
       <div className="mt-4 border-t border-border/50 pt-4">
         <p className="text-xs font-semibold">Profile color</p>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Used for the avatar in the profile chooser, navigation bar, and TV views.
+          Used as the fallback avatar when no photo is uploaded.
         </p>
         <div className="mt-2.5">
           <ColorPicker
@@ -784,6 +1060,16 @@ function ProfileEditor({
           />
         </div>
       </div>
+
+      <ProfileAvatarPicker
+        hasCustomAvatar={hasCustomAvatar}
+        previewName={draft.name}
+        previewColor={draft.avatarColor}
+        onSelect={onAvatarSelect}
+        onRemove={onAvatarRemove}
+        onError={onAvatarError}
+        saving={saving}
+      />
 
       <div className="mt-4 border-t border-border/50 pt-4">
         <div className="flex flex-wrap items-start justify-between gap-2">

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { HomeData } from "@/lib/api";
 import { selectTvHomeSpotlight } from "@/lib/tv-home-spotlight";
 import { TvHomeSpotlight } from "@/components/tv/tv-home-spotlight";
-import { HomeView } from "./home-view";
+import { HomeView, shouldShowProfileSetup } from "./home-view";
 
 const mode = vi.hoisted(() => ({ tv: true }));
 const live = vi.hoisted(() => ({ isScanning: false }));
@@ -119,6 +119,35 @@ describe("TV Home shelf order", () => {
       await act(async () => root.unmount());
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("first-run profile onboarding", () => {
+  const base = {
+    isTv: false,
+    unlocked: true,
+    hasData: true,
+    hasContent: false,
+    isScanning: false,
+    libraryCount: 0,
+    profileCount: 0,
+    profileSetupSkipped: false,
+  };
+
+  it("opens profile setup for a fresh install with no configured profile", () => {
+    expect(shouldShowProfileSetup(base)).toBe(true);
+  });
+
+  it.each([
+    ["already configured", { profileCount: 1 }],
+    ["skipped", { profileSetupSkipped: true }],
+    ["has a library", { libraryCount: 1 }],
+    ["has content", { hasContent: true }],
+    ["while scanning", { isScanning: true }],
+    ["on TV", { isTv: true }],
+    ["while locked", { unlocked: false }],
+  ])("stays out of the way when %s", (_label, override) => {
+    expect(shouldShowProfileSetup({ ...base, ...override })).toBe(false);
   });
 });
 

@@ -1,10 +1,17 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, AudioLines, Captions, ChevronDown, ExternalLink, Film, FolderOpen, Images, Play, Sparkles } from "lucide-react";
+import { ArrowRight, AudioLines, Captions, ChevronDown, ExternalLink, Film, FolderOpen, Images, Loader2, Play, Sparkles, Users } from "lucide-react";
+import { PROFILE_AVATAR_COLORS } from "@media-app/shared";
 import { LibraryForm } from "@/components/library-form";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import { ProfileAvatarPicker } from "@/components/profile-avatar-picker";
+import { useProfiles } from "@/components/profile-provider";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api";
+import { invalidateApiCache } from "@/lib/api-cache";
 import { routes } from "@/lib/routes";
 import styles from "./first-viewing.module.css";
 
@@ -15,22 +22,23 @@ const extras = [
   { feature: "TV theme music on title pages", name: "fanart.tv", url: "https://fanart.tv/get-an-api-key/", icon: AudioLines },
 ] as const;
 
-type FirstViewingProps = { onDismiss: () => void } & (
+type FirstViewingProps = (
+  | { stage: "profiles"; onSkip: () => void }
   | { stage: "library"; onLibrarySaved: () => Promise<void> }
-  | { stage: "scan"; empty: boolean }
-  | { stage: "ready"; title: string; href: string; tmdbConfigured: boolean }
+  | { stage: "scan"; empty: boolean; onDismiss: () => void }
+  | { stage: "ready"; title: string; href: string; tmdbConfigured: boolean; onDismiss: () => void }
 );
 
 export function FirstViewing(props: FirstViewingProps) {
-  const { stage, onDismiss } = props;
+  const { stage } = props;
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (stage !== "library") heading.current?.focus();
+    if (stage !== "library" && stage !== "profiles") heading.current?.focus();
   }, [stage]);
 
   const exitSetup = () => {
-    onDismiss();
+    if ("onDismiss" in props) props.onDismiss();
     document.getElementById("main-content")?.focus({ preventScroll: true });
   };
 
@@ -39,38 +47,50 @@ export function FirstViewing(props: FirstViewingProps) {
       <div className={styles.marquee} data-stage={stage}>
         <div className={styles.copy}>
           <h1 ref={heading} id="first-viewing-title" tabIndex={-1} className={styles.heading}>
-            {stage === "library" ? "Your movie night starts here." : stage === "ready" ? "Lights down. Press play." : props.empty ? "No videos found yet." : "Getting the show ready."}
+            {stage === "profiles"
+              ? "Who's watching?"
+              : stage === "library"
+                ? "Your movie night starts here."
+                : stage === "ready"
+                  ? "Lights down. Press play."
+                  : props.empty
+                    ? "No videos found yet."
+                    : "Getting the show ready."}
           </h1>
           <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
-            {stage === "library"
-              ? "Give your movies and shows a home. Add one folder and pick something to watch."
-              : stage === "ready"
-                ? "Your library is ready to watch. Pick your first title and make yourself comfortable."
-                : props.empty
-                  ? "Check that your folder contains video files and that MEDIA! can read them."
-                  : "MEDIA! is looking for videos in your folder. You can start watching as soon as a title appears."}
+            {stage === "profiles"
+              ? "Set up your profile now, or skip it for now. You can add child accounts, rating limits, and hidden titles from Profiles later."
+              : stage === "library"
+                ? "Give your movies and shows a home. Add one folder and pick something to watch."
+                : stage === "ready"
+                  ? "Your library is ready to watch. Pick your first title and make yourself comfortable."
+                  : props.empty
+                    ? "Check that your folder contains video files and that MEDIA! can read them."
+                    : "MEDIA! is looking for videos in your folder. You can start watching as soon as a title appears."}
           </p>
         </div>
         <div className={styles.art} aria-hidden="true">
           <div className={`${styles.poster} ${styles.left}`}><Film /></div>
           <div className={`${styles.poster} ${styles.right}`}><Sparkles /></div>
           <div className={`${styles.poster} ${styles.center}`}>
-            {stage === "library" ? <FolderOpen /> : stage === "ready" ? <Play /> : <Film />}
+            {stage === "profiles" ? <Users /> : stage === "library" ? <FolderOpen /> : stage === "ready" ? <Play /> : <Film />}
           </div>
         </div>
       </div>
 
       <div className={styles.panel}>
-        {stage === "library" ? (
+        {stage === "profiles" ? (
+          <ProfileSetupForm onSkip={props.onSkip} />
+        ) : stage === "library" ? (
           <>
-            <p className={styles.step}>01 <span>·</span> Your library</p>
+            <p className={styles.step}>02 <span>·</span> Your library</p>
             <h2 className="mt-2 text-xl font-semibold">Add your first library</h2>
             <p className="mb-5 mt-1 text-sm text-muted-foreground">Choose a folder on the computer running MEDIA!. No API key is needed to watch.</p>
             <LibraryForm onSaved={props.onLibrarySaved} />
           </>
         ) : stage === "scan" ? (
           <>
-            <p className={styles.step}>02 <span>·</span> Finding your titles</p>
+            <p className={styles.step}>03 <span>·</span> Finding your titles</p>
             {!props.empty && (
               <p role="status" className="mt-3 text-sm text-muted-foreground">Waiting for the first titles to appear…</p>
             )}
@@ -81,11 +101,11 @@ export function FirstViewing(props: FirstViewingProps) {
           </>
         ) : (
           <>
-            <p className={styles.step}>03 <span>·</span> Now showing</p>
+            <p className={styles.step}>04 <span>·</span> Now showing</p>
             <h2 className="mt-2 break-words text-xl font-semibold">{props.title}</h2>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild>
-                <Link href={props.href} onNavigate={onDismiss}>Open first title <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+                <Link href={props.href} onNavigate={props.onDismiss}>Open first title <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
               </Button>
               <Button type="button" variant="ghost" onClick={exitSetup}>Browse Home</Button>
             </div>
@@ -116,5 +136,132 @@ export function FirstViewing(props: FirstViewingProps) {
         )}
       </div>
     </section>
+  );
+}
+
+function ProfileSetupForm({ onSkip }: { onSkip: () => void }) {
+  const { upsertProfile } = useProfiles();
+  const [name, setName] = useState("");
+  const [avatarColor, setAvatarColor] = useState<string>(PROFILE_AVATAR_COLORS[0]);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const previewName = name.trim() || "?";
+
+  useEffect(() => () => {
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+  }, [avatarPreviewUrl]);
+
+  async function createProfile(event: React.FormEvent) {
+    event.preventDefault();
+    const trimmedName = name.trim();
+    if (!trimmedName || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await api.createProfile({ name: trimmedName, avatarColor });
+      let profile = result.profile;
+      if (avatarFile) {
+        try {
+          profile = (await api.uploadProfileAvatar(profile.id, avatarFile)).profile;
+        } catch (uploadError) {
+          console.warn("Profile created, but profile picture upload failed", uploadError);
+        }
+      }
+      invalidateApiCache();
+      upsertProfile(profile);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create profile");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <p className={styles.step}>01 <span>·</span> Profiles</p>
+      <h2 className="mt-2 text-xl font-semibold">Set up your first profile</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        This first profile becomes the owner account. You can add more adult and child profiles later.
+      </p>
+      <form onSubmit={(event) => void createProfile(event)} className="mt-5 space-y-4">
+        <div>
+          <label htmlFor="onboarding-profile-name" className="text-xs font-semibold">Profile name</label>
+          <div className="mt-2 flex items-center gap-3">
+            <ProfileAvatar
+              name={previewName}
+              color={avatarColor}
+              src={avatarPreviewUrl}
+              className="h-12 w-12 text-xl"
+            />
+            <Input
+              id="onboarding-profile-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Your name"
+              maxLength={40}
+              autoFocus
+              className="h-11 bg-background/55 text-base font-bold"
+            />
+          </div>
+        </div>
+
+        <fieldset>
+          <legend className="text-xs font-semibold">Profile color</legend>
+          <div className="mt-2.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Profile color">
+            {PROFILE_AVATAR_COLORS.map((color) => {
+              const selected = avatarColor === color;
+              return (
+                <button
+                  key={color}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={`${color} profile color`}
+                  onClick={() => setAvatarColor(color)}
+                  className={`rounded-lg p-0.5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+                    selected ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""
+                  }`}
+                >
+                  <ProfileAvatar name={previewName} color={color} className="h-8 w-8 text-sm" />
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <ProfileAvatarPicker
+          hasCustomAvatar={Boolean(avatarFile)}
+          previewName={name}
+          previewColor={avatarColor}
+          onSelect={(file, previewUrl) => {
+            setError(null);
+            setAvatarFile(file);
+            setAvatarPreviewUrl(previewUrl);
+          }}
+          onRemove={() => {
+            setAvatarFile(null);
+            setAvatarPreviewUrl(null);
+          }}
+          onError={setError}
+          saving={saving}
+        />
+
+        {error ? <p className="text-xs text-red-400" role="alert">{error}</p> : null}
+
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <Button type="submit" disabled={!name.trim() || saving}>
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+            Create profile
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={onSkip} disabled={saving}>
+            Skip for now
+          </Button>
+        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          You can set this up later under Settings → Profiles.
+        </p>
+      </form>
+    </>
   );
 }

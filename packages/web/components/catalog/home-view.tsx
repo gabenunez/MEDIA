@@ -27,6 +27,27 @@ import type { HomeData } from "@/lib/server-api";
 
 const FirstViewing = dynamic(() => import("./first-viewing").then((mod) => mod.FirstViewing));
 const firstViewingKey = `media:first-viewing:${withBasePath("/")}`;
+const profileSetupSkippedKey = `media:profile-setup-skipped:${withBasePath("/")}`;
+
+export function shouldShowProfileSetup(input: {
+  isTv: boolean;
+  unlocked: boolean;
+  hasData: boolean;
+  hasContent: boolean;
+  isScanning: boolean;
+  libraryCount: number;
+  profileCount: number | null;
+  profileSetupSkipped: boolean;
+}): boolean {
+  return !input.isTv &&
+    input.unlocked &&
+    input.hasData &&
+    !input.hasContent &&
+    !input.isScanning &&
+    input.libraryCount === 0 &&
+    input.profileCount === 0 &&
+    !input.profileSetupSkipped;
+}
 
 export function HomeView({ initialData = null }: { initialData?: HomeData | null }) {
   useDocumentTitle("Home");
@@ -35,10 +56,13 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const profileContext = useOptionalProfiles();
   const unlocked = !authLoading && (!required || authenticated);
   const usableInitialData =
-    !profileContext || profileContext.currentProfile?.id === 1 ? initialData : null;
+    !profileContext || !profileContext.currentProfile || profileContext.currentProfile.id === 1
+      ? initialData
+      : null;
   const { data, loaded, status, isScanning, refreshAfterLibraryChange } = useLiveHomeData(usableInitialData);
   const [showBrowseRow, setShowBrowseRow] = useState(false);
   const [firstViewing, setFirstViewing] = useState(false);
+  const [profileSetupSkipped, setProfileSetupSkipped] = useState(false);
   const continueWatching = data?.continueWatching ?? [];
   const recentlyAdded = data?.recentlyAdded ?? [];
   const favorites = data?.favorites ?? [];
@@ -63,6 +87,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     if (isTv) return;
     try {
       setFirstViewing(sessionStorage.getItem(firstViewingKey) === "1");
+      setProfileSetupSkipped(sessionStorage.getItem(profileSetupSkippedKey) === "1");
     } catch {
       // Setup still works in the current view when storage is blocked.
     }
@@ -75,6 +100,15 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       else sessionStorage.removeItem(firstViewingKey);
     } catch {
       // Storage only lets setup resume after navigating away or reloading.
+    }
+  };
+
+  const skipProfileSetup = () => {
+    setProfileSetupSkipped(true);
+    try {
+      sessionStorage.setItem(profileSetupSkippedKey, "1");
+    } catch {
+      // The current onboarding flow still advances without storage.
     }
   };
 
@@ -135,12 +169,26 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     libraries.length > 0 ||
     decks.length > 0;
   const liveLibraries = status?.libraries ?? libraries;
-  const showFirstLibrary = !isTv && unlocked && data != null && !hasContent && !isScanning && liveLibraries.length === 0;
+  const firstRunSetup = !isTv && unlocked && data != null && !hasContent && !isScanning && liveLibraries.length === 0;
+  const showProfileSetup = shouldShowProfileSetup({
+    isTv,
+    unlocked,
+    hasData: data != null,
+    hasContent,
+    isScanning,
+    libraryCount: liveLibraries.length,
+    profileCount: profileContext ? profileContext.profiles.length : null,
+    profileSetupSkipped,
+  });
+  const showFirstLibrary = firstRunSetup && !showProfileSetup;
   const showMetadataTip = Boolean(spotlight) && data?.tmdbConfigured === false;
   const showEmptyLibrary = !isTv && !spotlight && liveLibraries.every((lib) => !lib.itemCount);
 
   if (unlocked && !isTv) {
     const dismiss = () => changeFirstViewing(false);
+    if (showProfileSetup) {
+      return <FirstViewing key="profiles" stage="profiles" onSkip={skipProfileSetup} />;
+    }
     if (firstViewing && spotlight) {
       return <FirstViewing key="ready" stage="ready" title={spotlight.title} href={spotlight.href} tmdbConfigured={data?.tmdbConfigured === true} onDismiss={dismiss} />;
     }
@@ -157,7 +205,6 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
             changeFirstViewing(true);
             await refreshAfterLibraryChange();
           }}
-          onDismiss={dismiss}
         />
       );
     }

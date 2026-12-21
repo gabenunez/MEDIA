@@ -66,6 +66,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       return current.map((entry) => entry.id === profile.id ? profile : entry);
     });
     setCurrentProfileId((current) => current ?? profile.id);
+    setSelected(true);
     setError(null);
   }, []);
 

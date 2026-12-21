@@ -1,0 +1,110 @@
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { FirstViewing } from "./first-viewing";
+
+const mocks = vi.hoisted(() => ({
+  createProfile: vi.fn(),
+  upsertProfile: vi.fn(),
+  onSkip: vi.fn(),
+}));
+
+vi.mock("next/link", () => ({
+  default: ({ children, ...props }: { children: React.ReactNode } & Record<string, unknown>) =>
+    createElement("a", props, children),
+}));
+vi.mock("@/components/library-form", () => ({
+  LibraryForm: () => createElement("div", null, "Library form"),
+}));
+vi.mock("@/components/profile-provider", () => ({
+  useProfiles: () => ({ upsertProfile: mocks.upsertProfile }),
+}));
+vi.mock("@/lib/api", () => ({
+  api: { createProfile: mocks.createProfile },
+}));
+vi.mock("@/lib/api-cache", () => ({ invalidateApiCache: vi.fn() }));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  mocks.createProfile.mockReset();
+  mocks.upsertProfile.mockReset();
+  mocks.onSkip.mockReset();
+  document.body.replaceChildren();
+});
+
+async function renderProfileStep() {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(createElement(FirstViewing, { stage: "profiles", onSkip: mocks.onSkip }));
+  });
+  return {
+    container,
+    cleanup: async () => {
+      await act(async () => root.unmount());
+      container.remove();
+      vi.unstubAllGlobals();
+    },
+  };
+}
+
+describe("first-run profile setup", () => {
+  it("can be skipped with the Settings guidance visible", async () => {
+    const { container, cleanup } = await renderProfileStep();
+    try {
+      expect(container.textContent).toContain("Set up your first profile");
+      expect(container.textContent).toContain("You can set this up later under Settings → Profiles.");
+      const skip = Array.from(container.querySelectorAll("button"))
+        .find((button) => button.textContent?.trim() === "Skip for now");
+      expect(skip).toBeTruthy();
+      await act(async () => skip?.click());
+      expect(mocks.onSkip).toHaveBeenCalledTimes(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("creates the first profile and applies it immediately", async () => {
+    const profile = {
+      id: 1,
+      name: "Gabe",
+      avatarColor: "cyan",
+      avatarPath: null,
+      isChild: false,
+      movieRatingLimit: "NC-17",
+      tvRatingLimit: "TV-MA",
+      hideUnrated: false,
+      hasPin: false,
+      createdAt: "2026-12-20T00:00:00.000Z",
+      updatedAt: "2026-12-20T00:00:00.000Z",
+      totalTitleCount: 0,
+      visibleTitleCount: 0,
+      stats: { totalTitles: 0, visibleTitles: 0, hiddenTitles: 0, hiddenByRating: 0, handPickedExclusions: 0 },
+      exclusions: [],
+    };
+    mocks.createProfile.mockResolvedValue({ success: true, profile });
+    const { container, cleanup } = await renderProfileStep();
+    try {
+      const input = container.querySelector<HTMLInputElement>("#onboarding-profile-name")!;
+      const setValue = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      await act(async () => {
+        setValue?.call(input, "Gabe");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      const create = Array.from(container.querySelectorAll("button"))
+        .find((button) => button.textContent?.trim() === "Create profile");
+      await act(async () => create?.click());
+      await act(async () => { await Promise.resolve(); });
+
+      expect(mocks.createProfile).toHaveBeenCalledWith({ name: "Gabe", avatarColor: "cyan" });
+      expect(mocks.upsertProfile).toHaveBeenCalledWith(profile);
+    } finally {
+      await cleanup();
+    }
+  });
+});
