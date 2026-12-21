@@ -151,10 +151,36 @@ describe("web desktop max-width container", () => {
 
     const catalog = extractCssBlock(
       css,
-      ".catalog-ui :is(.tv-page, .tv-home-page, .related-catalog-row, .tv-media-split, .tv-media-related) {",
+      ".catalog-ui :is(.tv-page, .related-catalog-row, .tv-media-split, .tv-media-related) {",
     );
     expect(catalog).toMatch(/max-width:\s*var\(--web-page-max-width\)/);
     expect(catalog).toMatch(/margin-inline:\s*auto/);
+  });
+
+  it("lets the web Home hero and shelf rows bleed while keeping content aligned", () => {
+    const home = extractCssBlock(css, ".catalog-ui .tv-home-page {");
+    expect(home).toMatch(/--web-home-offset:\s*max\(/);
+    expect(home).toMatch(/max-width:\s*none/);
+    expect(home).toMatch(/margin-inline:\s*0/);
+
+    const spotlight = extractCssBlock(css, ".catalog-ui .tv-home-spotlight {");
+    expect(spotlight).toMatch(/padding-inline:\s*var\(--web-home-offset\)/);
+
+    const heroImage = extractCssBlock(
+      css,
+      ".catalog-ui .tv-home-spotlight-image:not(.tv-home-spotlight-poster) {",
+    );
+    expect(heroImage).toMatch(/width:\s*64%/);
+    expect(heroImage).toMatch(/mask-image:\s*linear-gradient/);
+
+    const section = extractCssBlock(css, ".catalog-ui .tv-home-page > .tv-row-section {");
+    expect(section).toMatch(/padding-inline:\s*var\(--web-home-offset\)/);
+
+    const row = extractCssBlock(css, ".catalog-ui .tv-home-page > .tv-row-section > .tv-scroll-row {");
+    expect(row).toMatch(/margin-inline:\s*calc\(-1 \* var\(--web-home-offset\)\)/);
+    expect(row).toMatch(/padding-inline:\s*var\(--web-home-offset\)/);
+    expect(row).toMatch(/scroll-padding-inline:\s*var\(--web-home-offset\)/);
+    expect(row).toMatch(/mask-image:\s*linear-gradient/);
   });
 
   it("keeps TV catalog geometry full-width", () => {
