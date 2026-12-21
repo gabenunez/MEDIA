@@ -100,7 +100,11 @@ export function ProfileChooser({
       setNotice("Manage profiles from MEDIA! in a web browser.");
       return;
     }
-    router.push(`${routes.settings()}#profiles`);
+    if (profiles.length > 1 && !selected) {
+      setNotice("Choose a profile first to manage profiles.");
+      return;
+    }
+    router.push(routes.profiles());
   }
 
   const chooser = (
@@ -130,7 +134,7 @@ export function ProfileChooser({
             {mode === "page" && canManage && !isTv ? (
               <button
                 type="button"
-                onClick={() => router.push(`${routes.settings()}#profiles`)}
+                onClick={() => router.push(routes.profiles())}
                 className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
               >
                 <Users className="h-4 w-4" aria-hidden="true" />

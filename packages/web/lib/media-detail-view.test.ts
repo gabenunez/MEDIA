@@ -11,6 +11,10 @@ describe("shared web and TV media detail", () => {
     path.join(webRoot, "components/tv/views/media-view.tsx"),
     "utf8",
   );
+  const watchClient = readFileSync(
+    path.join(webRoot, "app/watch/client.tsx"),
+    "utf8",
+  );
 
   it("renders the desktop detail page through the same view as TV", () => {
     expect(client).toContain("MediaDetailView");
@@ -39,5 +43,23 @@ describe("shared web and TV media detail", () => {
     expect(mediaView.slice(linkAt, linkEnd)).toContain("{ep.title");
     expect(actionsAt).toBeGreaterThan(linkEnd);
     expect(mediaView.slice(actionsAt, actionsAt + 300)).toContain("interactive={web}");
+  });
+
+  it("offers web downloads on movie and individual episode pages", () => {
+    const movieDownloadAt = mediaView.indexOf("fileId={movieFile.id}");
+    const episodeActionsAt = mediaView.indexOf("<TvEpisodeActions");
+    const episodeActionsEnd = mediaView.indexOf("/>", episodeActionsAt);
+    const episodeDownloadAt = mediaView.indexOf("fileId={ep.id}", episodeActionsEnd);
+    expect(movieDownloadAt).toBeGreaterThan(-1);
+    expect(mediaView.slice(movieDownloadAt, movieDownloadAt + 250)).toContain('type="movie"');
+    expect(mediaView.lastIndexOf("{web &&", movieDownloadAt)).toBeGreaterThan(-1);
+    expect(episodeDownloadAt).toBeGreaterThan(-1);
+    expect(mediaView.slice(episodeDownloadAt, episodeDownloadAt + 300)).toContain('type="episode"');
+    expect(mediaView.lastIndexOf("{web &&", episodeDownloadAt)).toBeGreaterThan(-1);
+  });
+
+  it("does not render the direct download action in the player", () => {
+    expect(watchClient).not.toContain("DirectDownloadButton");
+    expect(watchClient).not.toContain("Download original video");
   });
 });

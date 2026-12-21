@@ -173,7 +173,7 @@ export function Navbar() {
                   </div>
                   <div className="h-px bg-border/60" />
                   <Link
-                    href={routes.profiles()}
+                    href={routes.profilesSwitch()}
                     role="menuitem"
                     className="mt-1.5 flex h-10 items-center gap-2.5 rounded-xl px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60"
                   >
@@ -185,7 +185,7 @@ export function Navbar() {
                   </Link>
                   {currentProfile.isChild ? (
                     <Link
-                      href={routes.profiles()}
+                      href={routes.profilesSwitch()}
                       role="menuitem"
                       className="flex h-10 items-center gap-2.5 rounded-xl px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60"
                     >
@@ -197,7 +197,7 @@ export function Navbar() {
                     </Link>
                   ) : (
                     <Link
-                      href={`${routes.settings()}#profiles`}
+                      href={routes.profiles()}
                       role="menuitem"
                       className="flex h-10 items-center gap-2.5 rounded-xl px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60"
                     >

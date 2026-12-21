@@ -9,5 +9,7 @@ describe("routes", () => {
     );
     expect(routes.login()).toBe("/login/");
     expect(routes.downloads()).toBe("/downloads/");
+    expect(routes.profiles()).toBe("/profiles/");
+    expect(routes.profilesSwitch()).toBe("/profiles/switch/");
   });
 });

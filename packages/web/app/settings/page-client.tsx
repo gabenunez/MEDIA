@@ -49,7 +49,7 @@ function ChildSettingsLock() {
           </div>
         ) : null}
         <Link
-          href={routes.profiles()}
+          href={routes.profilesSwitch()}
           data-tv-item={isTv ? "" : undefined}
           tabIndex={isTv ? 0 : undefined}
           className={`mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground ${

@@ -26,7 +26,6 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiKeysSettings } from "@/components/api-keys-settings";
 import { LibraryManager } from "@/components/library-manager";
-import { ProfileManager } from "@/components/profile-manager";
 import { DeckManager } from "@/components/deck-manager";
 import { UpdateManager } from "@/components/update-manager";
 import { SettingsSection } from "@/components/settings-shell";
@@ -260,8 +259,6 @@ export function SettingsClient() {
 
   return (
     <div className="space-y-4">
-      <ProfileManager />
-
       <Card className="min-h-[10rem]">
         <CardContent className="p-4 sm:p-5">
           {initialLoad ? (

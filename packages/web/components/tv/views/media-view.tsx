@@ -6,12 +6,17 @@ import { useIsClient } from "@/lib/use-browser-pathname";
 import { ArrowLeft, Check, Ellipsis, Music2, Play, ScanSearch, VolumeX } from "lucide-react";
 import { TV_HERO_IMAGE_QUALITY, TV_LIST_IMAGE_QUALITY, TV_UHD_HERO_MEDIA, tvImageUrl } from "@/lib/tv-image";
 import { routes } from "@/lib/routes";
-import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
+import {
+  TvFocusButton,
+  TvFocusLink,
+  tvFocusRingClassName,
+} from "@/components/tv/tv-focus-link";
 import { TvFavoriteButton } from "@/components/tv/tv-favorite-button";
 import { TvWatchedButton } from "@/components/tv/tv-watched-button";
 import { TvWatchMenuList, TvWatchSideSheet } from "@/components/tv/tv-watch-settings-menu";
 import { TvPlaybackOptions } from "@/components/tv/tv-playback-options";
 import { TvEpisodeActions } from "@/components/tv/tv-episode-actions";
+import { DirectDownloadButton } from "@/components/direct-download-button";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow, tvScrollRowClassName } from "@/components/tv/tv-row";
@@ -23,6 +28,11 @@ import { isWatchCompleted } from "@media-app/shared";
 import { resolveNextEpisodeTarget } from "@/lib/playback-utils";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { focusFirstContentItem, focusMediaPlayItem, focusTvItem, resetTvScrollPosition, revealTvContentStart } from "@/lib/tv-focus";
+import {
+  fitTvEpisodeList,
+  keepTvEpisodeListAligned,
+  revealNextTvEpisode,
+} from "@/lib/tv-episode-list";
 import { cn } from "@/lib/utils";
 import { MediaImage } from "@/components/media-image";
 import { MediaTitle } from "@/components/media-title";
@@ -199,8 +209,10 @@ function TvMediaViewContent({
   const nextSeason = nextTarget ? seasons[nextTarget.seasonIndex] : undefined;
   const nextEpisode = nextSeason?.episodes.find(({ id }) => id === nextTarget?.episodeId);
   const season = seasons.find(({ id }) => id === selectedSeasonId) ?? nextSeason ?? seasons[0];
+  const episodes = season?.episodes ?? [];
   const movieFile = media.files?.[0];
   const episodeListRef = useRef<HTMLDivElement>(null);
+  const episodeSectionRef = useRef<HTMLElement>(null);
   const seasonSwitchRef = useRef<HTMLButtonElement | null>(null);
   const [nativeUhd, setNativeUhd] = useState(false);
   useLayoutEffect(() => setNativeUhd(hasAndroidUhdDisplay()), []);
@@ -252,12 +264,14 @@ function TvMediaViewContent({
     Record<number, boolean>
   >({});
   const initializedMediaIdRef = useRef<number | null>(null);
+  const initializedEpisodeScrollRef = useRef<number | null>(null);
 
   // Next can keep the media page mounted but hidden while the player is open.
   // Reclaim focus when that page is shown again, without stealing it during
   // data refreshes while the page is visible.
   useLayoutEffect(() => () => {
     initializedMediaIdRef.current = null;
+    initializedEpisodeScrollRef.current = null;
   }, []);
 
   // One shared handler for every episode's mark-watched toggle, so the rows can
@@ -308,6 +322,30 @@ function TvMediaViewContent({
     revealTvContentStart(lastEpisode ?? seasonButton);
   }, [season?.id]);
 
+  useLayoutEffect(() => {
+    if (web || !showSeasons) return;
+    const list = episodeListRef.current;
+    const section = episodeSectionRef.current;
+    if (!list || !section) return;
+
+    const apply = () => {
+      const layout = fitTvEpisodeList(list);
+      if (!layout) return;
+      if (initializedEpisodeScrollRef.current !== media.id) {
+        revealNextTvEpisode(list, layout);
+        initializedEpisodeScrollRef.current = media.id;
+      } else {
+        keepTvEpisodeListAligned(list, layout);
+      }
+    };
+
+    apply();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => apply());
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [episodes.length, media.id, nextEpisode?.id, season?.id, showSeasons, web]);
+
   useEffect(() => {
     // Data refreshes must not grab focus from the current control. The primary
     // action keeps Resume one press away without scrolling past earlier episodes.
@@ -324,7 +362,6 @@ function TvMediaViewContent({
   const posterUrl = tvImageUrl(media.posterPath, { hd: true });
   const backdrop = backdropUrl ?? (showSeasons ? posterUrl : null);
   const originalBackdrop = api.imageUrl(media.backdropPath, { hd: "original" });
-  const episodes = season?.episodes ?? [];
   const watchedEpisodeCount = episodes.filter((ep) =>
     episodeWatchedOverrides[ep.id] ?? isWatchCompleted(
       ep.watchProgress?.positionMs,
@@ -476,6 +513,19 @@ function TvMediaViewContent({
                   {episodeCanResume ? "Resume" : "Play"}
                 </TvFocusLink>
               )}
+              {web && movieFile && (
+                <DirectDownloadButton
+                  fileId={movieFile.id}
+                  type="movie"
+                  label="Download"
+                  aria-label="Download movie"
+                  data-tv-item=""
+                  className={cn(
+                    tvFocusRingClassName,
+                    "inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-base font-semibold",
+                  )}
+                />
+              )}
               <TvFavoriteButton mediaId={media.id} initialFavorite={media.isFavorite} />
               <div className="tv-media-more-stack flex flex-col items-start gap-2 self-start">
                 <TvFocusButton
@@ -500,7 +550,12 @@ function TvMediaViewContent({
         </section>
 
         {showSeasons && (
-          <section className="tv-media-episodes" data-tv-media-episodes="" aria-labelledby="tv-media-episode-heading">
+          <section
+            ref={episodeSectionRef}
+            className="tv-media-episodes"
+            data-tv-media-episodes=""
+            aria-labelledby="tv-media-episode-heading"
+          >
             <header className="tv-media-episode-header">
               <TvSectionHeading
                 id="tv-media-episode-heading"
@@ -640,6 +695,16 @@ function TvMediaViewContent({
                         toggleEpisodeWatched(ep.id, !episodeWatched, episodeDurationMs)
                       }
                     />
+                    {web && (
+                      <DirectDownloadButton
+                        fileId={ep.id}
+                        type="episode"
+                        iconOnly
+                        label={`Download episode ${ep.episodeNumber}`}
+                        data-tv-item=""
+                        className="tv-episode-action tv-episode-download"
+                      />
+                    )}
                   </div>
                   );
                 })}

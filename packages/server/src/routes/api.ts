@@ -62,7 +62,7 @@ function scheduleWatchProgressRevalidation(): void {
   watchProgressRevalidateTimer = setTimeout(() => {
     watchProgressRevalidateTimer = null;
     void revalidateWatchProgress();
-  }, 2000);
+  }, 250);
   watchProgressRevalidateTimer.unref?.();
 }
 

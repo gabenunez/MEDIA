@@ -1,43 +1,45 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import { Download } from "lucide-react";
 import { api } from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useTvMode } from "@/lib/tv-mode";
 import type { OfflineWatchType } from "@/lib/offline-storage";
+
+type DirectDownloadButtonProps = Omit<
+  ComponentProps<"a">,
+  "children" | "download" | "href"
+> & {
+  fileId: number;
+  type: OfflineWatchType;
+  label?: string;
+  iconOnly?: boolean;
+};
 
 export function DirectDownloadButton({
   fileId,
   type,
-  size = "lg",
+  label = "Download",
+  iconOnly = false,
   className,
-}: {
-  fileId: number;
-  type: OfflineWatchType;
-  size?: "sm" | "lg" | "icon";
-  className?: string;
-}) {
-  const isTvMode = useTvMode();
-  if (isTvMode) return null;
-
+  onClick,
+  ...props
+}: DirectDownloadButtonProps) {
   return (
-    <Button
-      variant="ghost"
-      size={size}
-      asChild
+    <a
+      {...props}
+      href={api.originalDownloadUrl(fileId, type)}
+      download
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick?.(event);
+      }}
+      aria-label={props["aria-label"] ?? label}
+      title={props.title ?? label}
       className={cn("relative z-10", className)}
     >
-      <a
-        href={api.originalDownloadUrl(fileId, type)}
-        download
-        onClick={(event) => event.stopPropagation()}
-        aria-label="Download original video"
-        title="Download original video"
-      >
-        <Download className="h-4 w-4" />
-        {size !== "icon" ? <span className="hidden sm:inline">Download</span> : null}
-      </a>
-    </Button>
+      <Download aria-hidden="true" className="h-4 w-4 shrink-0" />
+      {iconOnly ? null : <span>{label}</span>}
+    </a>
   );
 }

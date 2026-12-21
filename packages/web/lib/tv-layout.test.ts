@@ -191,11 +191,17 @@ describe("TV media detail layouts", () => {
     expect(episodeHeader).not.toMatch(/background:\s*hsl/);
     expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-episode-list {")).toMatch(/padding-bottom:\s*0\.75rem/);
     expect(extractCssBlock(css, ".tv-ui .tv-media-episode-list {")).toMatch(
-      /padding-block:\s*0\.1875rem\s+max\(0\.75rem,\s*5vh\)/,
+      /padding-block:\s*0\.1875rem/,
+    );
+    expect(extractCssBlock(css, ".tv-ui .tv-media-episodes {")).toMatch(
+      /padding-bottom:\s*max\(0\.75rem,\s*5vh\)/,
     );
     expect(css).toMatch(/\.tv-media-split \.tv-media-episode-list\s*\{[^}]*overflow-y:\s*auto/);
     expect(mediaView).toMatch(/data-tv-series-page=/);
     expect(mediaView).toMatch(/ref=\{episodeListRef\}[\s\S]{0,80}data-tv-scroll-viewport/);
+    expect(mediaView).toContain("fitTvEpisodeList");
+    expect(mediaView).toContain("revealNextTvEpisode");
+    expect(mediaView).toContain("keepTvEpisodeListAligned");
   });
 
   it("does not let tv-4k inflate the series hero", () => {

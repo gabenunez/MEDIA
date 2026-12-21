@@ -1,4 +1,12 @@
 import { cachedFetch, invalidateApiCache } from "./api-cache";
+import {
+  clearPendingHomeProgress,
+  reconcileServerHomeProgress,
+  recordOptimisticHomeProgress,
+  settleHomeProgressSaves,
+  trackHomeProgressSave,
+  type HomeProgressContext,
+} from "./home-progress";
 import { withBasePath } from "./base-path";
 import {
   isServerUnreachableError,
@@ -577,6 +585,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify(pin ? { pin } : {}),
     }).then((result) => {
+      clearPendingHomeProgress();
       invalidateApiCache();
       return result;
     }),
@@ -597,12 +606,16 @@ export const api = {
     fetchApi<{ results: ProfileSearchResult[] }>(
       `/api/profiles/${profileId}/exclusions/search?q=${encodeURIComponent(query)}`,
     ),
-  getHome: () =>
+  getHome: (options?: { force?: boolean }) =>
     cachedFetch(
       "home",
-      () => fetchApi<HomeData>("/api/home"),
+      async () => {
+        const revision = await settleHomeProgressSaves();
+        const data = await fetchApi<HomeData>("/api/home");
+        return reconcileServerHomeProgress(data, revision);
+      },
       30_000,
-      { waitForFresh: true },
+      { waitForFresh: true, force: options?.force },
     ),
   getDecks: () =>
     cachedFetch("decks", () => fetchApi<LibraryDeck[]>("/api/decks"), 60_000),
@@ -971,9 +984,18 @@ export const api = {
       positionMs: number;
       durationMs?: number;
     },
-    options?: { keepalive?: boolean; mediaId?: number },
+    options?: {
+      keepalive?: boolean;
+      mediaId?: number;
+      homeProgress?: HomeProgressContext;
+    },
   ) => {
-    const request = options?.keepalive
+    const homeProgress = options?.homeProgress;
+    if (homeProgress) {
+      recordOptimisticHomeProgress(homeProgress);
+    }
+
+    const rawRequest = options?.keepalive
       ? fetch(apiUrl("/api/watch-progress"), {
           method: "POST",
           credentials: "include",
@@ -990,9 +1012,12 @@ export const api = {
           method: "POST",
           body: JSON.stringify(data),
         });
+    const request = homeProgress
+      ? trackHomeProgressSave(rawRequest)
+      : rawRequest;
 
     return request.then((result) => {
-      invalidateApiCache("home");
+      if (!homeProgress) invalidateApiCache("home");
       invalidateApiCache("continue");
       if (options?.mediaId && Number.isFinite(options.mediaId)) {
         invalidateApiCache(`media:${options.mediaId}`);

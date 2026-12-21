@@ -107,7 +107,6 @@ import {
 } from "@/lib/watch-helpers";
 import { FileDetailsDialog } from "@/components/file-details-dialog";
 import { VideoDisplayModeButton } from "@/components/video-display-mode-button";
-import { DirectDownloadButton } from "@/components/direct-download-button";
 import { OfflineDownloadButton } from "@/components/offline-download-button";
 import {
   getOfflineItem,
@@ -532,6 +531,24 @@ function WatchDesktopClient() {
     // Guard against a bogus tiny position when we know we were further along.
     if (positionMs <= 0) return;
 
+    const parsedMediaId =
+      mediaId && Number.isFinite(parseInt(mediaId, 10))
+        ? parseInt(mediaId, 10)
+        : undefined;
+    const homeProgress = parsedMediaId
+      ? {
+          type: type === "movie" ? "movie" as const : "episode" as const,
+          fileId,
+          mediaId: parsedMediaId,
+          positionMs,
+          durationMs,
+          completed: completed || playbackCompletedRef.current,
+          media: mediaDetail,
+          title: title || null,
+          posterPath,
+        }
+      : undefined;
+
     await api
       .saveProgress(
         {
@@ -541,10 +558,8 @@ function WatchDesktopClient() {
           durationMs,
         },
         {
-          mediaId:
-            mediaId && Number.isFinite(parseInt(mediaId, 10))
-              ? parseInt(mediaId, 10)
-              : undefined,
+          mediaId: parsedMediaId,
+          homeProgress,
         },
       )
       .catch(() => {});
@@ -555,7 +570,17 @@ function WatchDesktopClient() {
         positionMs,
       );
     }
-  }, [fileId, type, initialResumeSeconds, sourceDurationMs, offlineObjectUrl, mediaId]);
+  }, [
+    fileId,
+    type,
+    initialResumeSeconds,
+    sourceDurationMs,
+    offlineObjectUrl,
+    mediaId,
+    mediaDetail,
+    title,
+    posterPath,
+  ]);
 
   useEffect(() => {
     // The previous stream's cleanup runs before this effect. Until then its
@@ -2386,21 +2411,11 @@ function WatchDesktopClient() {
                 <TvCastButton onCast={handleTvCast} className="watch-control-btn" />
 
                 {fileId && !Number.isNaN(fileId) ? (
-                  <>
-                    <WatchControlHint label="Download original video">
-                      <DirectDownloadButton
-                        fileId={fileId}
-                        type={type === "movie" ? "movie" : "episode"}
-                        size="sm"
-                        className="watch-control-btn"
-                      />
-                    </WatchControlHint>
-                    <OfflineDownloadButton
-                      fileId={fileId}
-                      type={type === "movie" ? "movie" : "episode"}
-                      size="sm"
-                    />
-                  </>
+                  <OfflineDownloadButton
+                    fileId={fileId}
+                    type={type === "movie" ? "movie" : "episode"}
+                    size="sm"
+                  />
                 ) : null}
 
                 <WatchControlHint label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}>

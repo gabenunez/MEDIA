@@ -423,9 +423,9 @@ export function ProfileManager() {
               <Users className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-base font-semibold">Profiles</h2>
+              <h2 className="text-base font-semibold">Manage profiles</h2>
               <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
-                Keep watch history and favorites separate, and decide what each child account can see.
+                Choose a profile to edit its color, PIN, and child-account controls.
               </p>
             </div>
           </div>

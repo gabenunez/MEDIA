@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { peekApiCache, seedApiCache } from "@/lib/api-cache";
+import {
+  applyPendingHomeProgress,
+  hasPendingHomeProgress,
+} from "@/lib/home-progress";
 import { useScanStatus } from "@/components/scan-status-provider";
 import {
   invalidateClientCatalogCache,
@@ -14,20 +18,23 @@ const HOME_CLIENT_TTL_MS = 30_000;
 
 /** First paint uses the client cache so returning home does not flash skeletons. */
 export function initialHomeData(seed: HomeData | null): HomeData | null {
-  return seed ?? peekApiCache<HomeData>("home", { allowStale: true }) ?? null;
+  return applyPendingHomeProgress(
+    peekApiCache<HomeData>("home", { allowStale: true }) ?? seed ?? null,
+  );
 }
 
 export function useLiveHomeData(initialData: HomeData | null) {
   const { status, activeScan, isScanning, refresh: refreshStatus } = useScanStatus();
-  const [data, setData] = useState<HomeData | null>(() => initialHomeData(initialData));
-  const [loaded, setLoaded] = useState(() => initialHomeData(initialData) != null);
+  const initial = useRef<HomeData | null>(initialHomeData(initialData));
+  const [data, setData] = useState<HomeData | null>(() => initial.current);
+  const [loaded, setLoaded] = useState(() => initial.current != null);
   const previousCatalog = useRef<{ counts: string; isScanning: boolean } | null>(null);
   const latestRefresh = useRef(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (options?: { force?: boolean }) => {
     const request = ++latestRefresh.current;
     try {
-      const next = await api.getHome();
+      const next = await api.getHome(options);
       if (request === latestRefresh.current) setData(next);
     } catch (err) {
       if (request === latestRefresh.current) console.warn("Failed to load home data", err);
@@ -39,8 +46,12 @@ export function useLiveHomeData(initialData: HomeData | null) {
   useEffect(() => {
     // Keep the first server payload as a seed. Live data is refreshed in place
     // through the API, including when a write has blocked seeding.
-    if (initialData) {
-      seedApiCache("home", initialData, HOME_CLIENT_TTL_MS);
+    if (initial.current) {
+      seedApiCache(
+        "home",
+        initial.current,
+        hasPendingHomeProgress() ? 0 : HOME_CLIENT_TTL_MS,
+      );
     }
     void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above

@@ -669,6 +669,7 @@ export interface TvEpisodeSummary {
   stillPath?: string | null;
   overview?: string | null;
   durationMs?: number | null;
+  watchProgress?: { positionMs: number; durationMs?: number | null } | null;
 }
 
 export interface TvSeasonSummary {

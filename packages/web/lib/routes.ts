@@ -15,6 +15,7 @@ export const routes = {
   recentlyAdded: () => "/recent/",
   downloads: () => "/downloads/",
   profiles: () => "/profiles/",
+  profilesSwitch: () => "/profiles/switch/",
   browse: () => "/browse/",
   settings: () => "/settings/",
   apiKeys: () => `/settings/#${API_KEYS_SECTION_ID}`,

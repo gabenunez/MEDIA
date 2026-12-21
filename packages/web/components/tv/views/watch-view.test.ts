@@ -193,7 +193,14 @@ it.each([
           itemType: "episode", itemId: 42, durationMs: 600_000,
           positionMs: transition === "autoplay" ? 600_000 : 593_000,
         },
-        { mediaId: 37 },
+        expect.objectContaining({
+          mediaId: 37,
+          homeProgress: expect.objectContaining({
+            mediaId: 37,
+            fileId: 42,
+            completed: transition === "autoplay",
+          }),
+        }),
       );
       expect(saveProgress.mock.calls.every(([progress]) => progress.itemId === 42)).toBe(true);
 
@@ -204,7 +211,14 @@ it.each([
       await advance(10_000);
       expect(saveProgress).toHaveBeenLastCalledWith(
         { itemType: "episode", itemId: 43, durationMs: 900_000, positionMs: 30_000 },
-        { mediaId: 37 },
+        expect.objectContaining({
+          mediaId: 37,
+          homeProgress: expect.objectContaining({
+            mediaId: 37,
+            fileId: 43,
+            completed: false,
+          }),
+        }),
       );
     } finally {
       for (const resolve of pendingNextMedia) resolve(showMedia);

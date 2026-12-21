@@ -959,6 +959,24 @@ export function TvWatchView() {
     });
     if (positionMs <= 0) return;
 
+    const parsedMediaId =
+      mediaId && Number.isFinite(parseInt(mediaId, 10))
+        ? parseInt(mediaId, 10)
+        : undefined;
+    const homeProgress = parsedMediaId
+      ? {
+          type: type === "movie" ? "movie" as const : "episode" as const,
+          fileId,
+          mediaId: parsedMediaId,
+          positionMs,
+          durationMs,
+          completed: completed || playbackCompletedRef.current,
+          media: mediaDetail,
+          title: titleRef.current || null,
+          posterPath,
+        }
+      : undefined;
+
     await api
       .saveProgress(
         {
@@ -968,14 +986,21 @@ export function TvWatchView() {
           durationMs,
         },
         {
-          mediaId:
-            mediaId && Number.isFinite(parseInt(mediaId, 10))
-              ? parseInt(mediaId, 10)
-              : undefined,
+          mediaId: parsedMediaId,
+          homeProgress,
         },
       )
       .catch(() => {});
-  }, [fileId, type, initialResumeSeconds, sourceDurationMs, duration, mediaId]);
+  }, [
+    fileId,
+    type,
+    initialResumeSeconds,
+    sourceDurationMs,
+    duration,
+    mediaId,
+    mediaDetail,
+    posterPath,
+  ]);
 
   useEffect(() => {
     // Keep the outgoing episode's writer until its stream cleanup has run.
