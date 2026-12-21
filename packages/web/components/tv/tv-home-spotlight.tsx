@@ -39,7 +39,7 @@ export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightDat
                 fill
                 priority
                 quality={TV_HERO_IMAGE_QUALITY}
-                sizes={backdropPath ? "76vw" : "43vw"}
+                sizes={backdropPath ? "100vw" : "43vw"}
                 className="object-cover"
               />
             )}

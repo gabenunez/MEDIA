@@ -541,17 +541,6 @@
       linear-gradient(0deg, hsl(var(--background)), transparent 38%);
   }
 
-  .catalog-ui .tv-home-spotlight-image:not(.tv-home-spotlight-poster) {
-    inset: 0 0 0 auto;
-    width: 64%;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 15%);
-    mask-image: linear-gradient(90deg, transparent 0%, #000 15%);
-  }
-
-  .catalog-ui .tv-home-spotlight-image:not(.tv-home-spotlight-poster) img {
-    object-position: 48% 36%;
-  }
-
   .catalog-ui .tv-home-spotlight-art::after {
     background:
       linear-gradient(90deg, hsl(var(--background)) 0%, hsl(var(--background) / 0.97) 25%, hsl(var(--background) / 0.78) 43%, hsl(var(--background) / 0.22) 67%, hsl(var(--background) / 0.12) 84%, hsl(var(--background) / 0.4) 100%),
@@ -929,11 +918,9 @@
   }
 
   .catalog-ui .tv-home-page > .tv-row-section > .tv-scroll-row {
-    margin-inline: calc(-1 * var(--web-home-offset));
-    padding-inline: var(--web-home-offset);
-    scroll-padding-inline: var(--web-home-offset);
-    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - clamp(48px, 12vw, 190px)), transparent 100%);
-    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - clamp(48px, 12vw, 190px)), transparent 100%);
+    margin-inline: 0;
+    padding-inline: 0;
+    scroll-padding-inline: var(--tv-page-gutter);
   }
 
   .catalog-ui .tv-section-heading {
@@ -997,13 +984,6 @@
   @media (max-width: 40rem) {
     .catalog-ui {
       --tv-row-gap: 0.75rem;
-    }
-
-    .catalog-ui .tv-home-spotlight-image:not(.tv-home-spotlight-poster) {
-      inset: 0;
-      width: 100%;
-      -webkit-mask-image: none;
-      mask-image: none;
     }
   }
 
