@@ -2,6 +2,17 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.6 — 2026-12-21
+
+> **Beta release.** Profile picture actions now live behind the profile icon.
+
+### Profiles
+
+- Removed the inline **Profile picture** section from profile editing and onboarding.
+- Clicking a profile icon now opens an **Upload photo** and **Remove photo** menu. Remove is disabled when the profile has no custom picture.
+- Settings uses the same icon menu for the active profile, including PIN-verified upload and removal with immediate updates across the app.
+- Cropping, zoom, live preview, and file validation remain available from the menu.
+
 ## 1.0.3-beta.5 — 2026-12-21
 
 > **Beta release.** Profile editing refinements, a Settings avatar shortcut, and refreshed profile documentation.
