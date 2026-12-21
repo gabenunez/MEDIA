@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.15 — 2026-12-21
+
+> **Beta release.** Capped desktop web type scaling and refreshed Android TV launcher icons.
+
+### Web
+
+- Capped viewport-driven desktop typography at a 1440×900 reference scale so text stops growing on larger monitors.
+- Applied the cap across Home, media pages, catalog headings, buttons, activity notices, onboarding, and title artwork while leaving TV scaling unchanged.
+
+### Android TV
+
+- Replaced the density-specific launcher foreground and monochrome images with a centered vector M! adaptive icon inside the launcher safe zone.
+- Updated the legacy launcher PNGs to use the same mark and refreshed the Android TV quality documentation.
+
 ## 1.0.3-beta.14 — 2026-12-21
 
 > **Beta release.** Balanced desktop Home artwork and contained shelf rows.
