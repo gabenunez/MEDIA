@@ -2,6 +2,22 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.5 — 2026-12-21
+
+> **Beta release.** Profile editing refinements, a Settings avatar shortcut, and refreshed profile documentation.
+
+### Profiles
+
+- Non-owner adults can now edit their own name and profile picture while continuing to manage Kids profiles. Owner and other Adult profiles remain protected.
+- Clicking the active profile icon in Settings now opens the crop-and-upload flow directly, with PIN verification and immediate updates across the app without a refresh.
+- Profile image uploads update the navbar, chooser, Profiles page, and Settings immediately.
+- Replaced the disabled child-account switch on Owner profiles with a protected shield indicator and simplified the Owner label.
+- Styled the PIN-removal checkbox to match the rest of the interface and removed redundant profile picture helper copy.
+
+### Documentation and website
+
+- Updated the README, documentation FAQ, privacy page, and website highlights to describe Owner, Adult, and Kids profiles accurately.
+
 ## 1.0.3-beta.4 — 2026-12-21
 
 > **Beta release.** Guided profile onboarding, protected owner and adult roles, PIN verification, and custom cropped profile pictures.
