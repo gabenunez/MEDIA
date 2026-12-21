@@ -2,6 +2,31 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.9 — 2026-12-21
+
+> **Beta release.** Zero-downtime blue/green upgrades with automatic recovery, failover, and rollback.
+
+### Updates
+
+- Reworked source and Linux updates into staged blue/green releases. Each candidate is fetched, built, and health-checked in its own directory while the current release keeps serving.
+- Added a stable managed gateway that owns the public port and switches traffic atomically without restarting the gateway process.
+- Added release-aware health checks through the public gateway, SQLite backup, and migration preflight against a snapshot before promotion.
+- Added active stream draining with cross-process HLS ownership and resumable partial transcodes during slot handoff.
+- Added `pnpm rollback` / `scripts/rollback.sh` to promote the previous staged release, plus `pnpm release:status` for active slot and gateway inspection.
+- Settings reverse-proxy prefix changes now rebuild and promote through the same zero-downtime path, with prefixes tracked per slot.
+
+### Recovery and availability
+
+- Added a service loop that restarts a crashed runtime supervisor on both systemd and non-systemd installs.
+- Added automatic failover to the previous, another retained, or root release when the active slot remains unhealthy for 30 seconds.
+- Hardened the one-time legacy cutover by starting the managed gateway before stopping the old server, retrying public-port binding, and restoring the legacy server if all promotion paths fail.
+- Added stale-PID detection, orphaned slot-child cleanup, and immediate gateway restart with bind retries so a failed process cannot leave the server permanently offline.
+- Preserved active scanners, watchers, and thumbnail work only on the active slot, and synced the install checkout after promotion so future updates use the new control scripts.
+
+### Documentation and website
+
+- Added `docs/upgrades.md`, updated README, reverse-proxy, Docker, and site FAQ/install guidance for staged upgrades, rollback, and failover.
+
 ## 1.0.3-beta.8 — 2026-12-21
 
 > **Beta release.** Large profile photos can now be selected before client-side compression.
