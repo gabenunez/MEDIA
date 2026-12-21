@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.7 — 2026-12-21
+
+> **Beta release.** A simpler Settings profile link and lossless profile picture uploads.
+
+### Profiles
+
+- Replaced the Settings profile card and inline picture controls with a compact **Profiles** link that opens `/profiles/` to edit your own profile.
+- Profile picture crops are now encoded as lossless PNG in the browser before upload.
+- The server stores profile pictures as lossless WebP, preserving the uploaded pixels exactly.
+- Kept crop, zoom, preview, PIN verification, and immediate picture updates through the profile icon menu in Profiles.
+
+### Documentation
+
+- Updated the README to direct users to **Profiles** from Settings when editing their own name and picture.
+
 ## 1.0.3-beta.6 — 2026-12-21
 
 > **Beta release.** Profile picture actions now live behind the profile icon.
