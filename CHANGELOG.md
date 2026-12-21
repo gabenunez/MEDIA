@@ -2,6 +2,17 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.11 — 2026-12-21
+
+> **Beta release.** Restored the centered desktop max-width container.
+
+### Web
+
+- Restored the shared `80rem` (`max-w-7xl`) desktop container for Home, catalog pages, media pages, and related rows so wide browser windows no longer stretch content edge to edge.
+- Aligned the navbar and PWA install banner to the same centered container.
+- Kept Android TV catalog geometry full-width and preserved edge-to-edge movie and series backdrops while capping their content.
+- Added regression coverage for the desktop container, TV full-width behavior, and media content alignment.
+
 ## 1.0.3-beta.10 — 2026-12-21
 
 > **Beta release.** Hidden native scrollbars on web catalog shelves.
