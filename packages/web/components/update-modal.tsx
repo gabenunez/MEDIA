@@ -40,7 +40,7 @@ export function UpdateModal() {
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
               {showProgress
-                ? "Hang tight while MEDIA! upgrades and restarts."
+                ? "MEDIA! stays online while the new release is built and promoted."
                 : status?.latestVersion
                   ? `MEDIA! v${status.latestVersion} is ready to install`
                   : "Checking for the latest release..."}
