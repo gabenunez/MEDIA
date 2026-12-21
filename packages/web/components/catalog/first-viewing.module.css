@@ -37,7 +37,7 @@
 
 .heading {
   max-width: 15ch;
-  font-size: clamp(1.85rem, 5vw, 3.4rem);
+  font-size: clamp(1.85rem, calc(5 * var(--tv-font-vw, 1vw)), 3.4rem);
   line-height: 1.02;
   letter-spacing: -.048em;
   font-weight: 720;

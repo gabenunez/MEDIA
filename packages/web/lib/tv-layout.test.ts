@@ -205,6 +205,35 @@ describe("web desktop max-width container", () => {
   });
 });
 
+describe("desktop web typography cap", () => {
+  const css = readTvGlobalsCss(webRoot);
+
+  it("caps viewport text scaling for web while leaving TV scaling unchanged", () => {
+    const shared = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));
+    const catalog = readCssCustomProps(extractCssBlock(css, "\n  .catalog-ui {"));
+
+    expect(shared["--tv-font-vw"]).toBe("1vw");
+    expect(shared["--tv-font-vh"]).toBe("1vh");
+    expect(catalog["--tv-font-vw"]).toBe("min(1vw, 14.4px)");
+    expect(catalog["--tv-font-vh"]).toBe("min(1vh, 9px)");
+
+    const cappedSelectors = [
+      ":is(.tv-ui, .catalog-ui) .tv-page-title {",
+      ":is(.tv-ui, .catalog-ui) .tv-section-heading {",
+      ":is(.tv-ui, .catalog-ui) .tv-home-spotlight-copy h1 {",
+      ":is(.tv-ui, .catalog-ui) .tv-home-spotlight-action {",
+      ":is(.tv-ui, .catalog-ui) .tv-media-title {",
+    ];
+    for (const selector of cappedSelectors) {
+      expect(extractCssBlock(css, selector)).toMatch(
+        /font-size:.*var\(--tv-font-vw\)/,
+      );
+    }
+
+    expect(extractCssBlock(css, ".tv-ui .tv-home-spotlight-copy h1 {")).toContain("7vh");
+  });
+});
+
 describe("TV media detail layouts", () => {
   const css = readTvGlobalsCss(webRoot);
   const tvUi = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));
