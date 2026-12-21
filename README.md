@@ -38,7 +38,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **A web app that feels the same** | The browser uses the same borderless visual system, media pages, search, settings, skeletons, and live activity notices as TV. |
 | **Playback built for real libraries** | FFmpeg handles HLS remuxing and CPU or hardware-accelerated transcoding, with direct play, quality selection, multiple audio tracks, embedded subtitles, online subtitle search, chapters, and timeline previews. |
 | **Libraries and custom Decks** | Scan existing movie and TV folders, combine selected libraries into custom Decks, mark favorites, and move between titles without reorganizing your files. |
-| **Profiles and adult controls** | Keep watch history, favorites, and resume points separate per profile. Child accounts can filter by movie and TV ratings, hide unrated titles, and exclude individual movies or series. |
+| **Household profiles** | Owner, Adult, and Kids profiles keep watch history, favorites, and resume points separate. Kids can filter by movie and TV ratings, hide unrated titles, and exclude individual titles. Profiles support optional PINs, custom cropped pictures, and owner-controlled adult permissions. |
 | **Useful live activity** | Downloads show Downloading, Unpacking, and Finishing while files remain out of your library. Library scans show their current phase, message, and percentage, and completed scan results stay available in Settings. |
 | **Casting and downloads** | Cast from the web player to Chromecast, send playback from a phone or browser to the Android TV app, download original videos directly to your phone or computer, or save compressed titles for offline viewing on Android. |
 | **Built for switching from Plex** | Reuse your existing folders and import watched status and resume points from a Plex database. |
@@ -103,7 +103,7 @@ For development with hot reload, run `./scripts/dev.sh`.
 
 1. Open MEDIA! and add the folders containing your movies or TV shows.
 2. Scan the library and browse it as soon as the first titles appear.
-3. Optional: open **Manage profiles** from the profile menu to create profiles, choose their colors, set an adult PIN, and configure child-account ratings and hidden titles.
+3. Optional: complete profile setup during onboarding or open **Profiles** later from Settings. Create Owner, Adult, and Kids profiles, upload cropped profile pictures, set PINs, and configure child rating limits and hidden titles. Click your profile icon in Settings to change your own picture.
 4. Optional: open **Settings → API keys** to add posters, clear logos, backgrounds, theme music, and online subtitle sources.
 5. Use **Settings → Media Libraries** to rescan, review the latest result, or create custom Decks.
 

@@ -44,7 +44,7 @@ export default function PrivacyPage() {
           MEDIA! stores configuration, the catalog database, watch progress and favorites, authentication settings, cached artwork, and temporary transcoding or preview data in the configuration and data directories you provide. In the Docker example these are <code>/config</code> and <code>/data</code>. Backups and access to those folders remain under your control.
         </p>
         <p>
-          MEDIA! does not require a cloud account or relay your library through a MEDIA! service. If you expose the server outside your home, you are responsible for using HTTPS, a VPN or reverse proxy, a strong server password, and appropriate firewall rules. MEDIA! currently supports one optional shared server password rather than separate user accounts.
+          MEDIA! does not require a cloud account or relay your library through a MEDIA! service. If you expose the server outside your home, you are responsible for using HTTPS, a VPN or reverse proxy, a strong server password, and appropriate firewall rules. Household profiles keep activity and child restrictions separate, while server access still uses one optional shared password rather than separate sign-in accounts.
         </p>
       </section>
 
