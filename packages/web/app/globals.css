@@ -21,6 +21,7 @@
     --media-brand-cyan: #2fffe5;
     --radius: 0.5rem;
     --web-page-gutter: clamp(1rem, 2vw, 2rem);
+    --web-page-max-width: 80rem;
     --subtitle-cue-size: 1.3em;
     --subtitle-cue-font: system-ui, -apple-system, "Segoe UI", sans-serif;
     --subtitle-cue-color: rgba(255, 255, 255, 1);
@@ -95,6 +96,12 @@
     padding-inline: var(--web-page-gutter);
   }
 
+  .web-page-container {
+    width: 100%;
+    max-width: var(--web-page-max-width);
+    margin-inline: auto;
+  }
+
   .poster-shadow {
     box-shadow:
       0 18px 40px rgba(0, 0, 0, 0.42),
@@ -161,6 +168,7 @@
     --tv-grid-poster-min: 9rem;
     --tv-browse-card-min: 14rem;
     --tv-page-gutter: 5vw;
+    --tv-catalog-width: 100vw;
     --tv-row-gap: 1rem;
     --tv-section-gap: 0.65rem;
     --tv-scroll-pad-top: 0.25rem;
@@ -181,12 +189,19 @@
 
   .catalog-ui {
     --tv-page-gutter: var(--web-page-gutter);
+    --tv-catalog-width: min(100vw, var(--web-page-max-width));
     --tv-main-padding-top: 0px;
     --web-nav-height: 4rem;
     --tv-poster-width: clamp(7.5rem, 12vw, 10rem);
     --tv-grid-poster-min: clamp(7.5rem, 13vw, 10rem);
     --tv-browse-card-min: min(100%, 14rem);
     scroll-margin-top: 8rem;
+  }
+
+  .catalog-ui :is(.tv-page, .tv-home-page, .related-catalog-row, .tv-media-split, .tv-media-related) {
+    width: 100%;
+    max-width: var(--web-page-max-width);
+    margin-inline: auto;
   }
 
   /* Shared spacing rhythm for every TV view. */
@@ -540,10 +555,10 @@
     /* Leave enough height for the focused shelf and the previous one to share
        a 1080p screen with a comfortable gap above and below. */
     --tv-poster-width: min(30vh, calc(
-      (100vw - 2 * var(--tv-page-gutter) - (var(--tv-home-portrait-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-portrait-tiles)
+      (var(--tv-catalog-width) - 2 * var(--tv-page-gutter) - (var(--tv-home-portrait-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-portrait-tiles)
     ));
     --tv-home-card-width: min(46vh, 58rem, calc(var(--tv-home-shelf-art-limit, 100vh) * 16 / 9), calc(
-      (100vw - 2 * var(--tv-page-gutter) - (var(--tv-home-wide-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-wide-tiles)
+      (var(--tv-catalog-width) - 2 * var(--tv-page-gutter) - (var(--tv-home-wide-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-wide-tiles)
     ));
   }
 
@@ -554,7 +569,7 @@
 
   :is(.tv-ui, .catalog-ui) .tv-home-preview-shelf {
     --tv-home-card-width: min(
-      calc((100vw - 2 * var(--tv-page-gutter) - (var(--tv-home-preview-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-preview-tiles)),
+      calc((var(--tv-catalog-width) - 2 * var(--tv-page-gutter) - (var(--tv-home-preview-tiles) - 1) * var(--tv-home-tile-gap)) / var(--tv-home-preview-tiles)),
       calc(var(--tv-home-shelf-art-limit, 100vh) * 16 / 9)
     );
   }
@@ -844,6 +859,7 @@
   }
 
   .catalog-ui .tv-home-page {
+    --tv-page-gutter: var(--web-page-gutter);
     padding-bottom: 2rem;
   }
 
@@ -1825,6 +1841,10 @@
     padding-bottom: max(1.5rem, 5vh);
   }
 
+  .catalog-ui .tv-media-page {
+    --tv-page-gutter: var(--web-page-gutter);
+  }
+
   .tv-ui main:has(> .tv-media-page[data-tv-series-page]:not([data-tv-series-related])) {
     padding-bottom: 0;
   }
@@ -1885,6 +1905,11 @@
   :is(.tv-ui, .catalog-ui) .tv-media-cinema .tv-media-header-copy {
     width: min(100%, max(53vw, 34rem));
     padding: clamp(0.85rem, 4vh, 2.5rem) var(--tv-page-gutter);
+  }
+
+  .catalog-ui .tv-media-cinema .tv-media-header-copy {
+    width: min(100%, var(--web-page-max-width));
+    margin-inline: auto;
   }
 
   :is(.tv-ui, .catalog-ui) .tv-media-cinema .tv-media-identity {
@@ -2283,7 +2308,7 @@
   }
 
   :is(.tv-ui, .catalog-ui) [data-tv-movie-related] .tv-landscape-link {
-    width: calc((100vw - 2 * var(--tv-page-gutter) - (var(--tv-media-related-tiles) - 1) * var(--tv-media-tile-gap)) / var(--tv-media-related-tiles));
+    width: calc((var(--tv-catalog-width) - 2 * var(--tv-page-gutter) - (var(--tv-media-related-tiles) - 1) * var(--tv-media-tile-gap)) / var(--tv-media-related-tiles));
   }
 
   :is(.tv-ui, .catalog-ui) .tv-media-related .tv-section-heading { color: hsl(var(--foreground)); }

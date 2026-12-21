@@ -137,6 +137,48 @@ describe("web catalog shelf scrollbars", () => {
   });
 });
 
+describe("web desktop max-width container", () => {
+  const css = readTvGlobalsCss(webRoot);
+
+  it("caps web catalog pages and rows at the shared container width", () => {
+    const root = extractCssBlock(css, ":root {");
+    expect(readCssCustomProps(root)["--web-page-max-width"]).toBe("80rem");
+
+    const container = extractCssBlock(css, ".web-page-container {");
+    expect(container).toMatch(/width:\s*100%/);
+    expect(container).toMatch(/max-width:\s*var\(--web-page-max-width\)/);
+    expect(container).toMatch(/margin-inline:\s*auto/);
+
+    const catalog = extractCssBlock(
+      css,
+      ".catalog-ui :is(.tv-page, .tv-home-page, .related-catalog-row, .tv-media-split, .tv-media-related) {",
+    );
+    expect(catalog).toMatch(/max-width:\s*var\(--web-page-max-width\)/);
+    expect(catalog).toMatch(/margin-inline:\s*auto/);
+  });
+
+  it("keeps TV catalog geometry full-width", () => {
+    const shared = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));
+    const catalog = readCssCustomProps(extractCssBlock(css, "\n  .catalog-ui {"));
+    expect(shared["--tv-catalog-width"]).toBe("100vw");
+    expect(catalog["--tv-catalog-width"]).toBe(
+      "min(100vw, var(--web-page-max-width))",
+    );
+  });
+
+  it("aligns the navbar and media copy to the container without squeezing backdrops", () => {
+    const navbar = readFileSync(path.join(webRoot, "components/navbar.tsx"), "utf8");
+    const banner = readFileSync(path.join(webRoot, "components/pwa-install-banner.tsx"), "utf8");
+    expect(navbar).toContain('web-page-container web-page-gutter flex h-16');
+    expect(banner).toContain('web-page-container web-page-gutter flex items-start gap-3');
+
+    const movieCopy = extractCssBlock(css, ".catalog-ui .tv-media-cinema .tv-media-header-copy {");
+    expect(movieCopy).toMatch(/width:\s*min\(100%,\s*var\(--web-page-max-width\)\)/);
+    expect(movieCopy).toMatch(/margin-inline:\s*auto/);
+    expect(css).not.toMatch(/\.catalog-ui \.tv-media-cinema\s*\{[^}]*max-width:/);
+  });
+});
+
 describe("TV media detail layouts", () => {
   const css = readTvGlobalsCss(webRoot);
   const tvUi = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));

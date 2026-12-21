@@ -52,8 +52,8 @@ export function PwaInstallBanner() {
   };
 
   return (
-    <div data-pwa-install-banner className="bg-card/80 px-4 py-3 sm:px-6">
-      <div className="mx-auto flex max-w-7xl items-start gap-3">
+    <div data-pwa-install-banner className="bg-card/80 py-3">
+      <div className="web-page-container web-page-gutter flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">Save MEDIA! to your phone</p>
           <p className="mt-0.5 text-sm text-muted-foreground">

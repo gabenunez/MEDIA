@@ -73,7 +73,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background">
-      <div className="web-page-gutter flex h-16 items-center gap-3 sm:h-[4.5rem] sm:gap-4">
+      <div className="web-page-container web-page-gutter flex h-16 items-center gap-3 sm:h-[4.5rem] sm:gap-4">
         <Link
           href={routes.home()}
           aria-label="MEDIA! home"
@@ -223,7 +223,7 @@ export function Navbar() {
         </div>
       </div>
 
-      <div className="web-page-gutter border-t border-border/40 pb-3 pt-2 sm:hidden">
+      <div className="web-page-container web-page-gutter border-t border-border/40 pb-3 pt-2 sm:hidden">
         <SearchPopover variant="bar" />
       </div>
     </header>
