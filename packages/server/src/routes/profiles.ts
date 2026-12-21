@@ -272,8 +272,9 @@ export async function profileRoutes(
       const existing = Number.isFinite(id) ? await profileService.get(id) : null;
       if (!existing?.isConfigured) return reply.status(404).send({ error: "Profile not found" });
       const actorIsOwner = isOwnerProfile(actor);
-      if (!existing.isChild && !actorIsOwner) {
-        return reply.status(403).send({ error: "Only the owner can modify adult profiles" });
+      const editingSelf = existing.id === actor.id;
+      if (!existing.isChild && !actorIsOwner && !editingSelf) {
+        return reply.status(403).send({ error: "Only the owner can modify other adult profiles" });
       }
       const pinCheck = verifyActorPin(actor, request.body?.verifyPin);
       if (!pinCheck.ok) return reply.status(pinCheck.status).send(pinCheck.body);
@@ -289,12 +290,24 @@ export async function profileRoutes(
         const avatarColor = parseAvatarColor(body.avatarColor, existing.avatarColor as ProfileAvatarColor);
         const pin = parsePin(body.pin);
         const removePin = parseBoolean(body.removePin, "removePin", false);
+        const selfAdultLimited = !actorIsOwner && !existing.isChild && editingSelf;
 
         if (isOwnerProfile(existing) && isChild) {
           return reply.status(400).send({ error: "The owner profile must remain an adult profile" });
         }
-        if (!actorIsOwner && !isChild) {
+        if (!actorIsOwner && existing.isChild && !isChild) {
           return reply.status(403).send({ error: "Only the owner can make a child profile an adult profile" });
+        }
+        if (selfAdultLimited && (
+          isChild !== existing.isChild ||
+          movieRatingLimit !== existing.movieRatingLimit ||
+          tvRatingLimit !== existing.tvRatingLimit ||
+          hideUnrated !== existing.hideUnrated ||
+          avatarColor !== existing.avatarColor ||
+          pin !== undefined ||
+          removePin
+        )) {
+          return reply.status(403).send({ error: "Adults can only change their own name and profile picture" });
         }
         if (!existing.isChild && isChild && (await adultCount(db)) <= 1) {
           return reply.status(400).send({ error: "Keep at least one adult profile" });
@@ -370,8 +383,8 @@ export async function profileRoutes(
       const id = Number.parseInt(request.params.id, 10);
       const existing = Number.isFinite(id) ? await profileService.get(id) : null;
       if (!existing?.isConfigured) return reply.status(404).send({ error: "Profile not found" });
-      if (!existing.isChild && !isOwnerProfile(actor)) {
-        return reply.status(403).send({ error: "Only the owner can modify adult profiles" });
+      if (!existing.isChild && !isOwnerProfile(actor) && existing.id !== actor.id) {
+        return reply.status(403).send({ error: "Only the owner can modify other adult profiles" });
       }
 
       const pinCheck = verifyActorPin(actor, request.headers["x-profile-pin"]);
@@ -417,8 +430,8 @@ export async function profileRoutes(
       const id = Number.parseInt(request.params.id, 10);
       const existing = Number.isFinite(id) ? await profileService.get(id) : null;
       if (!existing?.isConfigured) return reply.status(404).send({ error: "Profile not found" });
-      if (!existing.isChild && !isOwnerProfile(actor)) {
-        return reply.status(403).send({ error: "Only the owner can modify adult profiles" });
+      if (!existing.isChild && !isOwnerProfile(actor) && existing.id !== actor.id) {
+        return reply.status(403).send({ error: "Only the owner can modify other adult profiles" });
       }
 
       const pinCheck = verifyActorPin(actor, request.headers["x-profile-pin"]);

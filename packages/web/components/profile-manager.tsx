@@ -236,9 +236,9 @@ export function ProfileManager() {
   const { profiles, currentProfile, upsertProfile, removeProfile } = useProfiles();
   const actorIsOwner = currentProfile?.id === 1;
   const initialSelectedId: number | "new" =
-    currentProfile && (actorIsOwner || currentProfile.isChild)
-      ? currentProfile.id
-      : profiles.find((profile) => actorIsOwner || profile.isChild)?.id ?? "new";
+    currentProfile?.id ??
+    profiles.find((profile) => actorIsOwner || profile.isChild)?.id ??
+    "new";
   const [selectedId, setSelectedId] = useState<number | "new">(initialSelectedId);
   const [detail, setDetail] = useState<ProfileDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -303,7 +303,9 @@ export function ProfileManager() {
   useEffect(() => {
     if (selectedId === "new") return;
     if (profiles.some((profile) => profile.id === selectedId)) return;
-    const editable = profiles.filter((profile) => actorIsOwner || profile.isChild);
+    const editable = profiles.filter(
+      (profile) => actorIsOwner || profile.isChild || profile.id === currentProfile?.id,
+    );
     const fallback = editable.find((profile) => profile.id === currentProfile?.id)?.id ?? editable[0]?.id;
     if (fallback != null) setSelectedId(fallback);
     else if (profiles.length > 0) setSelectedId("new");
@@ -367,6 +369,10 @@ export function ProfileManager() {
   const childOnlyNew = selectedId === "new" && profiles.length > 0 && currentProfile != null && !actorIsOwner;
   const ownerProfile = selectedId !== "new" && detail?.id === 1;
   const childRoleLocked = !actorIsOwner && selectedId !== "new" && detail?.isChild === true;
+  const selfAdultLimited = !actorIsOwner &&
+    selectedId !== "new" &&
+    detail?.id === currentProfile?.id &&
+    detail?.isChild === false;
   const avatarSrc = avatarPreviewUrl ?? (avatarRemove ? null : detail?.avatarPath ?? null);
   const hasCustomAvatar = Boolean(
     avatarFile || avatarPreviewUrl || (!avatarRemove && detail?.avatarPath),
@@ -424,21 +430,26 @@ export function ProfileManager() {
     if (verifyPinValue !== undefined) setVerifyPinError(null);
     try {
       const creating = selectedId === "new";
-      const payload = {
-        name,
-        avatarColor: draft.avatarColor,
-        isChild: firstProfile || ownerProfile
-          ? false
-          : childOnlyNew || childRoleLocked
-            ? true
-            : draft.isChild,
-        movieRatingLimit: draft.movieRatingLimit,
-        tvRatingLimit: draft.tvRatingLimit,
-        hideUnrated: draft.hideUnrated,
-        ...(draft.pin.trim() ? { pin: draft.pin.trim() } : {}),
-        ...(draft.removePin ? { removePin: true } : {}),
-        ...(requiresPin && verifyPinValue ? { verifyPin: verifyPinValue } : {}),
-      };
+      const payload = selfAdultLimited
+        ? {
+            name,
+            ...(requiresPin && verifyPinValue ? { verifyPin: verifyPinValue } : {}),
+          }
+        : {
+            name,
+            avatarColor: draft.avatarColor,
+            isChild: firstProfile || ownerProfile
+              ? false
+              : childOnlyNew || childRoleLocked
+                ? true
+                : draft.isChild,
+            movieRatingLimit: draft.movieRatingLimit,
+            tvRatingLimit: draft.tvRatingLimit,
+            hideUnrated: draft.hideUnrated,
+            ...(draft.pin.trim() ? { pin: draft.pin.trim() } : {}),
+            ...(draft.removePin ? { removePin: true } : {}),
+            ...(requiresPin && verifyPinValue ? { verifyPin: verifyPinValue } : {}),
+          };
       const result =
         creating
           ? await api.createProfile(payload)
@@ -550,8 +561,8 @@ export function ProfileManager() {
                 {firstProfile
                   ? "Create the owner profile to get started. You can add adult and child profiles, ratings, and hidden titles next."
                   : actorIsOwner
-                    ? "Choose a profile to edit its color, PIN, and controls. The Owner profile is protected from other accounts."
-                    : "Choose a Kids profile to edit its limits and hidden titles."}
+                    ? "Choose a profile to edit its color, PIN, and controls. The Owner is protected from other accounts."
+                    : "Choose your profile to update your name and picture, or a Kids profile to manage its controls."}
               </p>
             </div>
           </div>
@@ -568,7 +579,7 @@ export function ProfileManager() {
             <Lock className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
             <span>
               <span className="font-semibold text-foreground">View only:</span>{" "}
-              Only the owner can edit Owner and Adult profiles.
+              You can edit your own name and picture, and Kids profiles. Other Owner and Adult profiles are locked.
             </span>
           </div>
         ) : null}
@@ -578,7 +589,7 @@ export function ProfileManager() {
           !actorIsOwner && profiles.length > 0 ? "mt-3" : "mt-4",
         )}>
           {profiles.map((profile) => {
-            const editable = !currentProfile || actorIsOwner || profile.isChild;
+            const editable = !currentProfile || actorIsOwner || profile.isChild || profile.id === currentProfile.id;
             const role = profileRoleLabel(profile);
             return (
               <button
@@ -586,7 +597,7 @@ export function ProfileManager() {
                 type="button"
                 aria-label={`${profile.name}, ${role} profile${editable ? "" : ", view only"}`}
                 disabled={!editable}
-                title={!editable ? "Only the owner can edit Owner and Adult profiles" : undefined}
+                title={!editable ? "Only the owner can edit other Owner and Adult profiles" : undefined}
                 onClick={() => setSelectedId(profile.id)}
                 className={cn(
                   "flex h-11 items-center gap-2 rounded-xl px-2 pr-3 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55",
@@ -676,6 +687,7 @@ export function ProfileManager() {
               isCurrent={detail.id === currentProfile?.id}
               ownerProfile={detail.id === 1}
               childRoleLocked={childRoleLocked}
+              selfAdultLimited={selfAdultLimited}
               avatarSrc={avatarSrc}
               hasCustomAvatar={hasCustomAvatar}
               onAvatarSelect={selectAvatar}
@@ -942,6 +954,7 @@ function ProfileEditor({
   isCurrent,
   ownerProfile,
   childRoleLocked,
+  selfAdultLimited,
   avatarSrc,
   hasCustomAvatar,
   onAvatarSelect,
@@ -961,6 +974,7 @@ function ProfileEditor({
   isCurrent?: boolean;
   ownerProfile?: boolean;
   childRoleLocked?: boolean;
+  selfAdultLimited?: boolean;
   avatarSrc?: string | null;
   hasCustomAvatar: boolean;
   onAvatarSelect: (file: File, previewUrl: string) => void;
@@ -1011,55 +1025,71 @@ function ProfileEditor({
           <div className="text-right">
             <p className="text-xs font-semibold">
               {firstProfile
-                ? "Owner profile"
+                ? "Owner"
                 : ownerProfile
-                  ? "Owner profile"
-                  : forceChild
-                    ? "Child profile"
-                    : childRoleLocked
+                  ? "Owner"
+                  : selfAdultLimited
+                    ? "Adult profile"
+                    : forceChild
                       ? "Child profile"
-                      : "Child account"}
+                      : childRoleLocked
+                        ? "Child profile"
+                        : "Child account"}
             </p>
             <p className="mt-0.5 text-[10px] text-muted-foreground">
               {firstProfile
                 ? "Full household control"
                 : ownerProfile
                   ? "Protected from other profiles"
-                  : forceChild
-                    ? "New profiles from this account are kids"
-                    : childRoleLocked
-                      ? "Only the owner can make this an adult profile"
-                      : "Apply content limits"}
+                  : selfAdultLimited
+                    ? "Name and picture only"
+                    : forceChild
+                      ? "New profiles from this account are kids"
+                      : childRoleLocked
+                        ? "Only the owner can make this an adult profile"
+                        : "Apply content limits"}
             </p>
           </div>
-          <Toggle
-            checked={
-              firstProfile || ownerProfile
-                ? false
-                : forceChild || childRoleLocked
-                  ? true
-                  : draft.isChild
-            }
-            onChange={(next) => update("isChild", next)}
-            label="Child account"
-            disabled={firstProfile || ownerProfile || forceChild || childRoleLocked}
-          />
+          {firstProfile || ownerProfile ? (
+            <span
+              title="Owner profiles are always adult profiles"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            </span>
+          ) : selfAdultLimited ? (
+            <span
+              title="Adults can edit their own name and profile picture"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+            >
+              <Users className="h-4 w-4" aria-hidden="true" />
+            </span>
+          ) : (
+            <Toggle
+              checked={forceChild || childRoleLocked ? true : draft.isChild}
+              onChange={(next) => update("isChild", next)}
+              label="Child account"
+              disabled={forceChild || childRoleLocked}
+            />
+          )}
         </div>
       </div>
 
-      <div className="mt-4 border-t border-border/50 pt-4">
-        <p className="text-xs font-semibold">Profile color</p>
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          Used as the fallback avatar when no photo is uploaded.
-        </p>
-        <div className="mt-2.5">
-          <ColorPicker
-            value={draft.avatarColor}
-            onChange={(color) => update("avatarColor", color)}
-            previewName={draft.name.trim() || "?"}
-          />
+      {!selfAdultLimited ? (
+        <div className="mt-4 border-t border-border/50 pt-4">
+          <p className="text-xs font-semibold">Profile color</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Used as the fallback avatar when no photo is uploaded.
+          </p>
+          <div className="mt-2.5">
+            <ColorPicker
+              value={draft.avatarColor}
+              onChange={(color) => update("avatarColor", color)}
+              previewName={draft.name.trim() || "?"}
+            />
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <ProfileAvatarPicker
         hasCustomAvatar={hasCustomAvatar}
@@ -1071,105 +1101,120 @@ function ProfileEditor({
         saving={saving}
       />
 
-      <div className="mt-4 border-t border-border/50 pt-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p className="text-sm font-semibold">Content ratings</p>
+      {!selfAdultLimited ? (
+        <>
+          <div className="mt-4 border-t border-border/50 pt-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold">Content ratings</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                  Titles above the allowed rating stay out of browsing, search, and Continue Watching.
+                </p>
+              </div>
+            </div>
+
+            <div className={cn("mt-3 space-y-3", !draft.isChild && "opacity-60")}>
+              <div className="rounded-xl bg-background/45 p-3">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <span className="text-xs font-semibold">Movies</span>
+                  <span className="text-[10px] font-medium text-muted-foreground">
+                    Allowed up to {draft.movieRatingLimit}
+                  </span>
+                </div>
+                <RatingChipRow
+                  labels={MOVIE_RATINGS}
+                  value={draft.movieRatingLimit}
+                  onChange={(next) => update("movieRatingLimit", next)}
+                  disabled={!draft.isChild}
+                />
+              </div>
+              <div className="rounded-xl bg-background/45 p-3">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <span className="text-xs font-semibold">TV shows</span>
+                  <span className="text-[10px] font-medium text-muted-foreground">
+                    Allowed up to {draft.tvRatingLimit}
+                  </span>
+                </div>
+                <RatingChipRow
+                  labels={TV_RATINGS}
+                  value={draft.tvRatingLimit}
+                  onChange={(next) => update("tvRatingLimit", next)}
+                  disabled={!draft.isChild}
+                />
+              </div>
+              <div className="flex items-center gap-3 rounded-xl bg-background/45 px-3 py-2.5">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold">Hide unrated titles</p>
+                  <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">
+                    Recommended for child accounts because unknown ratings may be above the limit.
+                  </p>
+                </div>
+                <Toggle
+                  checked={draft.hideUnrated}
+                  onChange={(next) => update("hideUnrated", next)}
+                  label="Hide unrated titles"
+                  disabled={!draft.isChild}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 border-t border-border/50 pt-4">
+            <p className="text-xs font-semibold">Adult PIN</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-              Titles above the allowed rating stay out of browsing, search, and Continue Watching.
+              Optional 4–8 digit PIN required when this profile is selected. Leave blank to keep the current PIN.
             </p>
-          </div>
-        </div>
-
-        <div className={cn("mt-3 space-y-3", !draft.isChild && "opacity-60")}>
-          <div className="rounded-xl bg-background/45 p-3">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold">Movies</span>
-              <span className="text-[10px] font-medium text-muted-foreground">
-                Allowed up to {draft.movieRatingLimit}
-              </span>
-            </div>
-            <RatingChipRow
-              labels={MOVIE_RATINGS}
-              value={draft.movieRatingLimit}
-              onChange={(next) => update("movieRatingLimit", next)}
-              disabled={!draft.isChild}
-            />
-          </div>
-          <div className="rounded-xl bg-background/45 p-3">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold">TV shows</span>
-              <span className="text-[10px] font-medium text-muted-foreground">
-                Allowed up to {draft.tvRatingLimit}
-              </span>
-            </div>
-            <RatingChipRow
-              labels={TV_RATINGS}
-              value={draft.tvRatingLimit}
-              onChange={(next) => update("tvRatingLimit", next)}
-              disabled={!draft.isChild}
-            />
-          </div>
-          <div className="flex items-center gap-3 rounded-xl bg-background/45 px-3 py-2.5">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold">Hide unrated titles</p>
-              <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">
-                Recommended for child accounts because unknown ratings may be above the limit.
-              </p>
-            </div>
-            <Toggle
-              checked={draft.hideUnrated}
-              onChange={(next) => update("hideUnrated", next)}
-              label="Hide unrated titles"
-              disabled={!draft.isChild}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-4 border-t border-border/50 pt-4">
-        <p className="text-xs font-semibold">Adult PIN</p>
-        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-          Optional 4–8 digit PIN required when this profile is selected. Leave blank to keep the current PIN.
-        </p>
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <Input
-            type="password"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={8}
-            value={draft.pin}
-            onChange={(event) => update("pin", event.target.value.replace(/\D/g, ""))}
-            placeholder={detail?.hasPin ? "Change PIN" : "Set PIN (optional)"}
-            aria-label="Profile PIN"
-            className="h-10 max-w-[190px] bg-background/55 tracking-[0.2em] placeholder:tracking-normal"
-          />
-          {detail?.hasPin ? (
-            <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={draft.removePin}
-                onChange={(event) => {
-                  const checked = event.target.checked;
-                  setDraft((current) => ({
-                    ...current,
-                    removePin: checked,
-                    pin: checked ? "" : current.pin,
-                  }));
-                }}
-                className="accent-primary"
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <Input
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={8}
+                value={draft.pin}
+                onChange={(event) => update("pin", event.target.value.replace(/\D/g, ""))}
+                placeholder={detail?.hasPin ? "Change PIN" : "Set PIN (optional)"}
+                aria-label="Profile PIN"
+                className="h-10 max-w-[190px] bg-background/55 tracking-[0.2em] placeholder:tracking-normal"
               />
-              Remove PIN
-            </label>
-          ) : null}
-          {detail?.hasPin && !draft.removePin ? (
-            <span className="rounded-full bg-accent/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.05em] text-accent">
-              PIN set
-            </span>
-          ) : null}
-        </div>
-      </div>
+              {detail?.hasPin ? (
+                <label className="group inline-flex cursor-pointer select-none items-center gap-2 text-[11px] font-medium text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={draft.removePin}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      setDraft((current) => ({
+                        ...current,
+                        removePin: checked,
+                        pin: checked ? "" : current.pin,
+                      }));
+                    }}
+                    className="peer sr-only"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border transition-colors duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-primary/55 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background",
+                      draft.removePin
+                        ? "border-primary bg-primary text-primary-foreground shadow-[0_0_14px_hsl(var(--primary)/0.22)]"
+                        : "border-border/80 bg-background/55 text-transparent group-hover:border-primary/55",
+                    )}
+                  >
+                    <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
+                  </span>
+                  Remove PIN
+                </label>
+              ) : null}
+              {detail?.hasPin && !draft.removePin ? (
+                <span className="rounded-full bg-accent/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.05em] text-accent">
+                  PIN set
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </>
+      ) : null}
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border/50 pt-4">
         <Button type="button" onClick={onSave} disabled={!canSave}>

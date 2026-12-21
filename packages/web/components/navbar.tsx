@@ -162,7 +162,7 @@ export function Navbar() {
                         {currentProfile.isChild
                           ? "Kids profile"
                           : currentProfile.id === 1
-                            ? "Owner profile"
+                            ? "Owner"
                             : "Adult profile"}
                       </div>
                       {currentProfile.isChild ? (

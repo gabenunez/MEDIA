@@ -188,7 +188,7 @@ describe("ProfileManager", () => {
       });
       await flush();
       expect(container.textContent).toContain("Set up your first profile");
-      expect(container.textContent).toContain("Owner profile");
+      expect(container.textContent).toContain("Owner");
 
       const nameInput = container.querySelector<HTMLInputElement>('input[aria-label="Profile name"]');
       expect(nameInput).toBeTruthy();
@@ -219,7 +219,7 @@ describe("ProfileManager", () => {
     }
   });
 
-  it("labels roles as Owner, Adult, and Kids and locks adults for non-owner accounts", async () => {
+  it("lets non-owner adults edit their own name and picture while locking owner and other adults", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.spyOn(api, "getProfiles").mockResolvedValue({
       profiles: [gabeProfile, bellaProfile, kennedyProfile],
@@ -238,7 +238,7 @@ describe("ProfileManager", () => {
       await act(async () => {
         root.render(createElement(ProfileProvider, null, createElement(ProfileHarness)));
       });
-      await vi.waitFor(() => expect(getProfile).toHaveBeenCalledWith(3));
+      await vi.waitFor(() => expect(getProfile).toHaveBeenCalledWith(2));
       await act(async () => {
         await Promise.resolve();
         await Promise.resolve();
@@ -248,17 +248,30 @@ describe("ProfileManager", () => {
       expect(container.textContent).toContain("Adult");
       expect(container.textContent).toContain("Kids");
       expect(container.textContent).not.toContain("Standard");
-      expect(container.textContent).toContain("Only the owner can edit Owner and Adult profiles.");
+      expect(container.textContent).toContain("You can edit your own name and picture, and Kids profiles.");
       expect(container.textContent).toContain("Add child");
       const chips = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
         .filter((button) => ["Gabe", "Bella", "Kennedy"].some((name) => button.textContent?.includes(name)));
       expect(chips.find((button) => button.textContent?.includes("Gabe"))?.disabled).toBe(true);
-      expect(chips.find((button) => button.textContent?.includes("Bella"))?.disabled).toBe(true);
+      expect(chips.find((button) => button.textContent?.includes("Bella"))?.disabled).toBe(false);
       expect(chips.find((button) => button.textContent?.includes("Kennedy"))?.disabled).toBe(false);
+      expect(container.querySelector<HTMLInputElement>('input[aria-label="Profile name"]')?.value).toBe("Bella");
+      expect(container.textContent).toContain("Name and picture only");
+      expect(container.querySelector('button[aria-label="Child account"]')).toBeNull();
+      expect(container.textContent).not.toContain("Profile color");
+      expect(container.textContent).not.toContain("Content ratings");
+      expect(getProfile).not.toHaveBeenCalledWith(1);
+
+      const kennedyChip = chips.find((button) => button.textContent?.includes("Kennedy"));
+      await act(async () => kennedyChip?.click());
+      await vi.waitFor(() => expect(getProfile).toHaveBeenCalledWith(3));
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
       expect(container.querySelector<HTMLInputElement>('input[aria-label="Profile name"]')?.value).toBe("Kennedy");
       expect(container.querySelector<HTMLButtonElement>('button[aria-label="Child account"]')?.disabled).toBe(true);
-      expect(getProfile).not.toHaveBeenCalledWith(1);
-      expect(getProfile).not.toHaveBeenCalledWith(2);
+      expect(container.textContent).toContain("Content ratings");
     } finally {
       await act(async () => root.unmount());
       vi.unstubAllGlobals();
@@ -296,6 +309,9 @@ describe("ProfileManager", () => {
       expect(container.textContent).not.toContain("Standard");
       expect(container.textContent).not.toContain("View only:");
       expect(container.textContent).toContain("Add profile");
+      expect(container.textContent).not.toContain("Owner profile");
+      expect(container.textContent).toContain("Protected from other profiles");
+      expect(container.querySelector('button[aria-label="Child account"]')).toBeNull();
       const chips = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
         .filter((button) => ["Gabe", "Bella", "Kennedy"].some((name) => button.textContent?.includes(name)));
       expect(chips).toHaveLength(3);

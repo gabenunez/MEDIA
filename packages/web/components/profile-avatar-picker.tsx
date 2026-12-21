@@ -11,6 +11,16 @@ import { Button } from "@/components/ui/button";
 
 const ACCEPT = PROFILE_AVATAR_MIME_TYPES.join(",");
 
+export function validateProfileAvatarFile(file: File): string | null {
+  if (!(PROFILE_AVATAR_MIME_TYPES as readonly string[]).includes(file.type)) {
+    return "Choose a JPG, PNG, WebP, or GIF image.";
+  }
+  if (file.size > PROFILE_AVATAR_MAX_BYTES) {
+    return "Profile pictures must be 5 MB or smaller.";
+  }
+  return null;
+}
+
 export function ProfileAvatarPicker({
   hasCustomAvatar,
   previewName,
@@ -36,9 +46,6 @@ export function ProfileAvatarPicker({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold">Profile picture</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            Upload a photo to replace your initial and color.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -76,12 +83,9 @@ export function ProfileAvatarPicker({
           const file = event.target.files?.[0] ?? null;
           event.target.value = "";
           if (!file) return;
-          if (!(PROFILE_AVATAR_MIME_TYPES as readonly string[]).includes(file.type)) {
-            onError("Choose a JPG, PNG, WebP, or GIF image.");
-            return;
-          }
-          if (file.size > PROFILE_AVATAR_MAX_BYTES) {
-            onError("Profile pictures must be 5 MB or smaller.");
+          const validationError = validateProfileAvatarFile(file);
+          if (validationError) {
+            onError(validationError);
             return;
           }
           onError("");

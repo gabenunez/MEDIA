@@ -204,9 +204,27 @@ describe("user profiles", () => {
       method: "PATCH",
       url: "/api/profiles/2",
       headers: { cookie: "media_profile=2" },
-      payload: { name: "Not allowed" },
+      payload: { name: "Bella Self" },
     });
-    expect(adultEditsSelf.statusCode).toBe(403);
+    expect(adultEditsSelf.statusCode).toBe(200);
+    expect(adultEditsSelf.json().profile.name).toBe("Bella Self");
+
+    const adultEditsSelfColor = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/2",
+      headers: { cookie: "media_profile=2" },
+      payload: { avatarColor: "violet" },
+    });
+    expect(adultEditsSelfColor.statusCode).toBe(403);
+    expect(adultEditsSelfColor.json().error).toContain("name and profile picture");
+
+    const adultDemotesSelf = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/2",
+      headers: { cookie: "media_profile=2" },
+      payload: { isChild: true },
+    });
+    expect(adultDemotesSelf.statusCode).toBe(403);
 
     const adultEditsChild = await app.inject({
       method: "PATCH",
@@ -262,6 +280,44 @@ describe("user profiles", () => {
       headers: { cookie: "media_profile=2" },
     });
     expect(adultDeletesOwner.statusCode).toBe(403);
+  });
+
+  it("lets a non-owner adult change their own profile picture but not other adult pictures", async () => {
+    configureMainProfile();
+    db.insert(profiles).values({
+      id: 2,
+      name: "Bella",
+      avatarColor: "rose",
+      isChild: false,
+    }).run();
+    const png = await sharp({
+      create: { width: 64, height: 64, channels: 3, background: "#a855f7" },
+    }).png().toBuffer();
+
+    const ownUpload = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/2/avatar",
+      headers: { "content-type": "image/png", cookie: "media_profile=2" },
+      payload: png,
+    });
+    expect(ownUpload.statusCode).toBe(200);
+    expect(ownUpload.json().profile.avatarPath).toMatch(/^\/api\/images\/profile-avatar-2-/);
+
+    const ownRemove = await app.inject({
+      method: "DELETE",
+      url: "/api/profiles/2/avatar",
+      headers: { cookie: "media_profile=2" },
+    });
+    expect(ownRemove.statusCode).toBe(200);
+    expect(ownRemove.json().profile.avatarPath).toBeNull();
+
+    const ownerUpload = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/1/avatar",
+      headers: { "content-type": "image/png", cookie: "media_profile=2" },
+      payload: png,
+    });
+    expect(ownerUpload.statusCode).toBe(403);
   });
 
   it("requires the active profile PIN before creating or saving profiles", async () => {
