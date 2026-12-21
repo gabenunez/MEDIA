@@ -43,6 +43,7 @@ import {
 import { getCachedThumbnailPaths, thumbnailCacheDir } from "../utils/thumbnails.js";
 import { createStreamSessionId } from "../utils/stream-session.js";
 import { subtitleTrackDescriptor } from "../services/subtitles.js";
+import { ProfileService } from "../services/profiles.js";
 import { createReadaheadStream } from "../utils/readahead-stream.js";
 import { getCastBaseUrl, toAbsoluteUrl } from "../utils/network.js";
 import {
@@ -131,6 +132,16 @@ export async function streamRoutes(
   thumbnailBackfill: ThumbnailBackfill,
   fanart: FanartArtworkService,
 ) {
+  const profiles = new ProfileService(db);
+  async function canAccessRequestFile(
+    request: FastifyRequest,
+    fileId: number,
+    type: "movie" | "episode",
+  ): Promise<boolean> {
+    const profile = await profiles.current(request);
+    return profiles.canAccessFile(profile, fileId, type);
+  }
+
   function trackStream(request: FastifyRequest, reply: FastifyReply): void {
     if (request.method === "HEAD") return;
     const finish = thumbnailBackfill.beginStream();
@@ -374,6 +385,10 @@ export async function streamRoutes(
       if (!file || !fs.existsSync(file.filePath)) {
         return reply.status(404).send({ error: "File not found" });
       }
+      const profile = await profiles.current(request);
+      if (!(await profiles.canAccessFile(profile, fileId, type))) {
+        return reply.status(404).send({ error: "File not found" });
+      }
 
       let stats: fs.Stats | null = null;
       try {
@@ -414,6 +429,7 @@ export async function streamRoutes(
         resolvePlaybackArtwork(fileId, type),
         db.query.watchProgress.findFirst({
           where: and(
+            eq(watchProgress.profileId, profile.id),
             eq(watchProgress.itemType, type),
             eq(watchProgress.itemId, fileId),
           ),
@@ -499,6 +515,9 @@ export async function streamRoutes(
       if (!file || !fs.existsSync(file.filePath)) {
         return reply.status(404).send({ error: "File not found" });
       }
+      if (!(await canAccessRequestFile(request, fileId, type))) {
+        return reply.status(404).send({ error: "File not found" });
+      }
 
       const thumbDir = thumbnailCacheDir(config.transcoding.cache_dir, type, fileId);
       const cached = getCachedThumbnailPaths(thumbDir, file.fileMtimeMs);
@@ -533,6 +552,9 @@ export async function streamRoutes(
       if (!file || !fs.existsSync(file.filePath)) {
         return reply.status(404).send({ error: "File not found" });
       }
+      if (!(await canAccessRequestFile(request, fileId, type))) {
+        return reply.status(404).send({ error: "File not found" });
+      }
 
       const thumbDir = thumbnailCacheDir(config.transcoding.cache_dir, type, fileId);
       const cached = getCachedThumbnailPaths(thumbDir, file.fileMtimeMs);
@@ -555,6 +577,9 @@ export async function streamRoutes(
       const file = await resolveFile(fileId, type);
 
       if (!file || !fs.existsSync(file.filePath)) {
+        return reply.status(404).send({ error: "File not found" });
+      }
+      if (!(await canAccessRequestFile(request, fileId, type))) {
         return reply.status(404).send({ error: "File not found" });
       }
 
@@ -647,6 +672,9 @@ export async function streamRoutes(
       const file = await resolveFile(fileId, type);
 
       if (!file || !fs.existsSync(file.filePath)) {
+        return reply.status(404).send({ error: "File not found" });
+      }
+      if (!(await canAccessRequestFile(request, fileId, type))) {
         return reply.status(404).send({ error: "File not found" });
       }
 
@@ -906,6 +934,12 @@ export async function streamRoutes(
     async (request, reply) => {
       const fileId = parseInt(request.params.fileId, 10);
       const type = request.query.type ?? "movie";
+      if (
+        !request.query.castToken &&
+        !(await canAccessRequestFile(request, fileId, type))
+      ) {
+        return reply.status(404).send({ error: "Segment not found" });
+      }
       const quality = parseHlsQuality(request.query.quality) ?? "720p";
       const startSeconds = parseStartSeconds(request.query.start);
       const audioTrackIndex = parseAudioTrackIndex(request.query.audio);

@@ -1474,6 +1474,38 @@ export function resolveStallWatchdogAction(options: {
   };
 }
 
+const rememberedWatchTitles = new Map<string, string>();
+const MAX_REMEMBERED_WATCH_TITLES = 32;
+
+function watchTitleKey(type: "movie" | "episode", fileId: number): string {
+  return `${type}:${fileId}`;
+}
+
+/** Prime the next player title before navigation so auto-play never paints blank. */
+export function rememberWatchPlaybackTitle(
+  type: "movie" | "episode",
+  fileId: number,
+  title: string,
+): void {
+  const trimmed = title.trim();
+  if (!trimmed) return;
+  const key = watchTitleKey(type, fileId);
+  rememberedWatchTitles.delete(key);
+  rememberedWatchTitles.set(key, trimmed);
+  while (rememberedWatchTitles.size > MAX_REMEMBERED_WATCH_TITLES) {
+    const oldest = rememberedWatchTitles.keys().next().value;
+    if (oldest === undefined) break;
+    rememberedWatchTitles.delete(oldest);
+  }
+}
+
+export function peekWatchPlaybackTitle(
+  type: "movie" | "episode",
+  fileId: number,
+): string {
+  return rememberedWatchTitles.get(watchTitleKey(type, fileId)) ?? "";
+}
+
 export function buildPlaybackTitle(
   type: "movie" | "episode",
   media: PlaybackMediaDetail,

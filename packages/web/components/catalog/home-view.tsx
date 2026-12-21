@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Heart, Layers, Play, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth-gate";
+import { useOptionalProfiles } from "@/components/profile-provider";
 import { ContinuePoster } from "@/components/catalog/continue-poster";
 import { routes } from "@/lib/routes";
 import { HomeLoadingSkeleton } from "@/lib/route-loading";
@@ -31,8 +32,11 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   useDocumentTitle("Home");
   const isTv = useTvMode();
   const { loading: authLoading, required, authenticated } = useAuth();
+  const profileContext = useOptionalProfiles();
   const unlocked = !authLoading && (!required || authenticated);
-  const { data, loaded, status, isScanning, refreshAfterLibraryChange } = useLiveHomeData(initialData);
+  const usableInitialData =
+    !profileContext || profileContext.currentProfile?.id === 1 ? initialData : null;
+  const { data, loaded, status, isScanning, refreshAfterLibraryChange } = useLiveHomeData(usableInitialData);
   const [showBrowseRow, setShowBrowseRow] = useState(false);
   const [firstViewing, setFirstViewing] = useState(false);
   const continueWatching = data?.continueWatching ?? [];

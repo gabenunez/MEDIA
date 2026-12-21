@@ -27,7 +27,11 @@ import {
 } from "../db/schema.js";
 import { dedupeDuplicateSeasons } from "./dedupe-seasons.js";
 import { dedupeDuplicateEpisodes } from "./dedupe-episodes.js";
-import { MetadataService } from "./metadata.js";
+import {
+  MetadataService,
+  extractMovieContentRating,
+  extractTvContentRating,
+} from "./metadata.js";
 import { SubtitleService } from "./subtitles.js";
 import { ThemeService } from "./themes.js";
 import type { FanartArtworkService } from "./fanart-artwork.js";
@@ -693,6 +697,7 @@ export class ScannerService {
           backdropPath,
           genres: match.genres?.map((g) => g.name).join(", ") ?? null,
           rating: match.vote_average ?? null,
+          contentRating: extractMovieContentRating(match),
           matchConfidence: 1,
           needsMatch: false,
           updatedAt: new Date(),
@@ -728,6 +733,7 @@ export class ScannerService {
         backdropPath,
         genres: match.genres?.map((g) => g.name).join(", ") ?? null,
         rating: match.vote_average ?? null,
+        contentRating: extractTvContentRating(match),
         matchConfidence: 1,
         needsMatch: false,
         updatedAt: new Date(),
@@ -778,6 +784,7 @@ export class ScannerService {
         backdropPath,
         genres: match.genres?.map((g) => g.name).join(", ") ?? null,
         rating: match.vote_average ?? null,
+        contentRating: extractMovieContentRating(match),
         matchConfidence: confidence,
         needsMatch: confidence < 0.6,
         updatedAt: new Date(),
@@ -836,6 +843,7 @@ export class ScannerService {
         backdropPath,
         genres: match.genres?.map((g) => g.name).join(", ") ?? null,
         rating: match.vote_average ?? null,
+        contentRating: extractTvContentRating(match),
         matchConfidence: confidence,
         needsMatch: confidence < 0.6,
         updatedAt: new Date(),
@@ -1174,6 +1182,7 @@ export class ScannerService {
           type: "movie",
           genres: match?.genres?.map((g) => g.name).join(", ") ?? null,
           rating: match?.vote_average ?? null,
+          contentRating: match ? extractMovieContentRating(match) : null,
           matchConfidence: confidence,
           needsMatch: !match || confidence < 0.6,
         })
@@ -1259,6 +1268,7 @@ export class ScannerService {
             type: "tv",
             genres: match?.genres?.map((g) => g.name).join(", ") ?? null,
             rating: match?.vote_average ?? null,
+            contentRating: match ? extractTvContentRating(match) : null,
             matchConfidence: confidence,
             needsMatch: !match || confidence < 0.6,
           })

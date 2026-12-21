@@ -38,6 +38,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **A web app that feels the same** | The browser uses the same borderless visual system, media pages, search, settings, skeletons, and live activity notices as TV. |
 | **Playback built for real libraries** | FFmpeg handles HLS remuxing and CPU or hardware-accelerated transcoding, with direct play, quality selection, multiple audio tracks, embedded subtitles, online subtitle search, chapters, and timeline previews. |
 | **Libraries and custom Decks** | Scan existing movie and TV folders, combine selected libraries into custom Decks, mark favorites, and move between titles without reorganizing your files. |
+| **Profiles and adult controls** | Keep watch history, favorites, and resume points separate per profile. Child accounts can filter by movie and TV ratings, hide unrated titles, and exclude individual movies or series. |
 | **Useful live activity** | Downloads show Downloading, Unpacking, and Finishing while files remain out of your library. Library scans show their current phase, message, and percentage, and completed scan results stay available in Settings. |
 | **Casting and downloads** | Cast from the web player to Chromecast, send playback from a phone or browser to the Android TV app, download original videos directly to your phone or computer, or save compressed titles for offline viewing on Android. |
 | **Built for switching from Plex** | Reuse your existing folders and import watched status and resume points from a Plex database. |
@@ -102,8 +103,9 @@ For development with hot reload, run `./scripts/dev.sh`.
 
 1. Open MEDIA! and add the folders containing your movies or TV shows.
 2. Scan the library and browse it as soon as the first titles appear.
-3. Optional: open **Settings → API keys** to add posters, clear logos, backgrounds, theme music, and online subtitle sources.
-4. Use **Settings → Media Libraries** to rescan, review the latest result, or create custom Decks.
+3. Optional: open **Settings → Profiles** to create profiles, choose their colors, set an adult PIN, and configure child-account ratings and hidden titles.
+4. Optional: open **Settings → API keys** to add posters, clear logos, backgrounds, theme music, and online subtitle sources.
+5. Use **Settings → Media Libraries** to rescan, review the latest result, or create custom Decks.
 
 Playback works without any API keys. To separate same-name titles, include the release or premiere year in folder or file names, such as `Little Women (1994).mkv`, `Little Women (2019).mkv`, and `Little Women (2017)/Season 01/`.
 

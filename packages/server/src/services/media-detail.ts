@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/index.js";
 import { tvEpisodes, tvSeasons, watchProgress } from "../db/schema.js";
+import { DEFAULT_PROFILE_ID } from "./profiles.js";
 
 type SeasonEpisode = { id: number; episodeNumber: number };
 
@@ -51,8 +52,9 @@ export function consolidateSeasonsByNumber<
 export async function loadTvSeasonsWithEpisodes(
   db: DatabaseInstance,
   mediaItemId: number,
-  options: { slim?: boolean } = {},
+  options: { slim?: boolean; profileId?: number } = {},
 ) {
+  const profileId = options.profileId ?? DEFAULT_PROFILE_ID;
   const seasons = await db.query.tvSeasons.findMany({
     where: eq(tvSeasons.mediaItemId, mediaItemId),
     orderBy: [tvSeasons.seasonNumber],

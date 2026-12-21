@@ -46,6 +46,7 @@ import {
   resolvePlaybackStream,
   resolveSavedProgressPositionMs,
   buildPlaybackTitle,
+  peekWatchPlaybackTitle,
   findEpisode,
   posterPathForWatchItem,
   previewPathForWatchItem,
@@ -160,6 +161,14 @@ function WatchDesktopClient() {
   const [activeVideoSlot, setActiveVideoSlot] = useState<"a" | "b">("a");
   const activeVideoSlotRef = useRef<"a" | "b">("a");
   activeVideoSlotRef.current = activeVideoSlot;
+  const attachVideoA = useCallback((video: HTMLVideoElement | null) => {
+    videoARef.current = video;
+    if (activeVideoSlotRef.current === "a") videoRef.current = video;
+  }, []);
+  const attachStagingVideo = useCallback((video: HTMLVideoElement | null) => {
+    stagingVideoRef.current = video;
+    if (activeVideoSlotRef.current === "b") videoRef.current = video;
+  }, []);
   const qualityHandoffRef = useRef(false);
   const qualityHandoffInFlightRef = useRef(false);
   const pendingHlsOffsetRef = useRef(0);
@@ -227,7 +236,9 @@ function WatchDesktopClient() {
   const [timelineHoverPercent, setTimelineHoverPercent] = useState<number | null>(null);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(
+    () => peekWatchPlaybackTitle(type, fileId),
+  );
   const [mediaDetail, setMediaDetail] = useState<PlaybackMediaDetail | null>(null);
   const [posterPath, setPosterPath] = useState<string | null>(null);
   const [boundWatchItemKey, setBoundWatchItemKey] = useState(
@@ -269,6 +280,12 @@ function WatchDesktopClient() {
     // while the next item's stream info is still loading.
     setBoundWatchItemKey(watchItemKey);
     setStreamInfo(null);
+    setTitle(
+      peekWatchPlaybackTitle(type, fileId) ||
+        (mediaDetail?.id === Number(mediaId)
+          ? buildPlaybackTitle(type, mediaDetail, fileId)
+          : ""),
+    );
     setChapterMenuOpen(false);
     setAudioMenuOpen(false);
     setInitialResumeSeconds(null);
@@ -1690,7 +1707,7 @@ function WatchDesktopClient() {
       <div data-watch-video-stage="" className="absolute inset-0 z-0">
         <PlaybackPosterBackdrop previewUrl={previewUrl} posterUrl={posterUrl} visible={showPosterBackdrop} />
         <video
-          ref={videoARef}
+          ref={attachVideoA}
           className={cn(
             "media-subtitles absolute inset-0 z-[2] h-full w-full",
             videoDisplayModeClass(videoDisplayMode),
@@ -1702,7 +1719,7 @@ function WatchDesktopClient() {
           onClick={togglePlay}
         />
         <video
-          ref={stagingVideoRef}
+          ref={attachStagingVideo}
           aria-hidden={activeVideoSlot !== "b"}
           className={cn(
             "media-subtitles absolute inset-0 z-[2] h-full w-full",

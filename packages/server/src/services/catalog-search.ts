@@ -2,10 +2,16 @@ import { and, like, notInArray, sql } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/index.js";
 import { mediaItems } from "../db/schema.js";
 import { TILE_COLUMNS } from "./media-list.js";
+import { profileVisibilitySql, type ProfileRecord } from "./profiles.js";
 
 const SEARCH_LIMIT = 24;
 
-export async function searchCatalog(db: DatabaseInstance, query: string, mode?: "tv") {
+export async function searchCatalog(
+  db: DatabaseInstance,
+  query: string,
+  mode?: "tv",
+  profile?: ProfileRecord,
+) {
   const q = query.trim();
   if (!q) return [];
 
@@ -18,10 +24,12 @@ export async function searchCatalog(db: DatabaseInstance, query: string, mode?: 
     ? sql`${mediaItems.title} like ${`${term}%`} escape '!'`
     : like(mediaItems.title, `${term}%`);
   const stableTitleOrder = [sql`${mediaItems.title} collate nocase`, mediaItems.id];
+  const visibility = profile ? profileVisibilitySql(profile) : undefined;
+  const visibleTitleMatch = visibility ? and(match(mediaItems.title), visibility) : match(mediaItems.title);
 
   const titleResults = await db.query.mediaItems.findMany({
     columns: TILE_COLUMNS,
-    where: match(mediaItems.title),
+    where: visibleTitleMatch,
     orderBy: [
       sql`case
         when ${mediaItems.title} = ${q} collate nocase then 0
@@ -35,9 +43,12 @@ export async function searchCatalog(db: DatabaseInstance, query: string, mode?: 
 
   const titleIds = titleResults.map((item) => item.id);
   const overviewMatch = match(mediaItems.overview);
+  const overviewWhere = titleIds.length
+    ? and(overviewMatch, notInArray(mediaItems.id, titleIds))
+    : overviewMatch;
   const overviewResults = await db.query.mediaItems.findMany({
     columns: TILE_COLUMNS,
-    where: titleIds.length ? and(overviewMatch, notInArray(mediaItems.id, titleIds)) : overviewMatch,
+    where: visibility ? and(overviewWhere, visibility) : overviewWhere,
     orderBy: tv ? stableTitleOrder : undefined,
     limit: SEARCH_LIMIT - titleResults.length,
   });

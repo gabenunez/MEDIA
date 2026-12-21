@@ -28,6 +28,13 @@ import {
   listContinueWatching,
   listRecentlyAdded,
 } from "../services/home-rows.js";
+import {
+  ProfileService,
+  getProfileWatchedAt,
+  profileVisibilitySql,
+  setProfileWatched,
+} from "../services/profiles.js";
+import { profileRoutes } from "./profiles.js";
 import { listLibrariesWithCounts, getLibraryItemCounts } from "../services/library-stats.js";
 import { loadTvSeasonsWithEpisodes } from "../services/media-detail.js";
 import { TILE_COLUMNS } from "../services/media-list.js";
@@ -94,6 +101,9 @@ export async function apiRoutes(
   fanart: FanartArtworkService,
   pendingDownloads?: PendingDownloadsService,
 ) {
+  const profiles = new ProfileService(db);
+  await profileRoutes(app, db);
+
   const logoFor = async (item: { id: number; type: "movie" | "tv"; tmdbId: number | null }) => {
     const cached = await fanart.cachedLogo(item);
     return {
@@ -105,10 +115,11 @@ export async function apiRoutes(
   // Always public — used by start-prod / Docker healthchecks without a session.
   app.get("/api/health", async () => ({ ok: true }));
 
-  app.get("/api/status", async () => {
+  app.get("/api/status", async (request) => {
+    const profile = await profiles.current(request);
     const [ffmpegAvailable, libraryStats, pendingDownloadItems] = await Promise.all([
       checkFfmpegAvailable(),
-      listLibrariesWithCounts(db),
+      listLibrariesWithCounts(db, profile),
       pendingDownloads ? pendingDownloads.list() : Promise.resolve([]),
     ]);
 
@@ -127,13 +138,14 @@ export async function apiRoutes(
   app.get<{ Querystring: { page?: string; limit?: string; type?: string } }>(
     "/api/favorites",
     async (request) => {
+      const profile = await profiles.current(request);
       const { page, limit } = parsePagination(request.query);
       const type =
         request.query.type === "movie" || request.query.type === "tv"
           ? request.query.type
           : undefined;
 
-      return listFavorites(db, { page, limit, type });
+      return listFavorites(db, { page, limit, type, profile });
     },
   );
 
@@ -142,9 +154,13 @@ export async function apiRoutes(
     if (!mediaItemId || !Number.isFinite(mediaItemId)) {
       return reply.status(400).send({ error: "mediaItemId is required" });
     }
+    const profile = await profiles.current(request);
+    if (!(await profiles.canAccessMedia(profile, mediaItemId))) {
+      return reply.status(404).send({ error: "Not found" });
+    }
 
     try {
-      await addFavorite(db, mediaItemId);
+      await addFavorite(db, profile.id, mediaItemId);
       void revalidateCatalog();
       return { success: true };
     } catch (err) {
@@ -159,20 +175,23 @@ export async function apiRoutes(
   app.delete<{ Params: { mediaItemId: string } }>(
     "/api/favorites/:mediaItemId",
     async (request) => {
+      const profile = await profiles.current(request);
       const mediaItemId = parseInt(request.params.mediaItemId, 10);
-      await removeFavorite(db, mediaItemId);
+      await removeFavorite(db, profile.id, mediaItemId);
       void revalidateCatalog();
       return { success: true };
     },
   );
 
-  app.get("/api/decks", async () => {
-    return listDecksWithCounts(db);
+  app.get("/api/decks", async (request) => {
+    const profile = await profiles.current(request);
+    return listDecksWithCounts(db, profile);
   });
 
   app.get<{ Params: { id: string }; Querystring: { page?: string; limit?: string } }>(
     "/api/decks/:id/items",
     async (request, reply) => {
+      const profile = await profiles.current(request);
       const deckId = parseInt(request.params.id, 10);
       const { page, limit } = parsePagination(request.query);
 
@@ -182,7 +201,7 @@ export async function apiRoutes(
       if (!deck) return reply.status(404).send({ error: "Deck not found" });
 
       const paths = parseDeckPaths(deck.paths);
-      return getDeckItems(db, paths, page, limit);
+      return getDeckItems(db, paths, page, limit, profile);
     },
   );
 
@@ -193,9 +212,10 @@ export async function apiRoutes(
     });
     if (!deck) return reply.status(404).send({ error: "Deck not found" });
 
+    const profile = await profiles.current(request);
     const paths = parseDeckPaths(deck.paths);
     const allLibraries = await db.query.libraries.findMany();
-    const itemCount = await countDeckItems(db, paths);
+    const itemCount = await countDeckItems(db, paths, profile);
 
     return {
       id: deck.id,
@@ -208,10 +228,11 @@ export async function apiRoutes(
     };
   });
 
-  app.get("/api/libraries", async () => {
+  app.get("/api/libraries", async (request) => {
+    const profile = await profiles.current(request);
     const [allLibraries, counts] = await Promise.all([
       db.query.libraries.findMany(),
-      getLibraryItemCounts(db),
+      getLibraryItemCounts(db, profile),
     ]);
     return allLibraries.map((lib) => ({
       ...lib,
@@ -223,11 +244,15 @@ export async function apiRoutes(
   app.get<{ Params: { id: string }; Querystring: { page?: string; limit?: string } }>(
     "/api/libraries/:id/items",
     async (request) => {
+      const profile = await profiles.current(request);
+      const visibility = profileVisibilitySql(profile);
       const libraryId = parseInt(request.params.id, 10);
       const { page, limit } = parsePagination(request.query);
       const offset = (page - 1) * limit;
 
-      const libraryFilter = eq(mediaItems.libraryId, libraryId);
+      const libraryFilter = visibility
+        ? and(eq(mediaItems.libraryId, libraryId), visibility)
+        : eq(mediaItems.libraryId, libraryId);
       const [items, total] = await Promise.all([
         db.query.mediaItems.findMany({
           columns: TILE_COLUMNS,
@@ -239,7 +264,7 @@ export async function apiRoutes(
         db
           .select({ count: sql<number>`count(*)` })
           .from(mediaItems)
-          .where(eq(mediaItems.libraryId, libraryId)),
+          .where(libraryFilter),
       ]);
 
       return {
@@ -252,10 +277,12 @@ export async function apiRoutes(
     },
   );
 
-  app.get("/api/media/ids", async () => {
+  app.get("/api/media/ids", async (request) => {
+    const profile = await profiles.current(request);
     const rows = await db
       .select({ id: mediaItems.id })
       .from(mediaItems)
+      .where(profileVisibilitySql(profile))
       .orderBy(desc(mediaItems.updatedAt));
     return { ids: rows.map((row) => row.id) };
   });
@@ -267,6 +294,10 @@ export async function apiRoutes(
     });
 
     if (!item) {
+      return reply.status(404).send({ error: "Not found" });
+    }
+    const profile = await profiles.current(request);
+    if (!(await profiles.isMediaVisible(profile, item))) {
       return reply.status(404).send({ error: "Not found" });
     }
 
@@ -294,10 +325,14 @@ export async function apiRoutes(
       return reply.status(400).send({ error: "Invalid media id" });
     }
     const item = await db.query.mediaItems.findFirst({
-      columns: { type: true, tmdbId: true },
+      columns: { id: true, type: true, tmdbId: true, contentRating: true },
       where: eq(mediaItems.id, id),
     });
     if (!item) return reply.status(404).send({ error: "Not found" });
+    const profile = await profiles.current(request);
+    if (!(await profiles.isMediaVisible(profile, item))) {
+      return reply.status(404).send({ error: "Not found" });
+    }
 
     const image = await fanart.readCachedLogo(item);
     return image ? reply.type("image/png").send(image) : reply.status(204).send();
@@ -317,17 +352,18 @@ export async function apiRoutes(
       where: eq(mediaItems.id, mediaId),
     });
     if (!item) return reply.status(404).send({ error: "Not found" });
+    const profile = await profiles.current(request);
+    if (!(await profiles.isMediaVisible(profile, item))) {
+      return reply.status(404).send({ error: "Not found" });
+    }
 
-    await db
-      .update(mediaItems)
-      .set({ watchedAt: watched ? new Date() : null, updatedAt: new Date() })
-      .where(eq(mediaItems.id, mediaId));
+    const watchedAt = await setProfileWatched(db, profile.id, mediaId, watched);
 
     // Refresh this title's RSC page and the catalog (continue-watching/watched
     // state feeds the home rows).
     void revalidateMediaPage(mediaId);
 
-    return { success: true, watched };
+    return { success: true, watched, watchedAt: watchedAt?.toISOString() ?? null };
   });
 
   app.get<{ Params: { id: string }; Querystring: { slim?: string } }>(
@@ -341,16 +377,21 @@ export async function apiRoutes(
     });
 
     if (!item) return reply.status(404).send({ error: "Not found" });
+    const profile = await profiles.current(request);
+    if (!(await profiles.isMediaVisible(profile, item))) {
+      return reply.status(404).send({ error: "Not found" });
+    }
 
-    const [logo, fanartBackdropPath] = await Promise.all([
+    const [logo, fanartBackdropPath, profileWatchedAt] = await Promise.all([
       logoFor(item),
       fanart.playbackBackdropPath(item),
+      getProfileWatchedAt(db, profile.id, id),
     ]);
     const hasThemeMusic = themes.hasThemeMusic(item);
     if (!hasThemeMusic && themes.shouldAttemptSync(item)) {
       void themes.syncForMediaItem(item);
     }
-    const favoritePromise = isFavorite(db, id);
+    const favoritePromise = isFavorite(db, profile.id, id);
 
     if (item.type === "movie") {
       const files = await db.query.movieFiles.findMany({
@@ -366,6 +407,7 @@ export async function apiRoutes(
         fileId
           ? db.query.watchProgress.findFirst({
               where: and(
+                eq(watchProgress.profileId, profile.id),
                 eq(watchProgress.itemType, "movie"),
                 eq(watchProgress.itemId, fileId),
               ),
@@ -376,6 +418,7 @@ export async function apiRoutes(
 
       return {
         ...item,
+        watchedAt: profileWatchedAt?.toISOString() ?? null,
         files,
         subtitles: subs,
         watchProgress: progress ?? null,
@@ -387,11 +430,19 @@ export async function apiRoutes(
     }
 
     const [seasonsWithEpisodes, favorite] = await Promise.all([
-      loadTvSeasonsWithEpisodes(db, id, { slim }),
+      loadTvSeasonsWithEpisodes(db, id, { slim, profileId: profile.id }),
       favoritePromise,
     ]);
 
-    return { ...item, seasons: seasonsWithEpisodes, isFavorite: favorite, hasThemeMusic, ...logo, fanartBackdropPath };
+    return {
+      ...item,
+      watchedAt: profileWatchedAt?.toISOString() ?? null,
+      seasons: seasonsWithEpisodes,
+      isFavorite: favorite,
+      hasThemeMusic,
+      ...logo,
+      fanartBackdropPath,
+    };
     },
   );
 
@@ -406,6 +457,8 @@ export async function apiRoutes(
       return reply.status(404).send({ error: "Not found" });
     }
 
+    const profile = await profiles.current(request);
+    const visibility = profileVisibilitySql(profile);
     // Fetch genres/rating only to score/sort; they are not sent to the client.
     const candidates = await db.query.mediaItems.findMany({
       columns: { ...TILE_COLUMNS, genres: true, rating: true },
@@ -413,6 +466,7 @@ export async function apiRoutes(
         eq(mediaItems.libraryId, item.libraryId),
         eq(mediaItems.type, item.type),
         ne(mediaItems.id, id),
+        visibility,
       ),
       orderBy: [desc(mediaItems.rating)],
       limit: 80,
@@ -435,30 +489,41 @@ export async function apiRoutes(
   });
 
   app.get<{ Querystring: { q?: string; mode?: string } }>("/api/search", async (request) => {
+    const profile = await profiles.current(request);
     const { q, mode } = request.query;
-    return { results: await searchCatalog(db, q ?? "", mode === "tv" ? mode : undefined) };
+    return {
+      results: await searchCatalog(
+        db,
+        q ?? "",
+        mode === "tv" ? mode : undefined,
+        profile,
+      ),
+    };
   });
 
   app.get<{ Querystring: { page?: string; limit?: string } }>(
     "/api/continue-watching",
     async (request) => {
+      const profile = await profiles.current(request);
       const { page, limit } = parsePagination(request.query);
       // Only walk enough progress rows to fill the requested page, instead of
       // materializing every watch-progress row to compute an exact total.
-      return listContinueWatching(db, { page, limit, exactTotal: false });
+      return listContinueWatching(db, { page, limit, exactTotal: false, profile });
     },
   );
 
   app.get<{ Querystring: { page?: string; limit?: string } }>(
     "/api/recent",
     async (request) => {
+      const profile = await profiles.current(request);
       const { page, limit } = parsePagination(request.query);
-      return listRecentlyAdded(db, { page, limit });
+      return listRecentlyAdded(db, { page, limit, profile });
     },
   );
 
-  app.get("/api/home", async (_request, reply) => {
+  app.get("/api/home", async (request, reply) => {
     reply.header("Cache-Control", "private, no-store");
+    const profile = await profiles.current(request);
     const [
       { items: continueItems },
       { items: recent },
@@ -466,11 +531,11 @@ export async function apiRoutes(
       decks,
       favoritesList,
     ] = await Promise.all([
-      listContinueWatching(db, { page: 1, limit: 12, exactTotal: false }),
-      listRecentlyAdded(db, { page: 1, limit: 12, includeTotal: false }),
-      listLibrariesWithCounts(db),
-      listDecksWithCounts(db),
-      listRecentFavorites(db, 12),
+      listContinueWatching(db, { page: 1, limit: 12, exactTotal: false, profile }),
+      listRecentlyAdded(db, { page: 1, limit: 12, includeTotal: false, profile }),
+      listLibrariesWithCounts(db, profile),
+      listDecksWithCounts(db, profile),
+      listRecentFavorites(db, 12, profile),
     ]);
     const latestContinue = continueItems[0] ?? null;
     const recentPlay = latestContinue
@@ -509,7 +574,7 @@ export async function apiRoutes(
       nextEpisodeLogoPath: nextEpisodeSpotlight ? spotlightLogoPath : null,
       nextEpisodeLogoDataUrl: nextEpisodeSpotlight ? spotlightLogoDataUrl : null,
       nextEpisodeLogoSize: nextEpisodeSpotlight ? spotlightLogoSize : null,
-      tvShelfPriority: getTvHomeShelfPriority(db),
+      tvShelfPriority: getTvHomeShelfPriority(db, profile),
     };
   });
 
@@ -602,11 +667,16 @@ export async function apiRoutes(
       positionMs: number;
       durationMs?: number;
     };
-  }>("/api/watch-progress", async (request) => {
+  }>("/api/watch-progress", async (request, reply) => {
     const { itemType, itemId, positionMs, durationMs } = request.body;
+    const profile = await profiles.current(request);
+    if (!(await profiles.canAccessFile(profile, itemId, itemType))) {
+      return reply.status(404).send({ error: "Not found" });
+    }
 
     const existing = await db.query.watchProgress.findFirst({
       where: and(
+        eq(watchProgress.profileId, profile.id),
         eq(watchProgress.itemType, itemType),
         eq(watchProgress.itemId, itemId),
       ),
@@ -623,7 +693,7 @@ export async function apiRoutes(
 
     const [row] = await db
       .insert(watchProgress)
-      .values({ itemType, itemId, positionMs, durationMs })
+      .values({ profileId: profile.id, itemType, itemId, positionMs, durationMs })
       .returning();
 
     scheduleWatchProgressRevalidation();

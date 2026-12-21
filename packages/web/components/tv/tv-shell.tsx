@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useBrowserPathname } from "@/lib/use-browser-pathname";
 import type { ReactNode } from "react";
-import { Home, Heart, LibraryBig, Search, Settings } from "lucide-react";
+import { Home, Heart, LibraryBig, Search, Settings, Users } from "lucide-react";
 import { PendingDownloadsStatus } from "@/components/pending-downloads-status";
 import { ScanProgressBanner } from "@/components/scan-progress";
 import { useScanStatus } from "@/components/scan-status-provider";
@@ -81,6 +81,7 @@ export function TvShell({ children }: { children: React.ReactNode }) {
   const favoritesActive = pathname.startsWith("/favorites");
   const searchActive = pathname.startsWith("/search");
   const libraryActive = /^\/(?:browse|library|deck)(?:\/|$)/.test(pathname);
+  const profilesActive = pathname.startsWith("/profiles");
   const settingsActive = pathname.startsWith("/settings");
 
   useLayoutEffect(() => {
@@ -168,6 +169,9 @@ export function TvShell({ children }: { children: React.ReactNode }) {
             </TvNavButton>
             <TvNavButton href={routes.favorites()} label="Favorites" active={favoritesActive}>
               <Heart aria-hidden="true" />
+            </TvNavButton>
+            <TvNavButton href={routes.profiles()} label="Profiles" active={profilesActive}>
+              <Users aria-hidden="true" />
             </TvNavButton>
             <TvNavButton href={routes.settings()} label="Settings" active={settingsActive}>
               <Settings aria-hidden="true" />

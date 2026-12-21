@@ -20,10 +20,11 @@ export const TILE_COLUMNS = {
   posterPath: true,
   backdropPath: true,
   type: true,
+  contentRating: true,
 } as const;
 
 /** A media row trimmed to just the fields list tiles render. */
 export type TileMediaItem = Pick<
   typeof mediaItems.$inferSelect,
-  "id" | "libraryId" | "title" | "year" | "posterPath" | "backdropPath" | "type"
+  "id" | "libraryId" | "title" | "year" | "posterPath" | "backdropPath" | "type" | "contentRating"
 >;

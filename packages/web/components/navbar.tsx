@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Download, Film, Heart, Home, Settings, Tv } from "lucide-react";
+import { ChevronDown, Download, Film, Heart, Home, Lock, Settings, ShieldCheck, Tv, Users } from "lucide-react";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import { useProfiles } from "@/components/profile-provider";
 import { MediaIcon } from "@/components/media-icon";
 import { mainNavGroupClassName, NavTab } from "@/components/nav-tabs";
 import { SearchPopover } from "@/components/search-popover";
@@ -17,7 +19,32 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const supportsOfflineDownloads = useOfflineDownloadsSupported();
+  const { profiles, currentProfile } = useProfiles();
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const homeActive = isNavActive(pathname, "/");
+
+  useEffect(() => {
+    setProfileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!profileMenuRef.current?.contains(event.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setProfileMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [profileMenuOpen]);
 
   // Home JSON and artwork, warmed while the user is anywhere else — including
   // watch, where this bar is hidden but still mounted.
@@ -94,6 +121,99 @@ export function Navbar() {
           <div className="min-h-9">
             <UpdateAvailableButton />
           </div>
+
+          {currentProfile ? (
+            <div ref={profileMenuRef} className="relative">
+              <button
+                type="button"
+                aria-label={`${currentProfile.name} profile menu`}
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                onClick={() => setProfileMenuOpen((open) => !open)}
+                className={`flex h-10 items-center gap-2 rounded-xl px-1.5 pr-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+                  profileMenuOpen ? "bg-muted/80 text-foreground" : "bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                }`}
+              >
+                <ProfileAvatar
+                  name={currentProfile.name}
+                  color={currentProfile.avatarColor}
+                  className="h-7 w-7 text-xs"
+                />
+                <span className="hidden max-w-24 truncate lg:inline">{currentProfile.name}</span>
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+
+              {profileMenuOpen ? (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-[calc(100%+10px)] z-[70] w-72 rounded-2xl bg-card p-3 shadow-[0_24px_62px_rgba(0,0,0,0.5)] ring-1 ring-border/80"
+                >
+                  <div className="flex items-center gap-3 px-1 pb-3">
+                    <ProfileAvatar
+                      name={currentProfile.name}
+                      color={currentProfile.avatarColor}
+                      className="h-11 w-11 text-lg"
+                    />
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold">{currentProfile.name}</div>
+                      <div className="mt-0.5 text-[11px] text-muted-foreground">
+                        {currentProfile.isChild ? "Kids profile" : "Adult profile"}
+                      </div>
+                      {currentProfile.isChild ? (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary">
+                            Movies up to {currentProfile.movieRatingLimit}
+                          </span>
+                          <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary">
+                            TV up to {currentProfile.tvRatingLimit}
+                          </span>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="h-px bg-border/60" />
+                  <Link
+                    href={routes.profiles()}
+                    role="menuitem"
+                    className="mt-1.5 flex h-10 items-center gap-2.5 rounded-xl px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60"
+                  >
+                    <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    Switch profile
+                    <span className="ml-auto text-[10px] font-medium text-muted-foreground">
+                      {profiles.length} {profiles.length === 1 ? "profile" : "profiles"}
+                    </span>
+                  </Link>
+                  {currentProfile.isChild ? (
+                    <Link
+                      href={routes.profiles()}
+                      role="menuitem"
+                      className="flex h-10 items-center gap-2.5 rounded-xl px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60"
+                    >
+                      <Lock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      Adult controls
+                      <span className="ml-auto text-[10px] font-medium text-muted-foreground">
+                        Switch to an adult
+                      </span>
+                    </Link>
+                  ) : (
+                    <Link
+                      href={`${routes.settings()}#profiles`}
+                      role="menuitem"
+                      className="flex h-10 items-center gap-2.5 rounded-xl px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60"
+                    >
+                      <ShieldCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      Manage profiles
+                    </Link>
+                  )}
+                  <p className="px-2.5 pb-1 pt-2 text-[10px] leading-relaxed text-muted-foreground">
+                    {currentProfile.isChild
+                      ? "Switching to an adult profile requires its PIN when one is set."
+                      : "Profiles keep watch history, favorites, and child restrictions separate."}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
 

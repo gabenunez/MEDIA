@@ -93,6 +93,7 @@ export interface MediaItem {
   type: "movie" | "tv";
   genres?: string | null;
   rating?: number | null;
+  contentRating?: string | null;
   needsMatch?: boolean | null;
   matchConfidence?: number | null;
   watchedAt?: string | null;
@@ -463,6 +464,69 @@ export interface AuthStatus {
   publicPrefix?: string;
 }
 
+export interface ProfileStats {
+  totalTitles: number;
+  visibleTitles: number;
+  hiddenTitles: number;
+  hiddenByRating: number;
+  handPickedExclusions: number;
+}
+
+export interface UserProfile {
+  id: number;
+  name: string;
+  avatarColor: string;
+  isChild: boolean;
+  movieRatingLimit: string;
+  tvRatingLimit: string;
+  hideUnrated: boolean;
+  hasPin: boolean;
+  createdAt: string;
+  updatedAt: string;
+  totalTitleCount: number;
+  visibleTitleCount: number;
+  stats: ProfileStats;
+}
+
+export interface ProfileExclusion {
+  id: number;
+  title: string;
+  year: number | null;
+  type: "movie" | "tv";
+  posterPath: string | null;
+  contentRating: string | null;
+  addedAt: string;
+}
+
+export interface ProfileDetail extends UserProfile {
+  exclusions: ProfileExclusion[];
+}
+
+export interface ProfileSearchResult extends MediaItem {
+  excluded: boolean;
+  allowedByRating: boolean;
+}
+
+export interface ProfilesResponse {
+  profiles: UserProfile[];
+  currentProfileId: number;
+  selected: boolean;
+}
+
+export interface ProfileCreateInput {
+  name: string;
+  avatarColor?: string;
+  isChild?: boolean;
+  movieRatingLimit?: string;
+  tvRatingLimit?: string;
+  hideUnrated?: boolean;
+  pin?: string;
+}
+
+export interface ProfileUpdateInput extends Partial<ProfileCreateInput> {
+  removePin?: boolean;
+}
+
 export const api = {
   getAuthStatus: () => fetchApi<AuthStatus>("/api/auth/status"),
   login: (password: string, rememberTv = false) =>
@@ -493,6 +557,46 @@ export const api = {
       },
     ),
   getStatus: () => fetchApi<ServerStatus>("/api/status", { cache: "no-store" }),
+  getProfiles: () => fetchApi<ProfilesResponse>("/api/profiles", { cache: "no-store" }),
+  getProfile: (id: number) =>
+    fetchApi<ProfileDetail>(`/api/profiles/${id}`, { cache: "no-store" }),
+  createProfile: (data: ProfileCreateInput) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>("/api/profiles", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateProfile: (id: number, data: ProfileUpdateInput) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>(`/api/profiles/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  deleteProfile: (id: number) =>
+    fetchApi<{ success: boolean }>(`/api/profiles/${id}`, { method: "DELETE" }),
+  switchProfile: (id: number, pin?: string) =>
+    fetchApi<{ success: boolean; profile: UserProfile }>(`/api/profiles/${id}/switch`, {
+      method: "POST",
+      body: JSON.stringify(pin ? { pin } : {}),
+    }).then((result) => {
+      invalidateApiCache();
+      return result;
+    }),
+  addProfileExclusion: (profileId: number, mediaItemId: number) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>(
+      `/api/profiles/${profileId}/exclusions`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ mediaItemId }),
+      },
+    ),
+  removeProfileExclusion: (profileId: number, mediaItemId: number) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>(
+      `/api/profiles/${profileId}/exclusions/${mediaItemId}`,
+      { method: "DELETE" },
+    ),
+  searchProfileExclusions: (profileId: number, query: string) =>
+    fetchApi<{ results: ProfileSearchResult[] }>(
+      `/api/profiles/${profileId}/exclusions/search?q=${encodeURIComponent(query)}`,
+    ),
   getHome: () =>
     cachedFetch(
       "home",
@@ -690,7 +794,7 @@ export const api = {
       return result;
     }),
   setMediaWatched: (mediaItemId: number, watched: boolean) =>
-    fetchApi<{ success: boolean; watched: boolean }>(`/api/media/${mediaItemId}/watched`, {
+    fetchApi<{ success: boolean; watched: boolean; watchedAt?: string | null }>(`/api/media/${mediaItemId}/watched`, {
       method: "PATCH",
       body: JSON.stringify({ watched }),
     }).then((result) => {

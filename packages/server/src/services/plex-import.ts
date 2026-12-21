@@ -583,7 +583,8 @@ export async function importPlexWatchProgress(
       durationMs: watchProgress.durationMs,
       updatedAt: watchProgress.updatedAt,
     })
-    .from(watchProgress);
+    .from(watchProgress)
+    .where(eq(watchProgress.profileId, 1));
   const progressByItem = new Map(
     existingRows.map((row) => [`${row.itemType}:${row.itemId}`, row]),
   );
@@ -643,6 +644,7 @@ export async function importPlexWatchProgress(
     const [created] = await db
       .insert(watchProgress)
       .values({
+        profileId: 1,
         itemType: target.itemType,
         itemId: target.itemId,
         positionMs,

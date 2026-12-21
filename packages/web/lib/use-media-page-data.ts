@@ -5,6 +5,7 @@ import { api, type MediaItem } from "@/lib/api";
 import { peekApiCache, seedApiCache } from "@/lib/api-cache";
 import { preloadTitleLogo } from "@/lib/title-logo";
 import { rememberMediaType } from "@/lib/media-type-hints";
+import { useOptionalProfiles } from "@/components/profile-provider";
 
 export async function prefetchMediaPage(mediaId: number): Promise<Record<string, unknown> | undefined> {
   if (!Number.isFinite(mediaId)) return undefined;
@@ -38,7 +39,10 @@ export function useMediaPageData(
 ) {
   const slim = options?.slim ?? false;
   const validId = Number.isFinite(mediaId) ? mediaId : null;
-  const seed = readSeed(validId, initialMedia);
+  const profileContext = useOptionalProfiles();
+  const usableInitialMedia =
+    !profileContext || profileContext.currentProfile?.id === 1 ? initialMedia : null;
+  const seed = readSeed(validId, usableInitialMedia);
 
   const [snapshot, setSnapshot] = useState(() => ({
     mediaId: validId,
@@ -52,7 +56,7 @@ export function useMediaPageData(
 
     setSnapshot((prev) => {
       if (prev.mediaId === validId) return prev;
-      const nextSeed = readSeed(validId, initialMedia);
+      const nextSeed = readSeed(validId, usableInitialMedia);
       return {
         mediaId: validId,
         media: nextSeed,
@@ -60,18 +64,18 @@ export function useMediaPageData(
         missing: false,
       };
     });
-  }, [validId, initialMedia]);
+  }, [validId, usableInitialMedia]);
 
   useEffect(() => {
     if (validId == null) return;
 
     // Seed the client cache from the SSR payload so the mount getMedia call is
     // a synchronous hit instead of a second /api/media round-trip.
-    const seed = readSeed(validId, initialMedia);
+    const seed = readSeed(validId, usableInitialMedia);
     if (seed) seedApiCache(`media:${validId}`, seed, 60_000);
 
     let cancelled = false;
-    const hadSeed = Boolean(readSeed(validId, initialMedia));
+    const hadSeed = Boolean(readSeed(validId, usableInitialMedia));
 
     void api
       .getMedia(validId, { slim })
@@ -108,12 +112,12 @@ export function useMediaPageData(
     return () => {
       cancelled = true;
     };
-  }, [validId, initialMedia, slim]);
+  }, [validId, usableInitialMedia, slim]);
 
   const media =
     snapshot.mediaId === validId
-      ? snapshot.media ?? initialMedia ?? readCachedMedia(validId)
-      : readSeed(validId, initialMedia);
+      ? snapshot.media ?? usableInitialMedia ?? readCachedMedia(validId)
+      : readSeed(validId, usableInitialMedia);
 
   const related = snapshot.mediaId === validId ? snapshot.related : [];
 

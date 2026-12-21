@@ -1,0 +1,898 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  Loader2,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
+import {
+  MOVIE_RATINGS,
+  PROFILE_AVATAR_COLORS,
+  TV_RATINGS,
+} from "@media-app/shared";
+import {
+  api,
+  type ProfileDetail,
+  type ProfileSearchResult,
+  type UserProfile,
+} from "@/lib/api";
+import { invalidateApiCache } from "@/lib/api-cache";
+import { useProfiles } from "@/components/profile-provider";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import { MediaImage } from "@/components/media-image";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+interface ProfileDraft {
+  name: string;
+  avatarColor: string;
+  isChild: boolean;
+  movieRatingLimit: string;
+  tvRatingLimit: string;
+  hideUnrated: boolean;
+  pin: string;
+  removePin: boolean;
+}
+
+function draftFromProfile(profile: ProfileDetail | UserProfile): ProfileDraft {
+  return {
+    name: profile.name,
+    avatarColor: profile.avatarColor,
+    isChild: profile.isChild,
+    movieRatingLimit: profile.movieRatingLimit,
+    tvRatingLimit: profile.tvRatingLimit,
+    hideUnrated: profile.hideUnrated,
+    pin: "",
+    removePin: false,
+  };
+}
+
+function emptyDraft(color: string): ProfileDraft {
+  return {
+    name: "",
+    avatarColor: color,
+    isChild: false,
+    movieRatingLimit: "PG",
+    tvRatingLimit: "TV-PG",
+    hideUnrated: true,
+    pin: "",
+    removePin: false,
+  };
+}
+
+function Toggle({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-label={label}
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "relative h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-45",
+        checked ? "bg-primary" : "bg-muted",
+      )}
+    >
+      <span
+        className={cn(
+          "block h-5 w-5 rounded-full bg-background shadow transition-transform",
+          checked ? "translate-x-5" : "translate-x-0",
+        )}
+      />
+    </button>
+  );
+}
+
+function ColorPicker({
+  value,
+  onChange,
+  previewName,
+}: {
+  value: string;
+  onChange: (color: string) => void;
+  previewName: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Profile color">
+      {PROFILE_AVATAR_COLORS.map((color) => {
+        const selected = value === color;
+        return (
+          <button
+            key={color}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={`${color} profile color`}
+            onClick={() => onChange(color)}
+            className={cn(
+              "rounded-lg p-0.5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+              selected && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+            )}
+          >
+            <ProfileAvatar
+              name={previewName}
+              color={color}
+              className="h-8 w-8 text-sm"
+            />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function RatingChipRow({
+  labels,
+  value,
+  onChange,
+  disabled,
+}: {
+  labels: readonly string[];
+  value: string;
+  onChange: (next: string) => void;
+  disabled?: boolean;
+}) {
+  const selectedIndex = Math.max(0, labels.indexOf(value));
+  return (
+    <div className={cn("grid gap-1.5", labels.length === 5 ? "grid-cols-5" : "grid-cols-6", disabled && "opacity-40")}>
+      {labels.map((label, index) => {
+        const selected = index === selectedIndex;
+        const allowed = index <= selectedIndex;
+        return (
+          <button
+            key={label}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(label)}
+            className={cn(
+              "flex h-9 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 disabled:cursor-default",
+              selected
+                ? "bg-primary text-primary-foreground"
+                : allowed
+                  ? "bg-primary/10 text-primary"
+                  : "bg-muted/55 text-muted-foreground/65 hover:text-foreground",
+            )}
+          >
+            {label}
+            {selected ? <Check className="h-3 w-3" strokeWidth={2.7} aria-hidden="true" /> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ProfileTitleRow({
+  item,
+  action,
+}: {
+  item: {
+    id: number;
+    title: string;
+    year?: number | null;
+    type: "movie" | "tv";
+    posterPath?: string | null;
+    contentRating?: string | null;
+  };
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl bg-muted/25 px-2 py-1.5">
+      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-muted/70">
+        <MediaImage
+          src={api.imageUrl(item.posterPath, { hd: false })}
+          alt=""
+          width={36}
+          height={36}
+          className="h-9 w-9 object-cover"
+        />
+        {!item.posterPath ? (
+          <span className="absolute inset-0 grid place-items-center text-xs font-bold text-muted-foreground">
+            {item.title.slice(0, 1)}
+          </span>
+        ) : null}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs font-semibold">{item.title}</p>
+        <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+          {item.type === "tv" ? "Series" : "Movie"}
+          {item.year ? ` · ${item.year}` : ""}
+          {item.contentRating ? ` · ${item.contentRating}` : " · Unrated"}
+        </p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function ProfileManager() {
+  const { profiles, currentProfile, refresh: refreshProfiles } = useProfiles();
+  const [selectedId, setSelectedId] = useState<number | "new">(
+    () => currentProfile?.id ?? profiles[0]?.id ?? "new",
+  );
+  const [detail, setDetail] = useState<ProfileDetail | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [draft, setDraft] = useState<ProfileDraft>(() => emptyDraft("cyan"));
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [searchResults, setSearchResults] = useState<ProfileSearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [removingId, setRemovingId] = useState<number | null>(null);
+  const searchRequest = useRef(0);
+
+  const loadDetail = useCallback(async (profileId: number) => {
+    setLoadingDetail(true);
+    setError(null);
+    try {
+      const next = await api.getProfile(profileId);
+      setDetail(next);
+      setDraft(draftFromProfile(next));
+      setMessage(null);
+      setSearch("");
+      setSearchResults([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load profile");
+      setDetail(null);
+    } finally {
+      setLoadingDetail(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (selectedId === "new") {
+      setDetail(null);
+      return;
+    }
+    void loadDetail(selectedId);
+  }, [selectedId, loadDetail]);
+
+  useEffect(() => {
+    if (selectedId === "new" && !profiles.length) return;
+    if (selectedId !== "new" && profiles.some((profile) => profile.id === selectedId)) return;
+    if (selectedId === "new") return;
+    const fallback = currentProfile?.id ?? profiles[0]?.id;
+    if (fallback != null) setSelectedId(fallback);
+  }, [profiles, currentProfile?.id, selectedId]);
+
+  useEffect(() => {
+    if (!detail) {
+      setSearchResults([]);
+      return;
+    }
+    const query = search.trim();
+    if (!query) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+    const request = ++searchRequest.current;
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      void api
+        .searchProfileExclusions(detail.id, query)
+        .then(({ results }) => {
+          if (request === searchRequest.current) setSearchResults(results.slice(0, 6));
+        })
+        .catch(() => {
+          if (request === searchRequest.current) setSearchResults([]);
+        })
+        .finally(() => {
+          if (request === searchRequest.current) setSearching(false);
+        });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [detail, search]);
+
+  const usedColors = useMemo(
+    () => new Set(profiles.filter((profile) => profile.id !== detail?.id).map((profile) => profile.avatarColor)),
+    [profiles, detail?.id],
+  );
+  const nextNewColor = PROFILE_AVATAR_COLORS.find((color) => !usedColors.has(color)) ?? "cyan";
+
+  function chooseNewProfile() {
+    setSelectedId("new");
+    setDetail(null);
+    setDraft(emptyDraft(nextNewColor));
+    setMessage(null);
+    setError(null);
+    setSearch("");
+    setSearchResults([]);
+  }
+
+  async function saveProfile() {
+    const name = draft.name.trim();
+    if (!name) {
+      setError("Profile name is required");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const payload = {
+        name,
+        avatarColor: draft.avatarColor,
+        isChild: draft.isChild,
+        movieRatingLimit: draft.movieRatingLimit,
+        tvRatingLimit: draft.tvRatingLimit,
+        hideUnrated: draft.hideUnrated,
+        ...(draft.pin.trim() ? { pin: draft.pin.trim() } : {}),
+        ...(draft.removePin ? { removePin: true } : {}),
+      };
+      const result =
+        selectedId === "new"
+          ? await api.createProfile(payload)
+          : await api.updateProfile(selectedId, payload);
+      setDetail(result.profile);
+      setDraft(draftFromProfile(result.profile));
+      setSelectedId(result.profile.id);
+      invalidateApiCache();
+      await refreshProfiles();
+      setMessage(selectedId === "new" ? "Profile created." : "Profile saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save profile");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteProfile() {
+    if (!detail || detail.id === 1) return;
+    if (!window.confirm(`Delete ${detail.name}? Their watch history and favorites will be removed.`)) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await api.deleteProfile(detail.id);
+      invalidateApiCache();
+      await refreshProfiles();
+      const fallback = currentProfile?.id ?? profiles.find((profile) => profile.id !== detail.id)?.id ?? 1;
+      setSelectedId(fallback);
+      setMessage("Profile deleted.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete profile");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function addExclusion(mediaItemId: number) {
+    if (!detail) return;
+    try {
+      const result = await api.addProfileExclusion(detail.id, mediaItemId);
+      setDetail(result.profile);
+      invalidateApiCache();
+      await refreshProfiles();
+      setMessage("Title hidden for this profile.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not hide title");
+    }
+  }
+
+  async function removeExclusion(mediaItemId: number) {
+    if (!detail) return;
+    setRemovingId(mediaItemId);
+    try {
+      const result = await api.removeProfileExclusion(detail.id, mediaItemId);
+      setDetail(result.profile);
+      invalidateApiCache();
+      await refreshProfiles();
+      setMessage("Title is visible again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not restore title");
+    } finally {
+      setRemovingId(null);
+    }
+  }
+
+  const isNew = selectedId === "new";
+  const childActive = draft.isChild;
+  const ratingSummary = childActive
+    ? `Up to ${draft.movieRatingLimit} movies and ${draft.tvRatingLimit} TV`
+    : "Full library access";
+
+  return (
+    <Card id="profiles" className="scroll-mt-24">
+      <CardContent className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+              <Users className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold">Profiles</h2>
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
+                Keep watch history and favorites separate, and decide what each child account can see.
+              </p>
+            </div>
+          </div>
+          <Button type="button" size="sm" onClick={chooseNewProfile}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add profile
+          </Button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2 rounded-2xl bg-muted/25 p-2">
+          {profiles.map((profile) => (
+            <button
+              key={profile.id}
+              type="button"
+              onClick={() => setSelectedId(profile.id)}
+              className={cn(
+                "flex h-11 items-center gap-2 rounded-xl px-2 pr-3 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55",
+                selectedId === profile.id
+                  ? "bg-card text-foreground shadow-sm ring-1 ring-primary/25"
+                  : "text-muted-foreground hover:bg-card/55 hover:text-foreground",
+              )}
+            >
+              <ProfileAvatar
+                name={profile.name}
+                color={profile.avatarColor}
+                className="h-7 w-7 text-xs"
+              />
+              <span>{profile.name}</span>
+              <span className={cn("text-[10px] font-medium", profile.isChild ? "text-accent" : "text-muted-foreground")}>
+                {profile.isChild ? "Kids" : profile.id === 1 ? "Adult" : "Standard"}
+              </span>
+            </button>
+          ))}
+          {isNew ? (
+            <div className="flex h-11 items-center gap-2 rounded-xl bg-card px-3 text-xs font-semibold ring-1 ring-primary/25">
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-muted/60 text-muted-foreground">
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              New profile
+            </div>
+          ) : null}
+        </div>
+
+        {message ? <p className="mt-3 text-xs text-accent" role="status">{message}</p> : null}
+        {error ? <p className="mt-3 text-xs text-red-400" role="alert">{error}</p> : null}
+
+        {isNew ? (
+          <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <ProfileEditor
+              draft={draft}
+              setDraft={setDraft}
+              isNew
+              onSave={() => void saveProfile()}
+              onDiscard={chooseNewProfile}
+              saving={saving}
+            />
+            <div className="rounded-2xl bg-muted/25 p-4">
+              <div className="flex items-center gap-3">
+                <ProfileAvatar
+                  name={draft.name || "?"}
+                  color={draft.avatarColor}
+                  className="h-14 w-14 text-2xl"
+                />
+                <div>
+                  <p className="text-sm font-semibold">{draft.name.trim() || "New profile"}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{ratingSummary}</p>
+                </div>
+              </div>
+              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                After creating the profile you can hide specific movies or series and review exactly how many titles will remain visible.
+              </p>
+            </div>
+          </div>
+        ) : loadingDetail ? (
+          <div className="mt-4 space-y-3">
+            <Skeleton className="h-24 w-full rounded-2xl" />
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+              <Skeleton className="h-64 w-full rounded-2xl" />
+              <Skeleton className="h-64 w-full rounded-2xl" />
+            </div>
+          </div>
+        ) : detail ? (
+          <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <ProfileEditor
+              draft={draft}
+              setDraft={setDraft}
+              isNew={false}
+              detail={detail}
+              isCurrent={detail.id === currentProfile?.id}
+              onSave={() => void saveProfile()}
+              onDiscard={() => {
+                setDraft(draftFromProfile(detail));
+                setError(null);
+                setMessage(null);
+              }}
+              onDelete={() => void deleteProfile()}
+              saving={saving}
+            />
+
+            <div className="space-y-3">
+              <div className="rounded-2xl bg-muted/25 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold">{detail.name}&apos;s library</p>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.05em] text-primary">
+                    <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                    Filtered
+                  </span>
+                </div>
+                <div className="mt-3 flex gap-6">
+                  <div>
+                    <p className="text-2xl font-bold tracking-tight">{detail.stats.visibleTitles}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">Visible titles</p>
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold tracking-tight text-foreground/80">{detail.stats.hiddenTitles}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">Hidden titles</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                  <span
+                    className="bg-primary"
+                    style={{
+                      width: `${detail.stats.totalTitles ? (detail.stats.visibleTitles / detail.stats.totalTitles) * 100 : 0}%`,
+                    }}
+                  />
+                  <span
+                    className="bg-muted-foreground/25"
+                    style={{
+                      width: `${detail.stats.totalTitles ? (detail.stats.hiddenByRating / detail.stats.totalTitles) * 100 : 0}%`,
+                    }}
+                  />
+                  <span
+                    className="bg-accent"
+                    style={{
+                      width: `${detail.stats.totalTitles ? (detail.stats.handPickedExclusions / detail.stats.totalTitles) * 100 : 0}%`,
+                    }}
+                  />
+                </div>
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
+                  <span>{detail.stats.visibleTitles} visible</span>
+                  <span>{detail.stats.hiddenByRating} by rating</span>
+                  <span>{detail.stats.handPickedExclusions} hand-picked</span>
+                </div>
+                {detail.isChild && detail.stats.hiddenByRating > 0 ? (
+                  <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">
+                    Titles without a recognized rating stay hidden while “Hide unrated titles” is on. Refresh metadata after adding a TMDB key to improve coverage.
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="rounded-2xl bg-muted/25 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold">Hide specific titles</p>
+                  <span className="rounded-full bg-accent/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.05em] text-accent">
+                    {detail.exclusions.length} hidden
+                  </span>
+                </div>
+                <div className="mt-3 flex h-10 items-center gap-2 rounded-xl bg-background/55 px-3 ring-1 ring-border/50">
+                  {searching ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" />
+                  ) : (
+                    <Search className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  )}
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Find a movie or series..."
+                    aria-label="Find a movie or series to hide"
+                    className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                  />
+                  {search ? (
+                    <button
+                      type="button"
+                      aria-label="Clear title search"
+                      onClick={() => setSearch("")}
+                      className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+
+                {searchResults.length > 0 ? (
+                  <div className="mt-2 space-y-1.5" aria-label="Title search results">
+                    {searchResults.map((item) => {
+                      const blocked = !detail.isChild ? false : !item.allowedByRating;
+                      return (
+                        <ProfileTitleRow
+                          key={`search-${item.id}`}
+                          item={item}
+                          action={
+                            item.excluded ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+                                <Check className="h-3 w-3" aria-hidden="true" />
+                                Hidden
+                              </span>
+                            ) : blocked ? (
+                              <span className="text-[10px] font-medium text-muted-foreground">
+                                Rating blocks
+                              </span>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                className="h-7 rounded-lg px-2.5 text-[10px]"
+                                onClick={() => void addExclusion(item.id)}
+                              >
+                                Hide
+                              </Button>
+                            )
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.07em] text-muted-foreground">
+                  Hand-picked exclusions
+                </p>
+                <div className="mt-1.5 space-y-1.5">
+                  {detail.exclusions.length ? (
+                    detail.exclusions.map((item) => (
+                      <ProfileTitleRow
+                        key={item.id}
+                        item={item}
+                        action={
+                          <button
+                            type="button"
+                            aria-label={`Remove ${item.title} exclusion`}
+                            disabled={removingId === item.id}
+                            onClick={() => void removeExclusion(item.id)}
+                            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50"
+                          >
+                            {removingId === item.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        }
+                      />
+                    ))
+                  ) : (
+                    <p className="rounded-xl bg-background/35 px-3 py-3 text-[11px] leading-relaxed text-muted-foreground">
+                      No hand-picked exclusions. Search above to hide an otherwise allowed title.
+                    </p>
+                  )}
+                </div>
+                <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">
+                  Hidden titles stay out of Home, Browse, Search, Favorites, and Continue Watching for this profile. Nothing is deleted from your library.
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ProfileEditor({
+  draft,
+  setDraft,
+  isNew,
+  detail,
+  isCurrent,
+  onSave,
+  onDiscard,
+  onDelete,
+  saving,
+}: {
+  draft: ProfileDraft;
+  setDraft: React.Dispatch<React.SetStateAction<ProfileDraft>>;
+  isNew: boolean;
+  detail?: ProfileDetail;
+  isCurrent?: boolean;
+  onSave: () => void;
+  onDiscard: () => void;
+  onDelete?: () => void;
+  saving: boolean;
+}) {
+  const update = <K extends keyof ProfileDraft>(key: K, value: ProfileDraft[K]) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
+  const canSave = draft.name.trim().length > 0 && !saving;
+
+  return (
+    <div className="rounded-2xl bg-muted/25 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <ProfileAvatar
+          name={draft.name || "?"}
+          color={draft.avatarColor}
+          className="h-14 w-14 text-2xl"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={draft.name}
+              onChange={(event) => update("name", event.target.value)}
+              placeholder="Profile name"
+              aria-label="Profile name"
+              maxLength={40}
+              className="h-10 max-w-[220px] bg-background/55 text-base font-bold"
+            />
+            {!isNew && isCurrent ? (
+              <span className="rounded-full bg-primary/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.06em] text-primary">
+                Current profile
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-1.5 text-[11px] text-muted-foreground">
+            {draft.isChild
+              ? "Watch history, favorites, ratings, and exclusions are filtered for this profile."
+              : "Watch history and favorites stay separate, with full library access."}
+          </p>
+        </div>
+        <div className="flex items-center gap-3 rounded-xl bg-background/45 px-3 py-2.5">
+          <div className="text-right">
+            <p className="text-xs font-semibold">Child account</p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">Apply content limits</p>
+          </div>
+          <Toggle
+            checked={draft.isChild}
+            onChange={(next) => update("isChild", next)}
+            label="Child account"
+          />
+        </div>
+      </div>
+
+      <div className="mt-4 border-t border-border/50 pt-4">
+        <p className="text-xs font-semibold">Profile color</p>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Used for the avatar in the profile chooser, navigation bar, and TV views.
+        </p>
+        <div className="mt-2.5">
+          <ColorPicker
+            value={draft.avatarColor}
+            onChange={(color) => update("avatarColor", color)}
+            previewName={draft.name.trim() || "?"}
+          />
+        </div>
+      </div>
+
+      <div className="mt-4 border-t border-border/50 pt-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="text-sm font-semibold">Content ratings</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+              Titles above the allowed rating stay out of browsing, search, and Continue Watching.
+            </p>
+          </div>
+        </div>
+
+        <div className={cn("mt-3 space-y-3", !draft.isChild && "opacity-60")}>
+          <div className="rounded-xl bg-background/45 p-3">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold">Movies</span>
+              <span className="text-[10px] font-medium text-muted-foreground">
+                Allowed up to {draft.movieRatingLimit}
+              </span>
+            </div>
+            <RatingChipRow
+              labels={MOVIE_RATINGS}
+              value={draft.movieRatingLimit}
+              onChange={(next) => update("movieRatingLimit", next)}
+              disabled={!draft.isChild}
+            />
+          </div>
+          <div className="rounded-xl bg-background/45 p-3">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold">TV shows</span>
+              <span className="text-[10px] font-medium text-muted-foreground">
+                Allowed up to {draft.tvRatingLimit}
+              </span>
+            </div>
+            <RatingChipRow
+              labels={TV_RATINGS}
+              value={draft.tvRatingLimit}
+              onChange={(next) => update("tvRatingLimit", next)}
+              disabled={!draft.isChild}
+            />
+          </div>
+          <div className="flex items-center gap-3 rounded-xl bg-background/45 px-3 py-2.5">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold">Hide unrated titles</p>
+              <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">
+                Recommended for child accounts because unknown ratings may be above the limit.
+              </p>
+            </div>
+            <Toggle
+              checked={draft.hideUnrated}
+              onChange={(next) => update("hideUnrated", next)}
+              label="Hide unrated titles"
+              disabled={!draft.isChild}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 border-t border-border/50 pt-4">
+        <p className="text-xs font-semibold">Adult PIN</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+          Optional 4–8 digit PIN required when this profile is selected. Leave blank to keep the current PIN.
+        </p>
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <Input
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={8}
+            value={draft.pin}
+            onChange={(event) => update("pin", event.target.value.replace(/\D/g, ""))}
+            placeholder={detail?.hasPin ? "Change PIN" : "Set PIN (optional)"}
+            aria-label="Profile PIN"
+            className="h-10 max-w-[190px] bg-background/55 tracking-[0.2em] placeholder:tracking-normal"
+          />
+          {detail?.hasPin ? (
+            <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={draft.removePin}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setDraft((current) => ({
+                    ...current,
+                    removePin: checked,
+                    pin: checked ? "" : current.pin,
+                  }));
+                }}
+                className="accent-primary"
+              />
+              Remove PIN
+            </label>
+          ) : null}
+          {detail?.hasPin && !draft.removePin ? (
+            <span className="rounded-full bg-accent/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.05em] text-accent">
+              PIN set
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border/50 pt-4">
+        <Button type="button" onClick={onSave} disabled={!canSave}>
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+          {isNew ? "Create profile" : "Save changes"}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onDiscard} disabled={saving}>
+          {isNew ? "Clear" : "Discard"}
+        </Button>
+        {!isNew && detail && detail.id !== 1 && !isCurrent && onDelete ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onDelete}
+            disabled={saving}
+            className="ml-auto text-red-300 hover:bg-red-500/10 hover:text-red-200"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Delete profile
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}

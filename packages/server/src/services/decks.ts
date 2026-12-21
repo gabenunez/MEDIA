@@ -1,5 +1,5 @@
 import path from "node:path";
-import { desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/index.js";
 import {
   libraryDecks,
@@ -8,6 +8,7 @@ import {
 } from "../db/schema.js";
 import { validateLibraryPath } from "../utils/paths.js";
 import { TILE_COLUMNS } from "./media-list.js";
+import { profileVisibilitySql, type ProfileRecord } from "./profiles.js";
 
 export function parseDeckPaths(raw: string): string[] {
   try {
@@ -82,14 +83,19 @@ function deckMediaIdSql(deckPaths: string[]): SQL | null {
 export async function countDeckItems(
   db: DatabaseInstance,
   deckPaths: string[],
+  profile?: ProfileRecord,
 ): Promise<number> {
   const ids = deckMediaIdSql(deckPaths);
   if (!ids) return 0;
+  const visibility = profile ? profileVisibilitySql(profile) : undefined;
+  const where = visibility
+    ? and(sql`${mediaItems.id} IN (${ids})`, visibility)
+    : sql`${mediaItems.id} IN (${ids})`;
 
   const total = await db
     .select({ count: sql<number>`count(*)` })
     .from(mediaItems)
-    .where(sql`${mediaItems.id} IN (${ids})`);
+    .where(where);
 
   return Number(total[0]?.count ?? 0);
 }
@@ -99,6 +105,7 @@ export async function getDeckItems(
   deckPaths: string[],
   page: number,
   limit: number,
+  profile?: ProfileRecord,
 ) {
   const ids = deckMediaIdSql(deckPaths);
   const offset = (page - 1) * limit;
@@ -107,7 +114,13 @@ export async function getDeckItems(
     return { items: [], page, limit, total: 0, totalPages: 0 };
   }
 
-  const where = sql`${mediaItems.id} IN (${ids})`;
+  const visibility = profile ? profileVisibilitySql(profile) : undefined;
+  const where = visibility
+    ? and(sql`${mediaItems.id} IN (${ids})`, visibility)
+    : sql`${mediaItems.id} IN (${ids})`;
+  const totalWhere = profile
+    ? and(sql`${mediaItems.id} IN (${deckMediaIdSql(deckPaths)})`, profileVisibilitySql(profile))
+    : sql`${mediaItems.id} IN (${deckMediaIdSql(deckPaths)})`;
   const [items, totalRows] = await Promise.all([
     db.query.mediaItems.findMany({
       columns: TILE_COLUMNS,
@@ -119,7 +132,7 @@ export async function getDeckItems(
     db
       .select({ count: sql<number>`count(*)` })
       .from(mediaItems)
-      .where(sql`${mediaItems.id} IN (${deckMediaIdSql(deckPaths)})`),
+      .where(totalWhere),
   ]);
   const total = Number(totalRows[0]?.count ?? 0);
 
@@ -132,7 +145,10 @@ export async function getDeckItems(
   };
 }
 
-export async function listDecksWithCounts(db: DatabaseInstance) {
+export async function listDecksWithCounts(
+  db: DatabaseInstance,
+  profile?: ProfileRecord,
+) {
   const [decks, allLibraries] = await Promise.all([
     db.query.libraryDecks.findMany({
       orderBy: [libraryDecks.sortOrder, libraryDecks.name],
@@ -143,7 +159,7 @@ export async function listDecksWithCounts(db: DatabaseInstance) {
   return Promise.all(
     decks.map(async (deck) => {
       const paths = parseDeckPaths(deck.paths);
-      const itemCount = await countDeckItems(db, paths);
+      const itemCount = await countDeckItems(db, paths, profile);
 
       return {
         id: deck.id,

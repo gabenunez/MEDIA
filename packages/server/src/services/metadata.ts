@@ -7,7 +7,13 @@ import {
   hdImageSizeForCached,
   parseCachedImageFilename,
 } from "@media-app/shared";
-import type { AppConfig } from "@media-app/shared";
+import {
+  normalizeMovieRating,
+  normalizeTvRating,
+  type AppConfig,
+  type MovieRating,
+  type TvRating,
+} from "@media-app/shared";
 import PQueue from "p-queue";
 import type { ConfigManager } from "../config.js";
 
@@ -33,17 +39,70 @@ interface TmdbSearchTv {
   vote_average?: number;
 }
 
+interface TmdbMovieReleaseDates {
+  results?: Array<{
+    iso_3166_1?: string;
+    release_dates?: Array<{ certification?: string; type?: number }>;
+  }>;
+}
+
+interface TmdbTvContentRatings {
+  results?: Array<{
+    iso_3166_1?: string;
+    rating?: string;
+  }>;
+}
+
 interface TmdbMovieDetails extends TmdbSearchMovie {
   genres?: Array<{ id: number; name: string }>;
   runtime?: number;
   imdb_id?: string | null;
   external_ids?: { imdb_id?: string | null };
+  release_dates?: TmdbMovieReleaseDates;
 }
 
 interface TmdbTvDetails extends TmdbSearchTv {
   genres?: Array<{ id: number; name: string }>;
   number_of_seasons?: number;
   external_ids?: { imdb_id?: string | null };
+  content_ratings?: TmdbTvContentRatings;
+}
+
+export function extractMovieContentRating(
+  details: TmdbMovieDetails | null | undefined,
+): MovieRating | null {
+  const results = details?.release_dates?.results ?? [];
+  const ordered = [
+    ...results.filter((entry) => entry.iso_3166_1 === "US"),
+    ...results.filter((entry) => entry.iso_3166_1 !== "US"),
+  ];
+  for (const country of ordered) {
+    const releases = [...(country.release_dates ?? [])].sort((left, right) => {
+      const leftPreferred = left.type === 3 ? 0 : 1;
+      const rightPreferred = right.type === 3 ? 0 : 1;
+      return leftPreferred - rightPreferred;
+    });
+    for (const release of releases) {
+      const normalized = normalizeMovieRating(release.certification);
+      if (normalized) return normalized;
+    }
+  }
+  return null;
+}
+
+export function extractTvContentRating(
+  details: TmdbTvDetails | null | undefined,
+): TvRating | null {
+  const results = details?.content_ratings?.results ?? [];
+  const ordered = [
+    ...results.filter((entry) => entry.iso_3166_1 === "US"),
+    ...results.filter((entry) => entry.iso_3166_1 !== "US"),
+  ];
+  for (const country of ordered) {
+    const normalized = normalizeTvRating(country.rating);
+    if (normalized) return normalized;
+  }
+  return null;
 }
 
 export interface MetadataSearchCandidate {
@@ -168,7 +227,9 @@ export class MetadataService {
       else if (best.title.toLowerCase().includes(titleLower)) confidence += 0.1;
       if (year != null) confidence += 0.1;
 
-      const details = await this.fetchTmdb<TmdbMovieDetails>(`/movie/${best.id}`);
+      const details = await this.fetchTmdb<TmdbMovieDetails>(`/movie/${best.id}`, {
+        append_to_response: "release_dates",
+      });
       const detailsYear = yearFromDate(details.release_date);
       if (year != null && detailsYear != null && detailsYear !== year) {
         return { match: null, confidence: 0 };
@@ -205,7 +266,9 @@ export class MetadataService {
       else if (best.name.toLowerCase().includes(nameLower)) confidence += 0.1;
       if (year != null) confidence += 0.1;
 
-      const details = await this.fetchTmdb<TmdbTvDetails>(`/tv/${best.id}`);
+      const details = await this.fetchTmdb<TmdbTvDetails>(`/tv/${best.id}`, {
+        append_to_response: "content_ratings",
+      });
       const detailsYear = yearFromDate(details.first_air_date);
       if (year != null && detailsYear != null && detailsYear !== year) {
         return { match: null, confidence: 0 };
@@ -236,7 +299,7 @@ export class MetadataService {
     return this.queue.add(async () => {
       try {
         return await this.fetchTmdb<TmdbMovieDetails>(`/movie/${tmdbId}`, {
-          append_to_response: "external_ids",
+          append_to_response: "release_dates,external_ids",
         });
       } catch {
         return null;
@@ -249,7 +312,7 @@ export class MetadataService {
     return this.queue.add(async () => {
       try {
         return await this.fetchTmdb<TmdbTvDetails>(`/tv/${tmdbId}`, {
-          append_to_response: "external_ids",
+          append_to_response: "content_ratings,external_ids",
         });
       } catch {
         return null;

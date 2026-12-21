@@ -23,11 +23,13 @@ export function UpdateManager() {
   const { applying, message, error, applyUpdate } = useApplyUpdate();
   const [expanded, setExpanded] = useState(false);
   const [savingBetaPreference, setSavingBetaPreference] = useState(false);
+  const [optimisticBetaPreference, setOptimisticBetaPreference] = useState<boolean | null>(null);
   const [betaPreferenceMessage, setBetaPreferenceMessage] = useState<string | null>(null);
   const hadAttention = useRef(false);
 
   const releaseDate = formatReleaseDate(status?.publishedAt ?? null);
-  const includeBetaReleases = status?.includeBetaReleases ?? false;
+  const includeBetaReleases =
+    optimisticBetaPreference ?? status?.includeBetaReleases ?? false;
   const onNewerBuild = Boolean(
     status?.latestVersion &&
     status.currentVersion !== status.latestVersion &&
@@ -61,11 +63,19 @@ export function UpdateManager() {
     hadAttention.current = needsAttention;
   }, [needsAttention]);
 
+  useEffect(() => {
+    setOptimisticBetaPreference(null);
+  }, [status?.includeBetaReleases]);
+
   const handleBetaPreference = async (enabled: boolean) => {
+    if (savingBetaPreference) return;
     setSavingBetaPreference(true);
+    setOptimisticBetaPreference(enabled);
+    setIncludeBetaReleases(enabled);
     setBetaPreferenceMessage(null);
     try {
       const result = await api.saveUpdateSettings(enabled);
+      setOptimisticBetaPreference(result.includeBetaReleases);
       setIncludeBetaReleases(result.includeBetaReleases);
       setBetaPreferenceMessage(
         result.includeBetaReleases
@@ -74,6 +84,8 @@ export function UpdateManager() {
       );
       await refresh(true);
     } catch (err) {
+      setOptimisticBetaPreference(null);
+      setIncludeBetaReleases(!enabled);
       setBetaPreferenceMessage(
         err instanceof Error ? err.message : "Failed to save update preference",
       );

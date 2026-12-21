@@ -103,7 +103,7 @@ export function summarizePendingDownloads(items: PendingDownload[]): PendingDown
 export function tvDownloadStatusPlacement(
   pathname: string,
 ): "ribbon" | "inline" | "hidden" {
-  if (pathname.startsWith("/watch")) return "hidden";
+  if (pathname.startsWith("/watch") || pathname.startsWith("/profiles")) return "hidden";
   if (/^\/(?:browse|library|deck|favorites|search|continue|recent|settings)(?:\/|$)/.test(pathname)) {
     return "inline";
   }

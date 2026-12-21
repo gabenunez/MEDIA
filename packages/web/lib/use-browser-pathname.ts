@@ -8,11 +8,28 @@ const pathnameListeners = new Set<() => void>();
 let historyPatched = false;
 let originalPushState: History["pushState"];
 let originalReplaceState: History["replaceState"];
+let pathnameNotificationQueued = false;
+let lastNotifiedPathname: string | null = null;
 
-function notifyPathnameListeners() {
-  for (const listener of pathnameListeners) {
+function flushPathnameListeners() {
+  pathnameNotificationQueued = false;
+  if (typeof window === "undefined") return;
+  const pathname = stripBasePath(window.location.pathname);
+  if (pathname === lastNotifiedPathname) return;
+  lastNotifiedPathname = pathname;
+  for (const listener of [...pathnameListeners]) {
     listener();
   }
+}
+
+function notifyPathnameListeners() {
+  if (pathnameNotificationQueued) return;
+  pathnameNotificationQueued = true;
+  const schedule =
+    typeof queueMicrotask === "function"
+      ? queueMicrotask
+      : (callback: () => void) => Promise.resolve().then(callback);
+  schedule(flushPathnameListeners);
 }
 
 function ensureHistoryListener() {

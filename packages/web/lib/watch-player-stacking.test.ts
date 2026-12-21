@@ -37,6 +37,17 @@ describe("web watch player stacking", () => {
     expect(shell).toContain("z-[2] h-full w-full");
   });
 
+  it("keeps the active video ref attached when React reconnects the player", () => {
+    expect(client).toContain("const attachVideoA = useCallback");
+    expect(client).toContain("const attachStagingVideo = useCallback");
+    expect(client).toContain("if (activeVideoSlotRef.current === \"a\") videoRef.current = video;");
+    expect(client).toContain("if (activeVideoSlotRef.current === \"b\") videoRef.current = video;");
+    expect(client).toContain("ref={attachVideoA}");
+    expect(client).toContain("ref={attachStagingVideo}");
+    expect(client).not.toContain("ref={videoARef}");
+    expect(client).not.toContain("ref={stagingVideoRef}");
+  });
+
   it("stacks cues < desktop buffering < chrome < status < menus", () => {
     expect(cues).toContain("z-[15]");
     expect(css).toContain("[data-watch-player] .watch-buffering-bar");
@@ -65,6 +76,15 @@ describe("TV watch player stacking (desktop fixes must not rewrite TV)", () => {
     "utf8",
   );
   const tvShell = sliceAfter(watchView, 'data-tv-watch-player=""', 4500);
+
+  it("reconnects the TV watch video refs the same way", () => {
+    expect(watchView).toContain("const attachVideoA = useCallback");
+    expect(watchView).toContain("const attachStagingVideo = useCallback");
+    expect(watchView).toContain("ref={attachVideoA}");
+    expect(watchView).toContain("ref={attachStagingVideo}");
+    expect(watchView).not.toContain("ref={videoARef}");
+    expect(watchView).not.toContain("ref={stagingVideoRef}");
+  });
 
   it("keeps the TV shell attribute and z-40 (not the desktop z-50 stack)", () => {
     expect(tvShell).toContain('data-tv-watch-player=""');

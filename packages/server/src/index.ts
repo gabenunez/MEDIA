@@ -36,6 +36,7 @@ import {
   stopAllOfflineEncodes,
 } from "./services/offline-downloads.js";
 import { getHardwareAcceleration } from "./utils/hardware-acceleration.js";
+import { ProfileService } from "./services/profiles.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -59,6 +60,7 @@ async function main() {
   const themes = new ThemeService(db, configManager, metadata);
   const fanart = new FanartArtworkService(config, metadata);
   const auth = new AuthService(configManager, db);
+  const profiles = new ProfileService(db);
 
   const app = Fastify({ logger: true, trustProxy: TRUSTED_PROXIES });
   const thumbnailBackfill = new ThumbnailBackfill(db, config.transcoding.cache_dir, {
@@ -134,6 +136,29 @@ async function main() {
       if (pathname.startsWith("/api/")) {
         return reply.status(401).send({ error: "Authentication required" });
       }
+    }
+  });
+
+  const isChildBlockedApiPath = (pathname: string, method: string): boolean => {
+    if (pathname === "/api/updates/apply") return true;
+    if (pathname.startsWith("/api/settings")) return true;
+    if (pathname.startsWith("/api/metadata/")) return true;
+    if (/^\/api\/profiles\/\d+\/switch$/.test(pathname)) return false;
+    if (/^\/api\/profiles(?:\/\d+)?(?:\/|$)/.test(pathname) && method !== "GET") return true;
+    if (/^\/api\/profiles\/\d+\/exclusions/.test(pathname)) return true;
+    if (/^\/api\/media\/\d+\/match$/.test(pathname) && method === "POST") return true;
+    if (/^\/api\/libraries(?:\/|$)/.test(pathname) && method !== "GET") return true;
+    if (/^\/api\/decks(?:\/|$)/.test(pathname) && method !== "GET") return true;
+    return false;
+  };
+
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.method === "OPTIONS") return;
+    const pathname = request.url.split("?")[0] ?? request.url;
+    if (!isChildBlockedApiPath(pathname, request.method)) return;
+    const current = await profiles.current(request);
+    if (current.isChild) {
+      return reply.status(403).send({ error: "Adult profile required" });
     }
   });
 
