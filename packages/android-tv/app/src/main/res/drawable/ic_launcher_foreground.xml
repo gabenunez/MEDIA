@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Keep the centered M! inside the 66dp circular safe zone with room for launcher motion. -->
+    <path
+        android:fillColor="#2FFFE5"
+        android:pathData="M27.05,36.27 H38.03 Q42.7,48.4 46.34,63.12 Q49.59,49 54.49,36.27 H65.47 V71.24 H58.31 V52.48 Q58.31,47.38 58.55,42.29 Q54.1,58.16 49.39,71.24 H43.32 Q38.03,57.18 33.93,42.29 Q34.18,47.38 34.18,52.48 V71.24 H27.05 Z" />
+    <path
+        android:fillColor="#D9FF5C"
+        android:pathData="M72.95,36.27 H80.56 L79.98,60.18 H73.53 Z M81.01,67.73 A4.25,4.02 0,1 1,72.51 67.73 A4.25,4.02 0,1 1,81.01 67.73 Z" />
+</vector>
