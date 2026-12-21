@@ -2,6 +2,15 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.13 — 2026-12-21
+
+> **Beta release.** Stable artwork integration tests without real hardware encoder probes.
+
+### Testing
+
+- Disabled hardware-acceleration probing in the Fanart artwork route test fixture so `GET /api/settings` no longer invokes a real `ffmpeg` VideoToolbox smoke test.
+- Restored the standard Vitest timeouts after removing the real probe that caused hangs when ffmpeg was available.
+
 ## 1.0.3-beta.12 — 2026-12-21
 
 > **Beta release.** Full-bleed desktop Home with edge-faded shelves and accurate zero-downtime update messaging.
