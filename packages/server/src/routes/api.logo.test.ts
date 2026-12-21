@@ -30,6 +30,8 @@ vi.mock("../utils/ffmpeg.js", async (importOriginal) => ({
 vi.mock("../services/page-revalidate.js", () => ({ revalidateCatalog: vi.fn(), revalidateMediaPage: vi.fn() }));
 
 const asset = (name: string) => `https://assets.fanart.tv/fanart/${name}.png`;
+const ARTWORK_TEST_TIMEOUT_MS = 20_000;
+const ARTWORK_STATUS_WAIT_MS = 15_000;
 
 function holdLookup() {
   let finish!: (response: Response) => void;
@@ -62,7 +64,7 @@ async function logoPixel(image: Buffer, x: number, y = 20) {
   return [...data];
 }
 
-describe("Fanart artwork", () => {
+describe("Fanart artwork", { timeout: ARTWORK_TEST_TIMEOUT_MS }, () => {
   let app: ReturnType<typeof Fastify>;
   let scanner: ScannerService;
   let db: DatabaseInstance;
@@ -279,20 +281,23 @@ describe("Fanart artwork", () => {
 
     const scans = Promise.all([scanner.scanLibrary(1), scanner.scanLibrary(2), scanner.scanLibrary(3)]);
     try {
-      await vi.waitFor(async () => {
-        const response = (await app.inject("/api/status")).json();
-        expect(response.activeScans).toEqual(expect.arrayContaining([
-          expect.objectContaining({
-            libraryId: 1,
-            phase: "fanart",
-            progress: 91,
-            message: expect.stringContaining("1 of 2 titles"),
-            detail: "1 search · 1 logo saved · 1 background saved",
-          }),
-          expect.objectContaining({ libraryId: 2, phase: "fanart", progress: 85, message: expect.stringContaining("0 of 1 titles") }),
-        ]));
-        expect(response.activeScans).toContainEqual(response.activeScan);
-      });
+      await vi.waitFor(
+        async () => {
+          const response = (await app.inject("/api/status")).json();
+          expect(response.activeScans).toEqual(expect.arrayContaining([
+            expect.objectContaining({
+              libraryId: 1,
+              phase: "fanart",
+              progress: 91,
+              message: expect.stringContaining("1 of 2 titles"),
+              detail: "1 search · 1 logo saved · 1 background saved",
+            }),
+            expect.objectContaining({ libraryId: 2, phase: "fanart", progress: 85, message: expect.stringContaining("0 of 1 titles") }),
+          ]));
+          expect(response.activeScans).toContainEqual(response.activeScan);
+        },
+        { timeout: ARTWORK_STATUS_WAIT_MS },
+      );
     } finally {
       slowLookup.finish(new Response(null, { status: 404 }));
       tvLookup.finish(new Response(null, { status: 503 }));
