@@ -2,6 +2,14 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.2 — 2026-12-20
+
+### Direct downloads
+
+- Added **Download** to the web player on phones and desktop. It downloads the original video directly to the device with its original filename and supports resumable transfers.
+- Removed the in-app offline library on iPhones and iPads. Direct downloads replace it on iOS, while Android phones keep compressed offline saving under **Save offline**.
+- Updated the PWA manifest, install prompt, and download guidance for direct downloads.
+
 ## 1.0.2-beta.1 — 2026-12-20
 
 > **Beta release.** First prerelease using the dedicated `beta` branch and SemVer beta numbering.

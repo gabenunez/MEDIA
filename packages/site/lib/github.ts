@@ -49,6 +49,11 @@ function fromGitHubRelease(release: GitHubRelease): LatestRelease | null {
   };
 }
 
+function releaseTimestamp(release: LatestRelease): number {
+  const timestamp = Date.parse(release.publishedAt ?? "");
+  return Number.isNaN(timestamp) ? 0 : timestamp;
+}
+
 function fromChangelogRelease(release: ChangelogRelease, isPrerelease: boolean): LatestRelease {
   const firstSection = release.sections[0];
   const highlight = firstSection?.items[0] ?? firstSection?.title ?? null;
@@ -96,7 +101,8 @@ export async function getLatestReleases(): Promise<LatestReleases> {
     if (!Array.isArray(payload)) return changelogFallback();
     const releases = payload
       .map(fromGitHubRelease)
-      .filter((release): release is LatestRelease => release !== null);
+      .filter((release): release is LatestRelease => release !== null)
+      .sort((left, right) => releaseTimestamp(right) - releaseTimestamp(left));
     const stable = releases.find((release) => !release.isPrerelease) ?? null;
     const beta = releases.find((release) => release.isPrerelease) ?? null;
     if (!stable && !beta) return changelogFallback();
