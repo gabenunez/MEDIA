@@ -2,6 +2,27 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.2 — 2026-12-21
+
+> **Beta release.** Profile page, media downloads, TV spacing, and faster Home updates.
+
+### Profiles
+
+- Moved profile management out of Settings and into its own **Profiles** page, with a dedicated `/profiles/switch/` chooser for changing who is watching.
+
+### Downloads
+
+- Moved original-video downloads from the web player to movie and series pages. Individual episodes can now be downloaded from their own row; Android TV is unchanged.
+
+### TV
+
+- TV series pages now open with the next episode in view. Episode rows fit the viewport cleanly and stay aligned while scrolling, removing the gap at the top of the episode list.
+
+### Home
+
+- Playback progress now updates Home immediately with the current movie or episode—and advances to the next episode before navigation—avoiding delayed spotlight swaps and major layout shifts.
+- Home reconciles after the progress save commits, and server progress cache revalidation now runs faster.
+
 ## 1.0.3-beta.1 — 2026-12-21
 
 > **Beta release.** Profiles, child accounts, and playback fixes.
