@@ -106,6 +106,13 @@
       "when": 1730000000014,
       "tag": "0014_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1730000000015,
+      "tag": "0015_content_rating_checked",
+      "breakpoints": true
     }
   ]
 }

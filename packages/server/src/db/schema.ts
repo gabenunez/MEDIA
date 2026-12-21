@@ -61,6 +61,8 @@ export const mediaItems = sqliteTable(
     rating: real("rating"),
     /** Normalized movie/TV maturity rating (for example PG-13 or TV-PG). */
     contentRating: text("content_rating"),
+    /** When the TMDB maturity rating lookup last completed. Null means never checked. */
+    contentRatingCheckedAt: integer("content_rating_checked_at", { mode: "timestamp" }),
     matchConfidence: real("match_confidence"),
     needsMatch: integer("needs_match", { mode: "boolean" }).default(false),
     watchedAt: integer("watched_at", { mode: "timestamp" }),

@@ -9,7 +9,6 @@ import { routes } from "@/lib/routes";
 import {
   TvFocusButton,
   TvFocusLink,
-  tvFocusRingClassName,
 } from "@/components/tv/tv-focus-link";
 import { TvFavoriteButton } from "@/components/tv/tv-favorite-button";
 import { TvWatchedButton } from "@/components/tv/tv-watched-button";
@@ -17,6 +16,7 @@ import { TvWatchMenuList, TvWatchSideSheet } from "@/components/tv/tv-watch-sett
 import { TvPlaybackOptions } from "@/components/tv/tv-playback-options";
 import { TvEpisodeActions } from "@/components/tv/tv-episode-actions";
 import { DirectDownloadButton } from "@/components/direct-download-button";
+import { WebEpisodeActionSheet } from "@/components/web-episode-action-sheet";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow, tvScrollRowClassName } from "@/components/tv/tv-row";
@@ -217,6 +217,7 @@ function TvMediaViewContent({
   const [nativeUhd, setNativeUhd] = useState(false);
   useLayoutEffect(() => setNativeUhd(hasAndroidUhdDisplay()), []);
   const [titleMenu, setTitleMenu] = useState<"more" | "match" | null>(null);
+  const [episodeActionMenuId, setEpisodeActionMenuId] = useState<number | null>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const moreMenu = useRef<HTMLElement>(null);
   const refocusMatch = useRef(false);
@@ -225,6 +226,9 @@ function TvMediaViewContent({
     requestAnimationFrame(() => {
       if (moreButton.current?.isConnected) focusTvItem(moreButton.current);
     });
+  }, []);
+  const closeEpisodeActionMenu = useCallback(() => {
+    setEpisodeActionMenuId(null);
   }, []);
   const closeFixMatch = useCallback(() => {
     refocusMatch.current = true;
@@ -238,6 +242,9 @@ function TvMediaViewContent({
     if (item) focusTvItem(item);
     return registerTvCatalogDialogBack(closeMore);
   }, [closeMore, titleMenu]);
+  useEffect(() => {
+    setEpisodeActionMenuId(null);
+  }, [media.id, season?.id]);
   const [watchedOverride, setWatchedOverride] = useState<boolean | null>(null);
   const [savingWatched, setSavingWatched] = useState(false);
   const [watchedSaveError, setWatchedSaveError] = useState(false);
@@ -377,6 +384,23 @@ function TvMediaViewContent({
         movieDuration,
       ),
   );
+  const actionEpisode = episodeActionMenuId != null
+    ? episodes.find((episode) => episode.id === episodeActionMenuId)
+    : undefined;
+  const actionEpisodeDurationMs =
+    actionEpisode?.watchProgress?.durationMs ?? actionEpisode?.durationMs;
+  const actionEpisodeWatched = actionEpisode
+    ? episodeWatchedOverrides[actionEpisode.id] ??
+      isWatchCompleted(actionEpisode.watchProgress?.positionMs, actionEpisodeDurationMs)
+    : false;
+  const actionEpisodeCanRestart = Boolean(
+    actionEpisode &&
+      canResumePlayback(
+        actionEpisode.watchProgress?.positionMs,
+        actionEpisodeDurationMs,
+      ) &&
+      !actionEpisodeWatched,
+  );
   const isMovie = media.type === "movie";
   const seriesLabel = seasons.length > 0 ? `${seasons.length} ${seasons.length === 1 ? "season" : "seasons"}` : null;
   const metaLabel = [
@@ -512,19 +536,6 @@ function TvMediaViewContent({
                   <Play aria-hidden="true" className="h-4 w-4 shrink-0 fill-current" />
                   {episodeCanResume ? "Resume" : "Play"}
                 </TvFocusLink>
-              )}
-              {web && movieFile && (
-                <DirectDownloadButton
-                  fileId={movieFile.id}
-                  type="movie"
-                  label="Download"
-                  aria-label="Download movie"
-                  data-tv-item=""
-                  className={cn(
-                    tvFocusRingClassName,
-                    "inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-base font-semibold",
-                  )}
-                />
               )}
               <TvFavoriteButton mediaId={media.id} initialFavorite={media.isFavorite} />
               <div className="tv-media-more-stack flex flex-col items-start gap-2 self-start">
@@ -684,11 +695,17 @@ function TvMediaViewContent({
                           {episodeWatched ? <><Check aria-hidden="true" /> Watched</> : timeLeft}
                         </span>
                       )}
+                      {web && !episodeWatched && progressPct > 0 && (
+                        <span className="tv-media-episode-progress" aria-hidden="true">
+                          <span style={{ width: `${progressPct}%` }} />
+                        </span>
+                      )}
                     </TvFocusLink>
                     <TvEpisodeActions
                       fileId={ep.id}
                       mediaId={media.id}
                       watched={episodeWatched}
+                      episodeNumber={ep.episodeNumber}
                       canRestart={episodeCanResume && !episodeWatched}
                       interactive={web}
                       onToggleWatched={() =>
@@ -696,14 +713,22 @@ function TvMediaViewContent({
                       }
                     />
                     {web && (
-                      <DirectDownloadButton
-                        fileId={ep.id}
-                        type="episode"
-                        iconOnly
-                        label={`Download episode ${ep.episodeNumber}`}
-                        data-tv-item=""
-                        className="tv-episode-action tv-episode-download"
-                      />
+                      <button
+                        type="button"
+                        className="tv-episode-overflow"
+                        aria-label={`More actions for episode ${ep.episodeNumber}`}
+                        aria-haspopup="dialog"
+                        aria-expanded={episodeActionMenuId === ep.id}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          setEpisodeActionMenuId((current) =>
+                            current === ep.id ? null : ep.id,
+                          );
+                        }}
+                      >
+                        <Ellipsis aria-hidden="true" className="tv-episode-overflow-icon" />
+                      </button>
                     )}
                   </div>
                   );
@@ -744,6 +769,17 @@ function TvMediaViewContent({
                   <TvPlaybackOptions type="movie" fileId={movieFile.id} mediaId={media.id} onNavigate={() => setTitleMenu(null)} />
                 )}
                 <TvWatchedButton watched={watched} saving={savingWatched} onToggle={() => void toggleWatched()} />
+                {web && movieFile && (
+                  <DirectDownloadButton
+                    fileId={movieFile.id}
+                    type="movie"
+                    label="Download movie"
+                    aria-label="Download movie"
+                    data-tv-item=""
+                    className="tv-media-more-download"
+                    onClick={closeMore}
+                  />
+                )}
                 <TvFocusButton data-tv-match-title="" onClick={() => setTitleMenu("match")}>
                   <ScanSearch aria-hidden="true" className="size-5" /> Match title
                 </TvFocusButton>
@@ -755,6 +791,25 @@ function TvMediaViewContent({
             </div>
           </aside>
         </TvWatchSideSheet>
+      )}
+      {web && actionEpisode && season && (
+        <WebEpisodeActionSheet
+          fileId={actionEpisode.id}
+          mediaId={media.id}
+          seasonNumber={season.seasonNumber}
+          episodeNumber={actionEpisode.episodeNumber}
+          episodeTitle={actionEpisode.title ?? `Episode ${actionEpisode.episodeNumber}`}
+          watched={actionEpisodeWatched}
+          canRestart={actionEpisodeCanRestart}
+          onToggleWatched={() =>
+            toggleEpisodeWatched(
+              actionEpisode.id,
+              !actionEpisodeWatched,
+              actionEpisodeDurationMs,
+            )
+          }
+          onClose={closeEpisodeActionMenu}
+        />
       )}
       <FixMatchDialog
         open={titleMenu === "match"}

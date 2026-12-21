@@ -123,6 +123,10 @@ describe("user profiles", () => {
     });
     expect(JSON.stringify(created.json())).not.toContain("pinHash");
 
+    const listed = await app.inject({ method: "GET", url: "/api/profiles" });
+    expect(listed.headers["cache-control"]).toContain("no-store");
+    expect(listed.json().profiles.map((profile: { name: string }) => profile.name)).toContain("Maya");
+
     const allowedSearch = await app.inject({
       method: "GET",
       url: "/api/search?q=Movie",

@@ -139,6 +139,8 @@ describe("Fanart artwork", () => {
     const metadata = {
       isConfigured: () => true,
       getTvdbId,
+      getMovieDetails: vi.fn(async () => null),
+      getTvDetails: vi.fn(async () => null),
       cacheImage: MetadataService.prototype.cacheImage,
       imageCacheDir: path.join(dir, "cache", "images"),
       resolveHdImageFilename: MetadataService.prototype.resolveHdImageFilename,

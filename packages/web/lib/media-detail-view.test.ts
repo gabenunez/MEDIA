@@ -41,21 +41,34 @@ describe("shared web and TV media detail", () => {
     expect(playAt).toBeGreaterThan(-1);
     expect(mediaView.slice(linkAt, linkEnd)).toContain("ep.stillPath");
     expect(mediaView.slice(linkAt, linkEnd)).toContain("{ep.title");
+    expect(mediaView.slice(linkAt, linkEnd)).toContain("tv-media-episode-progress");
     expect(actionsAt).toBeGreaterThan(linkEnd);
-    expect(mediaView.slice(actionsAt, actionsAt + 300)).toContain("interactive={web}");
+    expect(mediaView.slice(actionsAt, actionsAt + 500)).toContain("interactive={web}");
+    expect(mediaView.slice(actionsAt, actionsAt + 500)).toContain("episodeNumber={ep.episodeNumber}");
   });
 
-  it("offers web downloads on movie and individual episode pages", () => {
-    const movieDownloadAt = mediaView.indexOf("fileId={movieFile.id}");
+  it("places the web movie download inside the More menu", () => {
+    const moreMenuAt = mediaView.indexOf('{titleMenu === "more" &&');
+    const actionsAt = mediaView.indexOf('className="tv-media-actions"');
+    const actionsEnd = mediaView.indexOf("{movieProgress &&", actionsAt);
+    const movieDownloadAt = mediaView.indexOf("<DirectDownloadButton", moreMenuAt);
+    expect(moreMenuAt).toBeGreaterThan(-1);
+    expect(movieDownloadAt).toBeGreaterThan(moreMenuAt);
+    expect(mediaView.slice(movieDownloadAt, movieDownloadAt + 300)).toContain("fileId={movieFile.id}");
+    expect(mediaView.slice(movieDownloadAt, movieDownloadAt + 300)).toContain('type="movie"');
+    expect(actionsEnd).toBeGreaterThan(actionsAt);
+    expect(mediaView.slice(actionsAt, actionsEnd)).not.toContain("<DirectDownloadButton");
+  });
+
+  it("uses integrated episode actions and a touch overflow sheet on web", () => {
     const episodeActionsAt = mediaView.indexOf("<TvEpisodeActions");
     const episodeActionsEnd = mediaView.indexOf("/>", episodeActionsAt);
-    const episodeDownloadAt = mediaView.indexOf("fileId={ep.id}", episodeActionsEnd);
-    expect(movieDownloadAt).toBeGreaterThan(-1);
-    expect(mediaView.slice(movieDownloadAt, movieDownloadAt + 250)).toContain('type="movie"');
-    expect(mediaView.lastIndexOf("{web &&", movieDownloadAt)).toBeGreaterThan(-1);
-    expect(episodeDownloadAt).toBeGreaterThan(-1);
-    expect(mediaView.slice(episodeDownloadAt, episodeDownloadAt + 300)).toContain('type="episode"');
-    expect(mediaView.lastIndexOf("{web &&", episodeDownloadAt)).toBeGreaterThan(-1);
+    const overflowAt = mediaView.indexOf('className="tv-episode-overflow"', episodeActionsEnd);
+    expect(episodeActionsEnd).toBeGreaterThan(episodeActionsAt);
+    expect(overflowAt).toBeGreaterThan(episodeActionsEnd);
+    expect(mediaView.slice(overflowAt, overflowAt + 500)).toContain('aria-haspopup="dialog"');
+    expect(mediaView).toContain("<WebEpisodeActionSheet");
+    expect(mediaView).not.toContain('className="tv-episode-action tv-episode-download"');
   });
 
   it("does not render the direct download action in the player", () => {

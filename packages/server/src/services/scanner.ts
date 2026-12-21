@@ -633,7 +633,14 @@ export class ScannerService {
     }
 
     const conditions = [
-      or(isNull(mediaItems.tmdbId), eq(mediaItems.needsMatch, true)),
+      or(
+        isNull(mediaItems.tmdbId),
+        eq(mediaItems.needsMatch, true),
+        and(
+          isNull(mediaItems.contentRating),
+          isNull(mediaItems.contentRatingCheckedAt),
+        ),
+      ),
     ];
     if (libraryId !== undefined) {
       conditions.push(eq(mediaItems.libraryId, libraryId));
@@ -657,6 +664,7 @@ export class ScannerService {
       onProgress?.({ total: items.length, updated, skipped });
     }
 
+    if (updated > 0) this.scheduleCatalogRevalidate(0);
     return { updated, skipped };
   }
 
@@ -698,6 +706,7 @@ export class ScannerService {
           genres: match.genres?.map((g) => g.name).join(", ") ?? null,
           rating: match.vote_average ?? null,
           contentRating: extractMovieContentRating(match),
+          contentRatingCheckedAt: new Date(),
           matchConfidence: 1,
           needsMatch: false,
           updatedAt: new Date(),
@@ -734,6 +743,7 @@ export class ScannerService {
         genres: match.genres?.map((g) => g.name).join(", ") ?? null,
         rating: match.vote_average ?? null,
         contentRating: extractTvContentRating(match),
+        contentRatingCheckedAt: new Date(),
         matchConfidence: 1,
         needsMatch: false,
         updatedAt: new Date(),
@@ -751,6 +761,20 @@ export class ScannerService {
   private async refreshMovieItem(
     item: typeof mediaItems.$inferSelect,
   ): Promise<boolean> {
+    if (item.tmdbId != null && !item.needsMatch) {
+      const details = await this.metadata.getMovieDetails(item.tmdbId);
+      if (!details) return false;
+
+      await this.db
+        .update(mediaItems)
+        .set({
+          contentRating: extractMovieContentRating(details),
+          contentRatingCheckedAt: new Date(),
+        })
+        .where(eq(mediaItems.id, item.id));
+      return true;
+    }
+
     const file = await this.db.query.movieFiles.findFirst({
       where: eq(movieFiles.mediaItemId, item.id),
     });
@@ -785,6 +809,7 @@ export class ScannerService {
         genres: match.genres?.map((g) => g.name).join(", ") ?? null,
         rating: match.vote_average ?? null,
         contentRating: extractMovieContentRating(match),
+        contentRatingCheckedAt: new Date(),
         matchConfidence: confidence,
         needsMatch: confidence < 0.6,
         updatedAt: new Date(),
@@ -797,6 +822,20 @@ export class ScannerService {
   private async refreshTvItem(
     item: typeof mediaItems.$inferSelect,
   ): Promise<boolean> {
+    if (item.tmdbId != null && !item.needsMatch) {
+      const details = await this.metadata.getTvDetails(item.tmdbId);
+      if (!details) return false;
+
+      await this.db
+        .update(mediaItems)
+        .set({
+          contentRating: extractTvContentRating(details),
+          contentRatingCheckedAt: new Date(),
+        })
+        .where(eq(mediaItems.id, item.id));
+      return true;
+    }
+
     let showName = item.title;
     let showYear = item.year ?? undefined;
     const lib = await this.db.query.libraries.findFirst({
@@ -844,6 +883,7 @@ export class ScannerService {
         genres: match.genres?.map((g) => g.name).join(", ") ?? null,
         rating: match.vote_average ?? null,
         contentRating: extractTvContentRating(match),
+        contentRatingCheckedAt: new Date(),
         matchConfidence: confidence,
         needsMatch: confidence < 0.6,
         updatedAt: new Date(),
@@ -1183,6 +1223,7 @@ export class ScannerService {
           genres: match?.genres?.map((g) => g.name).join(", ") ?? null,
           rating: match?.vote_average ?? null,
           contentRating: match ? extractMovieContentRating(match) : null,
+          contentRatingCheckedAt: match ? new Date() : null,
           matchConfidence: confidence,
           needsMatch: !match || confidence < 0.6,
         })
@@ -1269,6 +1310,7 @@ export class ScannerService {
             genres: match?.genres?.map((g) => g.name).join(", ") ?? null,
             rating: match?.vote_average ?? null,
             contentRating: match ? extractTvContentRating(match) : null,
+            contentRatingCheckedAt: match ? new Date() : null,
             matchConfidence: confidence,
             needsMatch: !match || confidence < 0.6,
           })

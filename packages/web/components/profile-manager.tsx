@@ -226,7 +226,7 @@ function ProfileTitleRow({
 }
 
 export function ProfileManager() {
-  const { profiles, currentProfile, refresh: refreshProfiles } = useProfiles();
+  const { profiles, currentProfile, upsertProfile, removeProfile } = useProfiles();
   const [selectedId, setSelectedId] = useState<number | "new">(
     () => currentProfile?.id ?? profiles[0]?.id ?? "new",
   );
@@ -241,6 +241,7 @@ export function ProfileManager() {
   const [searching, setSearching] = useState(false);
   const [removingId, setRemovingId] = useState<number | null>(null);
   const searchRequest = useRef(0);
+  const skipDetailLoadRef = useRef<number | null>(null);
 
   const loadDetail = useCallback(async (profileId: number) => {
     setLoadingDetail(true);
@@ -263,6 +264,10 @@ export function ProfileManager() {
   useEffect(() => {
     if (selectedId === "new") {
       setDetail(null);
+      return;
+    }
+    if (skipDetailLoadRef.current === selectedId) {
+      skipDetailLoadRef.current = null;
       return;
     }
     void loadDetail(selectedId);
@@ -331,6 +336,7 @@ export function ProfileManager() {
     setError(null);
     setMessage(null);
     try {
+      const creating = selectedId === "new";
       const payload = {
         name,
         avatarColor: draft.avatarColor,
@@ -342,15 +348,18 @@ export function ProfileManager() {
         ...(draft.removePin ? { removePin: true } : {}),
       };
       const result =
-        selectedId === "new"
+        creating
           ? await api.createProfile(payload)
           : await api.updateProfile(selectedId, payload);
+      upsertProfile(result.profile);
       setDetail(result.profile);
       setDraft(draftFromProfile(result.profile));
-      setSelectedId(result.profile.id);
+      if (result.profile.id !== selectedId) {
+        skipDetailLoadRef.current = result.profile.id;
+        setSelectedId(result.profile.id);
+      }
       invalidateApiCache();
-      await refreshProfiles();
-      setMessage(selectedId === "new" ? "Profile created." : "Profile saved.");
+      setMessage(creating ? "Profile created." : "Profile saved.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save profile");
     } finally {
@@ -367,9 +376,14 @@ export function ProfileManager() {
     setError(null);
     try {
       await api.deleteProfile(detail.id);
+      const fallback =
+        selectedId !== "new" && selectedId !== detail.id
+          ? selectedId
+          : currentProfile && currentProfile.id !== detail.id
+            ? currentProfile.id
+            : profiles.find((profile) => profile.id !== detail.id)?.id ?? 1;
+      removeProfile(detail.id);
       invalidateApiCache();
-      await refreshProfiles();
-      const fallback = currentProfile?.id ?? profiles.find((profile) => profile.id !== detail.id)?.id ?? 1;
       setSelectedId(fallback);
       setMessage("Profile deleted.");
     } catch (err) {
@@ -384,8 +398,8 @@ export function ProfileManager() {
     try {
       const result = await api.addProfileExclusion(detail.id, mediaItemId);
       setDetail(result.profile);
+      upsertProfile(result.profile);
       invalidateApiCache();
-      await refreshProfiles();
       setMessage("Title hidden for this profile.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not hide title");
@@ -398,8 +412,8 @@ export function ProfileManager() {
     try {
       const result = await api.removeProfileExclusion(detail.id, mediaItemId);
       setDetail(result.profile);
+      upsertProfile(result.profile);
       invalidateApiCache();
-      await refreshProfiles();
       setMessage("Title is visible again.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not restore title");

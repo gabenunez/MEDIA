@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Loader2,
   Plus,
-  ShieldCheck,
   Users,
   X,
 } from "lucide-react";
@@ -161,10 +160,6 @@ export function ProfileChooser({
           <h1 className={cn("text-center font-extrabold tracking-[-0.055em]", isTv ? "mt-2 text-[clamp(1.75rem,6vh,2.8rem)]" : "mt-3 text-4xl sm:text-5xl")}>
             Who&apos;s watching?
           </h1>
-          <p className={cn("text-center text-muted-foreground", isTv ? "mt-1.5 max-w-2xl text-[11px] leading-snug" : "mt-3 max-w-xl text-sm leading-relaxed sm:text-base")}>
-            Keep watch history, favorites, and content controls separate for everyone in the house.
-          </p>
-
           <div
             data-profile-grid=""
             data-tv-row={isTv ? "" : undefined}
@@ -240,10 +235,6 @@ export function ProfileChooser({
             ) : null}
           </div>
 
-          <p className={cn("flex max-w-xl items-center justify-center gap-2 text-center text-muted-foreground", isTv ? "mt-3 text-[9px]" : "mt-7 text-[11px]")}>
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-            Child accounts only show titles allowed by their rating limits and hidden-title list.
-          </p>
         </main>
 
         {isTv ? (

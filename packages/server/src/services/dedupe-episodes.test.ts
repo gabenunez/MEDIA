@@ -27,6 +27,7 @@ function createEpisodeTables(sqlite: Database.Database): DatabaseInstance {
       genres text,
       rating real,
       content_rating text,
+      content_rating_checked_at integer,
       match_confidence real,
       needs_match integer DEFAULT 0,
       watched_at integer,

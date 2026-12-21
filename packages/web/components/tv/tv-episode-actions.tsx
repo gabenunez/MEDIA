@@ -4,6 +4,7 @@ import { Check, RotateCcw } from "lucide-react";
 import { routes } from "@/lib/routes";
 import { START_FROM_BEGINNING_LABEL, cn } from "@/lib/utils";
 import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
+import { DirectDownloadButton } from "@/components/direct-download-button";
 
 /**
  * Per-episode actions revealed when the user presses Right on an episode row.
@@ -18,6 +19,7 @@ export function TvEpisodeActions({
   fileId,
   mediaId,
   watched,
+  episodeNumber,
   canRestart = true,
   interactive = false,
   onToggleWatched,
@@ -25,6 +27,7 @@ export function TvEpisodeActions({
   fileId: number;
   mediaId: number;
   watched: boolean;
+  episodeNumber?: number;
   /** Only show "Start from beginning" when there's progress to restart from. */
   canRestart?: boolean;
   interactive?: boolean;
@@ -33,6 +36,16 @@ export function TvEpisodeActions({
   const hiddenProps = interactive ? {} : { tabIndex: -1, "aria-hidden": true as const };
   return (
     <div className="tv-episode-actions flex shrink-0 items-center gap-1">
+      {interactive && (
+        <DirectDownloadButton
+          fileId={fileId}
+          type="episode"
+          iconOnly
+          label={episodeNumber != null ? `Download episode ${episodeNumber}` : "Download episode"}
+          data-tv-episode-action=""
+          className="tv-episode-action tv-episode-action-primary"
+        />
+      )}
       {canRestart && (
         <TvFocusLink
           href={routes.watchFromStart("episode", fileId, mediaId)}

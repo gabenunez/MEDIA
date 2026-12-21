@@ -124,7 +124,8 @@ export async function profileRoutes(
     return actor.isChild ? null : actor;
   };
 
-  app.get("/api/profiles", async (request) => {
+  app.get("/api/profiles", async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
     const [list, current] = await Promise.all([
       profileService.listSummaries(),
       profileService.current(request),
@@ -137,6 +138,7 @@ export async function profileRoutes(
   });
 
   app.get<{ Params: { id: string } }>("/api/profiles/:id", async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
     if (!(await requireAdult(request))) {
       return reply.status(403).send({ error: "Adult profile required" });
     }
@@ -344,6 +346,7 @@ export async function profileRoutes(
   app.get<{ Params: { id: string }; Querystring: { q?: string } }>(
     "/api/profiles/:id/exclusions/search",
     async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
       const actor = await requireAdult(request);
       if (!actor) return reply.status(403).send({ error: "Adult profile required" });
       const profileId = Number.parseInt(request.params.id, 10);
