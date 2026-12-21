@@ -21,8 +21,8 @@ describe("ProfileAvatarCropper", () => {
       imageSmoothingEnabled: false,
       imageSmoothingQuality: "low",
     } as unknown as CanvasRenderingContext2D);
-    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback) => {
-      callback(new Blob(["cropped"], { type: "image/png" }));
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback, type) => {
+      callback(new Blob(["cropped"], { type: type === "image/png" ? "image/png" : "unsupported" }));
     });
     const onApply = vi.fn();
     const container = document.createElement("div");
@@ -72,7 +72,12 @@ describe("ProfileAvatarCropper", () => {
 
       expect(drawImage).toHaveBeenCalledTimes(1);
       expect(drawImage.mock.calls[0]?.slice(1)).toEqual([400, 200, 400, 400, 0, 0, 512, 512]);
+      expect(toBlob).toHaveBeenCalledWith(expect.any(Function), "image/png");
       expect(onApply).toHaveBeenCalledWith(expect.any(File), "blob:cropped");
+      expect(onApply.mock.calls[0]?.[0]).toMatchObject({
+        name: "family-cropped.png",
+        type: "image/png",
+      });
       expect(createObjectURL).toHaveBeenCalledTimes(2);
     } finally {
       await act(async () => root.unmount());

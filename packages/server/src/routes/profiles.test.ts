@@ -427,6 +427,31 @@ describe("user profiles", () => {
     expect(fs.existsSync(secondFile)).toBe(false);
   });
 
+  it("stores uploaded profile pictures losslessly", async () => {
+    configureMainProfile();
+    const width = 512;
+    const height = 512;
+    const raw = Buffer.alloc(width * height * 3);
+    for (let index = 0; index < raw.length; index++) raw[index] = (index * 37) % 256;
+    const png = await sharp(raw, {
+      raw: { width, height, channels: 3 },
+    }).png().toBuffer();
+
+    const uploaded = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/1/avatar",
+      headers: { "content-type": "image/png" },
+      payload: png,
+    });
+    expect(uploaded.statusCode).toBe(200);
+    const served = await app.inject({
+      method: "GET",
+      url: uploaded.json().profile.avatarPath,
+    });
+    expect(served.statusCode).toBe(200);
+    expect(Buffer.compare(raw, await sharp(served.rawPayload).raw().toBuffer())).toBe(0);
+  });
+
   it("requires PIN verification and valid image data for avatar changes", async () => {
     configureMainProfile();
     db.update(profiles)

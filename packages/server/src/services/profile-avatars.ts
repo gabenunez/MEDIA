@@ -36,7 +36,7 @@ export class ProfileAvatarService {
       })
         .rotate()
         .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: "cover", position: "attention" })
-        .webp({ quality: 84 })
+        .webp({ lossless: true, effort: 4 })
         .toBuffer();
     } catch {
       throw new Error("Upload a valid JPG, PNG, WebP, or GIF image.");

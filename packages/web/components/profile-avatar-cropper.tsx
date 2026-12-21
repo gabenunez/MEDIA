@@ -15,6 +15,16 @@ const MAX_ZOOM = 3;
 type ImageSize = { width: number; height: number };
 type Offset = { x: number; y: number };
 
+async function encodeCroppedCanvas(
+  canvas: HTMLCanvasElement,
+): Promise<{ blob: Blob; extension: "png" }> {
+  const png = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob(resolve, "image/png");
+  });
+  if (png) return { blob: png, extension: "png" };
+  throw new Error("Could not crop this image.");
+}
+
 export function ProfileAvatarCropper({
   file,
   previewName,
@@ -127,12 +137,13 @@ export function ProfileAvatarCropper({
         OUTPUT_SIZE,
       );
 
-      const blob = await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob(resolve, "image/png");
-      });
-      if (!blob) throw new Error("Could not crop this image.");
+      const { blob, extension } = await encodeCroppedCanvas(canvas);
       const baseName = file.name.replace(/\.[^.]+$/, "") || "profile-picture";
-      const croppedFile = new File([blob], `${baseName}-cropped.png`, { type: "image/png" });
+      const croppedFile = new File(
+        [blob],
+        `${baseName}-cropped.${extension}`,
+        { type: blob.type || `image/${extension}` },
+      );
       const previewUrl = URL.createObjectURL(croppedFile);
       previewUrlRef.current = previewUrl;
       onApply(croppedFile, previewUrl);

@@ -103,7 +103,7 @@ For development with hot reload, run `./scripts/dev.sh`.
 
 1. Open MEDIA! and add the folders containing your movies or TV shows.
 2. Scan the library and browse it as soon as the first titles appear.
-3. Optional: complete profile setup during onboarding or open **Profiles** later from Settings. Create Owner, Adult, and Kids profiles, upload cropped profile pictures, set PINs, and configure child rating limits and hidden titles. Click your profile icon in Settings to change your own picture.
+3. Optional: complete profile setup during onboarding or open **Profiles** later from Settings. Create Owner, Adult, and Kids profiles, upload cropped profile pictures, set PINs, and configure child rating limits and hidden titles. Use the **Profiles** link in Settings to edit your own name and picture.
 4. Optional: open **Settings → API keys** to add posters, clear logos, backgrounds, theme music, and online subtitle sources.
 5. Use **Settings → Media Libraries** to rescan, review the latest result, or create custom Decks.
 
