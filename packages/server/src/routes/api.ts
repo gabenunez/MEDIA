@@ -46,6 +46,7 @@ import {
 } from "../services/page-revalidate.js";
 import { checkFfmpegAvailable } from "../utils/ffmpeg.js";
 import { errorMessage, parsePagination } from "./util.js";
+import { getCurrentVersion } from "../services/updates.js";
 import {
   libraries,
   mediaItems,
@@ -113,7 +114,11 @@ export async function apiRoutes(
   };
 
   // Always public — used by start-prod / Docker healthchecks without a session.
-  app.get("/api/health", async () => ({ ok: true }));
+  app.get("/api/health", async () => ({
+    ok: true,
+    version: getCurrentVersion(),
+    releaseId: process.env.MEDIA_RELEASE_ID || null,
+  }));
 
   app.get("/api/status", async (request) => {
     const profile = await profiles.current(request);

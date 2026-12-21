@@ -79,6 +79,10 @@ Your config, database, watch history, and artwork are in the `/config` and
 `/data` volumes, so they carry over untouched. The in-app updater is disabled
 inside containers and points you to this command instead.
 
+Docker Compose replaces the container, so expect a brief connection gap while
+the new container starts. Native Linux/systemd and source installs use the
+staged blue/green updater for zero-downtime promotion.
+
 Pin a specific version instead of `latest` for reproducible deploys:
 
 ```yaml

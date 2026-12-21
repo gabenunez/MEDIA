@@ -37,6 +37,7 @@ import {
 } from "./services/offline-downloads.js";
 import { getHardwareAcceleration } from "./utils/hardware-acceleration.js";
 import { ProfileService } from "./services/profiles.js";
+import { isSlotActive } from "./services/runtime-activity.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -220,7 +221,16 @@ async function main() {
     });
   }
 
-  if (process.env.MEDIA_PRERENDER_BUILD !== "1") {
+  const activeStateFile = process.env.MEDIA_ACTIVE_STATE_FILE || null;
+  const activeSlot = process.env.MEDIA_SLOT || null;
+  let backgroundStarted = false;
+  let cacheCleanupTimer: NodeJS.Timeout | null = null;
+  let activityTimer: NodeJS.Timeout | null = null;
+
+  const startBackgroundWork = () => {
+    if (process.env.MEDIA_PRERENDER_BUILD === "1" || backgroundStarted) return;
+    backgroundStarted = true;
+    thumbnailBackfill.start();
     void getHardwareAcceleration(config.transcoding).then((report) => {
       app.log.info({ hardwareEncoding: report }, "Video encoding capabilities");
     }).catch((err) => {
@@ -229,43 +239,61 @@ async function main() {
     scanner.initializeLibraries().catch((err) => {
       app.log.error(err, "Failed to initialize libraries");
     });
-  }
 
-  const killed = killOrphanFfmpegInCache(config.transcoding.cache_dir);
-  if (killed > 0) {
-    app.log.info({ killed }, "Killed orphan FFmpeg transcode processes");
-  }
-
-  const removed = pruneStaleTranscodeCache(config.transcoding.cache_dir, 30 * 60 * 1000);
-  if (removed > 0) {
-    app.log.info({ removed }, "Pruned stale transcode cache directories");
-  }
-  const orphanedOffline = recoverOrphanedOfflineJobs(config.transcoding.cache_dir);
-  if (orphanedOffline > 0) {
-    app.log.info({ recovered: orphanedOffline }, "Marked interrupted offline encodes as failed");
-  }
-  const prunedOffline = pruneReadyOfflineJobs(config.transcoding.cache_dir);
-  if (prunedOffline > 0) {
-    app.log.info({ removed: prunedOffline }, "Pruned stale offline encode cache");
-  }
-  setInterval(() => {
-    try {
-      const count = pruneStaleTranscodeCache(config.transcoding.cache_dir, 60 * 60 * 1000);
-      if (count > 0) {
-        app.log.info({ removed: count }, "Pruned stale transcode cache directories");
-      }
-    } catch (err) {
-      app.log.error(err, "Failed to prune stale transcode cache");
+    const killed = killOrphanFfmpegInCache(config.transcoding.cache_dir);
+    if (killed > 0) {
+      app.log.info({ killed }, "Killed orphan FFmpeg transcode processes");
     }
-  }, 60 * 60 * 1000);
+    const removed = pruneStaleTranscodeCache(config.transcoding.cache_dir, 30 * 60 * 1000);
+    if (removed > 0) {
+      app.log.info({ removed }, "Pruned stale transcode cache directories");
+    }
+    const orphanedOffline = recoverOrphanedOfflineJobs(config.transcoding.cache_dir);
+    if (orphanedOffline > 0) {
+      app.log.info({ recovered: orphanedOffline }, "Marked interrupted offline encodes as failed");
+    }
+    const prunedOffline = pruneReadyOfflineJobs(config.transcoding.cache_dir);
+    if (prunedOffline > 0) {
+      app.log.info({ removed: prunedOffline }, "Pruned stale offline encode cache");
+    }
+    cacheCleanupTimer = setInterval(() => {
+      try {
+        const count = pruneStaleTranscodeCache(config.transcoding.cache_dir, 60 * 60 * 1000);
+        if (count > 0) {
+          app.log.info({ removed: count }, "Pruned stale transcode cache directories");
+        }
+      } catch (err) {
+        app.log.error(err, "Failed to prune stale transcode cache");
+      }
+    }, 60 * 60 * 1000);
+    cacheCleanupTimer.unref();
+  };
+
+  const stopBackgroundWork = () => {
+    if (!backgroundStarted) return;
+    backgroundStarted = false;
+    thumbnailBackfill.stop();
+    scanner.pauseBackgroundWork();
+    if (cacheCleanupTimer) {
+      clearInterval(cacheCleanupTimer);
+      cacheCleanupTimer = null;
+    }
+  };
+
+  const syncBackgroundActivity = () => {
+    const active = isSlotActive({ stateFile: activeStateFile, slot: activeSlot });
+    if (active) startBackgroundWork();
+    else stopBackgroundWork();
+  };
 
   let shuttingDown = false;
   const shutdown = async (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
     app.log.info({ signal }, "Shutting down MEDIA! server");
-    thumbnailBackfill.stop();
-    stopAllHlsSessions();
+    if (activityTimer) clearInterval(activityTimer);
+    stopBackgroundWork();
+    stopAllHlsSessions("Server shutting down", { preserveOutput: true });
     stopAllOfflineEncodes();
     try {
       await app.close();
@@ -283,7 +311,11 @@ async function main() {
   const host = listenHost(config.server.host, apiOnly);
   await app.listen({ port, host });
   if (process.env.MEDIA_PRERENDER_BUILD !== "1") {
-    thumbnailBackfill.start();
+    syncBackgroundActivity();
+    if (activeStateFile && activeSlot) {
+      activityTimer = setInterval(syncBackgroundActivity, 1_000);
+      activityTimer.unref();
+    }
   }
 
   if (apiOnly) {

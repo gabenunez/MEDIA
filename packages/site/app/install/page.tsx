@@ -82,6 +82,15 @@ export default function InstallPage() {
           </div>
         </details>
         <details className="disclosure">
+          <summary>Update an existing server</summary>
+          <div className="disclosure-body prose">
+            <p>
+              Linux and source installs update from <strong>Settings → Updates</strong> or by running <code>./update.sh</code>. MEDIA! stages the release beside the running server, verifies the exact release through the gateway, switches traffic without restarting the public listener, and keeps the previous release for rollback and automatic failover.
+            </p>
+            <p>Docker Compose installs update with <code>docker compose pull &amp;&amp; docker compose up -d</code>.</p>
+          </div>
+        </details>
+        <details className="disclosure">
           <summary>Connect an Android TV</summary>
           <div className="disclosure-body prose">
             <p>From the source checkout, build the sideload APK with JDK 17 and the Android SDK. Enable debugging on your TV and connect it with ADB before installing.</p>

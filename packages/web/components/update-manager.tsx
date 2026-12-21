@@ -178,8 +178,8 @@ export function UpdateManager() {
                 Update in progress
               </div>
               <p className="mt-1 text-muted-foreground">
-                MEDIA! is downloading, building, and restarting. This page may disconnect for a
-                minute.
+                MEDIA! is downloading, building, and promoting the new release. The current
+                version stays online while this completes.
               </p>
             </div>
           ) : null}

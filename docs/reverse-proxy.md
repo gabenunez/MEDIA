@@ -9,7 +9,7 @@ server:
   public_prefix: /reel
 ```
 
-Saving from Settings rebuilds (when the prefix changes) and restarts MEDIA! so Next.js `basePath` matches.
+Saving from Settings builds a new release when the prefix changes and promotes it through the blue/green gateway, so Next.js `basePath` updates without restarting the public listener.
 
 ## Apache example
 

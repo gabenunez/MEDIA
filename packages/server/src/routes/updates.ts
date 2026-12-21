@@ -34,7 +34,7 @@ export async function updateRoutes(app: FastifyInstance, configManager: ConfigMa
 
         return {
           success: true,
-          message: "Update started. The server will restart when the update completes.",
+          message: "Update started. MEDIA! will stay online while the new release is built and promoted.",
           releaseTag,
         };
       } catch (err) {

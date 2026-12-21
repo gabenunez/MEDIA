@@ -138,10 +138,12 @@ export function SettingsClient() {
     setPrefixMessage(null);
     try {
       const result = await api.updateServerSettings({ public_prefix: publicPrefix });
+      const normalizedPrefix = publicPrefix.trim().replace(/^\/+|\/+$/g, "");
+      const nextPath = normalizedPrefix ? `/${normalizedPrefix}/` : "/";
       setPrefixMessage(
         result.rebuild
-          ? "Prefix saved. MEDIA! is rebuilding and restarting — this page will reconnect shortly."
-          : "Prefix saved. MEDIA! is restarting — this page will reconnect shortly.",
+          ? `Prefix saved. MEDIA! is rebuilding and promoting without downtime. Continue at ${nextPath} shortly.`
+          : "Prefix saved. MEDIA! is promoting the new runtime without downtime.",
       );
     } catch (err) {
       setPrefixMessage(err instanceof Error ? err.message : "Failed to save prefix");

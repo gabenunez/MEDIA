@@ -157,6 +157,7 @@ export class ScannerService {
   private pendingMediaIds = new Set<number>();
   private revalidateTimer: ReturnType<typeof setTimeout> | null = null;
   private loggedIngestBacklog = false;
+  private backgroundPaused = false;
 
   constructor(
     private db: DatabaseInstance,
@@ -173,6 +174,7 @@ export class ScannerService {
   }
 
   async initializeLibraries(): Promise<void> {
+    this.backgroundPaused = false;
     // Merge duplicate show rows first so season/episode dedupe can then
     // consolidate across what used to be separate show entries.
     const removedShows = await this.dedupeTvShows();
@@ -229,6 +231,7 @@ export class ScannerService {
 
   /** Run a library scan in the background without blocking the caller. */
   scheduleScan(libraryId: number, options?: ScanOptions): void {
+    if (this.backgroundPaused) return;
     void this.scanLibrary(libraryId, options).catch((err) => {
       console.error(
         `Background scan failed for library ${libraryId}:`,
@@ -382,6 +385,7 @@ export class ScannerService {
   }
 
   startWatcher(libraryId: number, libraryPath: string): void {
+    if (this.backgroundPaused) return;
     if (this.watchers.has(libraryId)) return;
 
     const root = readLibraryRoot(libraryPath);
@@ -420,6 +424,25 @@ export class ScannerService {
     });
 
     this.watchers.set(libraryId, watcher);
+  }
+
+  /** Stop background scanners/watchers while this slot is draining requests. */
+  pauseBackgroundWork(): void {
+    this.backgroundPaused = true;
+    for (const watcher of this.watchers.values()) {
+      void watcher.close().catch(() => undefined);
+    }
+    this.watchers.clear();
+    for (const pending of this.pendingRemovals.values()) {
+      clearTimeout(pending.timer);
+    }
+    this.pendingRemovals.clear();
+    if (this.revalidateTimer) {
+      clearTimeout(this.revalidateTimer);
+      this.revalidateTimer = null;
+    }
+    this.pendingMediaIds.clear();
+    this.ingestQueue.clear();
   }
 
   async scanLibrary(libraryId: number, options: ScanOptions = {}): Promise<void> {

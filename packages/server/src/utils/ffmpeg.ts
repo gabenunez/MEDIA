@@ -22,6 +22,14 @@ import {
   transcodeSessionTracker,
   type TranscodeSessionMetadata,
 } from "./transcode-session-tracker.js";
+import {
+  getProcessOwnerSlot,
+  isProcessOwnerAlive,
+  isOwnedByOtherLiveProcess,
+  readProcessOwner,
+  removeProcessOwner,
+  writeProcessOwner,
+} from "./process-owner.js";
 
 const execFileAsync = promisify(execFile);
 export const MAX_CONCURRENT_TRANSCODES = 4;
@@ -717,6 +725,7 @@ function startHlsProcess(
   const child = spawn("ffmpeg", args, {
     stdio: ["ignore", logStream, logStream],
   });
+  writeProcessOwner(outputDir, { encoderPid: child.pid ?? null });
   const session: HlsSession = {
     id: sessionId,
     process: child,
@@ -735,6 +744,7 @@ function startHlsProcess(
   child.on("close", (code) => {
     closeLog();
     writeExitCode(outputDir, code);
+    removeProcessOwner(outputDir);
     activeSessions.delete(sessionId);
     transcodeSessionTracker.finish(
       sessionId,
@@ -748,6 +758,7 @@ function startHlsProcess(
   child.on("error", (err) => {
     closeLog();
     writeExitCode(outputDir, -1);
+    removeProcessOwner(outputDir);
     activeSessions.delete(sessionId);
     transcodeSessionTracker.finish(sessionId, -1, err.message);
     console.warn(`HLS ${label} failed for session ${sessionId}:`, err.message);
@@ -1161,8 +1172,38 @@ export function resolveHlsSession(
     outputDir,
     playlistPath: path.join(outputDir, "master.m3u8"),
     lastAccess: Date.now(),
-    lastServedSegmentIndex: -1,
+    lastServedSegmentIndex: readServedSegmentIndex(outputDir),
   };
+}
+
+export function readServedSegmentIndex(outputDir: string): number {
+  try {
+    const value = Number.parseInt(fs.readFileSync(path.join(outputDir, ".served-index"), "utf8").trim(), 10);
+    return Number.isInteger(value) && value >= 0 ? value : -1;
+  } catch {
+    return -1;
+  }
+}
+
+export function recordHlsServedSegment(outputDir: string, index: number): void {
+  if (!Number.isInteger(index) || index < 0) return;
+  try {
+    const current = readServedSegmentIndex(outputDir);
+    if (index <= current) return;
+    fs.writeFileSync(path.join(outputDir, ".served-index"), `${index}\n`);
+  } catch {
+    // best effort; live memory still tracks the session in this process
+  }
+}
+
+export function isHlsSessionOwnedByOtherProcess(outputDir: string): boolean {
+  const owner = readProcessOwner(outputDir);
+  if (owner) return owner.pid !== process.pid && isProcessOwnerAlive(outputDir);
+  return hasLiveForeignFfmpegInDir(outputDir);
+}
+
+export function getHlsSessionOwnerSlot(outputDir: string): string | null {
+  return getProcessOwnerSlot(outputDir);
 }
 
 export function listHlsSegments(outputDir: string): string[] {
@@ -1524,9 +1565,14 @@ export function getTranscodeSessionReport(): TranscodeSessionReport {
   };
 }
 
-export function stopHlsSession(sessionId: string, reason = "Stopped"): void {
+export function stopHlsSession(
+  sessionId: string,
+  reason = "Stopped",
+  options: { preserveOutput?: boolean } = {},
+): void {
   const session = activeSessions.get(sessionId);
   if (!session) return;
+  if (isOwnedByOtherLiveProcess(session.outputDir)) return;
   transcodeSessionTracker.stop(sessionId, reason);
   try {
     session.process?.kill("SIGTERM");
@@ -1535,6 +1581,8 @@ export function stopHlsSession(sessionId: string, reason = "Stopped"): void {
   }
   activeSessions.delete(sessionId);
   killFfmpegInDir(session.outputDir);
+  removeProcessOwner(session.outputDir);
+  if (options.preserveOutput) return;
   try {
     removeTranscodeDir(session.outputDir);
   } catch (err) {
@@ -1544,9 +1592,12 @@ export function stopHlsSession(sessionId: string, reason = "Stopped"): void {
 }
 
 /** Stop every tracked HLS encoder during an orderly server shutdown. */
-export function stopAllHlsSessions(reason = "Stopped"): void {
+export function stopAllHlsSessions(
+  reason = "Stopped",
+  options: { preserveOutput?: boolean } = {},
+): void {
   for (const sessionId of [...activeSessions.keys()]) {
-    stopHlsSession(sessionId, reason);
+    stopHlsSession(sessionId, reason, options);
   }
 }
 
@@ -1561,6 +1612,7 @@ export function stopTranscodeSessionsForMedia(
   for (const entry of fs.readdirSync(cacheDir)) {
     if (!entry.startsWith(sessionPrefix)) continue;
     if (entry === keepSessionId) continue;
+    if (isOwnedByOtherLiveProcess(path.join(cacheDir, entry))) continue;
     // Never kill a session another request is actively pulling from — only
     // reap genuinely stale sessions. This runs on every playlist poll, so
     // killing an in-use session here is what freezes playback mid-movie.
@@ -1621,6 +1673,8 @@ export function killOrphanFfmpegInCache(cacheDir: string): number {
         ? path.join(cacheDir, dirMatch[1])
         : null;
       if (sessionDir && trackedDirs.has(sessionDir)) continue;
+      if (sessionDir && isProcessOwnerAlive(sessionDir)) continue;
+      if (isParentMediaServer(pid)) continue;
 
       try {
         process.kill(pid, "SIGTERM");
@@ -1634,6 +1688,54 @@ export function killOrphanFfmpegInCache(cacheDir: string): number {
   }
 
   return killed;
+}
+
+function isParentMediaServer(pid: number): boolean {
+  try {
+    const parent = Number.parseInt(
+      execSync(`ps -o ppid= -p ${pid}`, { encoding: "utf8" }).trim(),
+      10,
+    );
+    if (!Number.isInteger(parent) || parent <= 1) return false;
+    return isMediaServerProcess(parent);
+  } catch {
+    return false;
+  }
+}
+
+function isMediaServerProcess(pid: number): boolean {
+  try {
+    const command = execSync(`ps -o command= -p ${pid}`, { encoding: "utf8" }).trim();
+    return /node/i.test(command) && /packages\/server\/dist\/index\.js/.test(command);
+  } catch {
+    return false;
+  }
+}
+
+export function hasLiveForeignFfmpegInDir(dir: string): boolean {
+  if (!dir || !fs.existsSync(dir)) return false;
+  let output = "";
+  try {
+    output = execSync("pgrep -af ffmpeg || true", { encoding: "utf8" });
+  } catch {
+    return false;
+  }
+  for (const line of output.split("\n")) {
+    if (!line.includes(dir)) continue;
+    const pid = Number.parseInt(line.trim().split(/\s+/)[0] ?? "", 10);
+    if (!Number.isInteger(pid) || pid <= 0) continue;
+    try {
+      const parent = Number.parseInt(
+        execSync(`ps -o ppid= -p ${pid}`, { encoding: "utf8" }).trim(),
+        10,
+      );
+      if (parent === process.pid) continue;
+      if (parent > 1 && isMediaServerProcess(parent)) return true;
+    } catch {
+      // process exited
+    }
+  }
+  return false;
 }
 
 export function cleanupIdleSessions(maxIdleMs = IDLE_SESSION_MS): void {
@@ -1673,6 +1775,7 @@ export function pruneStaleTranscodeCache(
     }
     if (!stat.isDirectory()) continue;
     if (activeDirs.has(outputDir)) continue;
+    if (isProcessOwnerAlive(outputDir)) continue;
     if (stat.mtimeMs > cutoff) continue;
 
     if (removeTranscodeDir(outputDir)) {

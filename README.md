@@ -96,8 +96,11 @@ For development with hot reload, run `./scripts/dev.sh`.
 ### Update
 
 - **Docker:** `docker compose pull && docker compose up -d`
-- **Other installs:** open **Settings → Updates**, or run `./update.sh`
+- **Linux/source installs:** open **Settings → Updates**, or run `./update.sh`. Updates build in an isolated release directory, start beside the running server, switch traffic only after release-level health checks pass, drain active streams, and keep the previous release for rollback and automatic failover.
+- **Rollback:** `pnpm rollback` promotes the previously active staged release.
 - **Beta releases:** stable releases are used by default. Enable **Beta releases** in **Settings → Updates** to include GitHub pre-releases in update checks.
+
+See [docs/upgrades.md](docs/upgrades.md) for the staged release, health check, drain, backup, and rollback flow.
 
 ## Setup
 

@@ -88,7 +88,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Maintenance",
     question: "How do updates work?",
     answer:
-      "Docker installs update with docker compose pull followed by docker compose up -d. Source and Linux installations can upgrade from Settings → Updates or run ./update.sh. The in-app updater is disabled inside containers and points back to Docker Compose. Enable Beta releases in Settings → Updates to include GitHub pre-releases. Releases and an Atom feed are published from GitHub.",
+      "Docker installs update with docker compose pull followed by docker compose up -d, which briefly replaces the container. Source and Linux installations upgrade from Settings → Updates or ./update.sh: MEDIA! builds an isolated release, preflights database migrations, starts the candidate beside the live server, switches traffic after release-level health checks pass, drains active streams, and keeps the previous release for rollback and automatic failover if a release later becomes unhealthy. The in-app updater is disabled inside containers and points back to Docker Compose. Enable Beta releases in Settings → Updates to include GitHub pre-releases. Releases and an Atom feed are published from GitHub.",
   },
   {
     id: "release-status",

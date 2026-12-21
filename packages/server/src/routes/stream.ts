@@ -38,6 +38,8 @@ import {
   stopTranscodeSessionsForFile,
   probeFile,
   stopHlsSession,
+  isHlsSessionOwnedByOtherProcess,
+  recordHlsServedSegment,
   type BurnSubtitleInput,
 } from "../utils/ffmpeg.js";
 import { getCachedThumbnailPaths, thumbnailCacheDir } from "../utils/thumbnails.js";
@@ -741,7 +743,18 @@ export async function streamRoutes(
       const sourceDurationSeconds =
         probe?.durationMs && probe.durationMs > 0 ? probe.durationMs / 1000 : 0;
 
+      const ownedByOtherProcess = isHlsSessionOwnedByOtherProcess(outputDir);
       let session = resolveHlsSession(sessionId, outputDir, startSeconds);
+      if (!session && ownedByOtherProcess) {
+        await waitForFirstSegment(outputDir, 5_000, 1);
+        session = resolveHlsSession(sessionId, outputDir, startSeconds);
+        if (!session) {
+          return reply
+            .status(503)
+            .header("Retry-After", "1")
+            .send({ error: "Playlist not ready" });
+        }
+      }
 
       // A session can exist on disk but its ffmpeg is no longer running (it was
       // killed, crashed, or the server restarted). If that transcode did NOT
@@ -751,6 +764,7 @@ export async function streamRoutes(
       // treated as finished.
       const deadButIncomplete =
         !!session &&
+        !ownedByOtherProcess &&
         !isTranscodeInProgress(sessionId) &&
         !isTranscodeComplete(outputDir, sourceDurationSeconds);
 
@@ -842,7 +856,7 @@ export async function streamRoutes(
         markHlsSessionActive(sessionId);
       }
 
-      let inProgress = isTranscodeInProgress(sessionId);
+      let inProgress = isTranscodeInProgress(sessionId) || ownedByOtherProcess;
       let playlist = generateHlsPlaylist(
         outputDir,
         config.transcoding.hls_segment_duration,
@@ -857,7 +871,9 @@ export async function streamRoutes(
       if (!playlist && inProgress) {
         const ready = await waitForFirstSegment(outputDir, 3_000, 1);
         if (ready) {
-          inProgress = isTranscodeInProgress(sessionId);
+          inProgress =
+            isTranscodeInProgress(sessionId) ||
+            isHlsSessionOwnedByOtherProcess(outputDir);
           playlist = generateHlsPlaylist(
             outputDir,
             config.transcoding.hls_segment_duration,
@@ -872,7 +888,7 @@ export async function streamRoutes(
         // Don't kill a live, actively-serving session just because we caught
         // the playlist file mid-flush — that would freeze playback. Only fail
         // hard when there's genuinely no session running.
-        if (!isTranscodeInProgress(sessionId)) {
+        if (!inProgress) {
           stopHlsSession(sessionId);
           return reply.status(500).send({ error: "Transcoding failed to start" });
         }
@@ -959,18 +975,23 @@ export async function streamRoutes(
         return reply.status(400).send({ error: "Invalid segment name" });
       }
 
-      const session =
+      let session =
         getHlsSession(sessionId) ??
         resolveHlsSession(sessionId, outputDir, startSeconds);
+      if (!session && isHlsSessionOwnedByOtherProcess(outputDir)) {
+        await waitForHlsSegment(outputDir, segmentName, 20_000);
+        session = resolveHlsSession(sessionId, outputDir, startSeconds);
+      }
       if (!session) {
         return reply.status(404).send({ error: "HLS session not found" });
       }
 
       trackStream(request, reply);
-      session.lastServedSegmentIndex = Math.max(
-        session.lastServedSegmentIndex,
-        parseHlsSegmentIndex(segmentName),
-      );
+      const servedIndex = parseHlsSegmentIndex(segmentName);
+      session.lastServedSegmentIndex = Math.max(session.lastServedSegmentIndex, servedIndex);
+      recordHlsServedSegment(session.outputDir, servedIndex);
+      const ownedByOtherProcess = isHlsSessionOwnedByOtherProcess(session.outputDir);
+      const encoding = isTranscodeInProgress(sessionId) || ownedByOtherProcess;
 
       const segmentPath = path.join(session.outputDir, segmentName);
       let segmentStats: fs.Stats | null = null;
@@ -981,12 +1002,12 @@ export async function streamRoutes(
       }
 
       if (!segmentStats || segmentStats.size === 0) {
-        if (isTranscodeInProgress(sessionId)) {
+        if (encoding) {
           // Stay under the reverse-proxy cutoff. A 30s hang is turned into
           // HTTP 500, and ExoPlayer treats the third media 500 as fatal.
           const ready = await waitForHlsSegment(session.outputDir, segmentName, 20_000);
           if (!ready) {
-            if (isTranscodeInProgress(sessionId)) {
+            if (isTranscodeInProgress(sessionId) || isHlsSessionOwnedByOtherProcess(session.outputDir)) {
               return reply
                 .status(503)
                 .header("Retry-After", "1")
@@ -1011,7 +1032,7 @@ export async function streamRoutes(
         const etag = strongEtagForSize(segmentStats.size, segmentStats.mtimeMs);
         setStrongEtag(reply, etag);
         if (
-          !isTranscodeInProgress(sessionId) &&
+          !encoding &&
           matchConditionalGet(request, reply, etag)
         ) {
           return;
@@ -1020,7 +1041,7 @@ export async function streamRoutes(
 
       setMediaCorsHeaders(request, reply);
       reply.header("Content-Type", "video/mp2t");
-      if (!isTranscodeInProgress(sessionId)) {
+      if (!isTranscodeInProgress(sessionId) && !isHlsSessionOwnedByOtherProcess(session.outputDir)) {
         reply.header("Cache-Control", "public, max-age=31536000, immutable");
       }
       return reply.send(fs.createReadStream(segmentPath));

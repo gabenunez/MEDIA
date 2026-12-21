@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -129,5 +130,178 @@ describe("apiRequestHeaders", () => {
     expect(out["x-forwarded-host"]).toBe("media.example.com");
     expect(out["x-forwarded-proto"]).toBe("https");
     expect(out["x-forwarded-for"]).toBe("203.0.113.5, 127.0.0.1");
+  });
+});
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+function stubServer(label) {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      res.writeHead(200, { "Content-Type": "text/plain" });
+      res.end(`${label}:${req.url}`);
+    });
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      resolve({ server, port: typeof address === "object" && address ? address.port : 0 });
+    });
+  });
+}
+
+function reloadGatewaySocket(socketPath) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ socketPath, path: "/reload", method: "POST" }, (res) => {
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk) => { body += chunk; });
+      res.on("end", () => {
+        if ((res.statusCode || 500) >= 400) reject(new Error(body));
+        else resolve(JSON.parse(body));
+      });
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+describe("managed gateway promotion", () => {
+  it("switches traffic to a healthy slot without restarting the listener", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gateway-managed-"));
+    const stateFile = path.join(tmp, "active.json");
+    const socketPath = path.join(tmp, "gateway.sock");
+    const infoFile = path.join(tmp, "gateway.json");
+    const publicPort = await freePort();
+    const blueApi = await stubServer("blue-api");
+    const blueWeb = await stubServer("blue-web");
+    const greenApi = await stubServer("green-api");
+    const greenWeb = await stubServer("green-web");
+    const writeState = (activeSlot, generation) => {
+      const payload = {
+        generation,
+        activeSlot,
+        publicPrefix: "",
+        slots: {
+          blue: { apiPort: blueApi.port, webPort: blueWeb.port },
+          green: { apiPort: greenApi.port, webPort: greenWeb.port },
+        },
+      };
+      const tmpFile = `${stateFile}.tmp`;
+      fs.writeFileSync(tmpFile, JSON.stringify(payload));
+      fs.renameSync(tmpFile, stateFile);
+    };
+    writeState("blue", 1);
+
+    const child = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "public-gateway.mjs")], {
+      env: {
+        ...process.env,
+        MEDIA_HOST: "127.0.0.1",
+        MEDIA_GATEWAY_PORT: String(publicPort),
+        MEDIA_ACTIVE_STATE_FILE: stateFile,
+        MEDIA_GATEWAY_CONTROL_SOCKET: socketPath,
+        MEDIA_GATEWAY_INFO_FILE: infoFile,
+      },
+    });
+
+    try {
+      let body = "";
+      for (let i = 0; i < 60; i++) {
+        try {
+          body = await (await fetch(`http://127.0.0.1:${publicPort}/api/health`)).text();
+          if (body === "blue-api:/api/health") break;
+        } catch {
+          // starting
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      expect(body).toBe("blue-api:/api/health");
+      expect(await (await fetch(`http://127.0.0.1:${publicPort}/page`)).text()).toBe(
+        "blue-web:/page",
+      );
+
+      writeState("green", 2);
+      await reloadGatewaySocket(socketPath);
+
+      expect(await (await fetch(`http://127.0.0.1:${publicPort}/api/health`)).text()).toBe(
+        "green-api:/api/health",
+      );
+      expect(await (await fetch(`http://127.0.0.1:${publicPort}/page`)).text()).toBe(
+        "green-web:/page",
+      );
+      expect(child.exitCode).toBeNull();
+    } finally {
+      child.kill("SIGTERM");
+      for (const stub of [blueApi, blueWeb, greenApi, greenWeb]) stub.server.close();
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps retrying the public listener until a restarting stack releases the port", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gateway-retry-"));
+    const stateFile = path.join(tmp, "active.json");
+    const socketPath = path.join(tmp, "gateway.sock");
+    const infoFile = path.join(tmp, "gateway.json");
+    const publicPort = await freePort();
+    const blueApi = await stubServer("blue-api");
+    const blueWeb = await stubServer("blue-web");
+    fs.writeFileSync(
+      stateFile,
+      JSON.stringify({
+        generation: 1,
+        activeSlot: "blue",
+        publicPrefix: "",
+        slots: { blue: { apiPort: blueApi.port, webPort: blueWeb.port } },
+      }),
+    );
+    const blocker = http.createServer((req, res) => {
+      res.writeHead(200);
+      res.end("old");
+    });
+    await new Promise((resolve, reject) => {
+      blocker.once("error", reject);
+      blocker.listen(publicPort, "127.0.0.1", resolve);
+    });
+
+    const child = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "public-gateway.mjs")], {
+      env: {
+        ...process.env,
+        MEDIA_HOST: "127.0.0.1",
+        MEDIA_GATEWAY_PORT: String(publicPort),
+        MEDIA_ACTIVE_STATE_FILE: stateFile,
+        MEDIA_GATEWAY_CONTROL_SOCKET: socketPath,
+        MEDIA_GATEWAY_INFO_FILE: infoFile,
+      },
+    });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      expect(child.exitCode).toBeNull();
+      await new Promise((resolve) => blocker.close(resolve));
+      let body = "";
+      for (let i = 0; i < 60; i++) {
+        try {
+          body = await (await fetch(`http://127.0.0.1:${publicPort}/api/health`)).text();
+          if (body === "blue-api:/api/health") break;
+        } catch {
+          // waiting for retry
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      expect(body).toBe("blue-api:/api/health");
+    } finally {
+      child.kill("SIGTERM");
+      blueApi.server.close();
+      blueWeb.server.close();
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
