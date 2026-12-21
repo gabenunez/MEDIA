@@ -48,6 +48,8 @@ pnpm --filter @media-app/site build
 - Open prerelease work against the `beta` branch. Beta builds use SemVer prerelease versions such as `1.0.2-beta.1`.
 - Promote tested beta changes to `main` for stable releases. Stable versions use `X.Y.Z` and are the only versions published as `latest` Docker images.
 - Use the Release workflow to advance either channel; it checks out the matching branch and applies that channel's version bump and GitHub prerelease setting.
+- Before tagging a stable release, review `README.md` and `packages/site` and update feature lists, screenshots, installation docs, FAQ content, release cards, and metadata to match the release. Do the same for a beta when user-facing behavior, setup, settings, or screenshots changed.
+- Commit README and website updates before running `scripts/release.sh`, and run `pnpm --filter @media-app/site test`, `typecheck`, and `build` so the published release includes current documentation.
 
 ## Design and TV changes
 
