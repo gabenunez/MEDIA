@@ -123,7 +123,7 @@ export function TvRow({
         data-tv-row=""
         data-tv-content-row=""
         data-tv-scroll-row=""
-        className={cn("tv-scroll-row flex overflow-x-auto", isTv && "scrollbar-hide")}
+        className={tvScrollRowClassName}
         onPointerEnter={prefetchItems?.length
           ? (event) => prefetchCarouselPosters(event.currentTarget, prefetchItems)
           : undefined}

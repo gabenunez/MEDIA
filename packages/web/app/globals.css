@@ -868,8 +868,6 @@
   .catalog-ui .tv-row-section > .tv-scroll-row {
     grid-column: 1 / -1;
     padding-bottom: 0.65rem;
-    scrollbar-color: hsl(var(--muted-foreground) / 0.45) transparent;
-    scrollbar-width: thin;
   }
 
   .catalog-ui .tv-section-heading {
@@ -2694,15 +2692,15 @@
     height: 0;
   }
 
-  .tv-ui .tv-scroll-row,
-  .tv-ui [data-tv-scroll-row] {
+  :is(.tv-ui, .catalog-ui) .tv-scroll-row,
+  :is(.tv-ui, .catalog-ui) [data-tv-scroll-row] {
     scrollbar-width: none;
     -ms-overflow-style: none;
     scroll-behavior: auto;
   }
 
-  .tv-ui .tv-scroll-row::-webkit-scrollbar,
-  .tv-ui [data-tv-scroll-row]::-webkit-scrollbar {
+  :is(.tv-ui, .catalog-ui) .tv-scroll-row::-webkit-scrollbar,
+  :is(.tv-ui, .catalog-ui) [data-tv-scroll-row]::-webkit-scrollbar {
     display: none;
     width: 0;
     height: 0;

@@ -102,6 +102,41 @@ describe("TV living-room catalog scale", () => {
   });
 });
 
+describe("web catalog shelf scrollbars", () => {
+  const css = readTvGlobalsCss(webRoot);
+  const tvRow = readFileSync(
+    path.join(webRoot, "components/tv/tv-row.tsx"),
+    "utf8",
+  );
+
+  it("keeps web shelves on the shared horizontal scroll row without native scrollbars", () => {
+    expect(tvRow).toContain('className={tvScrollRowClassName}');
+    expect(tvRow).not.toContain('isTv && "scrollbar-hide"');
+    const rowClass = tvRow.match(/const tvScrollRowClassName =\s*"([^"]+)"/)?.[1] ?? "";
+    expect(rowClass).toContain("scrollbar-hide");
+    expect(rowClass).toContain("overflow-x-auto");
+  });
+
+  it("hides native scrollbar tracks for both TV and web scroll rows", () => {
+    const catalogRow = extractCssBlock(css, ".catalog-ui .tv-row-section > .tv-scroll-row {");
+    expect(catalogRow).not.toMatch(/scrollbar-width:\s*thin/);
+    expect(catalogRow).not.toMatch(/scrollbar-color:/);
+
+    const hideHeader = ":is(.tv-ui, .catalog-ui) .tv-scroll-row,\n  :is(.tv-ui, .catalog-ui) [data-tv-scroll-row] {";
+    const hideBlock = extractCssBlock(css, hideHeader);
+    expect(hideBlock).toMatch(/scrollbar-width:\s*none/);
+    expect(hideBlock).toMatch(/-ms-overflow-style:\s*none/);
+
+    const webkitBlock = extractCssBlock(
+      css,
+      ":is(.tv-ui, .catalog-ui) .tv-scroll-row::-webkit-scrollbar,\n  :is(.tv-ui, .catalog-ui) [data-tv-scroll-row]::-webkit-scrollbar {",
+    );
+    expect(webkitBlock).toMatch(/display:\s*none/);
+    expect(webkitBlock).toMatch(/width:\s*0/);
+    expect(webkitBlock).toMatch(/height:\s*0/);
+  });
+});
+
 describe("TV media detail layouts", () => {
   const css = readTvGlobalsCss(webRoot);
   const tvUi = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));
