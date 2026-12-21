@@ -2,6 +2,18 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.4 — 2026-12-21
+
+> **Beta release.** Guided profile onboarding, protected owner and adult roles, PIN verification, and custom cropped profile pictures.
+
+### Profiles
+
+- Added optional profile setup to first-run onboarding. Users can create the owner profile immediately or skip it and set it up later under **Settings → Profiles**.
+- Profile controls stay hidden until a profile is configured, while a compact **Profiles · Not set up** row in Settings links to setup.
+- Added **Owner**, **Adult**, and **Kids** roles. Non-owner adults can only manage kids profiles, and the owner account cannot be edited or deleted by any other profile.
+- Added PIN verification before creating or saving profile changes and before changing profile pictures.
+- Added custom profile picture uploads in onboarding and Profiles, with drag-to-position cropping, zoom controls, and a live avatar preview. Uploads support JPG, PNG, WebP, and GIF up to 5 MB, are processed to square WebP images, and render through Next.js image optimization.
+
 ## 1.0.3-beta.3 — 2026-12-21
 
 > **Beta release.** Instant profile updates, refined web episode actions, and reliable maturity ratings for child profiles.
