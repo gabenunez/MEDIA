@@ -2,6 +2,26 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.3 — 2026-12-21
+
+> **Beta release.** Instant profile updates, refined web episode actions, and reliable maturity ratings for child profiles.
+
+### Profiles
+
+- New profiles appear immediately after creation, and switching profiles takes effect without a page refresh.
+- Profile creation, edits, deletions, and title exclusions update in place, while profile API responses are no longer cached by the browser.
+- Simplified the profile chooser by removing extra helper text.
+
+### Web episode actions
+
+- Redesigned web episode actions as compact icon buttons on desktop, with a touch-friendly overflow sheet for download, restart, and watched actions on smaller screens and touch devices. Android TV remains unchanged.
+- Moved the movie download option into the **More** menu on web.
+
+### Child profiles
+
+- Existing movies and TV shows now scan TMDB maturity ratings during normal library scans and metadata refreshes, restoring eligible titles for child accounts.
+- Added a one-time rating-check marker so titles without a recognized rating are not queried again on every scan.
+
 ## 1.0.3-beta.2 — 2026-12-21
 
 > **Beta release.** Profile page, media downloads, TV spacing, and faster Home updates.
