@@ -25,7 +25,7 @@ export class ProfileAvatarService {
   async save(profileId: number, input: Buffer): Promise<string> {
     if (input.length === 0) throw new Error("Choose an image to upload.");
     if (input.length > PROFILE_AVATAR_MAX_BYTES) {
-      throw new Error("Profile pictures must be 5 MB or smaller.");
+      throw new Error("Profile picture upload is too large.");
     }
 
     let output: Buffer;

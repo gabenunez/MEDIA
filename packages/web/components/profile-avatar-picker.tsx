@@ -2,10 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Camera, Trash2, Upload } from "lucide-react";
-import {
-  PROFILE_AVATAR_MAX_BYTES,
-  PROFILE_AVATAR_MIME_TYPES,
-} from "@media-app/shared";
+import { PROFILE_AVATAR_MIME_TYPES } from "@media-app/shared";
 import { ProfileAvatarCropper } from "@/components/profile-avatar-cropper";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { cn } from "@/lib/utils";
@@ -15,9 +12,6 @@ const ACCEPT = PROFILE_AVATAR_MIME_TYPES.join(",");
 export function validateProfileAvatarFile(file: File): string | null {
   if (!(PROFILE_AVATAR_MIME_TYPES as readonly string[]).includes(file.type)) {
     return "Choose a JPG, PNG, WebP, or GIF image.";
-  }
-  if (file.size > PROFILE_AVATAR_MAX_BYTES) {
-    return "Profile pictures must be 5 MB or smaller.";
   }
   return null;
 }
