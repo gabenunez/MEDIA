@@ -2,6 +2,18 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.21 — 2026-12-22
+
+> **Beta release.** Added native AirPlay controls where Safari/WebKit supports them.
+
+### Web and mobile
+
+- Added an AirPlay button to the desktop and mobile watch controls when the active video exposes WebKit’s native AirPlay route picker.
+- Opened Safari’s system AirPlay picker directly from the video element and reflected the connected wireless state in the button.
+- Reattached route state tracking when the player switches video slots during quality handoff.
+- Kept the button hidden on browsers that do not implement Apple’s route-picker API, and placed it in the existing responsive mobile utility row.
+- Updated README and site FAQ guidance and added AirPlay capability tests.
+
 ## 1.0.3-beta.20 — 2026-12-22
 
 > **Beta release.** Chromecast controls now fit on mobile watch pages.
