@@ -54,9 +54,13 @@ describe("shared web and TV media detail", () => {
     expect(watchClient).toContain("flex w-full shrink-0 items-center justify-between gap-1 sm:w-auto sm:justify-start");
     expect(watchClient).toContain("compactOnMobile");
     const castAt = watchClient.indexOf("<CastButton onCast={handleCast}");
+    const airPlayAt = watchClient.indexOf("<AirPlayButton", castAt);
     const fullscreenAt = watchClient.indexOf('label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}', castAt);
     expect(castAt).toBeGreaterThan(-1);
-    expect(fullscreenAt).toBeGreaterThan(castAt);
+    expect(airPlayAt).toBeGreaterThan(castAt);
+    expect(watchClient.slice(airPlayAt, airPlayAt + 180)).toContain("videoRef={videoRef}");
+    expect(watchClient.slice(airPlayAt, airPlayAt + 180)).toContain("slot={activeVideoSlot}");
+    expect(fullscreenAt).toBeGreaterThan(airPlayAt);
   });
 
   it("places the web movie download inside the More menu", () => {

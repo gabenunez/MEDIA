@@ -85,6 +85,7 @@ import { detectClientCapabilities } from "@/lib/client-capabilities";
 import { reportServerUnreachable } from "@/lib/server-connection";
 import { Button } from "@/components/ui/button";
 import { CastButton } from "@/components/cast-button";
+import { AirPlayButton } from "@/components/airplay-button";
 import { PlaybackPosterBackdrop } from "@/components/playback-poster-backdrop";
 import { PlaybackStartupOverlay } from "@/components/playback-startup-overlay";
 import { TvCastButton, type TvCastPayload } from "@/components/tv-cast-button";
@@ -2408,6 +2409,12 @@ function WatchDesktopClient() {
                 </div>
 
                 <CastButton onCast={handleCast} className="watch-control-btn" />
+
+                <AirPlayButton
+                  videoRef={videoRef}
+                  slot={activeVideoSlot}
+                  className="watch-control-btn"
+                />
 
                 <TvCastButton onCast={handleTvCast} className="watch-control-btn" />
 
