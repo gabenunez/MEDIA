@@ -10,6 +10,7 @@ import type { ScannerService } from "../services/scanner.js";
 import type { MetadataService } from "../services/metadata.js";
 import type { ThemeService } from "../services/themes.js";
 import { getBrowseShortcuts } from "../config.js";
+import { getContainerMediaFolders, isContainerInstall } from "../utils/container.js";
 import { browseDirectory, validateLibraryPath } from "../utils/paths.js";
 import {
   checkFfmpegAvailable,
@@ -292,6 +293,14 @@ export async function settingsRoutes(
       }
     },
   );
+
+  app.get("/api/library-environment", async () => {
+    const container = isContainerInstall();
+    return {
+      container,
+      mediaFolders: container ? getContainerMediaFolders() : [],
+    };
+  });
 
   app.get<{ Querystring: { path?: string } }>("/api/browse", async (request) => {
     return browseDirectory(request.query.path);

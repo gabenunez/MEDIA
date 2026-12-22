@@ -74,7 +74,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Libraries",
     question: "Why has a new file not appeared in my library yet?",
     answer:
-      "Open Settings → Media Libraries and check the latest scan result. Files may still be downloading, the configured path may not match the folder inside Docker, or the scanner may still be fetching metadata or artwork. MEDIA! keeps incomplete downloads out of the library until they finish.",
+      "Open Settings → Media Libraries and check the latest scan result. Files may still be downloading, the configured path may not match the folder inside Docker, or the scanner may still be fetching metadata or artwork. Inside Docker, the library form lists folders already shared under /media and /mnt, and shows the volume plus docker compose up -d --force-recreate steps needed to add a host drive. MEDIA! keeps incomplete downloads out of the library until they finish.",
   },
   {
     id: "backups",

@@ -69,7 +69,7 @@ Replace `/path/to/movies` and `/path/to/tv` with your own folders. Remove a moun
 docker compose up -d
 ```
 
-Open `http://localhost:8096` and add your first library using the path inside the container, such as `/media/movies`. For updates, proxy setup, and more examples, see [docs/docker.md](docs/docker.md).
+Open `http://localhost:8096` and add your first library. When MEDIA! detects Docker, it lists folders already shared under `/media` and shows the exact volume and `docker compose up -d --force-recreate` steps needed to add another drive. For updates, proxy setup, and more examples, see [docs/docker.md](docs/docker.md).
 
 ### Linux VPS without Docker
 

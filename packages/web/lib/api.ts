@@ -159,6 +159,11 @@ export interface BrowseShortcut {
   path: string;
 }
 
+export interface LibraryEnvironment {
+  container: boolean;
+  mediaFolders: Array<BrowseShortcut & { kind: "movies" | "tv" | "other" }>;
+}
+
 export interface LibraryDeck {
   id: number;
   name: string;
@@ -733,6 +738,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ sourcePaths }),
     }),
+  getLibraryEnvironment: () => fetchApi<LibraryEnvironment>("/api/library-environment"),
   browse: (path?: string) =>
     fetchApi<BrowseResult>(
       `/api/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`,

@@ -16,6 +16,8 @@ interface FolderPickerProps {
   rootPath?: string;
   validateScope?: "library" | "deck";
   libraryId?: number;
+  placeholder?: string;
+  defaultPath?: string;
 }
 
 export function FolderPicker({
@@ -26,6 +28,8 @@ export function FolderPicker({
   rootPath,
   validateScope = "library",
   libraryId,
+  placeholder = "/Users/you/Movies",
+  defaultPath,
 }: FolderPickerProps) {
   const [open, setOpen] = useState(false);
   const [browse, setBrowse] = useState<BrowseResult | null>(null);
@@ -82,7 +86,7 @@ export function FolderPicker({
 
   const openPicker = async () => {
     setOpen(true);
-    await loadBrowse(value || rootPath || undefined);
+    await loadBrowse(value || rootPath || defaultPath || undefined);
   };
 
   const navigate = async (nextPath: string) => {
@@ -110,7 +114,7 @@ export function FolderPicker({
           id={inputId}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="/Users/you/Movies"
+          placeholder={placeholder}
           className={cn(validation && "ring-2 ring-red-400/50")}
         />
         <Button type="button" variant="outline" onClick={openPicker}>

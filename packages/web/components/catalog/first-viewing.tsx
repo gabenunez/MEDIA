@@ -85,7 +85,7 @@ export function FirstViewing(props: FirstViewingProps) {
           <>
             <p className={styles.step}>02 <span>·</span> Your library</p>
             <h2 className="mt-2 text-xl font-semibold">Add your first library</h2>
-            <p className="mb-5 mt-1 text-sm text-muted-foreground">Choose a folder on the computer running MEDIA!. No API key is needed to watch.</p>
+            <p className="mb-5 mt-1 text-sm text-muted-foreground">Choose a folder MEDIA! can read. No API key is needed to watch.</p>
             <LibraryForm onSaved={props.onLibrarySaved} />
           </>
         ) : stage === "scan" ? (

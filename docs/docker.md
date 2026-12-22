@@ -47,7 +47,7 @@ simple image pull — nothing is lost.
    docker compose up -d
    ```
 
-4. Open **http://localhost:8096**. Under **Add your first library**, choose a type and browse to the folder under **Media** (or enter `/media/movies` or `/media/tv` directly). Select **Add and scan**. Add more folders in **Settings → Media Libraries**.
+4. Open **http://localhost:8096**. Under **Add your first library**, MEDIA! detects the container and lists folders already shared under `/media` and `/mnt`. Choose one of those folders, or follow the on-screen volume and `docker compose up -d --force-recreate` steps if you need to expose another host drive. Select **Add and scan**. Add more folders in **Settings → Media Libraries**.
 
 You can watch as soon as titles appear. Add a [TMDB API key](https://www.themoviedb.org/settings/api) later for posters and descriptions, or set `TMDB_API_KEY` before starting the container for the first time.
 

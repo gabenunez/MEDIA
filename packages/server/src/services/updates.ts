@@ -5,6 +5,9 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { GITHUB_REPO, compareVersions, isNewerVersion, normalizeVersion } from "@media-app/shared";
 import { resolveConfigDir } from "../utils/paths.js";
+import { isContainerInstall } from "../utils/container.js";
+
+export { isContainerInstall } from "../utils/container.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -536,11 +539,6 @@ export function isUpdateInProgress(): boolean {
     // Another process may be cleaning it up.
   }
   return false;
-}
-
-/** True when running inside the official Docker image. */
-export function isContainerInstall(): boolean {
-  return process.env.MEDIA_CONTAINER === "1";
 }
 
 function isUpdateSupported(installDir: string): boolean {

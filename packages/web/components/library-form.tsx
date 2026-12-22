@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { Film, Loader2, Tv } from "lucide-react";
-import { api, type SettingsLibrary } from "@/lib/api";
+import { api, type LibraryEnvironment, type SettingsLibrary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FolderPicker } from "@/components/folder-picker";
+import { DockerLibraryGuide } from "@/components/docker-library-guide";
 
 const libraryNames = { movies: "Movies", tv: "TV Shows" } as const;
 
@@ -24,7 +25,34 @@ export function LibraryForm({
   const [path, setPath] = useState(library?.path ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [environment, setEnvironment] = useState<LibraryEnvironment | null>(null);
   const name = customName.trim() || libraryNames[type];
+  const inDocker = environment?.container === true;
+  const dockerBrowseStart = inDocker
+    ? environment?.mediaFolders.find((folder) => folder.kind === type)?.path ??
+      environment?.mediaFolders[0]?.path ??
+      "/"
+    : undefined;
+
+  useEffect(() => {
+    let cancelled = false;
+    void api.getLibraryEnvironment()
+      .then((result) => {
+        if (!cancelled) setEnvironment(result);
+      })
+      .catch(() => {
+        // Older servers and offline previews simply keep the standard path form.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const chooseDockerFolder = (folder: LibraryEnvironment["mediaFolders"][number]) => {
+    setPath(folder.path);
+    setError(null);
+    if (folder.kind === "movies" || folder.kind === "tv") setType(folder.kind);
+  };
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -46,6 +74,14 @@ export function LibraryForm({
   return (
     <form onSubmit={handleSave}>
       <fieldset className="space-y-4" disabled={saving}>
+        {environment?.container ? (
+          <DockerLibraryGuide
+            folders={environment.mediaFolders}
+            selectedPath={path}
+            onSelect={chooseDockerFolder}
+          />
+        ) : null}
+
         <div role="group" aria-label="Library type">
           <p className="mb-1.5 text-sm font-medium">Type</p>
           <div className="flex gap-2">
@@ -66,8 +102,16 @@ export function LibraryForm({
         </div>
 
         <div>
-          <label htmlFor={`${id}-path`} className="mb-1.5 block text-sm font-medium">Media folder</label>
-          <FolderPicker inputId={`${id}-path`} value={path} onChange={setPath} />
+          <label htmlFor={`${id}-path`} className="mb-1.5 block text-sm font-medium">
+            {inDocker ? "Folder shared with MEDIA!" : "Media folder"}
+          </label>
+          <FolderPicker
+            inputId={`${id}-path`}
+            value={path}
+            onChange={setPath}
+            placeholder={inDocker ? "/media/movies" : undefined}
+            defaultPath={dockerBrowseStart}
+          />
         </div>
 
         <div>
