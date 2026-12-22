@@ -135,6 +135,20 @@ describe("web catalog shelf scrollbars", () => {
     expect(webkitBlock).toMatch(/width:\s*0/);
     expect(webkitBlock).toMatch(/height:\s*0/);
   });
+
+  it("fades the right edge of overflowing desktop shelves", () => {
+    expect(tvRow).toContain('data-overflow-after={overflow.after ? "" : undefined}');
+
+    const fadeBlock = extractCssBlock(
+      css,
+      ".catalog-ui .catalog-shelf-scroll-shell[data-overflow-after]::after {",
+    );
+    expect(fadeBlock).toMatch(/position:\s*absolute/);
+    expect(fadeBlock).toMatch(/inset-block:\s*0/);
+    expect(fadeBlock).toMatch(/pointer-events:\s*none/);
+    expect(fadeBlock).toMatch(/background:\s*linear-gradient\(/);
+    expect(fadeBlock).not.toMatch(/backdrop-filter/);
+  });
 });
 
 describe("web desktop max-width container", () => {
@@ -176,7 +190,10 @@ describe("web desktop max-width container", () => {
     const section = extractCssBlock(css, ".catalog-ui .tv-home-page > .tv-row-section {");
     expect(section).toMatch(/padding-inline:\s*var\(--web-home-offset\)/);
 
-    const row = extractCssBlock(css, ".catalog-ui .tv-home-page > .tv-row-section > .tv-scroll-row {");
+    const row = extractCssBlock(
+      css,
+      ".catalog-ui .tv-home-page > .tv-row-section > .catalog-shelf-scroll-shell > .tv-scroll-row {",
+    );
     expect(row).toMatch(/margin-inline:\s*0/);
     expect(row).toMatch(/padding-inline:\s*0/);
     expect(row).toMatch(/scroll-padding-inline:\s*var\(--tv-page-gutter\)/);

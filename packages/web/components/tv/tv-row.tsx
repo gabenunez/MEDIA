@@ -88,6 +88,30 @@ export function TvRow({
     });
   }
 
+  const scrollRow = (
+    <div
+      id={rowId}
+      ref={rowRef}
+      data-tv-row=""
+      data-tv-content-row=""
+      data-tv-scroll-row=""
+      className={tvScrollRowClassName}
+      onPointerEnter={prefetchItems?.length
+        ? (event) => prefetchCarouselPosters(event.currentTarget, prefetchItems)
+        : undefined}
+    >
+      {children}
+      {isTv && seeAllHref ? (
+        <TvSeeAllTile
+          href={seeAllHref}
+          label={seeAllLabel}
+          detail={seeAllDetail}
+          layout={seeAllLayout}
+        />
+      ) : null}
+    </div>
+  );
+
   return (
     <section
       className={cn("tv-row-section", className)}
@@ -117,27 +141,14 @@ export function TvRow({
           )}
         </div>
       )}
-      <div
-        id={rowId}
-        ref={rowRef}
-        data-tv-row=""
-        data-tv-content-row=""
-        data-tv-scroll-row=""
-        className={tvScrollRowClassName}
-        onPointerEnter={prefetchItems?.length
-          ? (event) => prefetchCarouselPosters(event.currentTarget, prefetchItems)
-          : undefined}
-      >
-        {children}
-        {isTv && seeAllHref ? (
-          <TvSeeAllTile
-            href={seeAllHref}
-            label={seeAllLabel}
-            detail={seeAllDetail}
-            layout={seeAllLayout}
-          />
-        ) : null}
-      </div>
+      {isTv ? scrollRow : (
+          <div
+            className="catalog-shelf-scroll-shell"
+            data-overflow-after={overflow.after ? "" : undefined}
+          >
+            {scrollRow}
+          </div>
+      )}
     </section>
   );
 }
