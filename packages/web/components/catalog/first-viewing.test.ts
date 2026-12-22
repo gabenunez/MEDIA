@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -50,6 +53,15 @@ async function renderProfileStep() {
     },
   };
 }
+
+describe("setup chrome", () => {
+  it("hides the global app header during every onboarding stage", () => {
+    const css = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "first-viewing.module.css"), "utf8");
+    expect(css).toContain(":global([data-web-only]):has(.frame) > :global(header)");
+    expect(css).toContain(":global([data-web-only]):has(.welcome) > :global(header)");
+    expect(css).toContain("display: none;");
+  });
+});
 
 describe("library onboarding headline", () => {
   it("breaks the headline into exactly two intentional lines", async () => {

@@ -13,6 +13,11 @@
   display: none;
 }
 
+:global([data-web-only]):has(.frame) > :global(header),
+:global([data-web-only]):has(.welcome) > :global(header) {
+  display: none;
+}
+
 .marquee {
   display: flex;
   flex-direction: column;

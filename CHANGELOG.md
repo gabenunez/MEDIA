@@ -10,6 +10,7 @@
 
 - Added a click-to-continue “Welcome to MEDIA!” transition before first-run profile setup, with a cinematic exit into the setup card.
 - Kept the welcome screen minimal and preserved reduced-motion behavior.
+- Hid the global app header across the welcome and setup stages so onboarding stays focused.
 - Remembered the welcome acknowledgment for the browser session so refreshes during setup go straight to the profile form.
 - Locked “Your movie night starts here.” to exactly two intentional lines at desktop and phone widths.
 
