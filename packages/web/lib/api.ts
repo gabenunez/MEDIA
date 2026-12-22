@@ -449,6 +449,8 @@ export interface StreamInfo {
   /** True when the server resolved playback from this client's runtime probe. */
   capabilitiesApplied?: boolean;
   nativeTvPlaybackMode?: "direct" | "remux" | "transcode" | "unsupported";
+  /** Short-lived, file-scoped token for AirPlay's device-side media fetches. */
+  airPlayToken?: string | null;
   dynamicRange?: {
     dolbyVision: boolean;
     dolbyVisionProfile: number | null;
@@ -1107,9 +1109,13 @@ export const api = {
     hlsQuality?: StreamQuality | "remux",
     audioTrackIndex?: number | null,
     burnSubtitleId?: number | null,
+    airPlayToken?: string | null,
   ) => {
     if (quality === "original" && !hlsQuality && burnSubtitleId == null) {
-      return apiUrl(`/api/stream/${fileId}?type=${type}`);
+      const direct = apiUrl(`/api/stream/${fileId}?type=${type}`);
+      return airPlayToken
+        ? `${direct}&castToken=${encodeURIComponent(airPlayToken)}`
+        : direct;
     }
     const effectiveQuality = hlsQuality ?? quality;
     const params = new URLSearchParams({ type, quality: effectiveQuality });
@@ -1126,6 +1132,9 @@ export const api = {
     }
     if (cacheKey !== undefined) {
       params.set("_", String(cacheKey));
+    }
+    if (airPlayToken) {
+      params.set("castToken", airPlayToken);
     }
     return apiUrl(`/api/stream/${fileId}/hls/master.m3u8?${params.toString()}`);
   },

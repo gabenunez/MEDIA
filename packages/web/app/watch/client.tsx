@@ -162,10 +162,12 @@ function WatchDesktopClient() {
   const activeVideoSlotRef = useRef<"a" | "b">("a");
   activeVideoSlotRef.current = activeVideoSlot;
   const attachVideoA = useCallback((video: HTMLVideoElement | null) => {
+    video?.setAttribute("x-webkit-airplay", "allow");
     videoARef.current = video;
     if (activeVideoSlotRef.current === "a") videoRef.current = video;
   }, []);
   const attachStagingVideo = useCallback((video: HTMLVideoElement | null) => {
+    video?.setAttribute("x-webkit-airplay", "allow");
     stagingVideoRef.current = video;
     if (activeVideoSlotRef.current === "b") videoRef.current = video;
   }, []);
@@ -962,6 +964,7 @@ function WatchDesktopClient() {
           stream.hlsQuality,
           playbackAudioTrackIndex,
           burnSubtitleId,
+          streamInfo?.airPlayToken,
         );
 
     let cancelled = false;

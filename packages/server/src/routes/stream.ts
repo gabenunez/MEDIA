@@ -7,6 +7,7 @@ import { clientSupportsAudioCodec, clientSupportsVideoCodec, getAvailableQualiti
 import type { DatabaseInstance } from "../db/index.js";
 import type { FanartArtworkService } from "../services/fanart-artwork.js";
 import type { SubtitleService } from "../services/subtitles.js";
+import type { AuthService } from "../services/auth.js";
 import type { ThumbnailBackfill } from "../services/thumbnail-backfill.js";
 import { parseHttpRange } from "../utils/http-range.js";
 import { attachmentContentDisposition } from "../utils/content-disposition.js";
@@ -133,6 +134,7 @@ export async function streamRoutes(
   config: AppConfig,
   thumbnailBackfill: ThumbnailBackfill,
   fanart: FanartArtworkService,
+  auth?: AuthService,
 ) {
   const profiles = new ProfileService(db);
   async function canAccessRequestFile(
@@ -493,6 +495,10 @@ export async function streamRoutes(
               durationMs: progress.durationMs,
             }
           : null,
+        // Device-side players (AirPlay) fetch manifests and segments without
+        // the browser's session cookie. Scope a short-lived media token to
+        // this file so native HLS/progressive playback can authenticate.
+        airPlayToken: auth?.createCastToken({ fileId, mediaType: type }) ?? null,
       };
     },
   );

@@ -178,7 +178,7 @@ async function main() {
   await settingsRoutes(app, db, configManager, scanner, metadata, themes);
   await updateRoutes(app, configManager);
   await castRoutes(app, db, config, auth);
-  await streamRoutes(app, db, config, thumbnailBackfill, fanart);
+  await streamRoutes(app, db, config, thumbnailBackfill, fanart, auth);
   await offlineRoutes(app, db, config);
   await subtitleSearchRoutes(app, db, configManager, subtitles);
   await subtitleRoutes(app, db, subtitles);
