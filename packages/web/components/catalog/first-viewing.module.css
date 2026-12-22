@@ -1,4 +1,5 @@
 .frame {
+  position: relative;
   display: grid;
   width: min(100%, 64rem);
   margin: 0;
@@ -114,8 +115,42 @@
 .left { --offset: -77%; --angle: -16deg; color: #cab9f4; background: linear-gradient(156deg, #393356, #14141f 76%); }
 .right { --offset: 77%; --angle: 15deg; color: #eed38c; background: linear-gradient(156deg, #4b3d22, #1c1a16 76%); }
 .center { box-shadow: 0 .85rem 2.2rem hsl(var(--background) / .82); }
-.marquee[data-stage="ready"] .center { background: linear-gradient(146deg, #25625a, #0e2428 83%); }
+.marquee[data-stage="ready"] {
+  background:
+    radial-gradient(ellipse at 36% 58%, hsl(var(--primary) / .3), transparent 48%),
+    radial-gradient(ellipse at 78% 20%, hsl(var(--accent) / .16), transparent 42%),
+    linear-gradient(135deg, hsl(var(--card) / .92), hsl(var(--background) / .96));
+}
+.marquee[data-stage="ready"] .art::after {
+  background: radial-gradient(ellipse, hsl(var(--primary) / .52), hsl(var(--accent) / .16) 48%, transparent 72%);
+}
+.marquee[data-stage="ready"] .center {
+  background: linear-gradient(146deg, #31a99b, #0f2e33 83%);
+  box-shadow: 0 0 2.4rem hsl(var(--primary) / .42), 0 .85rem 2.2rem hsl(var(--background) / .82);
+}
 .marquee[data-stage="ready"] .center svg { fill: currentColor; }
+
+.confetti {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.confettiPiece {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: var(--confetti-width, 6px);
+  height: var(--confetti-height, 11px);
+  border-radius: var(--confetti-radius, 2px);
+  background: var(--confetti-color, #2fffe5);
+  opacity: 0;
+  animation: confetti-burst var(--confetti-duration, 1500ms) var(--confetti-delay, 0ms) cubic-bezier(.16, .84, .32, 1) both;
+  will-change: transform, opacity;
+}
 
 .panel { min-width: 0; padding: clamp(1.25rem, 4vw, 2.5rem); align-self: center; background: hsl(var(--card) / .52); }
 
@@ -427,7 +462,14 @@
   .welcomeMark { width: 4.75rem; height: 4.75rem; border-radius: 1.3rem; }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+  .frame[data-ready-leaving="true"] { animation: ready-exit-reduced 160ms ease-out both; pointer-events: none; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .frame[data-ready-leaving="true"] { animation: ready-exit 540ms cubic-bezier(.4, 0, .2, 1) both; pointer-events: none; }
+  .marquee[data-stage="ready"] .center { animation: ready-art-pop 720ms 80ms cubic-bezier(.16, 1, .3, 1) both; }
   .welcome::before { animation: welcome-aura 6s ease-in-out infinite alternate; }
   .welcomeGrid { animation: welcome-grid-drift 7s linear infinite; }
   .welcomeMark { animation: welcome-mark-in 760ms 80ms cubic-bezier(.16, 1, .3, 1) both; }
@@ -443,6 +485,29 @@
   .welcome[data-leaving="true"] .welcomeContent { animation: welcome-content-out 500ms cubic-bezier(.4, 0, .2, 1) both; }
   .welcome[data-leaving="true"] .welcomePoster { animation: welcome-poster-out 620ms cubic-bezier(.4, 0, .2, 1) both; }
   .panel { animation: panel-in 500ms 100ms ease-out both; }
+}
+
+@keyframes confetti-burst {
+  0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(.35) rotate(0deg); }
+  10% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(calc(-50% + var(--confetti-x)), calc(-50% + var(--confetti-y)), 0) rotate(var(--confetti-rotate)) scale(.9); }
+}
+
+@keyframes ready-art-pop {
+  from { opacity: 0; transform: translate(-50%, -42%) scale(.7) rotate(0deg); }
+  60% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(0deg); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+}
+
+@keyframes ready-exit {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(.985); }
+}
+
+@keyframes ready-exit-reduced {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @keyframes welcome-aura {

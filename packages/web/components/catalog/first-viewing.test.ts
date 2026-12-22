@@ -299,7 +299,6 @@ describe("onboarding navigation", () => {
         root.render(createElement(FirstViewing, {
           stage: "ready",
           title: "First Movie",
-          href: "/watch/movie/1/",
           onBack,
           onDismiss,
         }));
@@ -307,8 +306,8 @@ describe("onboarding navigation", () => {
       const readyHeaderRow = stepHeader("Now showing");
       const readyBack = Array.from(readyHeaderRow?.querySelectorAll<HTMLButtonElement>("button") ?? [])
         .find((button) => button.textContent?.trim() === "Back");
-      const readyAction = [...container.querySelectorAll<HTMLAnchorElement>("a")]
-        .find((link) => link.textContent?.includes("Open first title"));
+      const readyAction = [...container.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent?.trim() === "Go to your library");
       expect(readyBack).toBeTruthy();
       expect(readyAction?.parentElement?.textContent).not.toContain("Back");
       await act(async () => readyBack?.click());
@@ -346,6 +345,46 @@ describe("onboarding navigation", () => {
         .find((button) => button.textContent?.trim() === "Continue from keys");
       await act(async () => continueButton?.click());
       expect(onContinue).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("celebrates the ready step and fades into the library after Go to your library", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const onBack = vi.fn();
+    const onDismiss = vi.fn();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(FirstViewing, {
+          stage: "ready",
+          title: "Glass Harbor",
+          onBack,
+          onDismiss,
+        }));
+      });
+      const frame = container.querySelector("section");
+      expect(container.querySelector("#first-viewing-title")?.textContent).toBe("You're ready to go!");
+      expect(container.textContent).toContain("Your library is set up and ready to browse.");
+      expect(container.querySelector('[data-testid="ready-confetti"]')).toBeTruthy();
+      expect(container.textContent).toContain("First up in your library.");
+      const goToLibrary = [...container.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent?.trim() === "Go to your library");
+      expect(goToLibrary).toBeTruthy();
+      expect(container.textContent).not.toContain("Open first title");
+      expect(container.textContent).not.toContain("Browse Home");
+
+      await act(async () => goToLibrary?.click());
+      expect(frame?.getAttribute("data-ready-leaving")).toBe("true");
+      expect(onDismiss).not.toHaveBeenCalled();
+      await act(async () => vi.advanceTimersByTime(600));
+      expect(onDismiss).toHaveBeenCalledTimes(1);
     } finally {
       await act(async () => root.unmount());
       container.remove();

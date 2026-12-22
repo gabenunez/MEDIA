@@ -4867,3 +4867,14 @@
     line-height: 1.35;
   }
 }
+
+@keyframes home-view-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tv-home-page[data-home-enter="true"] {
+    animation: home-view-enter 420ms ease-out both;
+  }
+}

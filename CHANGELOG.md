@@ -2,6 +2,22 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.33 - 2026-12-22
+
+> **Beta release.** Added a final setup celebration and verified the no-key and key-added library flows.
+
+### Onboarding
+
+- Updated the final setup step with a "You're ready to go!" heading, a stronger ready glow, and a compact CSS-only confetti burst.
+- Replaced the final title and Home actions with a single "Go to your library" action that fades the setup card out and the library in.
+- Disabled confetti and used a short opacity fade when reduced motion is enabled.
+- Updated README, Docker docs, and site setup copy for the ready screen.
+
+### Verification
+
+- Verified the no-key path on the live demo: Home, movie and TV title pages, stream info, and direct playback work without any API keys, using filename-derived titles and no artwork.
+- Added an integration test that adds a valid TMDB key through the settings endpoint, confirms the key is used for TMDB search and detail requests, and verifies the library item is enriched with TMDB and IMDb IDs, overview, genres, rating, content rating, poster, and backdrop.
+
 ## 1.0.3-beta.32 - 2026-12-22
 
 > **Beta release.** Added an optional API key onboarding step and moved Back into the remaining setup headers.

@@ -88,6 +88,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     () => !isTv && readSessionFlag(profileSetupSkippedKey),
   );
   const [keysSeen, setKeysSeen] = useState(() => !isTv && readSessionFlag(keysSeenKey));
+  const [homeEntering, setHomeEntering] = useState(false);
   const [stepOverride, setStepOverride] = useState<OnboardingStep | null>(null);
   const continueWatching = data?.continueWatching ?? [];
   const recentlyAdded = data?.recentlyAdded ?? [];
@@ -200,6 +201,12 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   }, [loaded, continueWatching, recentlyAdded]);
 
   useEffect(() => {
+    if (!homeEntering) return;
+    const timer = window.setTimeout(() => setHomeEntering(false), 700);
+    return () => window.clearTimeout(timer);
+  }, [homeEntering]);
+
+  useEffect(() => {
     if (!isTv || !loaded) return;
     const idle =
       typeof window.requestIdleCallback === "function"
@@ -266,6 +273,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
 
   if (unlocked && !isTv) {
     const dismiss = () => {
+      setHomeEntering(true);
       setStepOverride(null);
       changeFirstViewing(false);
     };
@@ -320,7 +328,6 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
           key="ready"
           stage="ready"
           title={spotlight!.title}
-          href={spotlight!.href}
           onBack={() => setStepOverride("keys")}
           onDismiss={dismiss}
         />
@@ -384,7 +391,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const hasTitleShelf = Boolean(freshShelf || continueShelf || favoriteTitles.length);
 
   return (
-    <div className="tv-home-page">
+    <div className="tv-home-page" data-home-enter={homeEntering ? "true" : undefined}>
       {spotlight && <TvHomeSpotlight featured={spotlight} tv={isTv} />}
       {!spotlight && <h1 className="sr-only">MEDIA!</h1>}
 
