@@ -2,6 +2,15 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.28 — 2026-12-22
+
+> **Beta release.** Removed the remaining first-load Home skeleton flash before onboarding.
+
+### Onboarding
+
+- Loaded the welcome screen eagerly with Home so slow first-load chunk downloads cannot suspend into the Home loading skeleton.
+- Added regression coverage that keeps the welcome screen out of a lazy loading boundary.
+
 ## 1.0.3-beta.27 — 2026-12-22
 
 > **Beta release.** Added reversible onboarding, removed the first-load skeleton flash, and fixed HTTPS proxy authentication rewrites.

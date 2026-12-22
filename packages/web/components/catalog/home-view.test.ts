@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -245,9 +248,9 @@ it("shows the first-run welcome without flashing the Home loading skeleton", asy
   const root = createRoot(container);
   try {
     await act(async () => root.render(createElement(HomeView, { initialData: empty })));
-    expect(container.querySelector('[role="status"][aria-label="Loading"]')).toBeNull();
+    expect(container.querySelector(".tv-home-page, [data-tv-home-shelf], .animate-pulse")).toBeNull();
     await vi.waitFor(() => expect(container.textContent).toContain("Welcome to MEDIA!"));
-    expect(container.querySelector('[role="status"][aria-label="Loading"]')).toBeNull();
+    expect(container.querySelector(".tv-home-page, [data-tv-home-shelf], .animate-pulse")).toBeNull();
   } finally {
     await act(async () => root.unmount());
     container.remove();
@@ -255,4 +258,10 @@ it("shows the first-run welcome without flashing the Home loading skeleton", asy
     profileState.profiles = [];
     mode.tv = true;
   }
+});
+
+it("imports the welcome screen eagerly so slow chunk loads cannot suspend into the Home skeleton", () => {
+  const source = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "home-view.tsx"), "utf8");
+  expect(source).toContain('import { FirstViewing } from "@/components/catalog/first-viewing";');
+  expect(source).not.toContain('from "next/dynamic"');
 });

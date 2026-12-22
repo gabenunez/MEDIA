@@ -1,6 +1,6 @@
 {
   "name": "media-app",
-  "version": "1.0.3-beta.27",
+  "version": "1.0.3-beta.28",
   "private": true,
   "scripts": {
     "dev": "turbo dev",

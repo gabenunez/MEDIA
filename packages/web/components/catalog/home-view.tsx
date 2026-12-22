@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState } from "react";
-import dynamic from "next/dynamic";
 import { Heart, Layers, Play, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth-gate";
 import { useOptionalProfiles } from "@/components/profile-provider";
+import { FirstViewing } from "@/components/catalog/first-viewing";
 import { ContinuePoster } from "@/components/catalog/continue-poster";
 import { routes } from "@/lib/routes";
 import { HomeLoadingSkeleton } from "@/lib/route-loading";
@@ -25,7 +25,6 @@ import { selectTvHomeSpotlight } from "@/lib/tv-home-spotlight";
 import { withBasePath } from "@/lib/base-path";
 import type { HomeData } from "@/lib/server-api";
 
-const FirstViewing = dynamic(() => import("./first-viewing").then((mod) => mod.FirstViewing));
 const welcomeSeenKey = `media:welcome-seen:${withBasePath("/")}`;
 const firstViewingKey = `media:first-viewing:${withBasePath("/")}`;
 const profileSetupSkippedKey = `media:profile-setup-skipped:${withBasePath("/")}`;
