@@ -46,6 +46,45 @@ import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { TvMediaPageSkeleton } from "@/lib/route-loading";
 import { registerTvCatalogDialogBack } from "@/lib/tv-back";
+import { buildEpisodeSpriteStyle } from "@/lib/episode-sprite-still";
+import { useSeekThumbnails } from "@/lib/use-seek-thumbnails";
+
+function EpisodeSpriteArtwork({
+  episodeId,
+  episodeNumber,
+}: {
+  episodeId: number;
+  episodeNumber: number;
+}) {
+  const { thumbnails } = useSeekThumbnails(episodeId, "episode", true);
+  const style = useMemo(
+    () =>
+      thumbnails
+        ? buildEpisodeSpriteStyle(
+            thumbnails.spriteUrl,
+            thumbnails.cues,
+            episodeId,
+          )
+        : null,
+    [episodeId, thumbnails],
+  );
+
+  if (!style) {
+    return (
+      <div className="flex h-full items-center justify-center font-mono text-base font-bold text-muted-foreground">
+        {String(episodeNumber).padStart(2, "0")}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      className="h-full w-full bg-no-repeat"
+      style={style}
+    />
+  );
+}
 
 function ThemeMusicPageControl() {
   const { isPlaying, requestPlay } = useThemeMusic();
@@ -672,9 +711,10 @@ function TvMediaViewContent({
                             className="object-cover"
                           />
                         ) : (
-                          <div className="flex h-full items-center justify-center font-mono text-base font-bold text-muted-foreground">
-                            {String(ep.episodeNumber).padStart(2, "0")}
-                          </div>
+                          <EpisodeSpriteArtwork
+                            episodeId={ep.id}
+                            episodeNumber={ep.episodeNumber}
+                          />
                         )}
                         {!episodeWatched && progressPct > 0 && (
                           <div className="absolute inset-x-0 bottom-0 h-1 bg-black/55" aria-hidden="true">
