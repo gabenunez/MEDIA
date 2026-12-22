@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   isLoginPath,
+  normalizeInternalRewriteUrl,
   resolveAuthStatusUrl,
+  resolveExternalOrigin,
   resolvePostLoginHref,
   safeInternalPath,
 } from "./auth-html-gate";
@@ -77,5 +79,24 @@ describe("resolveAuthStatusUrl", () => {
       "http://127.0.0.1:8096/api/auth/status",
     );
     expect(resolveAuthStatusUrl({})).toBe("http://127.0.0.1:8097/api/auth/status");
+  });
+});
+
+describe("reverse-proxy URL handling", () => {
+  it("uses the forwarded public origin instead of the internal web address", () => {
+    const headers = new Headers({
+      host: "localhost:8107",
+      "x-forwarded-host": "demo.projectmedia.app",
+      "x-forwarded-proto": "https",
+    });
+    expect(resolveExternalOrigin(new URL("https://localhost:8107/login/"), headers))
+      .toBe("https://demo.projectmedia.app");
+  });
+
+  it("keeps internal loopback rewrites on HTTP even behind public HTTPS", () => {
+    expect(normalizeInternalRewriteUrl(new URL("https://localhost:8107/login/")).toString())
+      .toBe("http://localhost:8107/login/");
+    expect(normalizeInternalRewriteUrl(new URL("https://media.example/reel/login/")).toString())
+      .toBe("https://media.example/reel/login/");
   });
 });
