@@ -2,6 +2,25 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.17 — 2026-12-22
+
+> **Beta release.** More reliable Chromecast session handling and playback, plus Android TV Play Store readiness documentation.
+
+### Cast
+
+- Load public Chromecast media over HTTPS directly and issue a single `loadMedia` request, avoiding the unreliable HTTP-first fallback behind reverse proxies.
+- Send media duration, MPEG-TS HLS format hints, poster artwork, and direct-play resume position in the Cast load request.
+- Attach the selected WebVTT subtitle as an active Cast text track so subtitles accompany the stream.
+- Handle Cast SDK states explicitly: disable the button while discovery is pending, when no devices are available, or while connecting, instead of starting a session that cannot succeed.
+- Distinguish Cast session failures from media-loading failures so connection errors no longer report a misleading stream-URL problem.
+- Added regression coverage for Cast load requests, subtitles, resume position, HTTPS URLs, and error classification.
+
+### Android TV and documentation
+
+- Added Play Store listing artwork and copy for the Android TV app, including the 1280×720 TV banner and 1024×500 feature graphic.
+- Updated the Android TV quality audit with current Google Play requirements, upload blockers, account gates, and device-testing status.
+- Updated the public Android TV privacy disclosures for HTTPS passwords, voice search, local sign-out, and server-side data retention.
+
 ## 1.0.3-beta.16 — 2026-12-21
 
 > **Beta release.** Soft right-edge fades on overflowing desktop shelves.
