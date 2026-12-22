@@ -2,6 +2,24 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.25 — 2026-12-22
+
+> **Beta release.** Added guided onboarding and Docker-aware library setup.
+
+### Onboarding
+
+- Added a click-to-continue “Welcome to MEDIA!” transition before first-run profile setup, with a cinematic exit into the setup card.
+- Kept the welcome screen minimal and preserved reduced-motion behavior.
+- Remembered the welcome acknowledgment for the browser session so refreshes during setup go straight to the profile form.
+- Locked “Your movie night starts here.” to exactly two intentional lines at desktop and phone widths.
+
+### Docker libraries
+
+- Detected container installs from the official image marker and runtime metadata.
+- Listed readable folders already shared under `/media`, `/mnt`, and custom Docker bind mounts as one-click library choices, while excluding app-state volumes.
+- Added plain-language volume mapping and `docker compose up -d --force-recreate` guidance when a host drive still needs to be shared.
+- Updated README, Docker docs, installation guidance, and site FAQ content for the new setup flow.
+
 ## 1.0.3-beta.24 — 2026-12-22
 
 > **Beta release.** Fixed uploaded profile pictures behind a public prefix.
