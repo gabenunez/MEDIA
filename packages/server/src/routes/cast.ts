@@ -265,10 +265,16 @@ export async function castRoutes(
       "cast prepare",
     );
 
+    const durationSeconds =
+      probe?.durationMs && probe.durationMs > 0
+        ? probe.durationMs / 1000
+        : null;
+
     return {
       contentUrl,
       contentType,
       title: title ?? path.basename(filePath),
+      durationSeconds,
       posterUrl,
       subtitleUrl,
       startTime: startSeconds,

@@ -40,7 +40,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **Libraries and custom Decks** | Scan existing movie and TV folders, combine selected libraries into custom Decks, mark favorites, and move between titles without reorganizing your files. |
 | **Household profiles** | Owner, Adult, and Kids profiles keep watch history, favorites, and resume points separate. Kids can filter by movie and TV ratings, hide unrated titles, and exclude individual titles. Profiles support optional PINs, custom cropped pictures, and owner-controlled adult permissions. |
 | **Useful live activity** | Downloads show Downloading, Unpacking, and Finishing while files remain out of your library. Library scans show their current phase, message, and percentage, and completed scan results stay available in Settings. |
-| **Casting and downloads** | Cast from the web player to Chromecast, send playback from a phone or browser to the Android TV app, download original videos directly to your phone or computer, or save compressed titles for offline viewing on Android. |
+| **Casting and downloads** | Cast from the web player to Chromecast from a Cast-capable Chrome browser over HTTPS, send playback from a phone or browser to the Android TV app, download original videos directly to your phone or computer, or save compressed titles for offline viewing on Android. |
 | **Built for switching from Plex** | Reuse your existing folders and import watched status and resume points from a Plex database. |
 
 ## Install
@@ -134,7 +134,7 @@ All API keys are optional for playback.
 | **[OpenSubtitles](https://www.opensubtitles.com/)** | Subtitle search and downloads during playback | [Consumer API key](https://www.opensubtitles.com/en/consumers) in **Settings → API keys** |
 | **[Wyzie](https://docs.wyzie.io/)** | Additional subtitle sources including SubDL and Podnapisi | [Wyzie key](https://store.wyzie.io/redeem) in **Settings → API keys** |
 | **Plex** | Watched status and resume-point migration | **Settings → Import from Plex** |
-| **Google Chromecast** | Cast from the web player to a Chromecast device | Built in; FFmpeg is required for formats Chromecast cannot play directly |
+| **Google Chromecast** | Cast from the web player to a Chromecast device | Built in for Cast-capable Chrome browsers on the same network as the TV. Public casting requires a trusted HTTPS address; FFmpeg handles formats Chromecast cannot play directly. |
 | **MEDIA! on Android TV** | Send playback from a phone or browser to a TV on the same network | Use the cast button on the watch page while the TV app is open |
 
 Also built in: FFmpeg HLS remuxing and CPU or hardware-accelerated transcoding (VideoToolbox, VAAPI, Quick Sync, NVENC, and AMF when available), runtime client capability detection, selectable audio tracks on web and TV, styled ASS/SSA/SRT subtitles, bitmap PGS/DVD/VobSub burn-in, a live **Settings → Playback sessions** dashboard, local `theme.mp3` support, PWA installation, offline downloads on Android, direct downloads on phones and desktop, and optional timeline preview generation. The server prepares compact preview sprites in the background, one file at a time, so a newly added title may not have previews on its first play. Videos can be downloaded directly from the web player to phones and desktop, with compressed offline libraries available on Android.

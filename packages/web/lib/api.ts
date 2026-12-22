@@ -371,6 +371,7 @@ export interface CastPrepareResponse {
   contentUrl: string;
   contentType: string;
   title: string;
+  durationSeconds?: number | null;
   posterUrl?: string | null;
   subtitleUrl?: string | null;
   startTime: number;

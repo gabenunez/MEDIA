@@ -1,4 +1,4 @@
-import { rewriteCastMediaUrls, safeCastLocation, toChromecastMediaUrl } from "./cast-url";
+import { rewriteCastMediaUrls, safeCastLocation } from "./cast-url";
 
 let castFrameworkLoaded = false;
 let castOptionsSet = false;
@@ -121,6 +121,7 @@ export interface CastMediaOptions {
   contentUrl: string;
   contentType: string;
   title: string;
+  durationSeconds?: number | null;
   posterUrl?: string | null;
   subtitleUrl?: string | null;
   subtitleLanguage?: string;
@@ -128,12 +129,16 @@ export interface CastMediaOptions {
 }
 
 const CAST_ERROR_HINTS: Record<string, string> = {
-  load_media_failed:
-    "Your TV couldn't load this video. If you're using a password on MEDIA!, try again after this update, or try a lower quality / Original in the player first.",
+  load_media_failed: "Chromecast couldn't load the video.",
+  session_error:
+    "Couldn't connect to Chromecast. Make sure the TV is on and connected to the same network, then try again.",
   cancel: "Cast cancelled.",
   receiver_unavailable: "No Chromecast device was found.",
   timeout: "Cast timed out. Try again.",
   channel_error: "Lost connection to Chromecast. Try again.",
+  invalid_request: "Chromecast rejected the media request.",
+  protocol_version_not_supported:
+    "This Chromecast's Cast protocol is not supported by this browser.",
 };
 
 function normalizeCastErrorCode(err: unknown): string | null {
@@ -205,10 +210,14 @@ export function formatCastError(err: unknown, contentUrl?: string): Error {
   const location = contentUrl ? safeCastLocation(contentUrl) : null;
   const locationHint = location ? ` Tried ${location}.` : "";
 
-  if (code === "session_error" || code === "load_media_failed") {
+  if (code === "load_media_failed") {
     return new Error(
-      `Chromecast couldn't load the video.${locationHint} Your TV has to fetch the same HTTPS address as the browser (including /reel if you use a reverse proxy). Check that the TV can reach that host.`,
+      `${CAST_ERROR_HINTS.load_media_failed}${locationHint} Check that the TV can reach that HTTPS address and trusts its certificate.`,
     );
+  }
+
+  if (code && CAST_ERROR_HINTS[code]) {
+    return new Error(CAST_ERROR_HINTS[code]);
   }
 
   if (err && typeof err === "object") {
@@ -223,10 +232,6 @@ export function formatCastError(err: unknown, contentUrl?: string): Error {
     if (castErr.message?.trim()) {
       return new Error(`${castErr.message}${locationHint}`);
     }
-  }
-
-  if (code && CAST_ERROR_HINTS[code]) {
-    return new Error(CAST_ERROR_HINTS[code]);
   }
 
   if (err instanceof Error) {
@@ -246,10 +251,74 @@ export function formatCastError(err: unknown, contentUrl?: string): Error {
   }
 
   if (typeof err === "string" && err.trim()) {
-    return new Error(err);
+    return new Error(`Cast failed: ${err.trim()}`);
   }
 
   return new Error("Cast failed to load media");
+}
+
+function isHlsContentType(contentType: string): boolean {
+  return /mpegurl|m3u8/i.test(contentType);
+}
+
+export function createCastLoadRequest(options: CastMediaOptions): CastLoadRequest {
+  const mediaInfo = new chrome.cast.media.MediaInfo(
+    options.contentUrl,
+    options.contentType,
+  );
+  mediaInfo.streamType = chrome.cast.media.StreamType.BUFFERED;
+  if (
+    typeof options.durationSeconds === "number" &&
+    Number.isFinite(options.durationSeconds) &&
+    options.durationSeconds > 0
+  ) {
+    mediaInfo.duration = options.durationSeconds;
+  }
+
+  const hls = isHlsContentType(options.contentType);
+  if (hls) {
+    mediaInfo.hlsSegmentFormat = chrome.cast.media.HlsSegmentFormat.TS;
+    mediaInfo.hlsVideoSegmentFormat =
+      chrome.cast.media.HlsVideoSegmentFormat.MPEG2_TS;
+  }
+
+  mediaInfo.metadata = new chrome.cast.media.GenericMediaMetadata();
+  mediaInfo.metadata.title = options.title;
+  if (options.posterUrl) {
+    mediaInfo.metadata.images = [{ url: options.posterUrl }];
+  }
+
+  const request = new chrome.cast.media.LoadRequest(mediaInfo);
+  request.autoplay = true;
+  // HLS cast sessions start their transcode at startTime and encode it in the URL.
+  // Progressive streams need the load request itself to start at the resume point.
+  if (
+    !hls &&
+    typeof options.startTime === "number" &&
+    Number.isFinite(options.startTime) &&
+    options.startTime > 0
+  ) {
+    request.currentTime = options.startTime;
+  }
+
+  if (options.subtitleUrl) {
+    const language = options.subtitleLanguage?.trim() || "und";
+    const track = new chrome.cast.media.Track(
+      1,
+      chrome.cast.media.TrackType.TEXT,
+    );
+    track.trackContentId = options.subtitleUrl;
+    track.trackContentType = "text/vtt";
+    track.subtype = chrome.cast.media.TextTrackType.SUBTITLES;
+    track.name = options.subtitleLanguage?.trim()
+      ? `Subtitles (${options.subtitleLanguage.trim()})`
+      : "Subtitles";
+    track.language = language;
+    mediaInfo.tracks = [track];
+    request.activeTrackIds = [track.trackId];
+  }
+
+  return request;
 }
 
 export async function castMedia(options: CastMediaOptions): Promise<void> {
@@ -260,44 +329,19 @@ export async function castMedia(options: CastMediaOptions): Promise<void> {
   const aligned = pageOrigin
     ? rewriteCastMediaUrls(options, pageOrigin)
     : options;
-  const httpUrl = toChromecastMediaUrl(aligned.contentUrl);
-  const candidates = [
-    httpUrl,
-    ...(httpUrl === aligned.contentUrl ? [] : [aligned.contentUrl]),
-  ];
-
-  validateCastMediaUrl(candidates[0]);
+  validateCastMediaUrl(aligned.contentUrl);
 
   const session = await ensureCastSession();
-
-  let lastError: unknown;
-  let lastUrl = candidates[0];
-  for (const contentUrl of candidates) {
-    lastUrl = contentUrl;
-    const mediaInfo = new chrome.cast.media.MediaInfo(
-      contentUrl,
-      aligned.contentType,
-    );
-    mediaInfo.streamType = chrome.cast.media.StreamType.BUFFERED;
-    mediaInfo.metadata = new chrome.cast.media.GenericMediaMetadata();
-    mediaInfo.metadata.title = aligned.title;
-
-    const request = new chrome.cast.media.LoadRequest(mediaInfo);
-    request.autoplay = true;
-
-    try {
-      await session.loadMedia(request);
-      return;
-    } catch (err) {
-      lastError = err;
-    }
+  const request = createCastLoadRequest(aligned);
+  try {
+    await session.loadMedia(request);
+  } catch (err) {
+    throw formatCastError(err, aligned.contentUrl);
   }
-
-  throw formatCastError(lastError, lastUrl);
 }
 
 export function subscribeToCastState(
-  onChange: (connected: boolean) => void,
+  onChange: (castState: string) => void,
 ): () => void {
   if (!window.cast?.framework) {
     return () => {};
@@ -305,8 +349,7 @@ export function subscribeToCastState(
 
   const context = cast.framework.CastContext.getInstance();
   const handler = () => {
-    const state = context.getCastState();
-    onChange(state === cast.framework.CastState.CONNECTED);
+    onChange(context.getCastState());
   };
 
   context.addEventListener(

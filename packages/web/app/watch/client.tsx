@@ -1431,6 +1431,7 @@ function WatchDesktopClient() {
       contentUrl: prepared.contentUrl,
       contentType: prepared.contentType,
       title: prepared.title,
+      durationSeconds: prepared.durationSeconds,
       posterUrl: prepared.posterUrl,
       subtitleUrl: prepared.subtitleUrl,
       subtitleLanguage: subtitles.find((s) => s.id === activeSubtitle)?.language,

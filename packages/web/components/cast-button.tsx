@@ -21,6 +21,7 @@ interface CastButtonProps {
     contentUrl: string;
     contentType: string;
     title: string;
+    durationSeconds?: number | null;
     posterUrl?: string | null;
     subtitleUrl?: string | null;
     subtitleLanguage?: string;
@@ -30,7 +31,7 @@ interface CastButtonProps {
 
 export function CastButton({ disabled, className, onCast }: CastButtonProps) {
   const [available, setAvailable] = useState(false);
-  const [connected, setConnected] = useState(false);
+  const [castState, setCastState] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,7 +46,7 @@ export function CastButton({ disabled, className, onCast }: CastButtonProps) {
 
     loadCastFramework()
       .then(() => {
-        unsubscribe = subscribeToCastState(setConnected);
+        unsubscribe = subscribeToCastState(setCastState);
       })
       .catch((err) => {
         setError(formatCastError(err).message);
@@ -79,21 +80,34 @@ export function CastButton({ disabled, className, onCast }: CastButtonProps) {
   if (!available) return null;
 
   const contextHint = getCastContextHint();
+  const connected = castState === cast.framework.CastState.CONNECTED;
+  const connecting = castState === cast.framework.CastState.CONNECTING;
+  const noDevices = castState === cast.framework.CastState.NO_DEVICES_AVAILABLE;
+  const discovering = castState === null;
+  const label =
+    contextHint ??
+    (connected
+      ? "Cast to connected device"
+      : connecting
+        ? "Connecting to Chromecast"
+        : discovering
+          ? "Checking for Chromecast devices"
+          : noDevices
+            ? "No Chromecast devices found"
+            : "Cast to Chromecast");
 
   return (
     <div className="relative">
-      <WatchControlHint
-        label={contextHint ?? (connected ? "Cast to connected device" : "Cast to Chromecast")}
-      >
+      <WatchControlHint label={label}>
         <Button
           variant="ghost"
           size="sm"
-          disabled={disabled || loading}
+          disabled={disabled || loading || connecting || discovering || noDevices}
           onClick={handleCast}
-          aria-label={contextHint ?? (connected ? "Cast to connected device" : "Cast to Chromecast")}
+          aria-label={label}
           className={className}
         >
-          {loading ? (
+          {(loading || connecting) ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <Cast className={`h-4 w-4 ${connected ? "text-primary" : ""}`} />
