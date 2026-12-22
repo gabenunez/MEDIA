@@ -62,6 +62,10 @@ describe("user profiles", () => {
       })),
     ).run();
 
+    app = await startTestApp();
+  });
+
+  async function startTestApp() {
     const config = { data_dir: dir } as AppConfig;
     const metadata = { isConfigured: () => false } as MetadataService;
     const themes = {
@@ -76,9 +80,9 @@ describe("user profiles", () => {
       playbackBackdropPath: async () => null,
     } as unknown as FanartArtworkService;
 
-    app = Fastify();
+    const instance = Fastify();
     await apiRoutes(
-      app,
+      instance,
       db,
       config,
       {} as ScannerService,
@@ -86,7 +90,8 @@ describe("user profiles", () => {
       themes,
       fanart,
     );
-  });
+    return instance;
+  }
 
   afterEach(async () => {
     await app.close();
@@ -389,7 +394,7 @@ describe("user profiles", () => {
     const firstPath = uploaded.json().profile.avatarPath as string;
     expect(firstPath).toMatch(/^\/api\/images\/profile-avatar-1-.+\.webp$/);
 
-    const firstFile = path.join(dir, "cache", "images", path.basename(firstPath));
+    const firstFile = path.join(dir, "profile-avatars", path.basename(firstPath));
     expect(fs.existsSync(firstFile)).toBe(true);
     const served = await app.inject({ method: "GET", url: firstPath });
     expect(served.statusCode).toBe(200);
@@ -413,7 +418,7 @@ describe("user profiles", () => {
     });
     expect(replaced.statusCode).toBe(200);
     const secondPath = replaced.json().profile.avatarPath as string;
-    const secondFile = path.join(dir, "cache", "images", path.basename(secondPath));
+    const secondFile = path.join(dir, "profile-avatars", path.basename(secondPath));
     expect(secondPath).not.toBe(firstPath);
     expect(fs.existsSync(firstFile)).toBe(false);
     expect(fs.existsSync(secondFile)).toBe(true);
@@ -425,6 +430,60 @@ describe("user profiles", () => {
     expect(removed.statusCode).toBe(200);
     expect(removed.json().profile.avatarPath).toBeNull();
     expect(fs.existsSync(secondFile)).toBe(false);
+  });
+
+  it("keeps uploaded profile pictures through restarts and cache cleanup", async () => {
+    configureMainProfile();
+    const png = await sharp({
+      create: { width: 96, height: 96, channels: 3, background: "#14b8a6" },
+    }).png().toBuffer();
+    const uploaded = await app.inject({
+      method: "PUT",
+      url: "/api/profiles/1/avatar",
+      headers: { "content-type": "image/png" },
+      payload: png,
+    });
+    expect(uploaded.statusCode).toBe(200);
+    const avatarPath = uploaded.json().profile.avatarPath as string;
+    const durableFile = path.join(dir, "profile-avatars", path.basename(avatarPath));
+    expect(fs.existsSync(durableFile)).toBe(true);
+
+    fs.rmSync(path.join(dir, "cache"), { recursive: true, force: true });
+    await app.close();
+    app = await startTestApp();
+
+    const served = await app.inject({ method: "GET", url: avatarPath });
+    expect(served.statusCode).toBe(200);
+    expect(served.headers["content-type"]).toContain("image/webp");
+    expect(fs.existsSync(durableFile)).toBe(true);
+  });
+
+  it("migrates legacy cached profile pictures on startup and keeps serving them", async () => {
+    configureMainProfile();
+    const filename = "profile-avatar-1-legacy.webp";
+    const legacyDir = path.join(dir, "cache", "images");
+    fs.mkdirSync(legacyDir, { recursive: true });
+    const legacyFile = path.join(legacyDir, filename);
+    await sharp({
+      create: { width: 32, height: 32, channels: 3, background: "#f97316" },
+    }).webp().toFile(legacyFile);
+    db.update(profiles)
+      .set({ avatarPath: `/api/images/${filename}` })
+      .where(eq(profiles.id, 1))
+      .run();
+
+    const beforeRestart = await app.inject({ method: "GET", url: `/api/images/${filename}` });
+    expect(beforeRestart.statusCode).toBe(200);
+
+    await app.close();
+    app = await startTestApp();
+
+    const durableFile = path.join(dir, "profile-avatars", filename);
+    expect(fs.existsSync(durableFile)).toBe(true);
+    expect(fs.existsSync(legacyFile)).toBe(false);
+    const afterRestart = await app.inject({ method: "GET", url: `/api/images/${filename}` });
+    expect(afterRestart.statusCode).toBe(200);
+    expect(afterRestart.headers["content-type"]).toContain("image/webp");
   });
 
   it("stores uploaded profile pictures losslessly", async () => {

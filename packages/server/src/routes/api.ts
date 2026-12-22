@@ -47,6 +47,7 @@ import {
 import { checkFfmpegAvailable } from "../utils/ffmpeg.js";
 import { errorMessage, parsePagination } from "./util.js";
 import { getCurrentVersion } from "../services/updates.js";
+import { resolveProfileAvatarFile } from "../services/profile-avatars.js";
 import {
   libraries,
   mediaItems,
@@ -719,7 +720,8 @@ export async function apiRoutes(
           return reply.status(400).send({ error: "Invalid image" });
         }
       }
-      const imagePath = path.join(config.data_dir, "cache", "images", filename);
+      const imagePath = resolveProfileAvatarFile(config.data_dir, filename) ??
+        path.join(config.data_dir, "cache", "images", filename);
 
       if (!fs.existsSync(imagePath)) {
         return reply.status(404).send({ error: "Image not found" });

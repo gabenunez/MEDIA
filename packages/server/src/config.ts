@@ -97,6 +97,9 @@ export function normalizeConfig(raw: AppConfig, configDir: string): AppConfig {
   }
 
   fs.mkdirSync(config.data_dir, { recursive: true });
+  fs.mkdirSync(path.join(config.data_dir, "profile-avatars"), {
+    recursive: true,
+  });
   fs.mkdirSync(path.join(config.data_dir, "cache", "images"), {
     recursive: true,
   });

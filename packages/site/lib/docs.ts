@@ -25,7 +25,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Access",
     question: "Does MEDIA! support separate user accounts?",
     answer:
-      "MEDIA! supports household profiles rather than separate sign-in accounts. Each profile keeps its own watch progress, favorites, watched history, and hidden titles. The Owner controls adult permissions, adults can update their own name and picture and manage Kids profiles, and Kids profiles can filter by movie and TV ratings or hide unrated titles. Profiles can use optional PINs and custom cropped pictures. Server access still uses one optional shared password, and per-person libraries are not supported.",
+      "MEDIA! supports household profiles rather than separate sign-in accounts. Each profile keeps its own watch progress, favorites, watched history, and hidden titles. The Owner controls adult permissions, adults can update their own name and picture and manage Kids profiles, and Kids profiles can filter by movie and TV ratings or hide unrated titles. Profiles can use optional PINs and custom cropped pictures, which are stored in your data directory and survive restarts and updates. Server access still uses one optional shared password, and per-person libraries are not supported.",
   },
   {
     id: "transcoding",
@@ -81,7 +81,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Maintenance",
     question: "What should I back up?",
     answer:
-      "Back up both your config directory, which contains config.yaml and the authentication secret, and your data directory, which contains the catalog database, watch progress, artwork cache, and other generated state. Your media files remain in your own folders and are mounted read-only in the Docker example.",
+      "Back up both your config directory, which contains config.yaml and the authentication secret, and your data directory, which contains the catalog database, watch progress, uploaded profile pictures, artwork cache, and other generated state. Your media files remain in your own folders and are mounted read-only in the Docker example.",
   },
   {
     id: "updates",
