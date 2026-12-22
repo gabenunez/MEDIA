@@ -81,7 +81,7 @@ describe("getLatestReleases", () => {
       source: "changelog",
     });
     expect(releases.beta).toMatchObject({
-      tag: "v1.0.3-beta.22",
+      tag: "v1.0.3-beta.23",
       isPrerelease: true,
       source: "changelog",
     });

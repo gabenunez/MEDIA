@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.23 — 2026-12-22
+
+> **Beta release.** Kept profile pictures across restarts and tightened mobile Cast controls.
+
+### Profiles
+
+- Stored uploaded profile pictures in the persistent `data/profile-avatars` directory so restart and cache cleanup no longer break them.
+- Migrated existing cached profile pictures at startup while keeping their `/api/images/profile-avatar-…` URLs compatible.
+- Added regression coverage for restart persistence, cache cleanup, and legacy profile-picture migration.
+
+### Mobile web
+
+- Kept Chromecast controls hidden on phone watch pages until the Cast SDK reports a usable device, and allowed the mobile utility row to wrap instead of crowding its controls.
+- Updated README and site FAQ guidance for persistent profile pictures, Cast availability, and backups.
+
 ## 1.0.3-beta.22 — 2026-12-22
 
 > **Beta release.** Fixed AirPlay playback on authenticated servers.
