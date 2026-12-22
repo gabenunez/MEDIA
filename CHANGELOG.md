@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.32 - 2026-12-22
+
+> **Beta release.** Added an optional API key onboarding step and moved Back into the remaining setup headers.
+
+### Onboarding
+
+- Added a dedicated optional API keys step before Now Showing, with fields for TMDB, OpenSubtitles, Wyzie, and fanart.tv plus provider links.
+- API keys are tested with each provider before saving; rejected or unreachable keys show an error and are not written to config.
+- Moved Back into the top-left header for the Scan and Now Showing steps so primary actions stay together.
+- Renumbered Now Showing to step 05 and removed its collapsed extras section now that API keys have their own step.
+
+### API keys
+
+- Added server-side validation for TMDB, fanart.tv, OpenSubtitles, and Wyzie before settings endpoints save keys.
+
 ## 1.0.3-beta.31 — 2026-12-22
 
 > **Beta release.** Added multi-folder library onboarding and fixed the clipped A edge in the welcome wordmark.

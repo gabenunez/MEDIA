@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, AudioLines, Captions, ChevronDown, Clapperboard, ExternalLink, Film, FolderOpen, Images, Loader2, Play, Sparkles, Tv, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clapperboard, Film, FolderOpen, KeyRound, Loader2, Play, Sparkles, Tv, Users } from "lucide-react";
 import { PROFILE_AVATAR_COLORS } from "@media-app/shared";
 import { MEDIA_BANG_COLOR } from "@/lib/media-brand";
+import { OnboardingApiKeysForm } from "@/components/onboarding-api-keys-form";
 import { OnboardingLibrariesForm } from "@/components/onboarding-libraries-form";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ProfileAvatarPicker } from "@/components/profile-avatar-picker";
@@ -15,13 +16,6 @@ import { api, type Library, type UserProfile } from "@/lib/api";
 import { invalidateApiCache } from "@/lib/api-cache";
 import { routes } from "@/lib/routes";
 import styles from "./first-viewing.module.css";
-
-const extras = [
-  { feature: "Posters and descriptions", name: "TMDB", url: "https://www.themoviedb.org/settings/api", icon: Images },
-  { feature: "Find subtitles during playback", name: "OpenSubtitles", url: "https://www.opensubtitles.com/en/consumers", icon: Captions },
-  { feature: "Search more subtitle sources", name: "Wyzie", url: "https://store.wyzie.io/redeem", icon: Captions },
-  { feature: "TV theme music on title pages", name: "fanart.tv", url: "https://fanart.tv/get-an-api-key/", icon: AudioLines },
-] as const;
 
 type FirstViewingProps = (
   | { stage: "welcome"; onContinue: () => void }
@@ -41,10 +35,15 @@ type FirstViewingProps = (
     }
   | { stage: "scan"; empty: boolean; onBack: () => void; onDismiss: () => void }
   | {
+      stage: "keys";
+      onBack: () => void;
+      onContinue: () => void;
+      onKeySaved?: () => void | Promise<void>;
+    }
+  | {
       stage: "ready";
       title: string;
       href: string;
-      tmdbConfigured: boolean;
       onBack: () => void;
       onDismiss: () => void;
     }
@@ -84,6 +83,8 @@ export function FirstViewing(props: FirstViewingProps) {
                 <span className={styles.headingLine}>Your movie night</span>{" "}
                 <span className={styles.headingLine}>starts here.</span>
               </>
+            ) : stage === "keys" ? (
+              "Make it yours."
             ) : stage === "ready" ? (
               "Lights down. Press play."
             ) : props.empty ? (
@@ -97,8 +98,10 @@ export function FirstViewing(props: FirstViewingProps) {
               ? "Set up your profile now, or skip it for now. You can add child accounts, rating limits, and hidden titles from Profiles later."
               : stage === "library"
                 ? "Give your movies and shows a home. Add one or more folders."
-                : stage === "ready"
-                  ? "Your library is ready to watch. Pick your first title and make yourself comfortable."
+                : stage === "keys"
+                  ? "Add posters, online subtitles, or TV theme music. Every key is optional."
+                  : stage === "ready"
+                    ? "Your library is ready to watch. Pick your first title and make yourself comfortable."
                   : props.empty
                     ? "Check that your folder contains video files and that MEDIA! can read them."
                     : "MEDIA! is looking for videos in your folder. You can start watching as soon as a title appears."}
@@ -108,7 +111,7 @@ export function FirstViewing(props: FirstViewingProps) {
           <div className={`${styles.poster} ${styles.left}`}><Film /></div>
           <div className={`${styles.poster} ${styles.right}`}><Sparkles /></div>
           <div className={`${styles.poster} ${styles.center}`}>
-            {stage === "profiles" ? <Users /> : stage === "library" ? <FolderOpen /> : stage === "ready" ? <Play /> : <Film />}
+            {stage === "profiles" ? <Users /> : stage === "library" ? <FolderOpen /> : stage === "keys" ? <KeyRound /> : stage === "ready" ? <Play /> : <Film />}
           </div>
         </div>
       </div>
@@ -148,56 +151,78 @@ export function FirstViewing(props: FirstViewingProps) {
           </>
         ) : stage === "scan" ? (
           <>
-            <p className={styles.step}>03 <span>·</span> Finding your titles</p>
+            <div className="flex items-center justify-between gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={props.onBack}
+                className="-ml-2 h-8 px-2 text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              <p className={styles.step}>03 <span>·</span> Finding your titles</p>
+            </div>
             {!props.empty && (
               <p role="status" className="mt-3 text-sm text-muted-foreground">Waiting for the first titles to appear…</p>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild variant="outline" size="sm"><Link href={routes.settings()}>Check library settings</Link></Button>
-              <Button type="button" variant="ghost" size="sm" onClick={props.onBack}>
-                <ArrowLeft className="h-4 w-4" />
-                Back
-              </Button>
               <Button type="button" variant="ghost" size="sm" onClick={exitSetup}>Leave setup</Button>
             </div>
           </>
+        ) : stage === "keys" ? (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={props.onBack}
+                className="-ml-2 h-8 px-2 text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              <p className={styles.step}>04 <span>·</span> API keys</p>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-semibold">Add API keys</h2>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Optional
+              </span>
+            </div>
+            <p className="mb-5 mt-1 text-sm text-muted-foreground">
+              Choose any services you use. You can skip this and add keys later in Settings.
+            </p>
+            <OnboardingApiKeysForm
+              onContinue={props.onContinue}
+              onKeySaved={props.onKeySaved}
+            />
+          </>
         ) : (
           <>
-            <p className={styles.step}>04 <span>·</span> Now showing</p>
+            <div className="flex items-center justify-between gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={props.onBack}
+                className="-ml-2 h-8 px-2 text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              <p className={styles.step}>05 <span>·</span> Now showing</p>
+            </div>
             <h2 className="mt-2 break-words text-xl font-semibold">{props.title}</h2>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild>
                 <Link href={props.href} onNavigate={props.onDismiss}>Open first title <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
               </Button>
-              <Button type="button" variant="outline" onClick={props.onBack}>
-                <ArrowLeft className="h-4 w-4" />
-                Back
-              </Button>
               <Button type="button" variant="ghost" onClick={exitSetup}>Browse Home</Button>
             </div>
-            <details className={styles.extras}>
-              <summary className={styles.summary}>
-                <span className="min-w-0">
-                  <span className="block font-semibold">Make it yours <span className="ml-1 text-xs font-normal text-muted-foreground">Optional</span></span>
-                  <span className="mt-1 block text-sm text-muted-foreground">Add posters, online subtitles, or TV theme music.</span>
-                </span>
-                <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />
-              </summary>
-              <div className="px-4 pb-4">
-                <ul className="space-y-1 rounded-xl bg-background/40 p-2">
-                  {extras.filter(({ name }) => name !== "TMDB" || !props.tmdbConfigured).map(({ feature, name, url, icon: Icon }) => (
-                    <li key={name} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 text-sm">
-                      <span className="flex items-center gap-2"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />{feature}</span>
-                      <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
-                        Get {name} key <ExternalLink aria-hidden="true" className="h-3 w-3" /><span className="sr-only"> (opens in a new tab)</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mb-3 mt-1 text-sm text-muted-foreground">Get a key from the provider, then paste it into the matching field in MEDIA!.</p>
-                <Button asChild type="button" size="sm" variant="outline"><Link href={routes.apiKeys()}>Open API key settings</Link></Button>
-              </div>
-            </details>
           </>
         )}
       </div>

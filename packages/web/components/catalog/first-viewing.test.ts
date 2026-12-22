@@ -25,6 +25,14 @@ vi.mock("next/link", () => ({
 vi.mock("@/components/onboarding-libraries-form", () => ({
   OnboardingLibrariesForm: () => createElement("div", null, "Folders form"),
 }));
+vi.mock("@/components/onboarding-api-keys-form", () => ({
+  OnboardingApiKeysForm: ({ onContinue }: { onContinue: () => void }) =>
+    createElement(
+      "div",
+      null,
+      createElement("button", { type: "button", onClick: onContinue }, "Continue from keys"),
+    ),
+}));
 vi.mock("@/components/profile-provider", () => ({
   useProfiles: () => ({ profiles: mocks.profiles, upsertProfile: mocks.upsertProfile }),
 }));
@@ -275,8 +283,15 @@ describe("onboarding navigation", () => {
       await act(async () => {
         root.render(createElement(FirstViewing, { stage: "scan", empty: false, onBack, onDismiss }));
       });
-      const scanBack = [...container.querySelectorAll<HTMLButtonElement>("button")]
+      const stepHeader = (label: string) => Array.from(container.querySelectorAll("p"))
+        .find((entry) => entry.textContent?.includes(label))?.parentElement ?? null;
+      const scanHeaderRow = stepHeader("Finding your titles");
+      const scanBack = Array.from(scanHeaderRow?.querySelectorAll<HTMLButtonElement>("button") ?? [])
         .find((button) => button.textContent?.trim() === "Back");
+      const scanAction = [...container.querySelectorAll<HTMLElement>("a, button")]
+        .find((action) => action.textContent?.includes("Check library settings"));
+      expect(scanBack).toBeTruthy();
+      expect(scanAction?.parentElement?.textContent).not.toContain("Back");
       await act(async () => scanBack?.click());
       expect(onBack).toHaveBeenCalledTimes(1);
 
@@ -285,15 +300,52 @@ describe("onboarding navigation", () => {
           stage: "ready",
           title: "First Movie",
           href: "/watch/movie/1/",
-          tmdbConfigured: true,
           onBack,
           onDismiss,
         }));
       });
-      const readyBack = [...container.querySelectorAll<HTMLButtonElement>("button")]
+      const readyHeaderRow = stepHeader("Now showing");
+      const readyBack = Array.from(readyHeaderRow?.querySelectorAll<HTMLButtonElement>("button") ?? [])
         .find((button) => button.textContent?.trim() === "Back");
+      const readyAction = [...container.querySelectorAll<HTMLAnchorElement>("a")]
+        .find((link) => link.textContent?.includes("Open first title"));
+      expect(readyBack).toBeTruthy();
+      expect(readyAction?.parentElement?.textContent).not.toContain("Back");
       await act(async () => readyBack?.click());
       expect(onBack).toHaveBeenCalledTimes(2);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shows an explicit optional API keys step with Back in the header", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const onBack = vi.fn();
+    const onContinue = vi.fn();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(FirstViewing, { stage: "keys", onBack, onContinue }));
+      });
+      const stepHeader = Array.from(container.querySelectorAll("p"))
+        .find((entry) => entry.textContent?.includes("API keys"))?.parentElement ?? null;
+      expect(stepHeader?.textContent).toContain("04");
+      const back = Array.from(stepHeader?.querySelectorAll<HTMLButtonElement>("button") ?? [])
+        .find((button) => button.textContent?.trim() === "Back");
+      expect(back).toBeTruthy();
+      expect(container.textContent).toContain("Optional");
+      expect(container.textContent).toContain("Every key is optional.");
+      await act(async () => back?.click());
+      expect(onBack).toHaveBeenCalledTimes(1);
+
+      const continueButton = [...container.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent?.trim() === "Continue from keys");
+      await act(async () => continueButton?.click());
+      expect(onContinue).toHaveBeenCalledTimes(1);
     } finally {
       await act(async () => root.unmount());
       container.remove();

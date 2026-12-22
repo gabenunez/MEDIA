@@ -30,8 +30,9 @@ const firstViewingKey = `media:first-viewing:${withBasePath("/")}`;
 const profileSetupSkippedKey = `media:profile-setup-skipped:${withBasePath("/")}`;
 const profileDraftKey = `media:profile-draft:${withBasePath("/")}`;
 const libraryDraftKey = `media:library-draft:${withBasePath("/")}`;
+const keysSeenKey = `media:onboarding-keys-seen:${withBasePath("/")}`;
 
-type OnboardingStep = "welcome" | "profiles" | "library" | "scan" | "ready";
+type OnboardingStep = "welcome" | "profiles" | "library" | "scan" | "keys" | "ready";
 
 export function shouldShowProfileSetup(input: {
   isTv: boolean;
@@ -86,6 +87,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const [profileSetupSkipped, setProfileSetupSkipped] = useState(
     () => !isTv && readSessionFlag(profileSetupSkippedKey),
   );
+  const [keysSeen, setKeysSeen] = useState(() => !isTv && readSessionFlag(keysSeenKey));
   const [stepOverride, setStepOverride] = useState<OnboardingStep | null>(null);
   const continueWatching = data?.continueWatching ?? [];
   const recentlyAdded = data?.recentlyAdded ?? [];
@@ -167,6 +169,16 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     }
   };
 
+  const continueFromKeys = () => {
+    setKeysSeen(true);
+    setStepOverride("ready");
+    try {
+      sessionStorage.setItem(keysSeenKey, "1");
+    } catch {
+      // The in-memory state still advances for this page visit.
+    }
+  };
+
   // Once auth unlocks, the Home rows or spinner can paint immediately even
   // on a full reload. Don't wait for the TV startup shell's fallback timer.
   useMarkTvBootReadyWhen(unlocked);
@@ -244,7 +256,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     : showProfileSetup
       ? "profiles"
       : firstViewing && spotlight
-        ? "ready"
+        ? keysSeen ? "ready" : "keys"
         : firstViewing && !showFirstLibrary
           ? "scan"
           : showFirstLibrary
@@ -289,6 +301,19 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
         />
       );
     }
+    if (onboardingStep === "keys") {
+      return (
+        <FirstViewing
+          key="keys"
+          stage="keys"
+          onBack={() => setStepOverride("library")}
+          onContinue={continueFromKeys}
+          onKeySaved={async () => {
+            await refreshAfterLibraryChange();
+          }}
+        />
+      );
+    }
     if (onboardingStep === "ready") {
       return (
         <FirstViewing
@@ -296,8 +321,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
           stage="ready"
           title={spotlight!.title}
           href={spotlight!.href}
-          tmdbConfigured={data?.tmdbConfigured === true}
-          onBack={() => setStepOverride("library")}
+          onBack={() => setStepOverride("keys")}
           onDismiss={dismiss}
         />
       );

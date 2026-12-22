@@ -36,7 +36,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **A living-room Home** | Opens on a featured title with Continue Watching and Fresh from your library ready nearby. The TV sidebar stays hidden until you press Left. |
 | **Remote-first Android TV** | D-pad navigation moves one predictable step at a time, keeps whole rows and controls visible, and remembers the current season or setting separately from focus. |
 | **A web app that feels the same** | The browser uses the same borderless visual system, media pages, search, settings, skeletons, and live activity notices as TV. |
-| **Guided first run** | A full-screen welcome transition leads into centered, reversible owner and library setup. Add one or more folders, name each anything, keep drafts across Back, and scan Docker shared folders automatically. |
+| **Guided first run** | A full-screen welcome transition leads into centered, reversible owner and library setup. Add one or more folders, name each anything, keep drafts across Back, scan Docker shared folders automatically, and finish with an optional tested API keys step. |
 | **Playback built for real libraries** | FFmpeg handles HLS remuxing and CPU or hardware-accelerated transcoding, with direct play, quality selection, multiple audio tracks, embedded subtitles, online subtitle search, chapters, and timeline previews. |
 | **Libraries and custom Decks** | Scan existing movie and TV folders, combine selected libraries into custom Decks, mark favorites, and move between titles without reorganizing your files. |
 | **Household profiles** | Owner, Adult, and Kids profiles keep watch history, favorites, and resume points separate. Kids can filter by movie and TV ratings, hide unrated titles, and exclude individual titles. Profiles support optional PINs, custom cropped pictures stored with your data across restarts and updates, and owner-controlled adult permissions. |
@@ -108,8 +108,8 @@ See [docs/upgrades.md](docs/upgrades.md) for the staged release, health check, d
 1. Open MEDIA! and press **Continue** on the welcome screen.
 2. Create the owner profile or skip it for now. You can add Adult and Kids profiles later with PINs, rating limits, hidden titles, and custom cropped pictures.
 3. Add one or more libraries for your movies or TV shows. Choose each folder, whether to scan it as Movies or TV Shows, and any library name you like. On Docker installs, onboarding lets you select one or more shared folders under `/media`, `/mnt`, and custom mounts, with on-screen steps when another host drive must be added.
-4. Scan the libraries and browse them as soon as the first titles appear.
-5. Optional: open **Settings → API keys** to add posters, clear logos, backgrounds, theme music, and online subtitle sources.
+4. Scan the libraries. Before the first title screen, MEDIA! offers an optional API keys step for posters, online subtitles, and TV theme music. Entered keys are tested with each provider before saving, and you can skip the step.
+5. Open your first title or browse Home as soon as titles appear. You can change API keys later under **Settings → API keys**.
 6. Use **Settings → Media Libraries** to rescan, review the latest result, or create custom Decks.
 
 Playback works without any API keys. To separate same-name titles, include the release or premiere year in folder or file names, such as `Little Women (1994).mkv`, `Little Women (2019).mkv`, and `Little Women (2017)/Season 01/`.
