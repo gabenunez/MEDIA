@@ -58,7 +58,7 @@ export default function InstallPage() {
             <li>Save the example as <code>docker-compose.yml</code>.</li>
             <li>Replace the two <code>/path/to/…</code> placeholders with your own folders. Remove a mount if you only have movies or TV.</li>
             <li>Run <code>docker compose up -d</code> and open <a href="http://localhost:8096">http://localhost:8096</a>. From another device, use your server’s address.</li>
-            <li>Open MEDIA! and press <strong>Continue</strong> on the welcome screen. Docker installs list folders already shared under <code>/media</code> and <code>/mnt</code>; follow the on-screen volume and recreate steps if you need to add another host drive.</li>
+            <li>Open MEDIA! and press <strong>Continue</strong> on the full-screen welcome. Docker installs show shared folders in onboarding, Browse, and <strong>Settings → Media Libraries</strong>; follow the on-screen volume and recreate steps if you need to add another host drive.</li>
           </ol>
           <p><a href={`${GITHUB_REPO}/blob/main/docs/docker.md`}>Docker guide and updates</a></p>
         </div>

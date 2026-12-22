@@ -47,7 +47,7 @@ simple image pull — nothing is lost.
    docker compose up -d
    ```
 
-4. Open **http://localhost:8096**. Under **Add your first library**, MEDIA! detects the container and lists folders already shared under `/media` and `/mnt`. Choose one of those folders, or follow the on-screen volume and `docker compose up -d --force-recreate` steps if you need to expose another host drive. Select **Add and scan**. Add more folders in **Settings → Media Libraries**.
+4. Open **http://localhost:8096**. Under **Add your first library**, MEDIA! detects the container and lists folders already shared under `/media` and `/mnt`. Choose one of those folders, or follow the on-screen volume and `docker compose up -d --force-recreate` steps if you need to expose another host drive. Select **Add and scan**. The same shared-folder guidance remains available from **Browse** and **Settings → Media Libraries**.
 
 You can watch as soon as titles appear. Add a [TMDB API key](https://www.themoviedb.org/settings/api) later for posters and descriptions, or set `TMDB_API_KEY` before starting the container for the first time.
 
@@ -77,7 +77,7 @@ docker compose up -d
 
 Your config, database, watch history, and artwork are in the `/config` and
 `/data` volumes, so they carry over untouched. The in-app updater is disabled
-inside containers and points you to this command instead.
+inside containers and **Settings → Updates** keeps this command visible instead.
 
 Docker Compose replaces the container, so expect a brief connection gap while
 the new container starts. Native Linux/systemd and source installs use the
