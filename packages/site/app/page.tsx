@@ -64,7 +64,7 @@ export default async function HomePage() {
       <section className="container home-highlights" aria-label="What you can do with MEDIA!">
         <div>
           <h2>Use the files you have</h2>
-          <p>Add your movie and TV folders. Your files stay where they are.</p>
+          <p>Guided first-run setup adds your folders without moving them. Docker installs show shared drives automatically.</p>
         </div>
         <div>
           <h2>Download anywhere</h2>
