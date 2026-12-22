@@ -2,6 +2,17 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.20 — 2026-12-22
+
+> **Beta release.** Chromecast controls now fit on mobile watch pages.
+
+### Mobile web
+
+- Moved the utility controls onto a second row on phone-width watch pages so Chromecast, Quality, Subtitles, display mode, and Fullscreen remain inside the viewport instead of clipping off the right edge.
+- Made the watch-page offline save button icon-only on phones to leave room for Cast and device controls.
+- Kept Android Chrome Cast support while continuing to omit the Web Sender button on unsupported iOS Chrome.
+- Updated the README and site FAQ to describe Cast-capable Chrome on desktop and Android.
+
 ## 1.0.3-beta.19 — 2026-12-22
 
 > **Beta release.** Episodes without external still artwork now get representative frames from their own timeline sprites.
