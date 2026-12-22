@@ -49,6 +49,16 @@ describe("shared web and TV media detail", () => {
     expect(mediaView.slice(actionsAt, actionsAt + 500)).toContain("episodeNumber={ep.episodeNumber}");
   });
 
+  it("keeps Cast and the other watch utilities inside a two-row phone layout", () => {
+    expect(watchClient).toContain("flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4");
+    expect(watchClient).toContain("flex w-full shrink-0 items-center justify-between gap-1 sm:w-auto sm:justify-start");
+    expect(watchClient).toContain("compactOnMobile");
+    const castAt = watchClient.indexOf("<CastButton onCast={handleCast}");
+    const fullscreenAt = watchClient.indexOf('label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}', castAt);
+    expect(castAt).toBeGreaterThan(-1);
+    expect(fullscreenAt).toBeGreaterThan(castAt);
+  });
+
   it("places the web movie download inside the More menu", () => {
     const moreMenuAt = mediaView.indexOf('{titleMenu === "more" &&');
     const actionsAt = mediaView.indexOf('className="tv-media-actions"');

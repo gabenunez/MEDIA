@@ -2035,7 +2035,7 @@ function WatchDesktopClient() {
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="flex items-center gap-1 sm:gap-2">
                 <WatchControlHint label="Back 10 seconds">
                   <Button
@@ -2171,7 +2171,7 @@ function WatchDesktopClient() {
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex w-full shrink-0 items-center justify-between gap-1 sm:w-auto sm:justify-start">
                 <VideoDisplayModeButton
                   mode={videoDisplayMode}
                   onCycle={cycleVideoDisplayModeSetting}
@@ -2416,6 +2416,7 @@ function WatchDesktopClient() {
                     fileId={fileId}
                     type={type === "movie" ? "movie" : "episode"}
                     size="sm"
+                    compactOnMobile
                   />
                 ) : null}
 

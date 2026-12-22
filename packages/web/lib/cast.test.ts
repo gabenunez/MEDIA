@@ -3,6 +3,7 @@ import {
   createCastLoadRequest,
   formatCastError,
   getCastButtonState,
+  isCastBrowser,
   type CastMediaOptions,
 } from "./cast";
 
@@ -145,6 +146,20 @@ describe("createCastLoadRequest", () => {
     expect(request.media.duration).toBeUndefined();
     expect(request.media.metadata.images).toBeUndefined();
     expect(request.currentTime).toBeUndefined();
+  });
+});
+
+describe("isCastBrowser", () => {
+  it("supports Cast-capable Chrome on Android but not iOS Chrome", () => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",
+    });
+    expect(isCastBrowser()).toBe(true);
+
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158.0.0.0 Mobile/15E148 Safari/604.1",
+    });
+    expect(isCastBrowser()).toBe(false);
   });
 });
 
