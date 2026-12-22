@@ -147,6 +147,18 @@ export function UpdateManager() {
             </Button>
           </div>
 
+          {status?.container ? (
+            <div className="rounded-xl bg-muted/25 px-4 py-3 text-sm" data-docker-update-note>
+              <p className="font-medium">Running in Docker</p>
+              <p className="mt-1 text-muted-foreground">
+                Update from the folder containing your compose file:
+              </p>
+              <code className="mt-2 block overflow-x-auto rounded-lg bg-background/70 px-3 py-2 font-mono text-xs text-foreground">
+                docker compose pull &amp;&amp; docker compose up -d
+              </code>
+            </div>
+          ) : null}
+
           <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-muted/25 px-4 py-3 text-sm">
             <input
               type="checkbox"
@@ -207,11 +219,7 @@ export function UpdateManager() {
                   </Button>
                 ) : status.container ? (
                   <p className="text-sm text-muted-foreground">
-                    Running in Docker. Update with{" "}
-                    <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs">
-                      docker compose pull &amp;&amp; docker compose up -d
-                    </code>
-                    .
+                    Pull and recreate the Docker container using the command above.
                   </p>
                 ) : (
                   <p className="text-sm text-muted-foreground">

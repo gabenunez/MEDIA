@@ -21,17 +21,23 @@ function sharedFolderParent(folders: LibraryEnvironment["mediaFolders"]): string
 
 export function LibraryForm({
   library,
+  initialType,
+  initialName,
+  initialPath,
   onSaved,
   onCancel,
 }: {
   library?: SettingsLibrary;
+  initialType?: "movies" | "tv";
+  initialName?: string;
+  initialPath?: string;
   onSaved: () => void | Promise<void>;
   onCancel?: () => void;
 }) {
   const id = useId();
-  const [type, setType] = useState(library?.type ?? "movies");
-  const [customName, setCustomName] = useState(library?.name ?? "");
-  const [path, setPath] = useState(library?.path ?? "");
+  const [type, setType] = useState(library?.type ?? initialType ?? "movies");
+  const [customName, setCustomName] = useState(library?.name ?? initialName ?? "");
+  const [path, setPath] = useState(library?.path ?? initialPath ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [environment, setEnvironment] = useState<LibraryEnvironment | null>(null);

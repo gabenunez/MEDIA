@@ -104,6 +104,29 @@ describe("UpdateManager beta releases setting", () => {
     }
   });
 
+  it("always shows the Docker update command for container installs", async () => {
+    mocks.status = {
+      ...stableStatus,
+      container: true,
+      updateSupported: false,
+    };
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(createElement(UpdateManager));
+    });
+    const sectionToggle = container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    await act(async () => sectionToggle.click());
+
+    expect(container.textContent).toContain("Running in Docker");
+    expect(container.textContent).toContain("docker compose pull && docker compose up -d");
+    expect(container.querySelector("[data-docker-update-note]")).toBeTruthy();
+
+    await act(async () => root.unmount());
+  });
+
   it("saves the opt-in and immediately refreshes update status", async () => {
     const container = document.createElement("div");
     document.body.append(container);

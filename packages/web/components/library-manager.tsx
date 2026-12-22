@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Film,
   FolderPlus,
@@ -11,9 +11,10 @@ import {
   Tv,
   AlertTriangle,
 } from "lucide-react";
-import { api, type SettingsLibrary } from "@/lib/api";
+import { api, type LibraryEnvironment, type SettingsLibrary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { LibraryForm } from "@/components/library-form";
+import { DockerLibraryGuide } from "@/components/docker-library-guide";
 import { ScanProgressBanner } from "@/components/scan-progress";
 import { useScanStatus } from "@/components/scan-status-provider";
 import { cn } from "@/lib/utils";
@@ -29,13 +30,47 @@ export function LibraryManager({
 }: LibraryManagerProps) {
   const { status, activeScan, refresh } = useScanStatus();
   const scans = status?.activeScans ?? (activeScan ? [activeScan] : []);
+  const [environment, setEnvironment] = useState<LibraryEnvironment | null>(null);
   const [form, setForm] = useState<"create" | SettingsLibrary | null>(null);
+  const [draft, setDraft] = useState<{
+    type: "movies" | "tv";
+    name: string;
+    path: string;
+  } | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [starting, setStarting] = useState<Record<number, boolean>>({});
   const [scanErrors, setScanErrors] = useState<Record<number, string | undefined>>({});
 
-  const openCreate = () => setForm("create");
-  const closeForm = () => setForm(null);
+  useEffect(() => {
+    let cancelled = false;
+    void api.getLibraryEnvironment()
+      .then((result) => {
+        if (!cancelled) setEnvironment(result);
+      })
+      .catch(() => {
+        // Standard Settings behavior remains available if detection fails.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const openCreate = () => {
+    setDraft(null);
+    setForm("create");
+  };
+  const closeForm = () => {
+    setForm(null);
+    setDraft(null);
+  };
+  const openSharedFolder = (folder: LibraryEnvironment["mediaFolders"][number]) => {
+    setDraft({
+      type: folder.kind === "tv" ? "tv" : "movies",
+      name: folder.kind === "tv" ? "TV Shows" : folder.label,
+      path: folder.path,
+    });
+    setForm("create");
+  };
 
   const handleScan = async (id: number) => {
     setStarting((current) => ({ ...current, [id]: true }));
@@ -88,12 +123,23 @@ export function LibraryManager({
         )}
       </div>
 
+      {environment?.container && !form ? (
+        <DockerLibraryGuide
+          folders={environment.mediaFolders}
+          selectedPath=""
+          onSelect={openSharedFolder}
+        />
+      ) : null}
+
       {form && (
         <div className="rounded-2xl bg-primary/10 p-5">
           <h3 className="mb-4 font-medium">{form === "create" ? "New Library" : "Edit Library"}</h3>
           <LibraryForm
-            key={form === "create" ? "create" : form.id}
+            key={form === "create" ? `create-${draft?.path ?? ""}` : form.id}
             library={form === "create" ? undefined : form}
+            initialType={form === "create" ? draft?.type : undefined}
+            initialName={form === "create" ? draft?.name : undefined}
+            initialPath={form === "create" ? draft?.path : undefined}
             onCancel={closeForm}
             onSaved={() => {
               closeForm();
