@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Cast, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WatchControlHint } from "@/components/watch-control-hint";
+import { cn } from "@/lib/utils";
 import {
   castMedia,
   formatCastError,
@@ -96,7 +97,14 @@ export function CastButton({ disabled, className, onCast }: CastButtonProps) {
             : "Cast to Chromecast");
 
   return (
-    <div className="relative">
+    <div
+      className={cn(
+        "relative",
+        // Phones hide unavailable/discovering Cast controls so the compact
+        // utility row stays uncluttered. Desktop retains the status label.
+        (discovering || noDevices) && "hidden sm:block",
+      )}
+    >
       <WatchControlHint label={label}>
         <Button
           variant="ghost"

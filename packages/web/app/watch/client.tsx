@@ -2175,7 +2175,7 @@ function WatchDesktopClient() {
                 </div>
               </div>
 
-              <div className="flex w-full shrink-0 items-center justify-between gap-1 sm:w-auto sm:justify-start">
+              <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-1 sm:w-auto sm:flex-nowrap sm:justify-start">
                 <VideoDisplayModeButton
                   mode={videoDisplayMode}
                   onCycle={cycleVideoDisplayModeSetting}

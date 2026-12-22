@@ -51,7 +51,7 @@ describe("shared web and TV media detail", () => {
 
   it("keeps Cast and the other watch utilities inside a two-row phone layout", () => {
     expect(watchClient).toContain("flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4");
-    expect(watchClient).toContain("flex w-full shrink-0 items-center justify-between gap-1 sm:w-auto sm:justify-start");
+    expect(watchClient).toContain("flex w-full shrink-0 flex-wrap items-center justify-between gap-1 sm:w-auto sm:flex-nowrap sm:justify-start");
     expect(watchClient).toContain("compactOnMobile");
     const castAt = watchClient.indexOf("<CastButton onCast={handleCast}");
     const airPlayAt = watchClient.indexOf("<AirPlayButton", castAt);
@@ -61,6 +61,15 @@ describe("shared web and TV media detail", () => {
     expect(watchClient.slice(airPlayAt, airPlayAt + 180)).toContain("videoRef={videoRef}");
     expect(watchClient.slice(airPlayAt, airPlayAt + 180)).toContain("slot={activeVideoSlot}");
     expect(fullscreenAt).toBeGreaterThan(airPlayAt);
+  });
+
+  it("shows Cast on phones only once the SDK reports a usable device", () => {
+    const castButton = readFileSync(
+      path.join(webRoot, "components/cast-button.tsx"),
+      "utf8",
+    );
+    expect(castButton).toContain('(discovering || noDevices) && "hidden sm:block"');
+    expect(castButton).toContain("disabled={disabled || loading || connecting || discovering || noDevices}");
   });
 
   it("places the web movie download inside the More menu", () => {
