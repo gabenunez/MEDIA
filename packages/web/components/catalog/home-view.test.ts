@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { HomeData } from "@/lib/api";
 import { selectTvHomeSpotlight } from "@/lib/tv-home-spotlight";
 import { TvHomeSpotlight } from "@/components/tv/tv-home-spotlight";
-import { HomeView, shouldShowProfileSetup } from "./home-view";
+import { HomeView, shouldShowProfileSetup, shouldShowWelcome } from "./home-view";
 
 const mode = vi.hoisted(() => ({ tv: true }));
 const live = vi.hoisted(() => ({ isScanning: false }));
@@ -136,6 +136,13 @@ describe("first-run profile onboarding", () => {
 
   it("opens profile setup for a fresh install with no configured profile", () => {
     expect(shouldShowProfileSetup(base)).toBe(true);
+  });
+
+  it("shows the welcome only before the fresh setup has been acknowledged", () => {
+    expect(shouldShowWelcome({ showProfileSetup: true, welcomeSeen: false, storageReady: true })).toBe(true);
+    expect(shouldShowWelcome({ showProfileSetup: true, welcomeSeen: true, storageReady: true })).toBe(false);
+    expect(shouldShowWelcome({ showProfileSetup: true, welcomeSeen: false, storageReady: false })).toBe(false);
+    expect(shouldShowWelcome({ showProfileSetup: false, welcomeSeen: false, storageReady: true })).toBe(false);
   });
 
   it.each([

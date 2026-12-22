@@ -25,6 +25,7 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/api-cache", () => ({ invalidateApiCache: vi.fn() }));
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   mocks.createProfile.mockReset();
   mocks.upsertProfile.mockReset();
@@ -49,6 +50,41 @@ async function renderProfileStep() {
     },
   };
 }
+
+describe("welcome transition", () => {
+  it("welcomes the user, animates out on click, then continues to setup", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const onContinue = vi.fn();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(FirstViewing, { stage: "welcome", onContinue }));
+      });
+      const stage = container.querySelector<HTMLElement>('[data-testid="welcome-stage"]');
+      const heading = container.querySelector<HTMLHeadingElement>("#welcome-title");
+      const button = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+        .find((entry) => entry.textContent?.includes("Continue"));
+      expect(heading?.textContent).toContain("Welcome to MEDIA!");
+      expect(container.textContent).not.toContain("Your private cinema");
+      expect(stage?.getAttribute("data-leaving")).toBe("false");
+      expect(button).toBeTruthy();
+
+      await act(async () => button?.click());
+      expect(stage?.getAttribute("data-leaving")).toBe("true");
+      expect(onContinue).not.toHaveBeenCalled();
+
+      await act(async () => vi.advanceTimersByTime(620));
+      expect(onContinue).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 describe("first-run profile setup", () => {
   it("can be skipped with the Settings guidance visible", async () => {

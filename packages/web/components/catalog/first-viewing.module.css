@@ -8,7 +8,8 @@
   box-shadow: 0 1.25rem 5rem hsl(var(--background) / .55);
 }
 
-:global([data-web-only]):has(.frame) :global([data-pwa-install-banner]) {
+:global([data-web-only]):has(.frame) :global([data-pwa-install-banner]),
+:global([data-web-only]):has(.welcome) :global([data-pwa-install-banner]) {
   display: none;
 }
 
@@ -123,4 +124,349 @@
   from { opacity: 0; scale: .55; }
   55% { opacity: 1; scale: 1.18; }
   to { opacity: .85; scale: 1; }
+}
+
+/* First-run welcome stage */
+.welcome {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: min(100%, 64rem);
+  min-height: clamp(32rem, 72vh, 44rem);
+  margin: clamp(1rem, 5vw, 4rem) auto;
+  overflow: hidden;
+  border: 1px solid hsl(var(--primary) / .16);
+  border-radius: 1.6rem;
+  background:
+    radial-gradient(circle at 50% 45%, hsl(var(--primary) / .15), transparent 34%),
+    radial-gradient(ellipse at 12% 18%, rgb(132 108 255 / .15), transparent 36%),
+    radial-gradient(ellipse at 88% 82%, rgb(255 190 94 / .12), transparent 34%),
+    linear-gradient(145deg, #041012 0%, #07191b 46%, #0b131a 100%);
+  box-shadow:
+    0 2rem 6rem rgb(0 0 0 / .56),
+    inset 0 1px 0 rgb(255 255 255 / .07);
+  cursor: pointer;
+}
+
+.welcome::before {
+  position: absolute;
+  z-index: -2;
+  width: 38rem;
+  max-width: 90vw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, hsl(var(--primary) / .22), transparent 66%);
+  filter: blur(18px);
+  content: "";
+}
+
+.welcome::after {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 36%, rgb(1 7 8 / .42) 100%);
+  pointer-events: none;
+  content: "";
+}
+
+.welcome[data-leaving="true"] {
+  animation: welcome-exit-reduced 160ms ease-out both;
+  cursor: default;
+}
+
+.welcome[data-leaving="true"] .welcomeSurface,
+.welcome[data-leaving="true"] .welcomeAction {
+  pointer-events: none;
+  cursor: default;
+}
+
+.welcomeGrid {
+  position: absolute;
+  z-index: -1;
+  inset: 48% -24% -38%;
+  background-image:
+    linear-gradient(hsl(var(--primary) / .22) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--primary) / .22) 1px, transparent 1px);
+  background-size: 52px 52px;
+  mask-image: linear-gradient(to bottom, transparent, black 30%, transparent 90%);
+  opacity: .2;
+  transform: perspective(620px) rotateX(62deg);
+  transform-origin: center top;
+  pointer-events: none;
+}
+
+.welcomePosters {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.welcomePoster {
+  --poster-angle: 0deg;
+  --poster-opacity: .56;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: clamp(4rem, 8vw, 6.6rem);
+  aspect-ratio: 3 / 4;
+  border: 1px solid rgb(255 255 255 / .08);
+  border-radius: 1rem;
+  background: linear-gradient(150deg, #182d35, #0b141c 78%);
+  box-shadow: 0 1rem 2.8rem rgb(0 0 0 / .48);
+  color: hsl(var(--primary));
+  opacity: var(--poster-opacity);
+  transform: rotate(var(--poster-angle));
+}
+
+.welcomePoster svg {
+  width: 34%;
+  height: auto;
+}
+
+.welcomePosterOne {
+  --poster-angle: -13deg;
+  left: 8%;
+  top: 18%;
+  background: linear-gradient(150deg, #3d365b, #141421 78%);
+  color: #c7b8f6;
+}
+
+.welcomePosterTwo {
+  --poster-angle: 12deg;
+  right: 8%;
+  top: 15%;
+  background: linear-gradient(150deg, #55431f, #1d1915 78%);
+  color: #f2d88c;
+}
+
+.welcomePosterThree {
+  --poster-angle: 10deg;
+  left: 12%;
+  bottom: 13%;
+  background: linear-gradient(150deg, #543140, #1e151d 78%);
+  color: #f2a9c2;
+}
+
+.welcomePosterFour {
+  --poster-angle: -10deg;
+  right: 10%;
+  bottom: 16%;
+  background: linear-gradient(150deg, #164d47, #0e2425 78%);
+  color: #72f8e6;
+}
+
+.welcomeSurface {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.welcomeContent {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 43rem);
+  padding: clamp(2rem, 6vw, 4rem) clamp(1.25rem, 4vw, 3rem);
+  text-align: center;
+  pointer-events: none;
+}
+
+.welcomeMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .04em;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 1.45rem;
+  background: linear-gradient(145deg, #b5fff7 0%, #2fffe5 48%, #10a99d 100%);
+  box-shadow:
+    0 1rem 2.8rem rgb(47 255 229 / .32),
+    inset 0 1px 0 rgb(255 255 255 / .72);
+  color: #051414;
+  font-size: 2.1rem;
+  font-weight: 850;
+  letter-spacing: -.09em;
+  transform: rotate(-4deg);
+}
+
+.welcomeTitle {
+  margin-top: 1.45rem;
+  color: hsl(var(--foreground));
+  font-size: clamp(2.8rem, 8vw, 5.8rem);
+  font-weight: 780;
+  letter-spacing: -.06em;
+  line-height: .92;
+  text-wrap: balance;
+}
+
+.welcomeTitle:focus { outline: none; }
+
+.welcomeTitle span {
+  display: block;
+  margin-bottom: .42rem;
+  color: rgb(235 246 242 / .72);
+  font-size: .34em;
+  font-weight: 720;
+  letter-spacing: .035em;
+}
+
+.welcomeTitle strong {
+  display: block;
+  background: linear-gradient(100deg, #ffffff 8%, #c7fff8 32%, #2fffe5 54%, #f7e8c4 82%, #ffffff 100%);
+  background-size: 220% 100%;
+  background-clip: text;
+  color: transparent;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.welcomeAction {
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  min-height: 3.15rem;
+  margin-top: 2rem;
+  padding: 0 1.55rem;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #a4fff5 0%, #2fffe5 54%, #18cabb 100%);
+  box-shadow:
+    0 .9rem 2.4rem rgb(47 255 229 / .24),
+    inset 0 1px 0 rgb(255 255 255 / .65);
+  color: #041313;
+  cursor: pointer;
+  font-size: .9rem;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  pointer-events: auto;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    filter 180ms ease;
+}
+
+.welcomeAction:hover {
+  filter: brightness(1.06);
+  transform: translateY(-2px) scale(1.02);
+  box-shadow:
+    0 1.1rem 3rem rgb(47 255 229 / .32),
+    inset 0 1px 0 rgb(255 255 255 / .7);
+}
+
+.welcomeAction:active { transform: translateY(0) scale(.985); }
+
+.welcomeAction:focus-visible {
+  outline: 3px solid rgb(255 255 255 / .86);
+  outline-offset: 4px;
+}
+
+.welcomeAction svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  transition: transform 180ms ease;
+}
+
+.welcomeAction:hover svg { transform: translateX(3px); }
+
+.welcomeAction:disabled { opacity: .78; }
+
+@media (max-width: 40rem) {
+  .welcome { min-height: min(36rem, calc(100dvh - 5rem)); }
+  .welcomePosterOne, .welcomePosterThree { left: -2rem; }
+  .welcomePosterTwo, .welcomePosterFour { right: -2rem; }
+  .welcomePoster { --poster-opacity: .34; width: 4.2rem; }
+  .welcomeMark { width: 4.25rem; height: 4.25rem; border-radius: 1.2rem; font-size: 1.8rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome::before { animation: welcome-aura 6s ease-in-out infinite alternate; }
+  .welcomeGrid { animation: welcome-grid-drift 7s linear infinite; }
+  .welcomeMark { animation: welcome-mark-in 760ms 80ms cubic-bezier(.16, 1, .3, 1) both; }
+  .welcomePoster { animation: welcome-poster-in 780ms cubic-bezier(.16, 1, .3, 1) both; }
+  .welcomePosterOne { animation-delay: 120ms; }
+  .welcomePosterTwo { animation-delay: 190ms; }
+  .welcomePosterThree { animation-delay: 260ms; }
+  .welcomePosterFour { animation-delay: 330ms; }
+  .welcomeTitle { animation: welcome-title-in 760ms 230ms cubic-bezier(.16, 1, .3, 1) both; }
+  .welcomeTitle strong { animation: welcome-shine 2s 520ms ease-out both; }
+  .welcomeAction { animation: welcome-cta-in 620ms 720ms cubic-bezier(.16, 1, .3, 1) both, welcome-cta-glow 2.8s 1.5s ease-in-out infinite; }
+  .welcome[data-leaving="true"] { animation: welcome-exit 620ms cubic-bezier(.4, 0, .2, 1) both; }
+  .welcome[data-leaving="true"] .welcomeContent { animation: welcome-content-out 500ms cubic-bezier(.4, 0, .2, 1) both; }
+  .welcome[data-leaving="true"] .welcomePoster { animation: welcome-poster-out 620ms cubic-bezier(.4, 0, .2, 1) both; }
+  .panel { animation: panel-in 500ms 100ms ease-out both; }
+}
+
+@keyframes welcome-aura {
+  from { opacity: .65; scale: .92; translate: -4% -2%; }
+  to { opacity: 1; scale: 1.08; translate: 4% 2%; }
+}
+
+@keyframes welcome-grid-drift {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 52px, 52px 0; }
+}
+
+@keyframes welcome-mark-in {
+  from { opacity: 0; scale: .45; translate: 0 1.25rem; rotate: 10deg; }
+  62% { opacity: 1; scale: 1.08; }
+  to { opacity: 1; scale: 1; translate: 0 0; rotate: 0deg; }
+}
+
+@keyframes welcome-poster-in {
+  from { opacity: 0; translate: 0 2.2rem; scale: .66; }
+  to { opacity: var(--poster-opacity); translate: 0 0; scale: 1; }
+}
+
+@keyframes welcome-title-in {
+  from { opacity: 0; translate: 0 1rem; scale: .93; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+@keyframes welcome-shine {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+@keyframes welcome-cta-in {
+  from { opacity: 0; translate: 0 .85rem; scale: .9; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+@keyframes welcome-cta-glow {
+  0%, 100% { box-shadow: 0 .9rem 2.4rem rgb(47 255 229 / .24), inset 0 1px 0 rgb(255 255 255 / .65); }
+  50% { box-shadow: 0 1.15rem 3.35rem rgb(47 255 229 / .46), 0 0 0 .3rem rgb(47 255 229 / .08), inset 0 1px 0 rgb(255 255 255 / .7); }
+}
+
+@keyframes welcome-exit-reduced {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes welcome-exit {
+  0% { opacity: 1; scale: 1; filter: blur(0); }
+  62% { opacity: 1; }
+  100% { opacity: 0; scale: 1.035; filter: blur(10px); }
+}
+
+@keyframes welcome-content-out {
+  from { opacity: 1; translate: 0 0; scale: 1; filter: blur(0); }
+  to { opacity: 0; translate: 0 -1rem; scale: .96; filter: blur(5px); }
+}
+
+@keyframes welcome-poster-out {
+  0% { opacity: var(--poster-opacity); scale: 1; translate: 0 0; }
+  100% { opacity: 0; scale: 1.25; translate: 0 -1.25rem; }
+}
+
+@keyframes panel-in {
+  from { opacity: 0; translate: 0 .55rem; }
+  to { opacity: 1; translate: 0 0; }
 }

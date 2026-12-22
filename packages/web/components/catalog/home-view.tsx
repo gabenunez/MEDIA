@@ -26,6 +26,7 @@ import { withBasePath } from "@/lib/base-path";
 import type { HomeData } from "@/lib/server-api";
 
 const FirstViewing = dynamic(() => import("./first-viewing").then((mod) => mod.FirstViewing));
+const welcomeSeenKey = `media:welcome-seen:${withBasePath("/")}`;
 const firstViewingKey = `media:first-viewing:${withBasePath("/")}`;
 const profileSetupSkippedKey = `media:profile-setup-skipped:${withBasePath("/")}`;
 
@@ -49,6 +50,14 @@ export function shouldShowProfileSetup(input: {
     !input.profileSetupSkipped;
 }
 
+export function shouldShowWelcome(input: {
+  showProfileSetup: boolean;
+  welcomeSeen: boolean;
+  storageReady: boolean;
+}): boolean {
+  return input.showProfileSetup && input.storageReady && !input.welcomeSeen;
+}
+
 export function HomeView({ initialData = null }: { initialData?: HomeData | null }) {
   useDocumentTitle("Home");
   const isTv = useTvMode();
@@ -61,6 +70,8 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       : null;
   const { data, loaded, status, isScanning, refreshAfterLibraryChange } = useLiveHomeData(usableInitialData);
   const [showBrowseRow, setShowBrowseRow] = useState(false);
+  const [welcomeSeen, setWelcomeSeen] = useState(false);
+  const [setupStorageReady, setSetupStorageReady] = useState(false);
   const [firstViewing, setFirstViewing] = useState(false);
   const [profileSetupSkipped, setProfileSetupSkipped] = useState(false);
   const continueWatching = data?.continueWatching ?? [];
@@ -86,12 +97,24 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   useEffect(() => {
     if (isTv) return;
     try {
+      setWelcomeSeen(sessionStorage.getItem(welcomeSeenKey) === "1");
       setFirstViewing(sessionStorage.getItem(firstViewingKey) === "1");
       setProfileSetupSkipped(sessionStorage.getItem(profileSetupSkippedKey) === "1");
     } catch {
       // Setup still works in the current view when storage is blocked.
+    } finally {
+      setSetupStorageReady(true);
     }
   }, [isTv]);
+
+  const continueFromWelcome = () => {
+    setWelcomeSeen(true);
+    try {
+      sessionStorage.setItem(welcomeSeenKey, "1");
+    } catch {
+      // The in-memory state still prevents replay for this page visit.
+    }
+  };
 
   const changeFirstViewing = (active: boolean) => {
     setFirstViewing(active);
@@ -181,11 +204,20 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     profileSetupSkipped,
   });
   const showFirstLibrary = firstRunSetup && !showProfileSetup;
+  const showWelcome = shouldShowWelcome({
+    showProfileSetup,
+    welcomeSeen,
+    storageReady: setupStorageReady,
+  });
   const showMetadataTip = Boolean(spotlight) && data?.tmdbConfigured === false;
   const showEmptyLibrary = !isTv && !spotlight && liveLibraries.every((lib) => !lib.itemCount);
 
   if (unlocked && !isTv) {
     const dismiss = () => changeFirstViewing(false);
+    if (showProfileSetup && !setupStorageReady) return <HomeLoadingSkeleton />;
+    if (showWelcome) {
+      return <FirstViewing key="welcome" stage="welcome" onContinue={continueFromWelcome} />;
+    }
     if (showProfileSetup) {
       return <FirstViewing key="profiles" stage="profiles" onSkip={skipProfileSetup} />;
     }

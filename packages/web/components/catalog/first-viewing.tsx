@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, AudioLines, Captions, ChevronDown, ExternalLink, Film, FolderOpen, Images, Loader2, Play, Sparkles, Users } from "lucide-react";
+import { ArrowRight, AudioLines, Captions, ChevronDown, Clapperboard, ExternalLink, Film, FolderOpen, Images, Loader2, Play, Sparkles, Tv, Users } from "lucide-react";
 import { PROFILE_AVATAR_COLORS } from "@media-app/shared";
 import { LibraryForm } from "@/components/library-form";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -23,6 +23,7 @@ const extras = [
 ] as const;
 
 type FirstViewingProps = (
+  | { stage: "welcome"; onContinue: () => void }
   | { stage: "profiles"; onSkip: () => void }
   | { stage: "library"; onLibrarySaved: () => Promise<void> }
   | { stage: "scan"; empty: boolean; onDismiss: () => void }
@@ -41,6 +42,10 @@ export function FirstViewing(props: FirstViewingProps) {
     if ("onDismiss" in props) props.onDismiss();
     document.getElementById("main-content")?.focus({ preventScroll: true });
   };
+
+  if (stage === "welcome") {
+    return <WelcomeStage headingRef={heading} onContinue={props.onContinue} />;
+  }
 
   return (
     <section className={styles.frame} aria-labelledby="first-viewing-title">
@@ -134,6 +139,76 @@ export function FirstViewing(props: FirstViewingProps) {
             </details>
           </>
         )}
+      </div>
+    </section>
+  );
+}
+
+const WELCOME_EXIT_MS = 620;
+const WELCOME_REDUCED_EXIT_MS = 160;
+
+function WelcomeStage({
+  headingRef,
+  onContinue,
+}: {
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  onContinue: () => void;
+}) {
+  const [leaving, setLeaving] = useState(false);
+  const continueTimer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (continueTimer.current !== null) window.clearTimeout(continueTimer.current);
+  }, []);
+
+  const handleContinue = () => {
+    if (leaving) return;
+    setLeaving(true);
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    continueTimer.current = window.setTimeout(
+      onContinue,
+      reducedMotion ? WELCOME_REDUCED_EXIT_MS : WELCOME_EXIT_MS,
+    );
+  };
+
+  return (
+    <section
+      className={styles.welcome}
+      data-leaving={leaving ? "true" : "false"}
+      aria-labelledby="welcome-title"
+      data-testid="welcome-stage"
+    >
+      <div className={styles.welcomeGrid} aria-hidden="true" />
+      <div className={styles.welcomePosters} aria-hidden="true">
+        <span className={`${styles.welcomePoster} ${styles.welcomePosterOne}`}><Film /></span>
+        <span className={`${styles.welcomePoster} ${styles.welcomePosterTwo}`}><Tv /></span>
+        <span className={`${styles.welcomePoster} ${styles.welcomePosterThree}`}><Sparkles /></span>
+        <span className={`${styles.welcomePoster} ${styles.welcomePosterFour}`}><Clapperboard /></span>
+      </div>
+
+      <div
+        className={styles.welcomeSurface}
+        aria-hidden="true"
+        onClick={handleContinue}
+      />
+
+      <div className={styles.welcomeContent}>
+        <div className={styles.welcomeMark} aria-hidden="true">
+          <span>M</span><span>!</span>
+        </div>
+        <h1 ref={headingRef} id="welcome-title" tabIndex={-1} className={styles.welcomeTitle}>
+          <span>Welcome to</span>{" "}<strong>MEDIA!</strong>
+        </h1>
+        <button
+          type="button"
+          className={styles.welcomeAction}
+          aria-label="Continue to setup"
+          disabled={leaving}
+          onClick={handleContinue}
+        >
+          <span>Continue</span>
+          <ArrowRight aria-hidden="true" />
+        </button>
       </div>
     </section>
   );
