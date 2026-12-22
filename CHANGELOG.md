@@ -2,6 +2,24 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.27 — 2026-12-22
+
+> **Beta release.** Added reversible onboarding, removed the first-load skeleton flash, and fixed HTTPS proxy authentication rewrites.
+
+### Onboarding
+
+- Added Back navigation across Profiles, Library, Scan, and Ready setup stages without losing profile or library drafts.
+- Preserved profile color, picture choices, library type, path, and name when moving backward and forward through setup.
+- Reused the existing profile and library when returning to earlier steps instead of creating duplicates.
+- Disabled forward actions while required fields were missing, paths were checking or invalid, or saves were in progress.
+- Removed the Home loading skeleton from fresh first-run loads so the welcome screen appears directly.
+
+### Reverse proxy
+
+- Forced internal loopback auth rewrites to HTTP even when the browser connected through public HTTPS, preventing 500 responses.
+- Preserved the forwarded public origin for login and legacy-route redirects.
+- Added regression coverage for HTTPS proxy rewrites and public-host redirects.
+
 ## 1.0.3-beta.26 — 2026-12-22
 
 > **Beta release.** Expanded Docker guidance across Settings and Browse and refined first-run layout.
