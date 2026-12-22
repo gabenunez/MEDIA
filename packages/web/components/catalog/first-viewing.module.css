@@ -47,6 +47,14 @@
 
 .heading:focus { outline: none; }
 
+.libraryHeading {
+  max-width: none;
+  font-size: clamp(1.45rem, 4.2vw, 2.75rem);
+  line-height: .98;
+}
+
+.headingLine { display: block; white-space: nowrap; }
+
 .art {
   position: relative;
   isolation: isolate;

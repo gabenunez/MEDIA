@@ -51,6 +51,30 @@ async function renderProfileStep() {
   };
 }
 
+describe("library onboarding headline", () => {
+  it("breaks the headline into exactly two intentional lines", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(FirstViewing, { stage: "library", onLibrarySaved: async () => undefined }));
+      });
+      const heading = container.querySelector<HTMLHeadingElement>("#first-viewing-title");
+      expect(heading?.textContent).toBe("Your movie night starts here.");
+      expect([...heading?.children ?? []].map((line) => line.textContent)).toEqual([
+        "Your movie night",
+        "starts here.",
+      ]);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("welcome transition", () => {
   it("welcomes the user, animates out on click, then continues to setup", async () => {
     vi.useFakeTimers();

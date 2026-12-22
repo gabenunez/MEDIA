@@ -51,16 +51,26 @@ export function FirstViewing(props: FirstViewingProps) {
     <section className={styles.frame} aria-labelledby="first-viewing-title">
       <div className={styles.marquee} data-stage={stage}>
         <div className={styles.copy}>
-          <h1 ref={heading} id="first-viewing-title" tabIndex={-1} className={styles.heading}>
-            {stage === "profiles"
-              ? "Who's watching?"
-              : stage === "library"
-                ? "Your movie night starts here."
-                : stage === "ready"
-                  ? "Lights down. Press play."
-                  : props.empty
-                    ? "No videos found yet."
-                    : "Getting the show ready."}
+          <h1
+            ref={heading}
+            id="first-viewing-title"
+            tabIndex={-1}
+            className={`${styles.heading} ${stage === "library" ? styles.libraryHeading : ""}`}
+          >
+            {stage === "profiles" ? (
+              "Who's watching?"
+            ) : stage === "library" ? (
+              <>
+                <span className={styles.headingLine}>Your movie night</span>{" "}
+                <span className={styles.headingLine}>starts here.</span>
+              </>
+            ) : stage === "ready" ? (
+              "Lights down. Press play."
+            ) : props.empty ? (
+              "No videos found yet."
+            ) : (
+              "Getting the show ready."
+            )}
           </h1>
           <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
             {stage === "profiles"
