@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
+import { getContainerMediaFolders, isContainerInstall } from "./utils/container.js";
 import {
   parseHardwareAccelerationBackend,
   type AppConfig,
@@ -328,27 +329,36 @@ export function getDefaultBrowsePath(): string {
 }
 
 export function getBrowseShortcuts(): Array<{ label: string; path: string }> {
-  const shortcuts = [{ label: "Home", path: os.homedir() }];
+  const shortcuts: Array<{ label: string; path: string }> = [];
+  const add = (label: string, shortcutPath: string) => {
+    if (!shortcutPath || shortcuts.some((entry) => entry.path === shortcutPath)) return;
+    shortcuts.push({ label, path: shortcutPath });
+  };
+
+  if (isContainerInstall()) {
+    for (const folder of getContainerMediaFolders()) add(folder.label, folder.path);
+  } else {
+    add("Home", os.homedir());
+  }
 
   if (process.platform === "darwin" && fs.existsSync("/Volumes")) {
-    shortcuts.push({ label: "Volumes", path: "/Volumes" });
+    add("Volumes", "/Volumes");
   }
 
   if (process.platform === "win32") {
     for (const drive of "CDEFGHIJKLMNOPQRSTUVWXYZ") {
       const drivePath = `${drive}:\\`;
       try {
-        if (fs.existsSync(drivePath)) {
-          shortcuts.push({ label: `${drive}:`, path: drivePath });
-        }
+        if (fs.existsSync(drivePath)) add(`${drive}:`, drivePath);
       } catch {
         // ignore inaccessible drives
       }
     }
   } else if (fs.existsSync("/media")) {
-    shortcuts.push({ label: "Media", path: "/media" });
+    add("Media", "/media");
+    if (isContainerInstall() && fs.existsSync("/mnt")) add("Mounted drives", "/mnt");
   }
 
-  shortcuts.push({ label: "Root", path: process.platform === "win32" ? "C:\\" : "/" });
+  add("Root", process.platform === "win32" ? "C:\\" : "/");
   return shortcuts;
 }

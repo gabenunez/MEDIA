@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppConfig } from "@media-app/shared";
-import { normalizeConfig } from "./config.js";
+import { getBrowseShortcuts, normalizeConfig } from "./config.js";
 
 const dirs: string[] = [];
 
@@ -18,6 +18,7 @@ function rawConfig(): AppConfig {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -62,5 +63,19 @@ describe("update configuration", () => {
     dirs.push(dir);
     const raw = { ...rawConfig(), updates: { include_beta: true } };
     expect(normalizeConfig(raw, dir).updates?.include_beta).toBe(true);
+  });
+});
+
+describe("browse shortcuts", () => {
+  it("replaces the container home shortcut with shared library paths", () => {
+    vi.stubEnv("MEDIA_CONTAINER", "1");
+    const shortcuts = getBrowseShortcuts();
+    expect(shortcuts.some((shortcut) => shortcut.label === "Home")).toBe(false);
+    expect(shortcuts.at(-1)).toEqual({ label: "Root", path: "/" });
+  });
+
+  it("keeps Home for native installs", () => {
+    vi.stubEnv("MEDIA_CONTAINER", "0");
+    expect(getBrowseShortcuts()[0]).toMatchObject({ label: "Home" });
   });
 });

@@ -56,6 +56,42 @@ describe("LibraryForm Docker guidance", () => {
     await act(async () => root.unmount());
   });
 
+  it("opens Browse at the shared parent with Docker folder shortcuts visible", async () => {
+    vi.spyOn(api, "getLibraryEnvironment").mockResolvedValue({
+      container: true,
+      mediaFolders: [
+        { label: "Movies", path: "/media/movies", kind: "movies" },
+        { label: "TV Shows", path: "/media/tv", kind: "tv" },
+      ],
+    });
+    const browse = vi.spyOn(api, "browse").mockResolvedValue({
+      current: "/media",
+      parent: "/",
+      entries: [
+        { name: "movies", path: "/media/movies" },
+        { name: "tv", path: "/media/tv" },
+      ],
+      exists: true,
+      isDirectory: true,
+    });
+    const { container, root } = await renderForm();
+
+    const browseButton = [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === "Browse");
+    await act(async () => browseButton?.click());
+    await act(async () => { await Promise.resolve(); });
+
+    expect(browse).toHaveBeenCalledWith("/media");
+    const dialog = container.querySelector(".media-dialog");
+    expect(dialog?.textContent).toContain("/media");
+    expect(dialog?.textContent).toContain("Movies");
+    expect(dialog?.textContent).toContain("TV Shows");
+    expect(dialog?.textContent).toContain("movies");
+    expect(dialog?.textContent).toContain("tv");
+
+    await act(async () => root.unmount());
+  });
+
   it("opens plain drive-mount and container recreation steps when nothing is mounted", async () => {
     vi.spyOn(api, "getLibraryEnvironment").mockResolvedValue({
       container: true,

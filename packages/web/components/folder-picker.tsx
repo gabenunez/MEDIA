@@ -18,6 +18,7 @@ interface FolderPickerProps {
   libraryId?: number;
   placeholder?: string;
   defaultPath?: string;
+  pinnedShortcuts?: BrowseShortcut[];
 }
 
 export function FolderPicker({
@@ -30,23 +31,31 @@ export function FolderPicker({
   libraryId,
   placeholder = "/Users/you/Movies",
   defaultPath,
+  pinnedShortcuts = [],
 }: FolderPickerProps) {
   const [open, setOpen] = useState(false);
   const [browse, setBrowse] = useState<BrowseResult | null>(null);
-  const [shortcuts, setShortcuts] = useState<BrowseShortcut[]>([]);
+  const [settingsShortcuts, setSettingsShortcuts] = useState<BrowseShortcut[]>([]);
   const [loading, setLoading] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
+
+  const visibleShortcuts = [
+    ...pinnedShortcuts,
+    ...settingsShortcuts.filter(
+      (shortcut) => !pinnedShortcuts.some((pinned) => pinned.path === shortcut.path),
+    ),
+  ];
 
   const loadBrowse = async (path?: string) => {
     setLoading(true);
     try {
       const [result, settings] = await Promise.all([
         api.browse((path ?? value) || undefined),
-        shortcuts.length ? Promise.resolve(null) : api.getSettings(),
+        pinnedShortcuts.length || settingsShortcuts.length ? Promise.resolve(null) : api.getSettings(),
       ]);
       setBrowse(result);
       if (settings?.browseShortcuts) {
-        setShortcuts(settings.browseShortcuts);
+        setSettingsShortcuts(settings.browseShortcuts);
       }
     } catch {
       setValidation("Could not browse this location");
@@ -137,7 +146,7 @@ export function FolderPicker({
             </div>
 
             <div className="mx-5 mb-2 flex flex-wrap gap-2 rounded-xl bg-muted/30 p-2">
-              {shortcuts.map((shortcut) => (
+              {visibleShortcuts.map((shortcut) => (
                 <Button
                   key={shortcut.path}
                   type="button"

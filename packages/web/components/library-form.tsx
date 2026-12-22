@@ -10,6 +10,15 @@ import { DockerLibraryGuide } from "@/components/docker-library-guide";
 
 const libraryNames = { movies: "Movies", tv: "TV Shows" } as const;
 
+function sharedFolderParent(folders: LibraryEnvironment["mediaFolders"]): string | undefined {
+  const parents = new Set(folders.map((folder) => {
+    const normalized = folder.path.replace(/[/\\]+$/, "");
+    const separator = normalized.lastIndexOf("/");
+    return separator <= 0 ? "/" : normalized.slice(0, separator);
+  }));
+  return parents.size === 1 ? [...parents][0] : undefined;
+}
+
 export function LibraryForm({
   library,
   onSaved,
@@ -29,9 +38,13 @@ export function LibraryForm({
   const name = customName.trim() || libraryNames[type];
   const inDocker = environment?.container === true;
   const dockerBrowseStart = inDocker
-    ? environment?.mediaFolders.find((folder) => folder.kind === type)?.path ??
+    ? sharedFolderParent(environment?.mediaFolders ?? []) ??
+      environment?.mediaFolders.find((folder) => folder.kind === type)?.path ??
       environment?.mediaFolders[0]?.path ??
       "/"
+    : undefined;
+  const dockerShortcuts = inDocker
+    ? environment?.mediaFolders.map((folder) => ({ label: folder.label, path: folder.path }))
     : undefined;
 
   useEffect(() => {
@@ -111,6 +124,7 @@ export function LibraryForm({
             onChange={setPath}
             placeholder={inDocker ? "/media/movies" : undefined}
             defaultPath={dockerBrowseStart}
+            pinnedShortcuts={dockerShortcuts}
           />
         </div>
 
