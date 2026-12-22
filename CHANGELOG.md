@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.24 — 2026-12-22
+
+> **Beta release.** Fixed uploaded profile pictures behind a public prefix.
+
+### Web
+
+- Loaded uploaded profile pictures directly through the base-path-aware `/api/images/…` endpoint instead of routing them through Next.js’s image optimizer.
+- Preserved direct handling for local blob previews while fixing profile pictures under `/reel` and other public prefixes.
+- Added regression coverage for direct avatar requests and prefixed image URLs.
+
 ## 1.0.3-beta.23 — 2026-12-22
 
 > **Beta release.** Kept profile pictures across restarts and tightened mobile Cast controls.
