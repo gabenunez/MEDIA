@@ -8,8 +8,14 @@ import { FirstViewing } from "./first-viewing";
 
 const mocks = vi.hoisted(() => ({
   createProfile: vi.fn(),
+  updateProfile: vi.fn(),
+  uploadProfileAvatar: vi.fn(),
+  deleteProfileAvatar: vi.fn(),
   upsertProfile: vi.fn(),
+  onBack: vi.fn(),
+  onContinue: vi.fn(),
   onSkip: vi.fn(),
+  profiles: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("next/link", () => ({
@@ -20,10 +26,15 @@ vi.mock("@/components/library-form", () => ({
   LibraryForm: () => createElement("div", null, "Library form"),
 }));
 vi.mock("@/components/profile-provider", () => ({
-  useProfiles: () => ({ upsertProfile: mocks.upsertProfile }),
+  useProfiles: () => ({ profiles: mocks.profiles, upsertProfile: mocks.upsertProfile }),
 }));
 vi.mock("@/lib/api", () => ({
-  api: { createProfile: mocks.createProfile },
+  api: {
+    createProfile: mocks.createProfile,
+    updateProfile: mocks.updateProfile,
+    uploadProfileAvatar: mocks.uploadProfileAvatar,
+    deleteProfileAvatar: mocks.deleteProfileAvatar,
+  },
 }));
 vi.mock("@/lib/api-cache", () => ({ invalidateApiCache: vi.fn() }));
 
@@ -31,18 +42,31 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   mocks.createProfile.mockReset();
+  mocks.updateProfile.mockReset();
+  mocks.uploadProfileAvatar.mockReset();
+  mocks.deleteProfileAvatar.mockReset();
   mocks.upsertProfile.mockReset();
+  mocks.onBack.mockReset();
+  mocks.onContinue.mockReset();
   mocks.onSkip.mockReset();
+  mocks.profiles = [];
+  sessionStorage.clear();
   document.body.replaceChildren();
 });
 
-async function renderProfileStep() {
+async function renderProfileStep(draftStorageKey?: string) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
   await act(async () => {
-    root.render(createElement(FirstViewing, { stage: "profiles", onSkip: mocks.onSkip }));
+    root.render(createElement(FirstViewing, {
+      stage: "profiles",
+      draftStorageKey,
+      onBack: mocks.onBack,
+      onContinue: mocks.onContinue,
+      onSkip: mocks.onSkip,
+    }));
   });
   return {
     container,
@@ -80,7 +104,7 @@ describe("library onboarding headline", () => {
     const root = createRoot(container);
     try {
       await act(async () => {
-        root.render(createElement(FirstViewing, { stage: "library", onLibrarySaved: async () => undefined }));
+        root.render(createElement(FirstViewing, { stage: "library", onBack: vi.fn(), onLibrarySaved: async () => undefined }));
       });
       const heading = container.querySelector<HTMLHeadingElement>("#first-viewing-title");
       expect(heading?.textContent).toBe("Your movie night starts here.");
@@ -184,8 +208,75 @@ describe("first-run profile setup", () => {
 
       expect(mocks.createProfile).toHaveBeenCalledWith({ name: "Gabe", avatarColor: "cyan" });
       expect(mocks.upsertProfile).toHaveBeenCalledWith(profile);
+      expect(mocks.onContinue).toHaveBeenCalledWith(profile);
     } finally {
       await cleanup();
+    }
+  });
+});
+
+describe("onboarding navigation", () => {
+  it("keeps profile details when going Back and returning", async () => {
+    const key = `media:profile-draft:test-${Date.now()}`;
+    const first = await renderProfileStep(key);
+    const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+    const input = first.container.querySelector<HTMLInputElement>("#onboarding-profile-name")!;
+    await act(async () => {
+      setValue?.call(input, "Gabe");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const amber = first.container.querySelector<HTMLButtonElement>('button[aria-label="amber profile color"]');
+    await act(async () => amber?.click());
+    const back = [...first.container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === "Back");
+    await act(async () => back?.click());
+    expect(mocks.onBack).toHaveBeenCalledTimes(1);
+    await first.cleanup();
+
+    const second = await renderProfileStep(key);
+    try {
+      expect(second.container.querySelector<HTMLInputElement>("#onboarding-profile-name")?.value).toBe("Gabe");
+      expect(second.container.querySelector('button[aria-label="amber profile color"]')?.getAttribute("aria-checked"))
+        .toBe("true");
+    } finally {
+      await second.cleanup();
+    }
+  });
+
+  it("offers Back on scan and ready steps", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const onBack = vi.fn();
+    const onDismiss = vi.fn();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(FirstViewing, { stage: "scan", empty: false, onBack, onDismiss }));
+      });
+      const scanBack = [...container.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent?.trim() === "Back");
+      await act(async () => scanBack?.click());
+      expect(onBack).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        root.render(createElement(FirstViewing, {
+          stage: "ready",
+          title: "First Movie",
+          href: "/watch/movie/1/",
+          tmdbConfigured: true,
+          onBack,
+          onDismiss,
+        }));
+      });
+      const readyBack = [...container.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent?.trim() === "Back");
+      await act(async () => readyBack?.click());
+      expect(onBack).toHaveBeenCalledTimes(2);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      vi.unstubAllGlobals();
     }
   });
 });

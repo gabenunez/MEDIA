@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Folder, FolderOpen, Home, HardDrive } from "lucide-react";
 import { api, type BrowseResult, type BrowseShortcut } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ interface FolderPickerProps {
   placeholder?: string;
   defaultPath?: string;
   pinnedShortcuts?: BrowseShortcut[];
+  onValidationChange?: (state: "checking" | "valid" | "invalid" | null) => void;
 }
 
 export function FolderPicker({
@@ -32,12 +33,18 @@ export function FolderPicker({
   placeholder = "/Users/you/Movies",
   defaultPath,
   pinnedShortcuts = [],
+  onValidationChange,
 }: FolderPickerProps) {
   const [open, setOpen] = useState(false);
   const [browse, setBrowse] = useState<BrowseResult | null>(null);
   const [settingsShortcuts, setSettingsShortcuts] = useState<BrowseShortcut[]>([]);
   const [loading, setLoading] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
+  const validationCallback = useRef(onValidationChange);
+
+  useEffect(() => {
+    validationCallback.current = onValidationChange;
+  }, [onValidationChange]);
 
   const visibleShortcuts = [
     ...pinnedShortcuts,
@@ -65,7 +72,13 @@ export function FolderPicker({
   };
 
   useEffect(() => {
-    if (!value) return;
+    if (!value.trim()) {
+      setValidation(null);
+      validationCallback.current?.(null);
+      return;
+    }
+    setValidation(null);
+    validationCallback.current?.("checking");
     const timer = setTimeout(async () => {
       const result = await api
         .validatePath(value, {
@@ -74,6 +87,9 @@ export function FolderPicker({
         })
         .catch(() => null);
       setValidation(result?.valid ? null : result?.error ?? null);
+      validationCallback.current?.(
+        result ? (result.valid ? "valid" : "invalid") : null,
+      );
     }, 400);
     return () => clearTimeout(timer);
   }, [value, validateScope, libraryId]);

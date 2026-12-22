@@ -9,7 +9,14 @@ import { HomeView, shouldShowProfileSetup, shouldShowWelcome } from "./home-view
 
 const mode = vi.hoisted(() => ({ tv: true }));
 const live = vi.hoisted(() => ({ isScanning: false }));
+const profileState = vi.hoisted(() => ({ profiles: [] as Array<Record<string, unknown>> }));
 vi.mock("@/lib/tv-mode", () => ({ useTvMode: () => mode.tv }));
+vi.mock("@/components/profile-provider", () => ({
+  useOptionalProfiles: () => ({
+    profiles: profileState.profiles,
+    currentProfile: profileState.profiles[0] ?? null,
+  }),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/components/auth-gate", () => ({
   useAuth: () => ({ loading: false, required: false, authenticated: true }),
@@ -138,11 +145,10 @@ describe("first-run profile onboarding", () => {
     expect(shouldShowProfileSetup(base)).toBe(true);
   });
 
-  it("shows the welcome only before the fresh setup has been acknowledged", () => {
-    expect(shouldShowWelcome({ showProfileSetup: true, welcomeSeen: false, storageReady: true })).toBe(true);
-    expect(shouldShowWelcome({ showProfileSetup: true, welcomeSeen: true, storageReady: true })).toBe(false);
-    expect(shouldShowWelcome({ showProfileSetup: true, welcomeSeen: false, storageReady: false })).toBe(false);
-    expect(shouldShowWelcome({ showProfileSetup: false, welcomeSeen: false, storageReady: true })).toBe(false);
+  it("shows the welcome immediately until the fresh setup has been acknowledged", () => {
+    expect(shouldShowWelcome({ showProfileSetup: true, welcomeSeen: false })).toBe(true);
+    expect(shouldShowWelcome({ showProfileSetup: true, welcomeSeen: true })).toBe(false);
+    expect(shouldShowWelcome({ showProfileSetup: false, welcomeSeen: false })).toBe(false);
   });
 
   it.each([
@@ -215,6 +221,38 @@ it("does not render the library scan loader in web home chrome", () => {
     expect(container.querySelector(".catalog-home-notices")).toBeNull();
   } finally {
     live.isScanning = false;
+    mode.tv = true;
+  }
+});
+
+it("shows the first-run welcome without flashing the Home loading skeleton", async () => {
+  mode.tv = false;
+  live.isScanning = false;
+  profileState.profiles = [];
+  sessionStorage.clear();
+  const empty = {
+    continueWatching: [],
+    recentlyAdded: [],
+    favorites: [],
+    libraries: [],
+    decks: [],
+    tmdbConfigured: false,
+    recentPlay: null,
+  } satisfies HomeData;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(createElement(HomeView, { initialData: empty })));
+    expect(container.querySelector('[role="status"][aria-label="Loading"]')).toBeNull();
+    await vi.waitFor(() => expect(container.textContent).toContain("Welcome to MEDIA!"));
+    expect(container.querySelector('[role="status"][aria-label="Loading"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+    profileState.profiles = [];
     mode.tv = true;
   }
 });

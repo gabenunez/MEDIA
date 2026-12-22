@@ -1,14 +1,37 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { Film, Loader2, Tv } from "lucide-react";
-import { api, type LibraryEnvironment, type SettingsLibrary } from "@/lib/api";
+import { ArrowLeft, Film, Loader2, Tv } from "lucide-react";
+import { api, type Library, type LibraryEnvironment, type SettingsLibrary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FolderPicker } from "@/components/folder-picker";
 import { DockerLibraryGuide } from "@/components/docker-library-guide";
 
 const libraryNames = { movies: "Movies", tv: "TV Shows" } as const;
+
+interface LibraryFormDraft {
+  type: "movies" | "tv";
+  name: string;
+  path: string;
+  libraryId?: number;
+}
+
+function readLibraryDraft(key?: string): LibraryFormDraft | null {
+  if (!key || typeof window === "undefined") return null;
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(key) ?? "null") as Partial<LibraryFormDraft> | null;
+    if (!value || (value.type !== "movies" && value.type !== "tv")) return null;
+    return {
+      type: value.type,
+      name: typeof value.name === "string" ? value.name : "",
+      path: typeof value.path === "string" ? value.path : "",
+      ...(typeof value.libraryId === "number" ? { libraryId: value.libraryId } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
 
 function sharedFolderParent(folders: LibraryEnvironment["mediaFolders"]): string | undefined {
   const parents = new Set(folders.map((folder) => {
@@ -21,27 +44,45 @@ function sharedFolderParent(folders: LibraryEnvironment["mediaFolders"]): string
 
 export function LibraryForm({
   library,
+  libraryId,
   initialType,
   initialName,
   initialPath,
+  draftStorageKey,
+  onBack,
   onSaved,
   onCancel,
 }: {
-  library?: SettingsLibrary;
+  library?: Pick<SettingsLibrary, "id" | "name" | "type" | "path">;
+  libraryId?: number;
   initialType?: "movies" | "tv";
   initialName?: string;
   initialPath?: string;
-  onSaved: () => void | Promise<void>;
+  draftStorageKey?: string;
+  onBack?: () => void;
+  onSaved: (library?: Library) => void | Promise<void>;
   onCancel?: () => void;
 }) {
   const id = useId();
-  const [type, setType] = useState(library?.type ?? initialType ?? "movies");
-  const [customName, setCustomName] = useState(library?.name ?? initialName ?? "");
-  const [path, setPath] = useState(library?.path ?? initialPath ?? "");
+  const [savedDraft] = useState(() => readLibraryDraft(draftStorageKey));
+  const [type, setType] = useState<"movies" | "tv">(
+    savedDraft?.type ?? initialType ?? library?.type ?? "movies",
+  );
+  const [customName, setCustomName] = useState(
+    savedDraft?.name ?? initialName ?? library?.name ?? "",
+  );
+  const [path, setPath] = useState(savedDraft?.path ?? initialPath ?? library?.path ?? "");
+  const [savedLibraryId, setSavedLibraryId] = useState<number | undefined>(
+    savedDraft?.libraryId ?? libraryId ?? library?.id,
+  );
+  const [pathValidation, setPathValidation] = useState<
+    "checking" | "valid" | "invalid" | null
+  >(() => (path.trim() ? "checking" : null));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [environment, setEnvironment] = useState<LibraryEnvironment | null>(null);
   const name = customName.trim() || libraryNames[type];
+  const editingId = library?.id ?? savedLibraryId;
   const inDocker = environment?.container === true;
   const dockerBrowseStart = inDocker
     ? sharedFolderParent(environment?.mediaFolders ?? []) ??
@@ -67,22 +108,55 @@ export function LibraryForm({
     };
   }, []);
 
-  const chooseDockerFolder = (folder: LibraryEnvironment["mediaFolders"][number]) => {
-    setPath(folder.path);
+  useEffect(() => {
+    if (!draftStorageKey || typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(draftStorageKey, JSON.stringify({
+        type,
+        name: customName,
+        path,
+        ...(savedLibraryId ? { libraryId: savedLibraryId } : {}),
+      } satisfies LibraryFormDraft));
+    } catch {
+      // Draft persistence is a convenience when storage is available.
+    }
+  }, [draftStorageKey, type, customName, path, savedLibraryId]);
+
+  const chooseType = (next: "movies" | "tv") => {
+    setType(next);
     setError(null);
+  };
+
+  const changePath = (nextPath: string) => {
+    setPath(nextPath);
+    setPathValidation(nextPath.trim() ? "checking" : null);
+    setError(null);
+  };
+
+  const chooseDockerFolder = (folder: LibraryEnvironment["mediaFolders"][number]) => {
+    changePath(folder.path);
     if (folder.kind === "movies" || folder.kind === "tv") setType(folder.kind);
   };
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saving || !path.trim()) return;
+    if (saving || !path.trim() || pathValidation === "checking" || pathValidation === "invalid") {
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
       const values = { name, type, path: path.trim() };
-      if (library) await api.updateLibrary(library.id, values);
-      else await api.createLibrary(values);
-      await onSaved();
+      let saved: Library;
+      if (editingId) {
+        await api.updateLibrary(editingId, values);
+        saved = { id: editingId, ...values };
+      } else {
+        const result = await api.createLibrary(values);
+        saved = result.library ?? { id: 0, ...values };
+        if (saved.id) setSavedLibraryId(saved.id);
+      }
+      await onSaved(saved);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save library");
     } finally {
@@ -111,7 +185,7 @@ export function LibraryForm({
                 aria-pressed={type === option}
                 variant={type === option ? "default" : "outline"}
                 size="sm"
-                onClick={() => setType(option)}
+                onClick={() => chooseType(option)}
               >
                 {option === "movies" ? <Film /> : <Tv />}
                 {libraryNames[option]}
@@ -127,7 +201,8 @@ export function LibraryForm({
           <FolderPicker
             inputId={`${id}-path`}
             value={path}
-            onChange={setPath}
+            onChange={changePath}
+            onValidationChange={setPathValidation}
             placeholder={inDocker ? "/media/movies" : undefined}
             defaultPath={dockerBrowseStart}
             pinnedShortcuts={dockerShortcuts}
@@ -146,11 +221,27 @@ export function LibraryForm({
 
         {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
 
-        <div className="flex gap-2">
-          <Button type="submit" disabled={saving || !path.trim()}>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="submit"
+            disabled={
+              saving ||
+              !path.trim() ||
+              pathValidation === "checking" ||
+              pathValidation === "invalid"
+            }
+          >
             {saving && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />}
-            {library ? "Save changes" : "Add and scan"}
+            {editingId
+              ? draftStorageKey ? "Save and continue" : "Save changes"
+              : "Add and scan"}
           </Button>
+          {onBack && (
+            <Button type="button" variant="ghost" onClick={onBack}>
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </Button>
+          )}
           {onCancel && <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>}
         </div>
       </fieldset>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, AudioLines, Captions, ChevronDown, Clapperboard, ExternalLink, Film, FolderOpen, Images, Loader2, Play, Sparkles, Tv, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, AudioLines, Captions, ChevronDown, Clapperboard, ExternalLink, Film, FolderOpen, Images, Loader2, Play, Sparkles, Tv, Users } from "lucide-react";
 import { PROFILE_AVATAR_COLORS } from "@media-app/shared";
 import { LibraryForm } from "@/components/library-form";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -10,7 +10,7 @@ import { ProfileAvatarPicker } from "@/components/profile-avatar-picker";
 import { useProfiles } from "@/components/profile-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api } from "@/lib/api";
+import { api, type Library, type UserProfile } from "@/lib/api";
 import { invalidateApiCache } from "@/lib/api-cache";
 import { routes } from "@/lib/routes";
 import styles from "./first-viewing.module.css";
@@ -24,10 +24,29 @@ const extras = [
 
 type FirstViewingProps = (
   | { stage: "welcome"; onContinue: () => void }
-  | { stage: "profiles"; onSkip: () => void }
-  | { stage: "library"; onLibrarySaved: () => Promise<void> }
-  | { stage: "scan"; empty: boolean; onDismiss: () => void }
-  | { stage: "ready"; title: string; href: string; tmdbConfigured: boolean; onDismiss: () => void }
+  | {
+      stage: "profiles";
+      draftStorageKey?: string;
+      onBack: () => void;
+      onContinue: (profile?: UserProfile) => void;
+      onSkip: () => void;
+    }
+  | {
+      stage: "library";
+      draftStorageKey?: string;
+      library?: Pick<Library, "id" | "name" | "type" | "path">;
+      onBack: () => void;
+      onLibrarySaved: (library?: Library) => void | Promise<void>;
+    }
+  | { stage: "scan"; empty: boolean; onBack: () => void; onDismiss: () => void }
+  | {
+      stage: "ready";
+      title: string;
+      href: string;
+      tmdbConfigured: boolean;
+      onBack: () => void;
+      onDismiss: () => void;
+    }
 );
 
 export function FirstViewing(props: FirstViewingProps) {
@@ -95,13 +114,23 @@ export function FirstViewing(props: FirstViewingProps) {
 
       <div className={styles.panel}>
         {stage === "profiles" ? (
-          <ProfileSetupForm onSkip={props.onSkip} />
+          <ProfileSetupForm
+            draftStorageKey={props.draftStorageKey}
+            onBack={props.onBack}
+            onContinue={props.onContinue}
+            onSkip={props.onSkip}
+          />
         ) : stage === "library" ? (
           <>
             <p className={styles.step}>02 <span>·</span> Your library</p>
             <h2 className="mt-2 text-xl font-semibold">Add your first library</h2>
             <p className="mb-5 mt-1 text-sm text-muted-foreground">Choose a folder MEDIA! can read.</p>
-            <LibraryForm onSaved={props.onLibrarySaved} />
+            <LibraryForm
+              library={props.library}
+              draftStorageKey={props.draftStorageKey}
+              onBack={props.onBack}
+              onSaved={props.onLibrarySaved}
+            />
           </>
         ) : stage === "scan" ? (
           <>
@@ -111,6 +140,10 @@ export function FirstViewing(props: FirstViewingProps) {
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild variant="outline" size="sm"><Link href={routes.settings()}>Check library settings</Link></Button>
+              <Button type="button" variant="ghost" size="sm" onClick={props.onBack}>
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
               <Button type="button" variant="ghost" size="sm" onClick={exitSetup}>Leave setup</Button>
             </div>
           </>
@@ -121,6 +154,10 @@ export function FirstViewing(props: FirstViewingProps) {
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild>
                 <Link href={props.href} onNavigate={props.onDismiss}>Open first title <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+              </Button>
+              <Button type="button" variant="outline" onClick={props.onBack}>
+                <ArrowLeft className="h-4 w-4" />
+                Back
               </Button>
               <Button type="button" variant="ghost" onClick={exitSetup}>Browse Home</Button>
             </div>
@@ -224,40 +261,127 @@ function WelcomeStage({
   );
 }
 
-function ProfileSetupForm({ onSkip }: { onSkip: () => void }) {
-  const { upsertProfile } = useProfiles();
-  const [name, setName] = useState("");
-  const [avatarColor, setAvatarColor] = useState<string>(PROFILE_AVATAR_COLORS[0]);
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+interface ProfileDraftState {
+  name: string;
+  avatarColor: string;
+}
+
+interface AvatarDraftState {
+  file: File | null;
+  remove: boolean;
+}
+
+const avatarDrafts = new Map<string, AvatarDraftState>();
+const DEFAULT_AVATAR_DRAFT_KEY = "media:onboarding-avatar";
+
+function readProfileDraft(key?: string): ProfileDraftState | null {
+  if (!key || typeof window === "undefined") return null;
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(key) ?? "null") as Partial<ProfileDraftState> | null;
+    if (!value || typeof value.name !== "string" || typeof value.avatarColor !== "string") return null;
+    return { name: value.name, avatarColor: value.avatarColor };
+  } catch {
+    return null;
+  }
+}
+
+function ProfileSetupForm({
+  draftStorageKey,
+  onBack,
+  onContinue,
+  onSkip,
+}: {
+  draftStorageKey?: string;
+  onBack: () => void;
+  onContinue: (profile?: UserProfile) => void;
+  onSkip: () => void;
+}) {
+  const { profiles, upsertProfile } = useProfiles();
+  const existingProfile = profiles[0] ?? null;
+  const [savedDraft] = useState(() => readProfileDraft(draftStorageKey));
+  const [name, setName] = useState(savedDraft?.name ?? existingProfile?.name ?? "");
+  const [avatarColor, setAvatarColor] = useState<string>(
+    savedDraft?.avatarColor ?? existingProfile?.avatarColor ?? PROFILE_AVATAR_COLORS[0],
+  );
+  const avatarDraftKey = draftStorageKey ? `${draftStorageKey}:avatar` : DEFAULT_AVATAR_DRAFT_KEY;
+  const [avatarDraft, setAvatarDraft] = useState<AvatarDraftState>(() =>
+    avatarDrafts.get(avatarDraftKey) ?? { file: null, remove: false },
+  );
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const previewName = name.trim() || "?";
+  const avatarFile = avatarDraft.file;
+  const hasExistingAvatar = Boolean(existingProfile?.avatarPath && !avatarDraft.remove);
+  const hasAvatarChanges = Boolean(avatarFile) || avatarDraft.remove;
+  const hasChanges = Boolean(
+    existingProfile && (
+      name.trim() !== existingProfile.name ||
+      avatarColor !== existingProfile.avatarColor ||
+      hasAvatarChanges
+    ),
+  );
 
-  useEffect(() => () => {
-    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
-  }, [avatarPreviewUrl]);
+  useEffect(() => {
+    if (!draftStorageKey || typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(draftStorageKey, JSON.stringify({ name, avatarColor } satisfies ProfileDraftState));
+    } catch {
+      // Draft persistence is a convenience when storage is available.
+    }
+  }, [draftStorageKey, name, avatarColor]);
 
-  async function createProfile(event: React.FormEvent) {
+  useEffect(() => {
+    if (avatarFile) avatarDrafts.set(avatarDraftKey, avatarDraft);
+    else if (avatarDraft.remove) avatarDrafts.set(avatarDraftKey, avatarDraft);
+    else avatarDrafts.delete(avatarDraftKey);
+  }, [avatarDraft, avatarDraftKey, avatarFile]);
+
+  useEffect(() => {
+    if (!avatarFile) {
+      setAvatarPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(avatarFile);
+    setAvatarPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [avatarFile]);
+
+  async function saveProfile(event: React.FormEvent) {
     event.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName || saving) return;
+    if (existingProfile && !hasChanges) {
+      onContinue(existingProfile);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      const result = await api.createProfile({ name: trimmedName, avatarColor });
-      let profile = result.profile;
-      if (avatarFile) {
+      let profile: UserProfile;
+      if (existingProfile) {
+        profile = (await api.updateProfile(existingProfile.id, {
+          name: trimmedName,
+          avatarColor,
+        })).profile;
+      } else {
+        profile = (await api.createProfile({ name: trimmedName, avatarColor })).profile;
+      }
+      if (avatarDraft.remove && existingProfile?.avatarPath) {
+        profile = (await api.deleteProfileAvatar(profile.id)).profile;
+      } else if (avatarFile) {
         try {
           profile = (await api.uploadProfileAvatar(profile.id, avatarFile)).profile;
         } catch (uploadError) {
-          console.warn("Profile created, but profile picture upload failed", uploadError);
+          console.warn("Profile saved, but profile picture upload failed", uploadError);
         }
       }
+      avatarDrafts.delete(avatarDraftKey);
       invalidateApiCache();
       upsertProfile(profile);
+      onContinue(profile);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create profile");
+      setError(err instanceof Error ? err.message : "Could not save profile");
       setSaving(false);
     }
   }
@@ -265,28 +389,30 @@ function ProfileSetupForm({ onSkip }: { onSkip: () => void }) {
   return (
     <>
       <p className={styles.step}>01 <span>·</span> Profiles</p>
-      <h2 className="mt-2 text-xl font-semibold">Set up your first profile</h2>
+      <h2 className="mt-2 text-xl font-semibold">
+        {existingProfile ? "Your profile" : "Set up your first profile"}
+      </h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        This first profile becomes the owner account. You can add more adult and child profiles later.
+        {existingProfile
+          ? "Update your details or continue to library setup. You can add more profiles later."
+          : "This first profile becomes the owner account. You can add more adult and child profiles later."}
       </p>
-      <form onSubmit={(event) => void createProfile(event)} className="mt-5 space-y-4">
+      <form onSubmit={(event) => void saveProfile(event)} className="mt-5 space-y-4">
         <div>
           <label htmlFor="onboarding-profile-name" className="text-xs font-semibold">Profile name</label>
           <div className="mt-2 flex items-center gap-3">
             <ProfileAvatarPicker
-              hasCustomAvatar={Boolean(avatarFile)}
+              hasCustomAvatar={Boolean(avatarFile) || hasExistingAvatar}
               previewName={previewName}
               previewColor={avatarColor}
-              src={avatarPreviewUrl}
+              src={avatarPreviewUrl ?? (hasExistingAvatar ? existingProfile?.avatarPath : null)}
               className="h-12 w-12 text-xl"
-              onSelect={(file, previewUrl) => {
+              onSelect={(file) => {
                 setError(null);
-                setAvatarFile(file);
-                setAvatarPreviewUrl(previewUrl);
+                setAvatarDraft({ file, remove: false });
               }}
               onRemove={() => {
-                setAvatarFile(null);
-                setAvatarPreviewUrl(null);
+                setAvatarDraft({ file: null, remove: true });
               }}
               onError={setError}
               saving={saving}
@@ -298,12 +424,13 @@ function ProfileSetupForm({ onSkip }: { onSkip: () => void }) {
               placeholder="Your name"
               maxLength={40}
               autoFocus
+              disabled={saving}
               className="h-11 bg-background/55 text-base font-bold"
             />
           </div>
         </div>
 
-        <fieldset>
+        <fieldset disabled={saving}>
           <legend className="text-xs font-semibold">Profile color</legend>
           <div className="mt-2.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Profile color">
             {PROFILE_AVATAR_COLORS.map((color) => {
@@ -332,11 +459,17 @@ function ProfileSetupForm({ onSkip }: { onSkip: () => void }) {
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button type="submit" disabled={!name.trim() || saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-            Create profile
+            {existingProfile ? (hasChanges ? "Save and continue" : "Continue") : "Create profile"}
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={onSkip} disabled={saving}>
-            Skip for now
+          <Button type="button" variant="outline" size="sm" onClick={onBack} disabled={saving}>
+            <ArrowLeft className="h-4 w-4" />
+            Back
           </Button>
+          {!existingProfile ? (
+            <Button type="button" variant="ghost" size="sm" onClick={onSkip} disabled={saving}>
+              Skip for now
+            </Button>
+          ) : null}
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
           You can set this up later under Settings → Profiles.

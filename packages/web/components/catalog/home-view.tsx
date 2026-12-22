@@ -29,6 +29,10 @@ const FirstViewing = dynamic(() => import("./first-viewing").then((mod) => mod.F
 const welcomeSeenKey = `media:welcome-seen:${withBasePath("/")}`;
 const firstViewingKey = `media:first-viewing:${withBasePath("/")}`;
 const profileSetupSkippedKey = `media:profile-setup-skipped:${withBasePath("/")}`;
+const profileDraftKey = `media:profile-draft:${withBasePath("/")}`;
+const libraryDraftKey = `media:library-draft:${withBasePath("/")}`;
+
+type OnboardingStep = "welcome" | "profiles" | "library" | "scan" | "ready";
 
 export function shouldShowProfileSetup(input: {
   isTv: boolean;
@@ -50,12 +54,20 @@ export function shouldShowProfileSetup(input: {
     !input.profileSetupSkipped;
 }
 
+function readSessionFlag(key: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.sessionStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function shouldShowWelcome(input: {
   showProfileSetup: boolean;
   welcomeSeen: boolean;
-  storageReady: boolean;
 }): boolean {
-  return input.showProfileSetup && input.storageReady && !input.welcomeSeen;
+  return input.showProfileSetup && !input.welcomeSeen;
 }
 
 export function HomeView({ initialData = null }: { initialData?: HomeData | null }) {
@@ -70,10 +82,12 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       : null;
   const { data, loaded, status, isScanning, refreshAfterLibraryChange } = useLiveHomeData(usableInitialData);
   const [showBrowseRow, setShowBrowseRow] = useState(false);
-  const [welcomeSeen, setWelcomeSeen] = useState(false);
-  const [setupStorageReady, setSetupStorageReady] = useState(false);
-  const [firstViewing, setFirstViewing] = useState(false);
-  const [profileSetupSkipped, setProfileSetupSkipped] = useState(false);
+  const [welcomeSeen, setWelcomeSeen] = useState(() => !isTv && readSessionFlag(welcomeSeenKey));
+  const [firstViewing, setFirstViewing] = useState(() => !isTv && readSessionFlag(firstViewingKey));
+  const [profileSetupSkipped, setProfileSetupSkipped] = useState(
+    () => !isTv && readSessionFlag(profileSetupSkippedKey),
+  );
+  const [stepOverride, setStepOverride] = useState<OnboardingStep | null>(null);
   const continueWatching = data?.continueWatching ?? [];
   const recentlyAdded = data?.recentlyAdded ?? [];
   const favorites = data?.favorites ?? [];
@@ -94,25 +108,43 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const moreToContinue = continueWatching.slice(1);
   const favoriteTitles = resume || recentlyAdded.length ? favorites : favorites.slice(1);
 
-  useEffect(() => {
-    if (isTv) return;
-    try {
-      setWelcomeSeen(sessionStorage.getItem(welcomeSeenKey) === "1");
-      setFirstViewing(sessionStorage.getItem(firstViewingKey) === "1");
-      setProfileSetupSkipped(sessionStorage.getItem(profileSetupSkippedKey) === "1");
-    } catch {
-      // Setup still works in the current view when storage is blocked.
-    } finally {
-      setSetupStorageReady(true);
-    }
-  }, [isTv]);
-
   const continueFromWelcome = () => {
     setWelcomeSeen(true);
+    setStepOverride("profiles");
     try {
       sessionStorage.setItem(welcomeSeenKey, "1");
     } catch {
       // The in-memory state still prevents replay for this page visit.
+    }
+  };
+
+  const backToWelcome = () => {
+    setWelcomeSeen(false);
+    setStepOverride("welcome");
+    try {
+      sessionStorage.removeItem(welcomeSeenKey);
+    } catch {
+      // The in-memory state still allows Back for this page visit.
+    }
+  };
+
+  const backToProfiles = () => {
+    setProfileSetupSkipped(false);
+    setStepOverride("profiles");
+    try {
+      sessionStorage.removeItem(profileSetupSkippedKey);
+    } catch {
+      // The in-memory state still allows Back for this page visit.
+    }
+  };
+
+  const continueToLibrary = (_profile?: unknown) => {
+    setProfileSetupSkipped(false);
+    setStepOverride("library");
+    try {
+      sessionStorage.removeItem(profileSetupSkippedKey);
+    } catch {
+      // Navigation still advances for this page visit.
     }
   };
 
@@ -128,6 +160,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
 
   const skipProfileSetup = () => {
     setProfileSetupSkipped(true);
+    setStepOverride("library");
     try {
       sessionStorage.setItem(profileSetupSkippedKey, "1");
     } catch {
@@ -204,39 +237,82 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     profileSetupSkipped,
   });
   const showFirstLibrary = firstRunSetup && !showProfileSetup;
-  const showWelcome = shouldShowWelcome({
-    showProfileSetup,
-    welcomeSeen,
-    storageReady: setupStorageReady,
-  });
+  const showWelcome = shouldShowWelcome({ showProfileSetup, welcomeSeen });
   const showMetadataTip = Boolean(spotlight) && data?.tmdbConfigured === false;
   const showEmptyLibrary = !isTv && !spotlight && liveLibraries.every((lib) => !lib.itemCount);
+  const naturalStep: OnboardingStep | null = showWelcome
+    ? "welcome"
+    : showProfileSetup
+      ? "profiles"
+      : firstViewing && spotlight
+        ? "ready"
+        : firstViewing && !showFirstLibrary
+          ? "scan"
+          : showFirstLibrary
+            ? "library"
+            : null;
+  const onboardingStep = stepOverride ?? naturalStep;
 
   if (unlocked && !isTv) {
-    const dismiss = () => changeFirstViewing(false);
-    if (showProfileSetup && !setupStorageReady) return <HomeLoadingSkeleton />;
-    if (showWelcome) {
+    const dismiss = () => {
+      setStepOverride(null);
+      changeFirstViewing(false);
+    };
+    if (onboardingStep === "welcome") {
       return <FirstViewing key="welcome" stage="welcome" onContinue={continueFromWelcome} />;
     }
-    if (showProfileSetup) {
-      return <FirstViewing key="profiles" stage="profiles" onSkip={skipProfileSetup} />;
+    if (onboardingStep === "profiles") {
+      return (
+        <FirstViewing
+          key="profiles"
+          stage="profiles"
+          draftStorageKey={profileDraftKey}
+          onBack={backToWelcome}
+          onContinue={continueToLibrary}
+          onSkip={skipProfileSetup}
+        />
+      );
     }
-    if (firstViewing && spotlight) {
-      return <FirstViewing key="ready" stage="ready" title={spotlight.title} href={spotlight.href} tmdbConfigured={data?.tmdbConfigured === true} onDismiss={dismiss} />;
-    }
-    if (firstViewing && !showFirstLibrary) {
-      const empty = !isScanning && liveLibraries.some((lib) => lib.lastScannedAt) && showEmptyLibrary;
-      return <FirstViewing key="scan" stage="scan" empty={empty} onDismiss={dismiss} />;
-    }
-    if (showFirstLibrary) {
+    const onboardingLibrary = libraries.at(-1);
+    if (onboardingStep === "library") {
       return (
         <FirstViewing
           key="library"
           stage="library"
+          draftStorageKey={libraryDraftKey}
+          library={onboardingLibrary}
+          onBack={backToProfiles}
           onLibrarySaved={async () => {
             changeFirstViewing(true);
+            setStepOverride("scan");
             await refreshAfterLibraryChange();
+            setStepOverride(null);
           }}
+        />
+      );
+    }
+    if (onboardingStep === "ready") {
+      return (
+        <FirstViewing
+          key="ready"
+          stage="ready"
+          title={spotlight!.title}
+          href={spotlight!.href}
+          tmdbConfigured={data?.tmdbConfigured === true}
+          onBack={() => setStepOverride("library")}
+          onDismiss={dismiss}
+        />
+      );
+    }
+    if (onboardingStep === "scan") {
+      const empty = !isScanning && liveLibraries.some((lib) => lib.lastScannedAt) && showEmptyLibrary;
+      return (
+        <FirstViewing
+          key="scan"
+          stage="scan"
+          empty={empty}
+          onBack={() => setStepOverride("library")}
+          onDismiss={dismiss}
         />
       );
     }

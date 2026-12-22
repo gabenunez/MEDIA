@@ -752,7 +752,7 @@ export const api = {
       },
     ),
   createLibrary: (data: { name: string; type: "movies" | "tv"; path: string }) =>
-    fetchApi<{ success: boolean }>("/api/libraries", {
+    fetchApi<{ success: boolean; library?: Library }>("/api/libraries", {
       method: "POST",
       body: JSON.stringify(data),
     }),

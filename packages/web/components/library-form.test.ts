@@ -15,12 +15,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function renderForm() {
+async function renderForm(props: Record<string, unknown> = {}) {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
   await act(async () => {
-    root.render(createElement(LibraryForm, { onSaved: () => undefined }));
+    root.render(createElement(LibraryForm, { onSaved: () => undefined, ...props }));
   });
   await act(async () => {
     await Promise.resolve();
@@ -119,6 +119,51 @@ describe("LibraryForm Docker guidance", () => {
     expect(container.textContent).not.toContain("MEDIA! is running in Docker");
     expect(container.textContent).toContain("Media folder");
 
+    await act(async () => root.unmount());
+  });
+});
+
+describe("LibraryForm onboarding navigation", () => {
+  it("restores the library draft after going Back and returning", async () => {
+    const key = `media:library-draft:test-${Date.now()}`;
+    const onBack = vi.fn();
+    vi.spyOn(api, "getLibraryEnvironment").mockResolvedValue({ container: false, mediaFolders: [] });
+    const first = await renderForm({ draftStorageKey: key, onBack });
+    const inputs = first.container.querySelectorAll<HTMLInputElement>("input");
+    const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+    await act(async () => {
+      setValue?.call(inputs[0], "/media/kids");
+      inputs[0].dispatchEvent(new Event("input", { bubbles: true }));
+      setValue?.call(inputs[1], "Family");
+      inputs[1].dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const back = [...first.container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === "Back");
+    await act(async () => back?.click());
+    expect(onBack).toHaveBeenCalledTimes(1);
+    await act(async () => first.root.unmount());
+    first.container.remove();
+
+    const second = await renderForm({ draftStorageKey: key, onBack });
+    const restored = second.container.querySelectorAll<HTMLInputElement>("input");
+    expect(restored[0].value).toBe("/media/kids");
+    expect(restored[1].value).toBe("Family");
+    await act(async () => second.root.unmount());
+  });
+
+  it("disables the forward action while the folder path is invalid", async () => {
+    vi.spyOn(api, "getLibraryEnvironment").mockResolvedValue({ container: false, mediaFolders: [] });
+    const validate = vi.spyOn(api, "validatePath").mockResolvedValue({
+      valid: false,
+      error: "Folder does not exist or is not readable",
+    });
+    const { container, root } = await renderForm({ initialPath: "/not/here" });
+    const submit = [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === "Add and scan");
+    await vi.waitFor(() => {
+      expect(validate).toHaveBeenCalledWith("/not/here", { scope: "library", libraryId: undefined });
+      expect(submit?.disabled).toBe(true);
+    });
     await act(async () => root.unmount());
   });
 });
