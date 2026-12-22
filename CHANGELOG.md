@@ -2,6 +2,15 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.30 — 2026-12-22
+
+> **Beta release.** Moved onboarding Back navigation into the profile step header.
+
+### Onboarding
+
+- Moved the profile step’s Back control to the top-left of the setup card, opposite the step label.
+- Kept Create profile / Continue and Skip for now together in the bottom action row.
+
 ## 1.0.3-beta.29 — 2026-12-22
 
 > **Beta release.** Aligned the welcome screen logo with the Android TV brand mark and eliminated the transition scrollbar.

@@ -174,6 +174,24 @@ describe("first-run profile setup", () => {
     }
   });
 
+  it("places Back in the profile header, separate from the primary actions", async () => {
+    const { container, cleanup } = await renderProfileStep();
+    try {
+      const heading = Array.from(container.querySelectorAll("h2"))
+        .find((entry) => entry.textContent?.includes("Set up your first profile"));
+      const headerRow = heading?.previousElementSibling;
+      const back = Array.from(headerRow?.querySelectorAll("button") ?? [])
+        .find((button) => button.textContent?.trim() === "Back");
+      const create = Array.from(container.querySelectorAll("button"))
+        .find((button) => button.textContent?.trim() === "Create profile");
+      expect(back).toBeTruthy();
+      expect(create?.parentElement?.textContent).toContain("Skip for now");
+      expect(create?.parentElement?.textContent).not.toContain("Back");
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("creates the first profile and applies it immediately", async () => {
     const profile = {
       id: 1,

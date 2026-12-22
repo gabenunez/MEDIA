@@ -401,7 +401,20 @@ function ProfileSetupForm({
 
   return (
     <>
-      <p className={styles.step}>01 <span>·</span> Profiles</p>
+      <div className="flex items-center justify-between gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onBack}
+          disabled={saving}
+          className="-ml-2 h-8 px-2 text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back
+        </Button>
+        <p className={styles.step}>01 <span>·</span> Profiles</p>
+      </div>
       <h2 className="mt-2 text-xl font-semibold">
         {existingProfile ? "Your profile" : "Set up your first profile"}
       </h2>
@@ -473,10 +486,6 @@ function ProfileSetupForm({
           <Button type="submit" disabled={!name.trim() || saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
             {existingProfile ? (hasChanges ? "Save and continue" : "Continue") : "Create profile"}
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={onBack} disabled={saving}>
-            <ArrowLeft className="h-4 w-4" />
-            Back
           </Button>
           {!existingProfile ? (
             <Button type="button" variant="ghost" size="sm" onClick={onSkip} disabled={saving}>
