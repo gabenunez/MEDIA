@@ -2,6 +2,17 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.22 — 2026-12-22
+
+> **Beta release.** Fixed AirPlay playback on authenticated servers.
+
+### AirPlay
+
+- Included a short-lived, file-scoped signed media token in direct and HLS playback URLs so AirPlay receivers can fetch manifests and segments without the iPhone’s session cookie.
+- Explicitly enabled WebKit AirPlay on both active and staging video elements.
+- Preserved the token through native HLS segment URLs so AirPlay playback remains authenticated throughout the stream.
+- Added regression coverage for signed direct and HLS stream URLs.
+
 ## 1.0.3-beta.21 — 2026-12-22
 
 > **Beta release.** Added native AirPlay controls where Safari/WebKit supports them.
