@@ -2,6 +2,24 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.26 — 2026-12-22
+
+> **Beta release.** Expanded Docker guidance across Settings and Browse and refined first-run layout.
+
+### Onboarding
+
+- Made the welcome transition fill the full viewport edge to edge.
+- Centered every remaining setup card vertically and horizontally on desktop and mobile.
+- Simplified the library step copy.
+
+### Docker
+
+- Opened Browse at the shared parent folder and pinned detected Docker folders as immediate shortcuts, avoiding the container `/root` shortcut.
+- Added a persistent Docker panel under **Settings → Media Libraries** with shared-folder shortcuts that prefill new libraries.
+- Made **Settings → Updates** always show the Docker pull and recreate command for container installs.
+- Applied shared Docker folder shortcuts to Deck and download-alias folder pickers as well.
+- Updated README, Docker docs, installation guidance, and site FAQ content.
+
 ## 1.0.3-beta.25 — 2026-12-22
 
 > **Beta release.** Added guided onboarding and Docker-aware library setup.
