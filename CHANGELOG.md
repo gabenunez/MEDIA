@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.18 — 2026-12-22
+
+> **Beta release.** Fixed video pages failing when the Cast SDK had not loaded yet.
+
+### Web
+
+- Made the Cast button derive its connected, connecting, and no-device flags through a guarded helper instead of reading the Cast SDK global during render.
+- Restored movie, episode, and other video pages that failed with “Something went wrong” when the browser had not yet created the Cast SDK global.
+- Added regression coverage for rendering Cast button state before the SDK exists and for mapping the SDK's device states afterward.
+
 ## 1.0.3-beta.17 — 2026-12-22
 
 > **Beta release.** More reliable Chromecast session handling and playback, plus Android TV Play Store readiness documentation.
