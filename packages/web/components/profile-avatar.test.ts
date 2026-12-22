@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileAvatar } from "./profile-avatar";
 
 const image = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
@@ -20,8 +20,12 @@ beforeEach(() => {
   image.props = null;
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("ProfileAvatar", () => {
-  it("uses Next Image with optimization for uploaded profile pictures", () => {
+  it("requests uploaded profile pictures directly without the image optimizer", () => {
     const src = "/api/images/profile-avatar-1-test.webp";
     const html = renderToStaticMarkup(createElement(ProfileAvatar, {
       name: "Gabe",
@@ -31,14 +35,29 @@ describe("ProfileAvatar", () => {
     }));
 
     expect(html).toContain(src);
-    expect(html).toContain('data-optimized="true"');
+    expect(html).toContain('data-optimized="false"');
     expect(html).not.toContain(">G<");
     expect(image.props).toMatchObject({
       src,
       fill: true,
       sizes: "96px",
       quality: 80,
-      unoptimized: false,
+      unoptimized: true,
+    });
+  });
+
+  it("includes the public prefix on direct profile picture requests", () => {
+    vi.stubEnv("MEDIA_PUBLIC_PREFIX", "/reel");
+    const html = renderToStaticMarkup(createElement(ProfileAvatar, {
+      name: "Gabe",
+      src: "/api/images/profile-avatar-1-test.webp",
+    }));
+
+    expect(html).toContain('src="/reel/api/images/profile-avatar-1-test.webp"');
+    expect(html).toContain('data-optimized="false"');
+    expect(image.props).toMatchObject({
+      src: "/reel/api/images/profile-avatar-1-test.webp",
+      unoptimized: true,
     });
   });
 

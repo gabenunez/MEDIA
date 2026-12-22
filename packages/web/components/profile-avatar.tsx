@@ -1,4 +1,6 @@
 import Image from "next/image";
+import { withBasePath } from "@/lib/base-path";
+import { shouldSkipImageOptimizer } from "@/lib/next-image-url";
 import { cn } from "@/lib/utils";
 
 const AVATAR_CLASSES: Record<string, string> = {
@@ -31,6 +33,15 @@ export function ProfileAvatar({
   className?: string;
   textClassName?: string;
 }) {
+  const imageSrc = src && !/^(?:blob:|data:|https?:)/.test(src) ? withBasePath(src) : src;
+  const skipOptimizer = Boolean(
+    imageSrc && (
+      imageSrc.startsWith("blob:") ||
+      imageSrc.startsWith("data:") ||
+      shouldSkipImageOptimizer(imageSrc)
+    ),
+  );
+
   return (
     <span
       aria-hidden="true"
@@ -40,14 +51,14 @@ export function ProfileAvatar({
         className,
       )}
     >
-      {src ? (
+      {imageSrc ? (
         <Image
-          src={src}
+          src={imageSrc}
           alt=""
           fill
           sizes="96px"
           quality={80}
-          unoptimized={src.startsWith("blob:") || src.startsWith("data:")}
+          unoptimized={skipOptimizer}
           className="object-cover"
         />
       ) : (
