@@ -36,7 +36,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **A living-room Home** | Opens on a featured title with Continue Watching and Fresh from your library ready nearby. The TV sidebar stays hidden until you press Left. |
 | **Remote-first Android TV** | D-pad navigation moves one predictable step at a time, keeps whole rows and controls visible, and remembers the current season or setting separately from focus. |
 | **A web app that feels the same** | The browser uses the same borderless visual system, media pages, search, settings, skeletons, and live activity notices as TV. |
-| **Guided first run** | A full-screen welcome transition leads into centered, reversible owner and library setup that preserves drafts, Docker-aware drive guidance, scanning, and the first title. |
+| **Guided first run** | A full-screen welcome transition leads into centered, reversible owner and library setup. Add one or more folders, name each anything, keep drafts across Back, and scan Docker shared folders automatically. |
 | **Playback built for real libraries** | FFmpeg handles HLS remuxing and CPU or hardware-accelerated transcoding, with direct play, quality selection, multiple audio tracks, embedded subtitles, online subtitle search, chapters, and timeline previews. |
 | **Libraries and custom Decks** | Scan existing movie and TV folders, combine selected libraries into custom Decks, mark favorites, and move between titles without reorganizing your files. |
 | **Household profiles** | Owner, Adult, and Kids profiles keep watch history, favorites, and resume points separate. Kids can filter by movie and TV ratings, hide unrated titles, and exclude individual titles. Profiles support optional PINs, custom cropped pictures stored with your data across restarts and updates, and owner-controlled adult permissions. |
@@ -70,7 +70,7 @@ Replace `/path/to/movies` and `/path/to/tv` with your own folders. Remove a moun
 docker compose up -d
 ```
 
-Open `http://localhost:8096` and add your first library. When MEDIA! detects Docker, onboarding, Browse, and **Settings → Media Libraries** list folders already shared under `/media` and show the exact volume and `docker compose up -d --force-recreate` steps needed to add another drive. **Settings → Updates** keeps the Docker pull/recreate command visible for container installs. For proxy setup and more examples, see [docs/docker.md](docs/docker.md).
+Open `http://localhost:8096` and add your media folders. When MEDIA! detects Docker, onboarding, Browse, and **Settings → Media Libraries** list folders already shared under `/media` so you can add one or more as libraries; the app also shows the exact volume and `docker compose up -d --force-recreate` steps needed to share another drive. **Settings → Updates** keeps the Docker pull/recreate command visible for container installs. For proxy setup and more examples, see [docs/docker.md](docs/docker.md).
 
 ### Linux VPS without Docker
 
@@ -107,8 +107,8 @@ See [docs/upgrades.md](docs/upgrades.md) for the staged release, health check, d
 
 1. Open MEDIA! and press **Continue** on the welcome screen.
 2. Create the owner profile or skip it for now. You can add Adult and Kids profiles later with PINs, rating limits, hidden titles, and custom cropped pictures.
-3. Add a library containing your movies or TV shows. On Docker installs, onboarding, Browse, and **Settings → Media Libraries** list folders already shared under `/media`, `/mnt`, and custom mounts, with on-screen steps when another host drive must be added.
-4. Scan the library and browse it as soon as the first titles appear.
+3. Add one or more libraries for your movies or TV shows. Choose each folder, whether to scan it as Movies or TV Shows, and any library name you like. On Docker installs, onboarding lets you select one or more shared folders under `/media`, `/mnt`, and custom mounts, with on-screen steps when another host drive must be added.
+4. Scan the libraries and browse them as soon as the first titles appear.
 5. Optional: open **Settings → API keys** to add posters, clear logos, backgrounds, theme music, and online subtitle sources.
 6. Use **Settings → Media Libraries** to rescan, review the latest result, or create custom Decks.
 

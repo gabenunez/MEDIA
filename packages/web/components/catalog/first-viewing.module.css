@@ -361,6 +361,8 @@
 }
 
 .welcomeTitle .welcomeWord {
+  padding-right: .14em;
+  margin-right: -.06em;
   background: linear-gradient(100deg, #eafffb 0%, #2effe5 32%, #3effdf 55%, #d9ff5c 88%, #d9ff5c 100%);
   background-size: 200% 100%;
   background-clip: text;

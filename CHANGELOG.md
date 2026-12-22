@@ -2,6 +2,18 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.31 — 2026-12-22
+
+> **Beta release.** Added multi-folder library onboarding and fixed the clipped A edge in the welcome wordmark.
+
+### Onboarding
+
+- Rebuilt library setup around one or more folder cards, each with its own folder path, Movies or TV Shows scan type, and free-form library name.
+- Selecting Docker shared folders now adds them as separate libraries; custom folders can be added at any path and named anything, such as Anime or Home Videos.
+- Updated the primary action to add all selected libraries, preserved folder drafts across Back navigation, blocked duplicate folder paths, and updated existing libraries instead of duplicating them.
+- Moved Back into the library step header to match profile setup.
+- Added paint room around the gradient MEDIA wordmark so the right edge of the A is no longer clipped before the lime exclamation point, and restored a small gap between them.
+
 ## 1.0.3-beta.30 — 2026-12-22
 
 > **Beta release.** Moved onboarding Back navigation into the profile step header.

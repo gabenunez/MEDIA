@@ -10,14 +10,20 @@ type MediaFolder = LibraryEnvironment["mediaFolders"][number];
 
 export function DockerLibraryGuide({
   folders,
-  selectedPath,
+  selectedPath = "",
+  selectedPaths,
   onSelect,
+  compact = false,
 }: {
   folders: MediaFolder[];
-  selectedPath: string;
+  selectedPath?: string;
+  selectedPaths?: string[];
   onSelect: (folder: MediaFolder) => void;
+  compact?: boolean;
 }) {
   const [instructionsOpen, setInstructionsOpen] = useState(folders.length === 0);
+  const selectedSet = new Set(selectedPaths ?? (selectedPath ? [selectedPath] : []));
+  const compactWithFolders = compact && folders.length > 0;
 
   return (
     <section
@@ -31,25 +37,29 @@ export function DockerLibraryGuide({
         </span>
         <div className="min-w-0">
           <h3 id="docker-library-guide-title" className="text-sm font-semibold">
-            MEDIA! is running in Docker
+            {compactWithFolders ? "Folders shared with MEDIA!" : "MEDIA! is running in Docker"}
           </h3>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Docker can only see folders you share with its container. A path such as
-            {" "}<code className="text-foreground/80">D:/Movies</code> or
-            {" "}<code className="text-foreground/80">/Users/you/Movies</code> will not
-            work here until it is added as a Docker volume.
-          </p>
+          {compactWithFolders ? null : (
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              Docker can only see folders you share with its container. A path such as
+              {" "}<code className="text-foreground/80">D:/Movies</code> or
+              {" "}<code className="text-foreground/80">/Users/you/Movies</code> will not
+              work here until it is added as a Docker volume.
+            </p>
+          )}
         </div>
       </div>
 
       {folders.length > 0 ? (
         <div className="mt-3 rounded-lg border border-border/70 bg-background/45 p-2.5">
-          <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Folders already shared with MEDIA!
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          {!compactWithFolders ? (
+            <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              Folders already shared with MEDIA!
+            </p>
+          ) : null}
+          <div className={cn("flex flex-wrap gap-2", !compactWithFolders && "mt-2")}>
             {folders.map((folder) => {
-              const selected = selectedPath === folder.path;
+              const selected = selectedSet.has(folder.path);
               return (
                 <Button
                   key={folder.path}

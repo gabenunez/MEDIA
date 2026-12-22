@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, AudioLines, Captions, ChevronDown, Clapperboard, ExternalLink, Film, FolderOpen, Images, Loader2, Play, Sparkles, Tv, Users } from "lucide-react";
 import { PROFILE_AVATAR_COLORS } from "@media-app/shared";
 import { MEDIA_BANG_COLOR } from "@/lib/media-brand";
-import { LibraryForm } from "@/components/library-form";
+import { OnboardingLibrariesForm } from "@/components/onboarding-libraries-form";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ProfileAvatarPicker } from "@/components/profile-avatar-picker";
 import { useProfiles } from "@/components/profile-provider";
@@ -35,9 +35,9 @@ type FirstViewingProps = (
   | {
       stage: "library";
       draftStorageKey?: string;
-      library?: Pick<Library, "id" | "name" | "type" | "path">;
+      libraries?: Array<Pick<Library, "id" | "name" | "type" | "path">>;
       onBack: () => void;
-      onLibrarySaved: (library?: Library) => void | Promise<void>;
+      onLibrarySaved: () => void | Promise<void>;
     }
   | { stage: "scan"; empty: boolean; onBack: () => void; onDismiss: () => void }
   | {
@@ -96,7 +96,7 @@ export function FirstViewing(props: FirstViewingProps) {
             {stage === "profiles"
               ? "Set up your profile now, or skip it for now. You can add child accounts, rating limits, and hidden titles from Profiles later."
               : stage === "library"
-                ? "Give your movies and shows a home. Add one folder and pick something to watch."
+                ? "Give your movies and shows a home. Add one or more folders."
                 : stage === "ready"
                   ? "Your library is ready to watch. Pick your first title and make yourself comfortable."
                   : props.empty
@@ -123,13 +123,26 @@ export function FirstViewing(props: FirstViewingProps) {
           />
         ) : stage === "library" ? (
           <>
-            <p className={styles.step}>02 <span>·</span> Your library</p>
-            <h2 className="mt-2 text-xl font-semibold">Add your first library</h2>
-            <p className="mb-5 mt-1 text-sm text-muted-foreground">Choose a folder MEDIA! can read.</p>
-            <LibraryForm
-              library={props.library}
+            <div className="flex items-center justify-between gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={props.onBack}
+                className="-ml-2 h-8 px-2 text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              <p className={styles.step}>02 <span>·</span> Your library</p>
+            </div>
+            <h2 className="mt-2 text-xl font-semibold">Add your folders</h2>
+            <p className="mb-5 mt-1 text-sm text-muted-foreground">
+              Choose one or more folders. Name each one anything you like.
+            </p>
+            <OnboardingLibrariesForm
+              libraries={props.libraries}
               draftStorageKey={props.draftStorageKey}
-              onBack={props.onBack}
               onSaved={props.onLibrarySaved}
             />
           </>

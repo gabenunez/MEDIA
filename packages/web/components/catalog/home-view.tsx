@@ -272,14 +272,13 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
         />
       );
     }
-    const onboardingLibrary = libraries.at(-1);
     if (onboardingStep === "library") {
       return (
         <FirstViewing
           key="library"
           stage="library"
           draftStorageKey={libraryDraftKey}
-          library={onboardingLibrary}
+          libraries={libraries}
           onBack={backToProfiles}
           onLibrarySaved={async () => {
             changeFirstViewing(true);

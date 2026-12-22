@@ -22,8 +22,8 @@ vi.mock("next/link", () => ({
   default: ({ children, ...props }: { children: React.ReactNode } & Record<string, unknown>) =>
     createElement("a", props, children),
 }));
-vi.mock("@/components/library-form", () => ({
-  LibraryForm: () => createElement("div", null, "Library form"),
+vi.mock("@/components/onboarding-libraries-form", () => ({
+  OnboardingLibrariesForm: () => createElement("div", null, "Folders form"),
 }));
 vi.mock("@/components/profile-provider", () => ({
   useProfiles: () => ({ profiles: mocks.profiles, upsertProfile: mocks.upsertProfile }),
@@ -310,4 +310,14 @@ it("clips the full-screen welcome exit so setup never flashes page scrollbars", 
   const welcomeMainRule = css.match(/:global\(main\.catalog-ui\):has\(\.welcome\)\s*\{([^}]*)\}/)?.[1] ?? "";
   expect(welcomeMainRule).toContain("overflow: hidden;");
   expect(welcomeMainRule).toContain("overflow: clip;");
+});
+
+it("leaves paint room for the A before the lime exclamation point", () => {
+  const css = readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), "first-viewing.module.css"),
+    "utf8",
+  );
+  const wordRule = css.match(/\.welcomeTitle \.welcomeWord\s*\{([^}]*)\}/)?.[1] ?? "";
+  expect(wordRule).toContain("padding-right: .14em;");
+  expect(wordRule).toContain("margin-right: -.06em;");
 });
