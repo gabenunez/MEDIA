@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.16 — 2026-12-21
+
+> **Beta release.** Soft right-edge fades on overflowing desktop shelves.
+
+### Web
+
+- Added a contained right-edge fade to desktop shelves when more titles are available to scroll, replacing harsh clipping with a smooth transition into the page background.
+- Gave web shelves a dedicated scroll-row wrapper so the fade overlay renders reliably inside the centered `80rem` container.
+- Kept mobile and Android TV shelf behavior unchanged.
+
 ## 1.0.3-beta.15 — 2026-12-21
 
 > **Beta release.** Capped desktop web type scaling and refreshed Android TV launcher icons.
