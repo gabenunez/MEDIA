@@ -2,6 +2,17 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.19 — 2026-12-22
+
+> **Beta release.** Episodes without external still artwork now get representative frames from their own timeline sprites.
+
+### Web
+
+- Added episode artwork fallback for episodes whose metadata providers do not supply a still image, including the current season of *Dance Moms: A New Era*.
+- Chose one stable, varied frame per episode from the middle of its cached timeline sprite, avoiding dark opening frames and end credits.
+- Cropped the selected sprite cell directly in the browser, preserving the episode-number placeholder while thumbnails are loading or unavailable.
+- Added regression coverage for sprite-grid geometry, deterministic frame selection, and the shared episode-row fallback.
+
 ## 1.0.3-beta.18 — 2026-12-22
 
 > **Beta release.** Fixed video pages failing when the Cast SDK had not loaded yet.
