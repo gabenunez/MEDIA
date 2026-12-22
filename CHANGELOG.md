@@ -2,6 +2,17 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.29 — 2026-12-22
+
+> **Beta release.** Aligned the welcome screen logo with the Android TV brand mark and eliminated the transition scrollbar.
+
+### Onboarding
+
+- Replaced the cyan welcome tile with the Android TV launcher mark: dark surface, geometric cyan M, and lime exclamation point.
+- Matched the welcome wordmark to the Android TV splash and banner with a lime exclamation accent and soft mint-white subtitle.
+- Clipped the full-screen welcome exit animation to the viewport so continuing into setup never flashes horizontal or vertical scrollbars.
+- Verified the welcome screen still loads without the Home skeleton on desktop and mobile.
+
 ## 1.0.3-beta.28 — 2026-12-22
 
 > **Beta release.** Removed the remaining first-load Home skeleton flash before onboarding.

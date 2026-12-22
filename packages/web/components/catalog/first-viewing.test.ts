@@ -137,6 +137,9 @@ describe("welcome transition", () => {
       const button = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
         .find((entry) => entry.textContent?.includes("Continue"));
       expect(heading?.textContent).toContain("Welcome to MEDIA!");
+      expect(
+        Array.from(container.querySelectorAll('[data-testid="welcome-stage"] svg path[fill]'), (path) => path.getAttribute("fill")),
+      ).toEqual(["#2FFFE5", "#D9FF5C"]);
       expect(container.textContent).not.toContain("Your private cinema");
       expect(stage?.getAttribute("data-leaving")).toBe("false");
       expect(button).toBeTruthy();
@@ -279,4 +282,14 @@ describe("onboarding navigation", () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+it("clips the full-screen welcome exit so setup never flashes page scrollbars", () => {
+  const css = readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), "first-viewing.module.css"),
+    "utf8",
+  );
+  const welcomeMainRule = css.match(/:global\(main\.catalog-ui\):has\(\.welcome\)\s*\{([^}]*)\}/)?.[1] ?? "";
+  expect(welcomeMainRule).toContain("overflow: hidden;");
+  expect(welcomeMainRule).toContain("overflow: clip;");
 });

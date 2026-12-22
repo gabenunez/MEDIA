@@ -20,6 +20,8 @@
 :global(main.catalog-ui):has(.welcome) {
   min-height: 100vh;
   min-height: 100dvh;
+  overflow: hidden;
+  overflow: clip;
 }
 
 :global([data-web-only]):has(.frame) :global([data-pwa-install-banner]),
@@ -307,22 +309,24 @@
 }
 
 .welcomeMark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .04em;
-  width: 5rem;
-  height: 5rem;
-  border-radius: 1.45rem;
-  background: linear-gradient(145deg, #b5fff7 0%, #2fffe5 48%, #10a99d 100%);
+  display: grid;
+  place-items: center;
+  width: 5.5rem;
+  height: 5.5rem;
+  overflow: hidden;
+  border: 1px solid rgb(47 255 229 / .2);
+  border-radius: 1.5rem;
+  background: #0a1315;
   box-shadow:
-    0 1rem 2.8rem rgb(47 255 229 / .32),
-    inset 0 1px 0 rgb(255 255 255 / .72);
-  color: #051414;
-  font-size: 2.1rem;
-  font-weight: 850;
-  letter-spacing: -.09em;
+    0 1.1rem 3rem rgb(47 255 229 / .24),
+    inset 0 1px 0 rgb(255 255 255 / .1);
   transform: rotate(-4deg);
+}
+
+.welcomeMark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .welcomeTitle {
@@ -337,23 +341,37 @@
 
 .welcomeTitle:focus { outline: none; }
 
-.welcomeTitle span {
+.welcomeTitle > span {
   display: block;
-  margin-bottom: .42rem;
-  color: rgb(235 246 242 / .72);
-  font-size: .34em;
-  font-weight: 720;
-  letter-spacing: .035em;
-}
-
-.welcomeTitle strong {
-  display: block;
-  background: linear-gradient(100deg, #ffffff 8%, #c7fff8 32%, #2fffe5 54%, #f7e8c4 82%, #ffffff 100%);
-  background-size: 220% 100%;
+  margin-bottom: .46rem;
+  background: linear-gradient(180deg, #f2fffd 0%, #9efff1 100%);
   background-clip: text;
   color: transparent;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+  font-size: .33em;
+  font-weight: 660;
+  letter-spacing: .015em;
+}
+
+.welcomeTitle strong {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+}
+
+.welcomeTitle .welcomeWord {
+  background: linear-gradient(100deg, #eafffb 0%, #2effe5 32%, #3effdf 55%, #d9ff5c 88%, #d9ff5c 100%);
+  background-size: 200% 100%;
+  background-clip: text;
+  color: transparent;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.welcomeTitle .welcomeBang {
+  color: #d9ff5c;
+  text-shadow: 0 0 .55em rgb(217 255 92 / .24);
 }
 
 .welcomeAction {
@@ -410,7 +428,7 @@
   .welcomePosterOne, .welcomePosterThree { left: -2rem; }
   .welcomePosterTwo, .welcomePosterFour { right: -2rem; }
   .welcomePoster { --poster-opacity: .34; width: 4.2rem; }
-  .welcomeMark { width: 4.25rem; height: 4.25rem; border-radius: 1.2rem; font-size: 1.8rem; }
+  .welcomeMark { width: 4.75rem; height: 4.75rem; border-radius: 1.3rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -423,7 +441,7 @@
   .welcomePosterThree { animation-delay: 260ms; }
   .welcomePosterFour { animation-delay: 330ms; }
   .welcomeTitle { animation: welcome-title-in 760ms 230ms cubic-bezier(.16, 1, .3, 1) both; }
-  .welcomeTitle strong { animation: welcome-shine 2s 520ms ease-out both; }
+  .welcomeTitle .welcomeWord { animation: welcome-shine 2s 520ms ease-out both; }
   .welcomeAction { animation: welcome-cta-in 620ms 720ms cubic-bezier(.16, 1, .3, 1) both, welcome-cta-glow 2.8s 1.5s ease-in-out infinite; }
   .welcome[data-leaving="true"] { animation: welcome-exit 620ms cubic-bezier(.4, 0, .2, 1) both; }
   .welcome[data-leaving="true"] .welcomeContent { animation: welcome-content-out 500ms cubic-bezier(.4, 0, .2, 1) both; }
