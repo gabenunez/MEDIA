@@ -61,6 +61,15 @@ describe("setup chrome", () => {
     expect(css).toContain(":global([data-web-only]):has(.welcome) > :global(header)");
     expect(css).toContain("display: none;");
   });
+
+  it("fills the viewport for the welcome and centers the remaining setup cards", () => {
+    const css = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "first-viewing.module.css"), "utf8");
+    expect(css).toContain(":global(main.catalog-ui):has(.frame)");
+    expect(css).toContain("place-items: center;");
+    expect(css).toContain("height: 100dvh;");
+    expect(css).toContain("min-height: 100dvh;");
+    expect(css).toContain("border-radius: 0;");
+  });
 });
 
 describe("library onboarding headline", () => {
