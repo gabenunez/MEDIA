@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createCastLoadRequest,
   formatCastError,
+  getCastButtonState,
   type CastMediaOptions,
 } from "./cast";
 
@@ -144,6 +145,49 @@ describe("createCastLoadRequest", () => {
     expect(request.media.duration).toBeUndefined();
     expect(request.media.metadata.images).toBeUndefined();
     expect(request.currentTime).toBeUndefined();
+  });
+});
+
+describe("getCastButtonState", () => {
+  it("is safe before the Cast SDK global exists", () => {
+    expect(getCastButtonState(null)).toEqual({
+      connected: false,
+      connecting: false,
+      noDevices: false,
+      discovering: true,
+    });
+  });
+
+  it("maps the SDK CastState values without throwing", () => {
+    const original = window.cast;
+    window.cast = {
+      framework: {
+        CastState: {
+          NO_DEVICES_AVAILABLE: "NO_DEVICES_AVAILABLE",
+          NOT_CONNECTED: "NOT_CONNECTED",
+          CONNECTING: "CONNECTING",
+          CONNECTED: "CONNECTED",
+        },
+      },
+    } as unknown as Window["cast"];
+    try {
+      expect(getCastButtonState("NO_DEVICES_AVAILABLE")).toEqual({
+        connected: false,
+        connecting: false,
+        noDevices: true,
+        discovering: false,
+      });
+      expect(getCastButtonState("CONNECTING").connecting).toBe(true);
+      expect(getCastButtonState("CONNECTED").connected).toBe(true);
+      expect(getCastButtonState("NOT_CONNECTED")).toEqual({
+        connected: false,
+        connecting: false,
+        noDevices: false,
+        discovering: false,
+      });
+    } finally {
+      window.cast = original;
+    }
   });
 });
 

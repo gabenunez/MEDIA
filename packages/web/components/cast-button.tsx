@@ -7,6 +7,7 @@ import { WatchControlHint } from "@/components/watch-control-hint";
 import {
   castMedia,
   formatCastError,
+  getCastButtonState,
   getCastContextHint,
   isCastBrowser,
   isCastSupported,
@@ -80,10 +81,8 @@ export function CastButton({ disabled, className, onCast }: CastButtonProps) {
   if (!available) return null;
 
   const contextHint = getCastContextHint();
-  const connected = castState === cast.framework.CastState.CONNECTED;
-  const connecting = castState === cast.framework.CastState.CONNECTING;
-  const noDevices = castState === cast.framework.CastState.NO_DEVICES_AVAILABLE;
-  const discovering = castState === null;
+  const { connected, connecting, noDevices, discovering } =
+    getCastButtonState(castState);
   const label =
     contextHint ??
     (connected

@@ -340,6 +340,24 @@ export async function castMedia(options: CastMediaOptions): Promise<void> {
   }
 }
 
+export interface CastButtonState {
+  connected: boolean;
+  connecting: boolean;
+  noDevices: boolean;
+  discovering: boolean;
+}
+
+export function getCastButtonState(castState: string | null): CastButtonState {
+  const states =
+    typeof window !== "undefined" ? window.cast?.framework?.CastState : undefined;
+  return {
+    connected: Boolean(states && castState === states.CONNECTED),
+    connecting: Boolean(states && castState === states.CONNECTING),
+    noDevices: Boolean(states && castState === states.NO_DEVICES_AVAILABLE),
+    discovering: castState === null,
+  };
+}
+
 export function subscribeToCastState(
   onChange: (castState: string) => void,
 ): () => void {
