@@ -1,5 +1,5 @@
 import { act, createElement } from "react";
-import type { MediaAudioTrack, MediaChapter } from "@media-app/shared";
+import type { MediaAudioTrack, MediaChapter, PlaybackMarker } from "@media-app/shared";
 import { useRouter } from "next/navigation";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -35,6 +35,10 @@ function nativeWatchHarness(
     opensubtitlesConfigured?: boolean;
     wyzieConfigured?: boolean;
     transcodingEnabled?: boolean;
+    type?: "movie" | "episode";
+    durationMs?: number;
+    markers?: PlaybackMarker[];
+    markersAnalyzed?: boolean;
   },
 ) {
   vi.useFakeTimers();
@@ -48,12 +52,12 @@ function nativeWatchHarness(
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
   vi.spyOn(api, "getStreamInfo").mockResolvedValue({
     id: 42,
-    type: "movie",
+    type: overrides?.type ?? "movie",
     mimeType: "video/mp4",
     fileSize: 1,
     fileName: "movie.mp4",
     isSymlink: false,
-    durationMs: 600_000,
+    durationMs: overrides?.durationMs ?? 600_000,
     videoCodec: "h264",
     audioCodec: "aac",
     availableQualities: ["original"],
@@ -62,6 +66,8 @@ function nativeWatchHarness(
     originalPlaybackMode: "direct",
     nativeTvPlaybackMode: "direct",
     chapters,
+    markers: overrides?.markers ?? [],
+    markersAnalyzed: overrides?.markersAnalyzed ?? true,
     audioTracks: overrides?.audioTracks ?? [],
     audioStreamIndex: overrides?.audioTracks?.[0]?.streamIndex ?? null,
   });
@@ -90,7 +96,7 @@ function nativeWatchHarness(
     });
   const report = (currentTime: number, isBuffering = false, buffered = 600) => act(async () => {
     window.__mediaNativePlayer?.onState?.({
-      currentTime, duration: 600, buffered,
+      currentTime, duration: overrides?.durationMs ? overrides.durationMs / 1000 : 600, buffered,
       isPlaying: !isBuffering, isBuffering, ready: true,
     });
   });
@@ -112,6 +118,65 @@ function nativeWatchHarness(
   };
   return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setAudioTrack, setWebOverlayAlpha, raiseWebOverlay, mount, dispose };
 }
+
+it("shows marker spans, skip controls, and the next episode card when credits begin", async () => {
+  const markers: PlaybackMarker[] = [
+    {
+      kind: "intro",
+      startMs: 60_000,
+      endMs: 90_000,
+      skipToMs: 90_000,
+      confidence: 0.95,
+      source: "hybrid",
+    },
+    {
+      kind: "credits",
+      startMs: 480_000,
+      endMs: 600_000,
+      skipToMs: 600_000,
+      confidence: 0.92,
+      source: "hybrid",
+    },
+  ];
+  const { mount, dispose, container, report, seekTo, advance } = nativeWatchHarness(undefined, {
+    type: "episode",
+    markers,
+  });
+  vi.spyOn(api, "getMedia").mockResolvedValue({
+    id: 37,
+    title: "Dance Moms",
+    seasons: [{ seasonNumber: 5, episodes: [
+      { id: 42, episodeNumber: 1, title: "Opening" },
+      { id: 43, episodeNumber: 2, title: "Next" },
+    ] }],
+  });
+  window.history.replaceState(null, "", "/watch/episode/42/?media=37");
+  try {
+    await mount();
+    await report(61);
+    expect(container.querySelector('[data-playback-marker-span="intro"]')).not.toBeNull();
+    expect(container.querySelector('[data-playback-marker-span="credits"]')).not.toBeNull();
+    const skipIntro = container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="intro"]');
+    expect(skipIntro?.textContent).toContain("Skip intro");
+    await act(async () => { skipIntro?.click(); });
+    expect(seekTo).toHaveBeenLastCalledWith(90_000);
+    await report(90);
+
+    await report(481);
+    expect(container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="credits"]')?.textContent)
+      .toContain("Skip credits");
+    const nextEpisode = container.querySelector('[data-tv-watch-next-episode]');
+    expect(nextEpisode?.textContent).toContain("Next episode playing in 14 seconds");
+    expect(nextEpisode?.textContent).toContain("S5E2");
+
+    await advance(2_000);
+    await report(486);
+    expect(container.querySelector('[data-tv-watch-next-episode]')?.textContent)
+      .toContain("Next episode playing in 9 seconds");
+  } finally {
+    await dispose();
+  }
+});
 
 it.each([
   ["autoplay", "direct"],

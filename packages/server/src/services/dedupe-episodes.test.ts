@@ -59,6 +59,8 @@ function createEpisodeTables(sqlite: Database.Database): DatabaseInstance {
       width integer,
       height integer,
       still_path text,
+      markers_analyzed_mtime_ms integer,
+      markers_analyzer_version integer,
       air_date text,
       created_at integer NOT NULL
     );

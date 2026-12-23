@@ -105,6 +105,10 @@ export class ThumbnailBackfill {
     this.nextSweepAt = 0;
   }
 
+  isBusy(): boolean {
+    return this.current !== null || this.openStreams > 0 || this.leases.size > 0;
+  }
+
   isGenerating(type: FileType, id: number): boolean {
     return this.current?.file.id === id &&
       this.current.file.type === type &&

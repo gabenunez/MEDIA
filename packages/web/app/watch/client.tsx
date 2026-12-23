@@ -76,6 +76,10 @@ import { useNextEpisodeCountdown } from "@/lib/use-next-episode-countdown";
 import { NextEpisodeCountdownOverlay } from "@/components/next-episode-countdown";
 import { cn, formatDuration, resolveWatchInitialResumeSeconds } from "@/lib/utils";
 import { formatDynamicRangeChromeSuffix } from "@media-app/shared";
+import { usePlaybackMarkers } from "@/lib/use-playback-markers";
+import { activePlaybackMarker, creditsCountdownStartSeconds, playbackMarkerSkipTargetSeconds } from "@/lib/playback-markers";
+import { PlaybackMarkerSpans } from "@/components/playback-marker-spans";
+import { PlaybackSkipPrompt } from "@/components/playback-skip-prompt";
 import {
   audioTrackRole,
   formatAudioTrackDetail,
@@ -256,6 +260,9 @@ function WatchDesktopClient() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [playbackHasBegun, setPlaybackHasBegun] = useState(false);
   const [streamInfo, setStreamInfo] = useState<StreamInfo | null>(null);
+  const { markers: playbackMarkers } = usePlaybackMarkers(type, fileId, streamInfo);
+  const creditsMarker = playbackMarkers.find((marker) => marker.kind === "credits") ?? null;
+  const creditsStartSeconds = creditsCountdownStartSeconds(creditsMarker, streamInfo?.durationMs ?? null);
   const [initialResumeSeconds, setInitialResumeSeconds] = useState<number | null>(null);
   const [videoDisplayMode, setVideoDisplayMode] = useState<VideoDisplayMode>("fit");
   const [offlineObjectUrl, setOfflineObjectUrl] = useState<string | null>(null);
@@ -400,6 +407,7 @@ function WatchDesktopClient() {
     fileId,
     mediaId,
     media: mediaDetail,
+    creditsStartSeconds,
     onNavigate: (href) => router.push(href),
     onFinished: handlePlaybackFinished,
   });
@@ -1791,6 +1799,11 @@ function WatchDesktopClient() {
 
       {showBufferingBar && <div className="watch-buffering-bar" aria-hidden="true" />}
 
+      <PlaybackSkipPrompt
+        marker={activePlaybackMarker(playbackMarkers, optimisticAbsoluteSeconds ?? absoluteCurrentTime)}
+        onSkip={(marker) => seekToAbsolute(playbackMarkerSkipTargetSeconds(marker, totalDurationSeconds))}
+      />
+
       {countdown && countdownLabel && (
         <NextEpisodeCountdownOverlay
           countdown={countdown}
@@ -1993,6 +2006,7 @@ function WatchDesktopClient() {
                     )}
                     style={{ width: `${displayedProgress}%` }}
                   />
+                  <PlaybackMarkerSpans markers={playbackMarkers} durationMs={absoluteDurationMs} />
                   <WatchChapterMarkers chapters={chapters} durationMs={absoluteDurationMs} activeIndex={currentChapterIndex} />
                   <div
                     className="watch-scrub-playhead"

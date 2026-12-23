@@ -55,6 +55,14 @@ Bitmap burn-in has intentional limitations:
 - Selecting or clearing a bitmap track restarts the stream at the current playback position.
 - Burned bitmap output goes through the normal CPU or hardware H.264 encoder path.
 
+## Intro and credits detection
+
+MEDIA! learns intros locally from each TV season separately. Shows that change their theme music or opening length between seasons keep an independent intro match for each season. Embedded chapter names such as Intro, Opening Credits, and End Credits take priority when a file provides them.
+
+Credits detection scans the final part of a movie or episode for a sustained drop in motion, picture changes, and audio energy. It favors precision: a short quiet scene followed by several minutes of story is ignored. When a recognizable post-credits scene follows the credits, Skip credits jumps to that scene instead of the end of the file.
+
+Analysis runs in the background, one file at a time, at low process priority. It pauses while media is streaming and throttles itself during thumbnail work. The player highlights detected intro and credits regions on the seek bar, offers Skip intro or Skip credits while the playhead is inside a region, and opens the next episode card when regular end credits begin.
+
 ## Playback session dashboard
 
 Open **Settings → Playback sessions** to see live HLS activity. The dashboard polls the server every two seconds and shows:

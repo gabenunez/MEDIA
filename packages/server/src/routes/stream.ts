@@ -2,13 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import mime from "mime-types";
-import type { AppConfig } from "@media-app/shared";
+import type { AppConfig, PlaybackMarker } from "@media-app/shared";
 import { clientSupportsAudioCodec, clientSupportsVideoCodec, getAvailableQualities, isBrowserDirectPlayAudioSupported, isBrowserDirectPlayVideoSupported, isHlsVideoCopySupported, parseClientCapabilities, parseHlsQuality, parseTranscodeQuality, pickTranscodeQualityForPlayback, resolveClientPlaybackMode, resolveNativeTvPlaybackMode } from "@media-app/shared";
 import type { DatabaseInstance } from "../db/index.js";
 import type { FanartArtworkService } from "../services/fanart-artwork.js";
 import type { SubtitleService } from "../services/subtitles.js";
 import type { AuthService } from "../services/auth.js";
 import type { ThumbnailBackfill } from "../services/thumbnail-backfill.js";
+import { PlaybackMarkerDetector, playbackMarkersAnalyzed } from "../services/playback-marker-detector.js";
 import { parseHttpRange } from "../utils/http-range.js";
 import { attachmentContentDisposition } from "../utils/content-disposition.js";
 import { subtitleHasContent } from "../utils/subtitle-content.js";
@@ -16,6 +17,7 @@ import { shiftVttByOffset, shiftVttTimestamps } from "@media-app/shared";
 import {
   mediaItems,
   movieFiles,
+  playbackMarkers,
   tvEpisodes,
   tvSeasons,
   subtitles,
@@ -87,6 +89,8 @@ type StreamFile = {
   height?: number | null;
   videoCodec?: string | null;
   audioCodec?: string | null;
+  markersAnalyzedMtimeMs?: number | null;
+  markersAnalyzerVersion?: number | null;
 };
 
 /** Per disk read for progressive/direct playback. Smaller reads refill the
@@ -135,6 +139,7 @@ export async function streamRoutes(
   thumbnailBackfill: ThumbnailBackfill,
   fanart: FanartArtworkService,
   auth?: AuthService,
+  markerDetector?: PlaybackMarkerDetector,
 ) {
   const profiles = new ProfileService(db);
   async function canAccessRequestFile(
@@ -148,9 +153,31 @@ export async function streamRoutes(
 
   function trackStream(request: FastifyRequest, reply: FastifyReply): void {
     if (request.method === "HEAD") return;
-    const finish = thumbnailBackfill.beginStream();
+    const finishThumbnails = thumbnailBackfill.beginStream();
+    const finishMarkers = markerDetector?.beginStream();
+    const finish = () => {
+      finishThumbnails();
+      finishMarkers?.();
+    };
     reply.raw.once("finish", finish);
     reply.raw.once("close", finish);
+  }
+
+  function readPlaybackMarkers(fileType: "movie" | "episode", fileId: number): PlaybackMarker[] {
+    return db.select().from(playbackMarkers)
+      .where(and(
+        eq(playbackMarkers.fileType, fileType),
+        eq(playbackMarkers.fileId, fileId),
+      ))
+      .all()
+      .map((marker) => ({
+        kind: marker.kind,
+        startMs: marker.startMs,
+        endMs: marker.endMs,
+        skipToMs: marker.skipToMs,
+        confidence: marker.confidence,
+        source: marker.source,
+      }));
   }
 
   app.post<{ Body: { sessionId?: string; active?: boolean } }>(
@@ -162,6 +189,7 @@ export async function streamRoutes(
         return reply.status(400).send({ error: "Invalid playback activity" });
       }
       thumbnailBackfill.setPlaybackActive(sessionId, active);
+      markerDetector?.setPlaybackActive(sessionId, active);
       return reply.status(204).send();
     },
   );
@@ -184,6 +212,8 @@ export async function streamRoutes(
             height: file.height,
             videoCodec: file.videoCodec,
             audioCodec: file.audioCodec,
+            markersAnalyzedMtimeMs: file.markersAnalyzedMtimeMs,
+            markersAnalyzerVersion: file.markersAnalyzerVersion,
           }
         : null;
     }
@@ -201,6 +231,8 @@ export async function streamRoutes(
           height: episode.height,
           videoCodec: episode.videoCodec,
           audioCodec: episode.audioCodec,
+          markersAnalyzedMtimeMs: episode.markersAnalyzedMtimeMs,
+          markersAnalyzerVersion: episode.markersAnalyzerVersion,
         }
       : null;
   }
@@ -442,6 +474,9 @@ export async function streamRoutes(
 
       const thumbDir = thumbnailCacheDir(config.transcoding.cache_dir, type, fileId);
       const thumbCached = getCachedThumbnailPaths(thumbDir, file.fileMtimeMs);
+      const markersAnalyzed = playbackMarkersAnalyzed(file);
+      if (!markersAnalyzed) markerDetector?.request(type, fileId);
+      const markers = readPlaybackMarkers(type, fileId);
 
       return {
         id: file.id,
@@ -485,6 +520,8 @@ export async function streamRoutes(
         }),
         dynamicRange: probe?.dynamicRange ?? null,
         chapters: probe?.chapters ?? [],
+        markers,
+        markersAnalyzed,
         thumbnailsReady: Boolean(thumbCached),
         posterPath: artwork.posterPath,
         previewPath: artwork.previewPath,
@@ -574,6 +611,27 @@ export async function streamRoutes(
       reply.header("Content-Type", cached.spritePath.endsWith(".webp") ? "image/webp" : "image/jpeg");
       reply.header("Cache-Control", "public, max-age=86400");
       return reply.send(fs.createReadStream(cached.spritePath));
+    },
+  );
+
+  app.get<{ Params: StreamParams; Querystring: StreamQuery }>(
+    "/api/stream/:fileId/markers",
+    async (request, reply) => {
+      const fileId = parseInt(request.params.fileId, 10);
+      const type = request.query.type ?? "movie";
+      const file = await resolveFile(fileId, type);
+      if (!file || !fs.existsSync(file.filePath)) {
+        return reply.status(404).send({ error: "File not found" });
+      }
+      if (!(await canAccessRequestFile(request, fileId, type))) {
+        return reply.status(404).send({ error: "File not found" });
+      }
+      const analyzed = playbackMarkersAnalyzed(file);
+      if (!analyzed) markerDetector?.request(type, fileId);
+      return reply.header("Cache-Control", "no-store").send({
+        markers: readPlaybackMarkers(type, fileId),
+        analyzed,
+      });
     },
   );
 

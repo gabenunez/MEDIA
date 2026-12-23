@@ -127,6 +127,13 @@
       "when": 1730000000017,
       "tag": "0017_profile_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1730000000018,
+      "tag": "0018_playback_markers",
+      "breakpoints": true
     }
   ]
 }

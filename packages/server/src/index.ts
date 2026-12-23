@@ -14,6 +14,7 @@ import { FanartArtworkService } from "./services/fanart-artwork.js";
 import { ScannerService } from "./services/scanner.js";
 import { PendingDownloadsService } from "./services/pending-downloads.js";
 import { ThumbnailBackfill } from "./services/thumbnail-backfill.js";
+import { PlaybackMarkerDetector } from "./services/playback-marker-detector.js";
 import { apiRoutes } from "./routes/api.js";
 import { offlineRoutes } from "./routes/offline.js";
 import { streamRoutes, subtitleRoutes } from "./routes/stream.js";
@@ -66,6 +67,10 @@ async function main() {
   const app = Fastify({ logger: true, trustProxy: TRUSTED_PROXIES });
   const thumbnailBackfill = new ThumbnailBackfill(db, config.transcoding.cache_dir, {
     onError: (err) => app.log.error(err, "Thumbnail backfill failed"),
+  });
+  const markerDetector = new PlaybackMarkerDetector(db, {
+    onError: (err) => app.log.error(err, "Playback marker detection failed"),
+    isOtherBackgroundWorkBusy: () => thumbnailBackfill.isBusy(),
   });
   const scanner = new ScannerService(db, configManager, metadata, subtitles, themes, fanart,
     () => thumbnailBackfill.refreshLibraryQueue());
@@ -178,7 +183,7 @@ async function main() {
   await settingsRoutes(app, db, configManager, scanner, metadata, themes);
   await updateRoutes(app, configManager);
   await castRoutes(app, db, config, auth);
-  await streamRoutes(app, db, config, thumbnailBackfill, fanart, auth);
+  await streamRoutes(app, db, config, thumbnailBackfill, fanart, auth, markerDetector);
   await offlineRoutes(app, db, config);
   await subtitleSearchRoutes(app, db, configManager, subtitles);
   await subtitleRoutes(app, db, subtitles);
@@ -231,6 +236,7 @@ async function main() {
     if (process.env.MEDIA_PRERENDER_BUILD === "1" || backgroundStarted) return;
     backgroundStarted = true;
     thumbnailBackfill.start();
+    markerDetector.start();
     void getHardwareAcceleration(config.transcoding).then((report) => {
       app.log.info({ hardwareEncoding: report }, "Video encoding capabilities");
     }).catch((err) => {
@@ -273,6 +279,7 @@ async function main() {
     if (!backgroundStarted) return;
     backgroundStarted = false;
     thumbnailBackfill.stop();
+    markerDetector.stop();
     scanner.pauseBackgroundWork();
     if (cacheCleanupTimer) {
       clearInterval(cacheCleanupTimer);

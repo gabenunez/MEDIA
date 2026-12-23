@@ -2,6 +2,26 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.1.1-beta.2 - 2026-12-22
+
+> **Beta release.** Added local intro and credits detection, skip controls, timeline markers, and earlier next episode prompts.
+
+### Playback markers
+
+- Added a low-priority background analyzer that learns intros independently per TV season, so shows that change theme music between seasons keep separate matches.
+- Added local credits detection using motion, picture, and audio changes near the end of movies and episodes. Quiet mid-episode scenes with story still remaining are ignored.
+- Gave embedded Intro, Opening Credits, End Credits, and Credits chapters priority over inferred markers.
+- Highlighted detected intro and credits regions directly on the web, mobile web, and Android TV seek bars.
+- Added Skip intro and Skip credits controls while playback is inside a detected region, with TV focus handling that returns safely to playback controls.
+- Opened the next episode card as soon as regular end credits begin instead of waiting for the final fifteen seconds. Detected post-credits scenes remain protected.
+- Paused background analysis during playback and thumbnail work, kept memory use bounded with compact audio and visual features, and preserved manual marker overrides.
+- Added SQLite migration `0018_playback_markers.sql` for persisted markers and analysis state.
+
+### Documentation and website
+
+- Documented intro and credits detection in the README, playback guide, and website FAQ.
+- Updated the website playback highlight to mention skipping detected intros and credits.
+
 ## 1.1.1-beta.1 - 2026-12-22
 
 > **Beta release.** Added the Up next notification stack and aligned app branding.

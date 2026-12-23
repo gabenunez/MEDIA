@@ -1,0 +1,148 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { runMigrations, type DatabaseInstance } from "../db/index.js";
+import {
+  libraries,
+  mediaItems,
+  movieFiles,
+  playbackMarkers,
+} from "../db/schema.js";
+import { PlaybackMarkerDetector, playbackMarkersAnalyzed } from "./playback-marker-detector.js";
+
+const mocks = vi.hoisted(() => ({
+  probeFile: vi.fn(),
+  extractAudioFeatures: vi.fn(),
+  extractVisualFeatures: vi.fn(),
+  detectCreditsMarker: vi.fn(),
+}));
+
+vi.mock("../utils/ffmpeg.js", () => ({
+  probeFile: mocks.probeFile,
+}));
+
+vi.mock("./playback-marker-analysis.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./playback-marker-analysis.js")>();
+  return {
+    ...actual,
+    extractAudioFeatures: mocks.extractAudioFeatures,
+    extractVisualFeatures: mocks.extractVisualFeatures,
+    detectCreditsMarker: mocks.detectCreditsMarker,
+  };
+});
+
+const MIGRATIONS = fileURLToPath(new URL("../../drizzle", import.meta.url));
+
+describe("PlaybackMarkerDetector persistence", () => {
+  let tempDir: string;
+  let db: DatabaseInstance;
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "media-markers-"));
+    db = runMigrations(":memory:", MIGRATIONS).db;
+    mocks.probeFile.mockReset().mockResolvedValue({
+      durationMs: 1_200_000,
+      videoCodec: "h264",
+      chapters: [],
+      audioTracks: [],
+      subtitleStreams: [],
+      dynamicRange: {},
+    });
+    mocks.extractAudioFeatures.mockReset().mockResolvedValue(new Float32Array(16));
+    mocks.extractVisualFeatures.mockReset().mockResolvedValue(new Float32Array(16));
+    mocks.detectCreditsMarker.mockReset().mockReturnValue({
+      kind: "credits",
+      startMs: 980_000,
+      endMs: 1_200_000,
+      skipToMs: 1_200_000,
+      confidence: 0.93,
+      source: "hybrid",
+    });
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  function seedMovie(): { fileId: number; filePath: string; mtimeMs: number } {
+    const filePath = path.join(tempDir, "movie.mkv");
+    fs.writeFileSync(filePath, "fixture");
+    const mtimeMs = Math.trunc(fs.statSync(filePath).mtimeMs);
+
+    db.insert(libraries).values({
+      name: "Movies",
+      type: "movies",
+      path: tempDir,
+    }).run();
+    db.insert(mediaItems).values({
+      libraryId: 1,
+      title: "Test Movie",
+      type: "movie",
+    }).run();
+    const inserted = db.insert(movieFiles).values({
+      mediaItemId: 1,
+      filePath,
+      durationMs: 1_200_000,
+      fileMtimeMs: mtimeMs,
+    }).returning({ id: movieFiles.id }).get();
+    return { fileId: inserted.id, filePath, mtimeMs };
+  }
+
+  it("stores inferred credits, marks the file analyzed, and skips unchanged files", async () => {
+    const { fileId, mtimeMs } = seedMovie();
+    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+
+    await detector.runOnce();
+
+    const stored = db.select().from(playbackMarkers)
+      .where(eq(playbackMarkers.fileId, fileId)).all();
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({
+      fileType: "movie",
+      kind: "credits",
+      startMs: 980_000,
+      endMs: 1_200_000,
+      skipToMs: 1_200_000,
+      source: "hybrid",
+    });
+    const row = db.select().from(movieFiles).where(eq(movieFiles.id, fileId)).get();
+    expect(row && playbackMarkersAnalyzed(row)).toBe(true);
+    expect(row?.markersAnalyzedMtimeMs).toBe(mtimeMs);
+
+    await detector.runOnce();
+    expect(mocks.detectCreditsMarker).toHaveBeenCalledTimes(1);
+    expect(mocks.extractAudioFeatures).not.toHaveBeenCalled();
+    expect(mocks.extractVisualFeatures).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a manual marker when hybrid analysis refreshes the file", async () => {
+    const { fileId } = seedMovie();
+    db.insert(playbackMarkers).values({
+      fileType: "movie",
+      fileId,
+      kind: "credits",
+      startMs: 900_000,
+      endMs: 1_200_000,
+      skipToMs: 1_200_000,
+      confidence: 1,
+      source: "manual",
+      algorithmVersion: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }).run();
+    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+
+    await detector.runOnce();
+
+    const stored = db.select().from(playbackMarkers)
+      .where(eq(playbackMarkers.fileId, fileId)).all();
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({
+      startMs: 900_000,
+      source: "manual",
+    });
+  });
+});

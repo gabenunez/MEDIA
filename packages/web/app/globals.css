@@ -3549,6 +3549,35 @@
     background: rgb(255 255 255 / 0.12);
   }
 
+  .watch-skip-span {
+    position: absolute;
+    inset-block: -1px;
+    z-index: 1;
+    border-radius: 9999px;
+    pointer-events: none;
+    opacity: .95;
+  }
+
+  .watch-skip-span--intro {
+    background:
+      repeating-linear-gradient(
+        135deg,
+        hsl(var(--accent) / 0.72) 0 3px,
+        hsl(var(--accent) / 0.28) 3px 6px
+      );
+    box-shadow: 0 0 0 1px hsl(var(--accent) / 0.52);
+  }
+
+  .watch-skip-span--credits {
+    background:
+      repeating-linear-gradient(
+        135deg,
+        hsl(var(--primary) / 0.72) 0 3px,
+        hsl(var(--primary) / 0.24) 3px 6px
+      );
+    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.5);
+  }
+
   .watch-scrub-buffer-ahead {
     position: absolute;
     inset-block: 0;

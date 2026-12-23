@@ -21,6 +21,7 @@ import type {
   LibraryScanResult,
   MediaAudioTrack,
   MediaChapter,
+  PlaybackMarker,
   ResolvedHardwareAccelerationBackend,
   ServerStatus,
   TranscodeSessionReport,
@@ -464,6 +465,8 @@ export interface StreamInfo {
   } | null;
   thumbnailsReady?: boolean;
   chapters?: MediaChapter[];
+  markers?: PlaybackMarker[];
+  markersAnalyzed?: boolean;
   posterPath?: string | null;
   previewPath?: string | null;
   mediaId?: number | null;
@@ -969,6 +972,10 @@ export const api = {
       invalidateApiCache("continue:");
       return result;
     }),
+  getPlaybackMarkers: (fileId: number, type: "movie" | "episode") =>
+    fetchApi<{ markers: PlaybackMarker[]; analyzed: boolean }>(
+      `/api/stream/${fileId}/markers?type=${type}`,
+    ),
   checkForUpdates: (force = false) =>
     fetchApi<UpdateStatus>(`/api/updates/check${force ? "?force=1" : ""}`),
   getUpdateProgress: () =>

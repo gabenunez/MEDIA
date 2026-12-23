@@ -158,6 +158,22 @@ export interface MediaChapter {
   title: string;
 }
 
+/** A high-confidence region that can be skipped during playback. */
+export type PlaybackMarkerKind = "intro" | "credits";
+
+export interface PlaybackMarker {
+  kind: PlaybackMarkerKind;
+  /** Start of the suggested skip span on the original media timeline. */
+  startMs: number;
+  /** End of the highlighted span in the seek bar. */
+  endMs: number;
+  /** Target playhead position when the viewer chooses Skip. */
+  skipToMs: number;
+  /** Detection confidence from 0 to 1. */
+  confidence: number;
+  source: "chapters" | "hybrid" | "manual";
+}
+
 /** One selectable audio stream reported by ffprobe. */
 export interface MediaAudioTrack {
   /** 0-based position among the file's audio streams. */

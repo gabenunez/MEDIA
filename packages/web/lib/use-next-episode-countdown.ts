@@ -8,8 +8,7 @@ import {
   buildPlaybackTitle,
   findNextEpisode,
   formatEpisodeLabel,
-  NEXT_EPISODE_COUNTDOWN_SECONDS,
-  remainingInNextEpisodeWindow,
+  nextEpisodePromptRemaining,
   resolvePlaybackStream,
   resolveWatchSessionQuality,
   rememberWatchPlaybackTitle,
@@ -32,19 +31,23 @@ export function useNextEpisodeCountdown(options: {
   fileId: number;
   mediaId: string | null;
   media: PlaybackMediaDetail | null;
+  /** Start the 15-second next-episode timer when high-confidence credits begin. */
+  creditsStartSeconds?: number | null;
   onNavigate: (href: string) => void;
   onFinished?: () => void;
 }) {
-  const { type, fileId, mediaId, media, onNavigate, onFinished } = options;
+  const { type, fileId, mediaId, media, creditsStartSeconds = null, onNavigate, onFinished } = options;
   const [countdown, setCountdown] = useState<NextEpisodeCountdownState | null>(null);
   const onFinishedRef = useRef(onFinished);
   const dismissedRef = useRef(false);
   const navigatingRef = useRef(false);
   const mediaRef = useRef(media);
   const countdownRef = useRef(countdown);
+  const creditsStartRef = useRef(creditsStartSeconds);
   onFinishedRef.current = onFinished;
   mediaRef.current = media;
   countdownRef.current = countdown;
+  creditsStartRef.current = creditsStartSeconds;
 
   const clearCountdown = useCallback(() => {
     setCountdown(null);
@@ -135,11 +138,17 @@ export function useNextEpisodeCountdown(options: {
       if (navigatingRef.current || dismissedRef.current) return;
       if (type !== "episode" || !mediaId) return;
 
-      const remaining = remainingInNextEpisodeWindow(
+      const prompt = nextEpisodePromptRemaining({
         absoluteSeconds,
         durationSeconds,
-        NEXT_EPISODE_COUNTDOWN_SECONDS,
-      );
+        creditsStartSeconds: creditsStartRef.current,
+      });
+      if (prompt.autoAdvance) {
+        const next = resolveNext();
+        if (next) playNextEpisodeNow(next);
+        return;
+      }
+      const { remaining } = prompt;
 
       if (remaining === null) {
         // Seeked back out of the window — hide, but allow it again later.
@@ -161,6 +170,7 @@ export function useNextEpisodeCountdown(options: {
       resolveNext,
       showOrUpdateCountdown,
       clearCountdown,
+      playNextEpisodeNow,
     ],
   );
 

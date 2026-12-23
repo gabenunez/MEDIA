@@ -1597,6 +1597,35 @@ export function remainingInNextEpisodeWindow(
   return Math.max(0, remaining);
 }
 
+/**
+ * Remaining time for the next-episode prompt. High-confidence credits move the
+ * start of the 15-second countdown to the credits boundary while preserving
+ * the normal final-seconds behavior.
+ */
+export function nextEpisodePromptRemaining(options: {
+  absoluteSeconds: number;
+  durationSeconds: number;
+  creditsStartSeconds?: number | null;
+}): { remaining: number | null; autoAdvance: boolean } {
+  const { absoluteSeconds, durationSeconds, creditsStartSeconds = null } = options;
+  if (creditsStartSeconds != null && absoluteSeconds >= creditsStartSeconds - 0.05) {
+    const untilNext = creditsStartSeconds + NEXT_EPISODE_COUNTDOWN_SECONDS - absoluteSeconds;
+    if (untilNext <= 0.05) return { remaining: 0, autoAdvance: true };
+    return {
+      remaining: Math.min(untilNext, Math.max(0, durationSeconds - absoluteSeconds)),
+      autoAdvance: false,
+    };
+  }
+  return {
+    remaining: remainingInNextEpisodeWindow(
+      absoluteSeconds,
+      durationSeconds,
+      NEXT_EPISODE_COUNTDOWN_SECONDS,
+    ),
+    autoAdvance: false,
+  };
+}
+
 /** Next episode in season order (same season, then following seasons). */
 export function findNextEpisode(
   media: PlaybackMediaDetail,

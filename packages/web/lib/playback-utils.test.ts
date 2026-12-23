@@ -46,6 +46,7 @@ import {
   shouldClearOptimisticSeek,
   shouldCommitScrubPreview,
   getPlaybackAbsoluteSeconds,
+  nextEpisodePromptRemaining,
 } from "./playback-utils.js";
 
 vi.mock("./android-bridge.js", () => ({
@@ -56,6 +57,37 @@ vi.mock("./android-bridge.js", () => ({
 vi.mock("./tv-mode-detect.js", () => ({
   isTvClient: () => false,
 }));
+
+describe("next episode prompt timing", () => {
+  it("starts the fifteen-second timer when high-confidence credits begin", () => {
+    expect(nextEpisodePromptRemaining({
+      absoluteSeconds: 2_400,
+      durationSeconds: 2_700,
+      creditsStartSeconds: 2_400,
+    })).toEqual({ remaining: 15, autoAdvance: false });
+    expect(nextEpisodePromptRemaining({
+      absoluteSeconds: 2_410,
+      durationSeconds: 2_700,
+      creditsStartSeconds: 2_400,
+    })).toEqual({ remaining: 5, autoAdvance: false });
+    expect(nextEpisodePromptRemaining({
+      absoluteSeconds: 2_415,
+      durationSeconds: 2_700,
+      creditsStartSeconds: 2_400,
+    })).toEqual({ remaining: 0, autoAdvance: true });
+  });
+
+  it("keeps the normal final-fifteen-seconds window without credits markers", () => {
+    expect(nextEpisodePromptRemaining({
+      absoluteSeconds: 2_680,
+      durationSeconds: 2_700,
+    })).toEqual({ remaining: null, autoAdvance: false });
+    expect(nextEpisodePromptRemaining({
+      absoluteSeconds: 2_690,
+      durationSeconds: 2_700,
+    })).toEqual({ remaining: 10, autoAdvance: false });
+  });
+});
 
 describe("saved playback progress", () => {
   it("writes the exact duration as soon as playback finishes", () => {

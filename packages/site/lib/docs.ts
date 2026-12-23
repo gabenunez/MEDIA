@@ -56,6 +56,13 @@ export const FAQ_ITEMS: FaqItem[] = [
       "It keeps a focused reconnect screen instead of exposing a broken 404 or gateway page. The native Android TV shell intercepts main-frame 404 and 5xx responses and offers Try again or Change server. The in-app TV shell also detects failed API requests and gateway outages during playback or navigation, retries automatically, reloads catalog and settings pages after recovery, and recovers watch pages in place so playback progress is not lost.",
   },
   {
+    id: "intro-credits",
+    category: "Playback",
+    question: "Can MEDIA! skip intros and detect credits?",
+    answer:
+      "Yes. MEDIA! learns intros per TV season, so shows whose theme changes between seasons keep a separate match. It detects a sustained credits transition near the end of a movie or episode, preserves a detected post-credits scene when you choose Skip credits, and highlights both regions on the seek bar. When regular end credits begin, the next episode card opens so you can move on or cancel. Detection runs in the background only while the server is idle.",
+  },
+  {
     id: "playback-sessions",
     category: "Playback",
     question: "Can I see what is currently transcoding?",

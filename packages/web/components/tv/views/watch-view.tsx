@@ -99,7 +99,11 @@ import { collapseSubtitleTrackActions } from "@/lib/tv-subtitle-track-row";
 import { needsTvSdUpscaleSoftening, tvImageUrl } from "@/lib/tv-image";
 import { isTv4KClient } from "@/lib/tv-mode-detect";
 import { cn, formatDuration, resolveWatchInitialResumeSeconds, START_FROM_BEGINNING_LABEL } from "@/lib/utils";
-import { formatDynamicRangeChromeSuffix } from "@media-app/shared";
+import { formatDynamicRangeChromeSuffix, type PlaybackMarker } from "@media-app/shared";
+import { usePlaybackMarkers } from "@/lib/use-playback-markers";
+import { activePlaybackMarker, creditsCountdownStartSeconds, playbackMarkerSkipTargetSeconds } from "@/lib/playback-markers";
+import { PlaybackMarkerSpans } from "@/components/playback-marker-spans";
+import { PlaybackSkipPrompt } from "@/components/playback-skip-prompt";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import {
   nativeTvPlayerAvailable,
@@ -187,6 +191,7 @@ function TvWatchScrubTrack({
   optimisticSeek,
   chapters = [],
   activeChapterIndex = -1,
+  markers = [],
 }: {
   bufferedRanges: Array<{ start: number; end: number }>;
   progress: number;
@@ -197,6 +202,7 @@ function TvWatchScrubTrack({
   optimisticSeek: boolean;
   chapters?: readonly MediaChapter[];
   activeChapterIndex?: number;
+  markers?: readonly PlaybackMarker[];
 }) {
   const progressClamped = Math.min(100, Math.max(0, progress));
   const previewClamped =
@@ -256,6 +262,7 @@ function TvWatchScrubTrack({
         )}
         style={{ width: `${progressClamped}%` }}
       />
+      <PlaybackMarkerSpans markers={markers} durationMs={durationSeconds * 1000} />
       <WatchChapterMarkers chapters={chapters} durationMs={durationSeconds * 1000} activeIndex={activeChapterIndex} />
       <div
         className={cn(
@@ -429,6 +436,9 @@ export function TvWatchView() {
   );
   const [mediaDetail, setMediaDetail] = useState<PlaybackMediaDetail | null>(null);
   const [streamInfo, setStreamInfo] = useState<StreamInfo | null>(null);
+  const { markers: playbackMarkers } = usePlaybackMarkers(type, fileId, streamInfo);
+  const creditsMarker = playbackMarkers.find((marker) => marker.kind === "credits") ?? null;
+  const creditsStartSeconds = creditsCountdownStartSeconds(creditsMarker, streamInfo?.durationMs ?? null);
   const [initialResumeSeconds, setInitialResumeSeconds] = useState<number | null>(null);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [subtitleMenuOpen, setSubtitleMenuOpen] = useState(false);
@@ -658,6 +668,7 @@ export function TvWatchView() {
     fileId,
     mediaId,
     media: mediaDetail,
+    creditsStartSeconds,
     // Replace so binge episodes do not stack /watch under the title page.
     onNavigate: (href) => router.replace(href),
     onFinished: handlePlaybackFinished,
@@ -2219,6 +2230,10 @@ export function TvWatchView() {
       ? ((optimisticAbsoluteSeconds * 1000) / absoluteDurationMs) * 100
       : null;
   const displayedProgress = scrubPreview ?? optimisticProgressPercent ?? progress;
+  const activeMarker = activePlaybackMarker(
+    playbackMarkers,
+    optimisticAbsoluteSeconds ?? absoluteCurrentTime,
+  );
   // Live playhead only — including scrubPreview here made OK/blur compare the
   // preview against itself, so the seek never committed.
   progressRef.current = optimisticProgressPercent ?? progress;
@@ -2677,6 +2692,15 @@ export function TvWatchView() {
   const canOpenChapters = showTransportControls && chapters.length > 0 && totalDurationSeconds > 0;
   const showHoldScrub = holdScrubPreview !== null &&
     !controlsVisible && showTransportControls && totalDurationSeconds > 0;
+
+  const previousMarkerKindRef = useRef<string | null>(null);
+  useEffect(() => {
+    const kind = activeMarker?.kind ?? null;
+    if (previousMarkerKindRef.current && !kind && !controlsVisible) {
+      releaseWatchFocus();
+    }
+    previousMarkerKindRef.current = kind;
+  }, [activeMarker?.kind, controlsVisible, releaseWatchFocus]);
 
   useEffect(() => {
     if (!blockingOverlayVisible) return;
@@ -3282,6 +3306,7 @@ export function TvWatchView() {
                     toTimelinePercent={toTimelinePercent}
                     durationSeconds={totalDurationSeconds}
                     optimisticSeek={optimisticAbsoluteSeconds !== null}
+                    markers={playbackMarkers}
                   />
                 </div>
               )}
@@ -3307,6 +3332,15 @@ export function TvWatchView() {
           />
         ) : null}
 
+        <PlaybackSkipPrompt
+          tv
+          marker={activeMarker}
+          onSkip={(marker) => {
+            seekToAbsolute(playbackMarkerSkipTargetSeconds(marker, totalDurationSeconds));
+            releaseWatchFocus();
+          }}
+        />
+
         {countdown && countdownLabel && (
           <NextEpisodeCountdownOverlay
             countdown={countdown}
@@ -3316,7 +3350,11 @@ export function TvWatchView() {
             tv
             onCancel={() => {
               cancelCountdown();
-              revealControls(true);
+              requestAnimationFrame(() => {
+                const skip = document.querySelector<HTMLElement>('[data-tv-skip-marker="credits"]');
+                if (skip) focusTvItem(skip);
+                else revealControls(true);
+              });
             }}
             onPlayNow={playNextEpisodeNow}
           />
@@ -3452,6 +3490,7 @@ export function TvWatchView() {
                       }
                       chapters={chapters}
                       activeChapterIndex={currentChapterIndex}
+                      markers={playbackMarkers}
                     />
                     <TvFocusButton
                       ref={scrubButtonRef}

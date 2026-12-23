@@ -82,7 +82,7 @@ export default async function HomePage() {
         </div>
         <div>
           <h2>Every track, handled</h2>
-          <p>Switch audio, keep styled subtitles, and burn in bitmap captions when a device needs them.</p>
+          <p>Switch audio, keep styled subtitles, burn in bitmap captions, and jump past detected intros or credits.</p>
           <Link className="text-link" href="/docs/#tracks-subtitles">Playback details <ArrowRight aria-hidden="true" /></Link>
         </div>
       </section>
