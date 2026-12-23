@@ -42,6 +42,37 @@ export function resolvePostLoginHref(input: {
   return "/";
 }
 
+function firstForwardedValue(value: string | null | undefined): string | undefined {
+  return value?.split(",")[0]?.trim() || undefined;
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  const normalized = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return normalized === "localhost" || normalized === "127.0.0.1" || normalized === "::1";
+}
+
+/** Resolve the browser-visible origin when an internal HTTP proxy rewrites Host. */
+export function resolveExternalOrigin(
+  requestUrl: URL,
+  headers: Pick<Headers, "get">,
+): string {
+  const host =
+    firstForwardedValue(headers.get("x-forwarded-host")) ??
+    firstForwardedValue(headers.get("host")) ??
+    requestUrl.host;
+  const hostname = host.replace(/:\d+$/, "");
+  const forwardedProto = firstForwardedValue(headers.get("x-forwarded-proto"));
+  const protocol = forwardedProto ??
+    (isLoopbackHostname(hostname) ? "http" : requestUrl.protocol.replace(/:$/, ""));
+  return `${protocol}://${host}`;
+}
+
+/** The local Next server is always HTTP, even when the browser reached it over HTTPS. */
+export function normalizeInternalRewriteUrl<T extends URL>(url: T): T {
+  if (isLoopbackHostname(url.hostname)) url.protocol = "http:";
+  return url;
+}
+
 export function resolveAuthStatusUrl(
   env: Record<string, string | undefined>,
 ): string {

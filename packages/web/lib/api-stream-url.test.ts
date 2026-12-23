@@ -63,6 +63,15 @@ describe("api.streamUrl start offset", () => {
     expect(startParam(url)).toBe("61.25");
   });
 
+  it("includes the signed media token for AirPlay direct and HLS fetches", () => {
+    const direct = api.streamUrl(7, "movie", "original", undefined, undefined, undefined, undefined, undefined, "signed-token");
+    expect(new URLSearchParams(direct.split("?")[1]).get("castToken")).toBe("signed-token");
+
+    const hls = api.streamUrl(7, "movie", "original", 61.25, undefined, "remux", 0, undefined, "signed-token");
+    expect(hls).toContain("/api/stream/7/hls/master.m3u8");
+    expect(new URLSearchParams(hls.split("?")[1]).get("castToken")).toBe("signed-token");
+  });
+
   it("carries the selected audio track through HLS streams", () => {
     const url = api.streamUrl(7, "episode", "original", 61.25, undefined, "remux", 2);
     expect(new URLSearchParams(url.split("?")[1]).get("audio")).toBe("2");

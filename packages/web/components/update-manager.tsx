@@ -23,11 +23,13 @@ export function UpdateManager() {
   const { applying, message, error, applyUpdate } = useApplyUpdate();
   const [expanded, setExpanded] = useState(false);
   const [savingBetaPreference, setSavingBetaPreference] = useState(false);
+  const [optimisticBetaPreference, setOptimisticBetaPreference] = useState<boolean | null>(null);
   const [betaPreferenceMessage, setBetaPreferenceMessage] = useState<string | null>(null);
   const hadAttention = useRef(false);
 
   const releaseDate = formatReleaseDate(status?.publishedAt ?? null);
-  const includeBetaReleases = status?.includeBetaReleases ?? false;
+  const includeBetaReleases =
+    optimisticBetaPreference ?? status?.includeBetaReleases ?? false;
   const onNewerBuild = Boolean(
     status?.latestVersion &&
     status.currentVersion !== status.latestVersion &&
@@ -61,11 +63,19 @@ export function UpdateManager() {
     hadAttention.current = needsAttention;
   }, [needsAttention]);
 
+  useEffect(() => {
+    setOptimisticBetaPreference(null);
+  }, [status?.includeBetaReleases]);
+
   const handleBetaPreference = async (enabled: boolean) => {
+    if (savingBetaPreference) return;
     setSavingBetaPreference(true);
+    setOptimisticBetaPreference(enabled);
+    setIncludeBetaReleases(enabled);
     setBetaPreferenceMessage(null);
     try {
       const result = await api.saveUpdateSettings(enabled);
+      setOptimisticBetaPreference(result.includeBetaReleases);
       setIncludeBetaReleases(result.includeBetaReleases);
       setBetaPreferenceMessage(
         result.includeBetaReleases
@@ -74,6 +84,8 @@ export function UpdateManager() {
       );
       await refresh(true);
     } catch (err) {
+      setOptimisticBetaPreference(null);
+      setIncludeBetaReleases(!enabled);
       setBetaPreferenceMessage(
         err instanceof Error ? err.message : "Failed to save update preference",
       );
@@ -135,6 +147,18 @@ export function UpdateManager() {
             </Button>
           </div>
 
+          {status?.container ? (
+            <div className="rounded-xl bg-muted/25 px-4 py-3 text-sm" data-docker-update-note>
+              <p className="font-medium">Running in Docker</p>
+              <p className="mt-1 text-muted-foreground">
+                Update from the folder containing your compose file:
+              </p>
+              <code className="mt-2 block overflow-x-auto rounded-lg bg-background/70 px-3 py-2 font-mono text-xs text-foreground">
+                docker compose pull &amp;&amp; docker compose up -d
+              </code>
+            </div>
+          ) : null}
+
           <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-muted/25 px-4 py-3 text-sm">
             <input
               type="checkbox"
@@ -166,8 +190,8 @@ export function UpdateManager() {
                 Update in progress
               </div>
               <p className="mt-1 text-muted-foreground">
-                MEDIA! is downloading, building, and restarting. This page may disconnect for a
-                minute.
+                MEDIA! is downloading, building, and promoting the new release. The current
+                version stays online while this completes.
               </p>
             </div>
           ) : null}
@@ -195,11 +219,7 @@ export function UpdateManager() {
                   </Button>
                 ) : status.container ? (
                   <p className="text-sm text-muted-foreground">
-                    Running in Docker. Update with{" "}
-                    <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs">
-                      docker compose pull &amp;&amp; docker compose up -d
-                    </code>
-                    .
+                    Pull and recreate the Docker container using the command above.
                   </p>
                 ) : (
                   <p className="text-sm text-muted-foreground">

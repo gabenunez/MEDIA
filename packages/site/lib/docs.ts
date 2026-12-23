@@ -18,14 +18,14 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Access",
     question: "How do I enable HTTPS?",
     answer:
-      "MEDIA! listens over HTTP on port 8096. Terminate TLS at Apache, nginx, or another reverse proxy and forward every path under the chosen hostname or subpath. Forward X-Forwarded-Proto so Chromecast and other clients receive HTTPS stream URLs.",
+      "MEDIA! listens over HTTP on port 8096. Terminate TLS at Apache, nginx, or another reverse proxy and forward every path under the chosen hostname or subpath. Forward X-Forwarded-Proto so Chromecast and other clients receive HTTPS stream URLs. Chromecast playback requires a Cast-capable Chrome browser on desktop or Android on the same network as the TV and a publicly trusted certificate when casting through a public hostname. AirPlay uses Safari/WebKit’s native route picker when the browser supports it.",
   },
   {
     id: "accounts",
     category: "Access",
     question: "Does MEDIA! support separate user accounts?",
     answer:
-      "MEDIA! currently protects a server with one optional shared password and remembered TV sessions. Separate profiles, per-person libraries, and user permissions are not currently available.",
+      "MEDIA! supports household profiles rather than separate sign-in accounts. Each profile keeps its own watch progress, favorites, watched history, and hidden titles. The Owner controls adult permissions, adults can update their own name and picture and manage Kids profiles, and Kids profiles can filter by movie and TV ratings or hide unrated titles. Profiles can use optional PINs and custom cropped pictures, which are stored in your data directory and survive restarts and updates. Server access still uses one optional shared password, and per-person libraries are not supported.",
   },
   {
     id: "transcoding",
@@ -67,28 +67,28 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Libraries",
     question: "How should I name movies and TV folders?",
     answer:
-      "Keep movies as files or folders and include the release year when titles could be ambiguous, such as Little Women (1994).mkv and Little Women (2019). Organize TV shows under a show folder and season folders such as Season 01. A TMDB key improves matching, and Fix match in the app handles exceptions.",
+      "Keep movies as files or folders and include the release year when titles could be ambiguous, such as Little Women (1994).mkv and Little Women (2019). Organize TV shows under a show folder and season folders such as Season 01. A TMDB key improves matching, and Fix match in the app handles exceptions. If you skip TMDB, the Home prompt for adding a key can be dismissed.",
   },
   {
     id: "scanning",
     category: "Libraries",
     question: "Why has a new file not appeared in my library yet?",
     answer:
-      "Open Settings → Media Libraries and check the latest scan result. Files may still be downloading, the configured path may not match the folder inside Docker, or the scanner may still be fetching metadata or artwork. MEDIA! keeps incomplete downloads out of the library until they finish.",
+      "Open Settings → Media Libraries and check the latest scan result. Files may still be downloading, the configured path may not match the folder inside Docker, or the scanner may still be fetching metadata or artwork. Inside Docker, onboarding, Browse, and Settings → Media Libraries list folders already shared under /media and /mnt, and show the volume plus docker compose up -d --force-recreate steps needed to add a host drive. MEDIA! keeps incomplete downloads out of the library until they finish. If a title has no poster, backdrop, or episode still, or an image fails to load, MEDIA! fills the space with generated artwork so cards remain readable.",
   },
   {
     id: "backups",
     category: "Maintenance",
     question: "What should I back up?",
     answer:
-      "Back up both your config directory, which contains config.yaml and the authentication secret, and your data directory, which contains the catalog database, watch progress, artwork cache, and other generated state. Your media files remain in your own folders and are mounted read-only in the Docker example.",
+      "Back up both your config directory, which contains config.yaml and the authentication secret, and your data directory, which contains the catalog database, watch progress, uploaded profile pictures, artwork cache, and other generated state. Your media files remain in your own folders and are mounted read-only in the Docker example.",
   },
   {
     id: "updates",
     category: "Maintenance",
     question: "How do updates work?",
     answer:
-      "Docker installs update with docker compose pull followed by docker compose up -d. Source and Linux installations can upgrade from Settings → Updates or run ./update.sh. The in-app updater is disabled inside containers and points back to Docker Compose. Enable Beta releases in Settings → Updates to include GitHub pre-releases. Releases and an Atom feed are published from GitHub.",
+      "Docker installs update with docker compose pull followed by docker compose up -d, which briefly replaces the container. Source and Linux installations upgrade from Settings → Updates or ./update.sh: MEDIA! builds an isolated release, preflights database migrations, starts the candidate beside the live server, switches traffic after release-level health checks pass, drains active streams, and keeps the previous release for rollback and automatic failover if a release later becomes unhealthy. The in-app updater is disabled inside containers; Settings → Updates keeps the Docker pull and recreate command visible. Enable Beta releases in Settings → Updates to include GitHub pre-releases. Releases and an Atom feed are published from GitHub.",
   },
   {
     id: "release-status",

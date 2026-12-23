@@ -11,6 +11,7 @@ import { api, type StreamInfo, type StreamQuality } from "@/lib/api";
 import { routes } from "@/lib/routes";
 import {
   buildPlaybackTitle,
+  peekWatchPlaybackTitle,
   getScrubberBufferedRanges,
   scrubberBufferDisplayWidthPercent,
   getVideoSeekableEnd,
@@ -327,6 +328,14 @@ export function TvWatchView() {
   const [activeVideoSlot, setActiveVideoSlot] = useState<"a" | "b">("a");
   const activeVideoSlotRef = useRef<"a" | "b">("a");
   activeVideoSlotRef.current = activeVideoSlot;
+  const attachVideoA = useCallback((video: HTMLVideoElement | null) => {
+    videoARef.current = video;
+    if (activeVideoSlotRef.current === "a") videoRef.current = video;
+  }, []);
+  const attachStagingVideo = useCallback((video: HTMLVideoElement | null) => {
+    stagingVideoRef.current = video;
+    if (activeVideoSlotRef.current === "b") videoRef.current = video;
+  }, []);
   const nativeErrorHandledSessionRef = useRef(0);
   const nativeWasPlayingRef = useRef(false);
   const nativeIsPlayingRef = useRef(false);
@@ -411,7 +420,9 @@ export function TvWatchView() {
   }, []);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(
+    () => peekWatchPlaybackTitle(type, fileId),
+  );
   const [posterPath, setPosterPath] = useState<string | null>(null);
   const [boundWatchItemKey, setBoundWatchItemKey] = useState(
     () => `${type}:${fileId}`,
@@ -494,6 +505,12 @@ export function TvWatchView() {
     setStreamInfo(null);
     setInitialResumeSeconds(null);
     setPlaybackHasBegun(false);
+    setTitle(
+      peekWatchPlaybackTitle(type, fileId) ||
+        (mediaDetail?.id === Number(mediaId)
+          ? buildPlaybackTitle(type, mediaDetail, fileId)
+          : ""),
+    );
     setPosterPath(posterPathForWatchItem(mediaDetail, type, fileId));
     setIsPlaying(false);
     setActiveVideoSlot("a");
@@ -942,6 +959,24 @@ export function TvWatchView() {
     });
     if (positionMs <= 0) return;
 
+    const parsedMediaId =
+      mediaId && Number.isFinite(parseInt(mediaId, 10))
+        ? parseInt(mediaId, 10)
+        : undefined;
+    const homeProgress = parsedMediaId
+      ? {
+          type: type === "movie" ? "movie" as const : "episode" as const,
+          fileId,
+          mediaId: parsedMediaId,
+          positionMs,
+          durationMs,
+          completed: completed || playbackCompletedRef.current,
+          media: mediaDetail,
+          title: titleRef.current || null,
+          posterPath,
+        }
+      : undefined;
+
     await api
       .saveProgress(
         {
@@ -951,14 +986,21 @@ export function TvWatchView() {
           durationMs,
         },
         {
-          mediaId:
-            mediaId && Number.isFinite(parseInt(mediaId, 10))
-              ? parseInt(mediaId, 10)
-              : undefined,
+          mediaId: parsedMediaId,
+          homeProgress,
         },
       )
       .catch(() => {});
-  }, [fileId, type, initialResumeSeconds, sourceDurationMs, duration, mediaId]);
+  }, [
+    fileId,
+    type,
+    initialResumeSeconds,
+    sourceDurationMs,
+    duration,
+    mediaId,
+    mediaDetail,
+    posterPath,
+  ]);
 
   useEffect(() => {
     // Keep the outgoing episode's writer until its stream cleanup has run.
@@ -3146,7 +3188,7 @@ export function TvWatchView() {
         {!usesNativePlayer && (
           <>
           <video
-            ref={videoARef}
+            ref={attachVideoA}
             tabIndex={-1}
             className={cn(
               "media-subtitles absolute inset-0 z-[2] h-full w-full outline-none focus:outline-none",
@@ -3168,7 +3210,7 @@ export function TvWatchView() {
             }}
           />
           <video
-            ref={stagingVideoRef}
+            ref={attachStagingVideo}
             tabIndex={-1}
             aria-hidden={activeVideoSlot !== "b"}
             className={cn(

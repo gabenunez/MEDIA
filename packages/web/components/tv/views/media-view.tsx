@@ -6,12 +6,17 @@ import { useIsClient } from "@/lib/use-browser-pathname";
 import { ArrowLeft, Check, Ellipsis, Music2, Play, ScanSearch, VolumeX } from "lucide-react";
 import { TV_HERO_IMAGE_QUALITY, TV_LIST_IMAGE_QUALITY, TV_UHD_HERO_MEDIA, tvImageUrl } from "@/lib/tv-image";
 import { routes } from "@/lib/routes";
-import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
+import {
+  TvFocusButton,
+  TvFocusLink,
+} from "@/components/tv/tv-focus-link";
 import { TvFavoriteButton } from "@/components/tv/tv-favorite-button";
 import { TvWatchedButton } from "@/components/tv/tv-watched-button";
 import { TvWatchMenuList, TvWatchSideSheet } from "@/components/tv/tv-watch-settings-menu";
 import { TvPlaybackOptions } from "@/components/tv/tv-playback-options";
 import { TvEpisodeActions } from "@/components/tv/tv-episode-actions";
+import { DirectDownloadButton } from "@/components/direct-download-button";
+import { WebEpisodeActionSheet } from "@/components/web-episode-action-sheet";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow, tvScrollRowClassName } from "@/components/tv/tv-row";
@@ -23,8 +28,14 @@ import { isWatchCompleted } from "@media-app/shared";
 import { resolveNextEpisodeTarget } from "@/lib/playback-utils";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { focusFirstContentItem, focusMediaPlayItem, focusTvItem, resetTvScrollPosition, revealTvContentStart } from "@/lib/tv-focus";
+import {
+  fitTvEpisodeList,
+  keepTvEpisodeListAligned,
+  revealNextTvEpisode,
+} from "@/lib/tv-episode-list";
 import { cn } from "@/lib/utils";
 import { MediaImage } from "@/components/media-image";
+import { MediaArtPlaceholder } from "@/components/lazy-media-art-placeholder";
 import { MediaTitle } from "@/components/media-title";
 import { invalidateApiCache } from "@/lib/api-cache";
 import { api } from "@/lib/api";
@@ -36,6 +47,82 @@ import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { TvMediaPageSkeleton } from "@/lib/route-loading";
 import { registerTvCatalogDialogBack } from "@/lib/tv-back";
+import { buildEpisodeSpriteStyle } from "@/lib/episode-sprite-still";
+import { useSeekThumbnails } from "@/lib/use-seek-thumbnails";
+
+function EpisodeSpriteArtwork({
+  episodeId,
+  episodeNumber,
+}: {
+  episodeId: number;
+  episodeNumber: number;
+}) {
+  const { thumbnails } = useSeekThumbnails(episodeId, "episode", true);
+  const style = useMemo(
+    () =>
+      thumbnails
+        ? buildEpisodeSpriteStyle(
+            thumbnails.spriteUrl,
+            thumbnails.cues,
+            episodeId,
+          )
+        : null,
+    [episodeId, thumbnails],
+  );
+
+  if (!style) {
+    return (
+      <div className="relative h-full w-full">
+        <MediaArtPlaceholder variant="landscape" seed={episodeId} mediaType="tv" />
+        <span className="absolute inset-0 z-[3] flex items-center justify-center font-mono text-base font-bold text-white/80 drop-shadow">
+          {String(episodeNumber).padStart(2, "0")}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      className="h-full w-full bg-no-repeat"
+      style={style}
+    />
+  );
+}
+
+function EpisodeStillArtwork({
+  episodeId,
+  episodeNumber,
+  stillPath,
+  priority,
+}: {
+  episodeId: number;
+  episodeNumber: number;
+  stillPath?: string | null;
+  priority: boolean;
+}) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = stillPath ? tvImageUrl(stillPath) : null;
+  if (!src || failed === src) {
+    return <EpisodeSpriteArtwork episodeId={episodeId} episodeNumber={episodeNumber} />;
+  }
+  return (
+    <MediaImage
+      src={src}
+      alt=""
+      fill
+      // Only eagerly load the handful above the fold; lazy-load
+      // the rest so navigating to a long season doesn't decode
+      // every still at once (slow on TV WebViews).
+      priority={priority}
+      loading={priority ? "eager" : "lazy"}
+      quality={TV_LIST_IMAGE_QUALITY}
+      sizes="(min-width: 1200px) and (min-height: 675px) clamp(8rem, 22vh, 10rem), clamp(5.5rem, 29vh, 8rem)"
+      className="object-cover"
+      onError={() => setFailed(src)}
+    />
+  );
+}
 
 function ThemeMusicPageControl() {
   const { isPlaying, requestPlay } = useThemeMusic();
@@ -199,12 +286,28 @@ function TvMediaViewContent({
   const nextSeason = nextTarget ? seasons[nextTarget.seasonIndex] : undefined;
   const nextEpisode = nextSeason?.episodes.find(({ id }) => id === nextTarget?.episodeId);
   const season = seasons.find(({ id }) => id === selectedSeasonId) ?? nextSeason ?? seasons[0];
+  const episodes = season?.episodes ?? [];
   const movieFile = media.files?.[0];
   const episodeListRef = useRef<HTMLDivElement>(null);
+  const episodeSectionRef = useRef<HTMLElement>(null);
   const seasonSwitchRef = useRef<HTMLButtonElement | null>(null);
   const [nativeUhd, setNativeUhd] = useState(false);
+  const [failedArtwork, setFailedArtwork] = useState<Set<string>>(() => new Set());
+  const markArtworkFailed = useCallback((url: string | null) => {
+    if (!url) return;
+    setFailedArtwork((current) => {
+      if (current.has(url)) return current;
+      const next = new Set(current);
+      next.add(url);
+      return next;
+    });
+  }, []);
   useLayoutEffect(() => setNativeUhd(hasAndroidUhdDisplay()), []);
+  useEffect(() => {
+    setFailedArtwork(new Set());
+  }, [media.id]);
   const [titleMenu, setTitleMenu] = useState<"more" | "match" | null>(null);
+  const [episodeActionMenuId, setEpisodeActionMenuId] = useState<number | null>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const moreMenu = useRef<HTMLElement>(null);
   const refocusMatch = useRef(false);
@@ -213,6 +316,9 @@ function TvMediaViewContent({
     requestAnimationFrame(() => {
       if (moreButton.current?.isConnected) focusTvItem(moreButton.current);
     });
+  }, []);
+  const closeEpisodeActionMenu = useCallback(() => {
+    setEpisodeActionMenuId(null);
   }, []);
   const closeFixMatch = useCallback(() => {
     refocusMatch.current = true;
@@ -226,6 +332,9 @@ function TvMediaViewContent({
     if (item) focusTvItem(item);
     return registerTvCatalogDialogBack(closeMore);
   }, [closeMore, titleMenu]);
+  useEffect(() => {
+    setEpisodeActionMenuId(null);
+  }, [media.id, season?.id]);
   const [watchedOverride, setWatchedOverride] = useState<boolean | null>(null);
   const [savingWatched, setSavingWatched] = useState(false);
   const [watchedSaveError, setWatchedSaveError] = useState(false);
@@ -252,12 +361,14 @@ function TvMediaViewContent({
     Record<number, boolean>
   >({});
   const initializedMediaIdRef = useRef<number | null>(null);
+  const initializedEpisodeScrollRef = useRef<number | null>(null);
 
   // Next can keep the media page mounted but hidden while the player is open.
   // Reclaim focus when that page is shown again, without stealing it during
   // data refreshes while the page is visible.
   useLayoutEffect(() => () => {
     initializedMediaIdRef.current = null;
+    initializedEpisodeScrollRef.current = null;
   }, []);
 
   // One shared handler for every episode's mark-watched toggle, so the rows can
@@ -308,6 +419,30 @@ function TvMediaViewContent({
     revealTvContentStart(lastEpisode ?? seasonButton);
   }, [season?.id]);
 
+  useLayoutEffect(() => {
+    if (web || !showSeasons) return;
+    const list = episodeListRef.current;
+    const section = episodeSectionRef.current;
+    if (!list || !section) return;
+
+    const apply = () => {
+      const layout = fitTvEpisodeList(list);
+      if (!layout) return;
+      if (initializedEpisodeScrollRef.current !== media.id) {
+        revealNextTvEpisode(list, layout);
+        initializedEpisodeScrollRef.current = media.id;
+      } else {
+        keepTvEpisodeListAligned(list, layout);
+      }
+    };
+
+    apply();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => apply());
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [episodes.length, media.id, nextEpisode?.id, season?.id, showSeasons, web]);
+
   useEffect(() => {
     // Data refreshes must not grab focus from the current control. The primary
     // action keeps Resume one press away without scrolling past earlier episodes.
@@ -322,9 +457,10 @@ function TvMediaViewContent({
 
   const backdropUrl = tvImageUrl(media.backdropPath, { hd: true });
   const posterUrl = tvImageUrl(media.posterPath, { hd: true });
-  const backdrop = backdropUrl ?? (showSeasons ? posterUrl : null);
+  const rawBackdrop = backdropUrl ?? (showSeasons ? posterUrl : null);
+  const backdrop = rawBackdrop && !failedArtwork.has(rawBackdrop) ? rawBackdrop : null;
+  const posterAvailable = posterUrl && !failedArtwork.has(posterUrl) ? posterUrl : null;
   const originalBackdrop = api.imageUrl(media.backdropPath, { hd: "original" });
-  const episodes = season?.episodes ?? [];
   const watchedEpisodeCount = episodes.filter((ep) =>
     episodeWatchedOverrides[ep.id] ?? isWatchCompleted(
       ep.watchProgress?.positionMs,
@@ -339,6 +475,23 @@ function TvMediaViewContent({
         watched ? null : moviePosition,
         movieDuration,
       ),
+  );
+  const actionEpisode = episodeActionMenuId != null
+    ? episodes.find((episode) => episode.id === episodeActionMenuId)
+    : undefined;
+  const actionEpisodeDurationMs =
+    actionEpisode?.watchProgress?.durationMs ?? actionEpisode?.durationMs;
+  const actionEpisodeWatched = actionEpisode
+    ? episodeWatchedOverrides[actionEpisode.id] ??
+      isWatchCompleted(actionEpisode.watchProgress?.positionMs, actionEpisodeDurationMs)
+    : false;
+  const actionEpisodeCanRestart = Boolean(
+    actionEpisode &&
+      canResumePlayback(
+        actionEpisode.watchProgress?.positionMs,
+        actionEpisodeDurationMs,
+      ) &&
+      !actionEpisodeWatched,
   );
   const isMovie = media.type === "movie";
   const seriesLabel = seasons.length > 0 ? `${seasons.length} ${seasons.length === 1 ? "season" : "seasons"}` : null;
@@ -359,13 +512,13 @@ function TvMediaViewContent({
     ? { percent: moviePosition / movieDuration * 100, label: episodeStatusLabel(moviePosition, movieDuration, true) }
     : null;
   const artwork = (
-    <div className="tv-media-hero" data-tv-media-poster-art={!backdropUrl && backdrop ? "" : undefined} aria-hidden="true">
+    <div className="tv-media-hero" data-tv-media-poster-art={!backdropUrl && backdrop ? "" : undefined} data-tv-media-art-fallback={!backdrop ? "" : undefined} aria-hidden="true">
       {backdrop && originalBackdrop && originalBackdrop !== backdrop ? (
         <picture>
           <source media={nativeUhd ? undefined : TV_UHD_HERO_MEDIA} srcSet={originalBackdrop} />
           {/* The artwork endpoint serves the original without resizing. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={backdrop} alt="" fetchPriority="high" className="tv-media-background absolute inset-0 h-full w-full object-cover" />
+          <img src={backdrop} alt="" fetchPriority="high" className="tv-media-background absolute inset-0 h-full w-full object-cover" onError={() => markArtworkFailed(backdrop)} />
         </picture>
       ) : backdrop ? (
         <MediaImage
@@ -376,8 +529,11 @@ function TvMediaViewContent({
           quality={TV_HERO_IMAGE_QUALITY}
           sizes={backdropUrl ? "100vw" : "48vw"}
           className="tv-media-background object-cover"
+          onError={() => markArtworkFailed(backdrop)}
         />
-      ) : null}
+      ) : (
+        <MediaArtPlaceholder variant="hero" seed={media.id} mediaType={media.type} />
+      )}
       <div className="tv-media-scrim absolute inset-0" />
     </div>
   );
@@ -403,16 +559,23 @@ function TvMediaViewContent({
             <div className="tv-media-identity flex items-start gap-4">
               {!backdrop && posterUrl && (
                 <div className="tv-media-poster shrink-0">
-                  <MediaImage
-                    src={posterUrl}
-                    alt=""
-                    width={112}
-                    height={168}
-                    priority
-                    quality={TV_HERO_IMAGE_QUALITY}
-                    sizes="7rem"
-                    className="aspect-[2/3] w-full rounded-xl poster-shadow"
-                  />
+                  {posterAvailable ? (
+                    <MediaImage
+                      src={posterAvailable}
+                      alt=""
+                      width={112}
+                      height={168}
+                      priority
+                      quality={TV_HERO_IMAGE_QUALITY}
+                      sizes="7rem"
+                      className="aspect-[2/3] w-full rounded-xl poster-shadow"
+                      onError={() => markArtworkFailed(posterUrl)}
+                    />
+                  ) : (
+                    <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl poster-shadow">
+                      <MediaArtPlaceholder variant="poster" seed={media.id} mediaType={media.type} />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -500,7 +663,12 @@ function TvMediaViewContent({
         </section>
 
         {showSeasons && (
-          <section className="tv-media-episodes" data-tv-media-episodes="" aria-labelledby="tv-media-episode-heading">
+          <section
+            ref={episodeSectionRef}
+            className="tv-media-episodes"
+            data-tv-media-episodes=""
+            aria-labelledby="tv-media-episode-heading"
+          >
             <header className="tv-media-episode-header">
               <TvSectionHeading
                 id="tv-media-episode-heading"
@@ -591,25 +759,12 @@ function TvMediaViewContent({
                         className="tv-media-episode flex min-w-0 flex-1 items-center"
                       >
                       <div className="tv-episode-still relative shrink-0 overflow-hidden rounded-lg bg-muted">
-                        {ep.stillPath ? (
-                          <MediaImage
-                            src={tvImageUrl(ep.stillPath)}
-                            alt=""
-                            fill
-                            // Only eagerly load the handful above the fold; lazy-load
-                            // the rest so navigating to a long season doesn't decode
-                            // every still at once (slow on TV WebViews).
-                            priority={episodeIndex < 5}
-                            loading={episodeIndex < 5 ? "eager" : "lazy"}
-                            quality={TV_LIST_IMAGE_QUALITY}
-                            sizes="(min-width: 1200px) and (min-height: 675px) clamp(8rem, 22vh, 10rem), clamp(5.5rem, 29vh, 8rem)"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full items-center justify-center font-mono text-base font-bold text-muted-foreground">
-                            {String(ep.episodeNumber).padStart(2, "0")}
-                          </div>
-                        )}
+                        <EpisodeStillArtwork
+                          episodeId={ep.id}
+                          episodeNumber={ep.episodeNumber}
+                          stillPath={ep.stillPath}
+                          priority={episodeIndex < 5}
+                        />
                         {!episodeWatched && progressPct > 0 && (
                           <div className="absolute inset-x-0 bottom-0 h-1 bg-black/55" aria-hidden="true">
                             <div className="h-full bg-primary" style={{ width: `${progressPct}%` }} />
@@ -629,17 +784,41 @@ function TvMediaViewContent({
                           {episodeWatched ? <><Check aria-hidden="true" /> Watched</> : timeLeft}
                         </span>
                       )}
+                      {web && !episodeWatched && progressPct > 0 && (
+                        <span className="tv-media-episode-progress" aria-hidden="true">
+                          <span style={{ width: `${progressPct}%` }} />
+                        </span>
+                      )}
                     </TvFocusLink>
                     <TvEpisodeActions
                       fileId={ep.id}
                       mediaId={media.id}
                       watched={episodeWatched}
+                      episodeNumber={ep.episodeNumber}
                       canRestart={episodeCanResume && !episodeWatched}
                       interactive={web}
                       onToggleWatched={() =>
                         toggleEpisodeWatched(ep.id, !episodeWatched, episodeDurationMs)
                       }
                     />
+                    {web && (
+                      <button
+                        type="button"
+                        className="tv-episode-overflow"
+                        aria-label={`More actions for episode ${ep.episodeNumber}`}
+                        aria-haspopup="dialog"
+                        aria-expanded={episodeActionMenuId === ep.id}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          setEpisodeActionMenuId((current) =>
+                            current === ep.id ? null : ep.id,
+                          );
+                        }}
+                      >
+                        <Ellipsis aria-hidden="true" className="tv-episode-overflow-icon" />
+                      </button>
+                    )}
                   </div>
                   );
                 })}
@@ -679,6 +858,17 @@ function TvMediaViewContent({
                   <TvPlaybackOptions type="movie" fileId={movieFile.id} mediaId={media.id} onNavigate={() => setTitleMenu(null)} />
                 )}
                 <TvWatchedButton watched={watched} saving={savingWatched} onToggle={() => void toggleWatched()} />
+                {web && movieFile && (
+                  <DirectDownloadButton
+                    fileId={movieFile.id}
+                    type="movie"
+                    label="Download movie"
+                    aria-label="Download movie"
+                    data-tv-item=""
+                    className="tv-media-more-download"
+                    onClick={closeMore}
+                  />
+                )}
                 <TvFocusButton data-tv-match-title="" onClick={() => setTitleMenu("match")}>
                   <ScanSearch aria-hidden="true" className="size-5" /> Match title
                 </TvFocusButton>
@@ -690,6 +880,25 @@ function TvMediaViewContent({
             </div>
           </aside>
         </TvWatchSideSheet>
+      )}
+      {web && actionEpisode && season && (
+        <WebEpisodeActionSheet
+          fileId={actionEpisode.id}
+          mediaId={media.id}
+          seasonNumber={season.seasonNumber}
+          episodeNumber={actionEpisode.episodeNumber}
+          episodeTitle={actionEpisode.title ?? `Episode ${actionEpisode.episodeNumber}`}
+          watched={actionEpisodeWatched}
+          canRestart={actionEpisodeCanRestart}
+          onToggleWatched={() =>
+            toggleEpisodeWatched(
+              actionEpisode.id,
+              !actionEpisodeWatched,
+              actionEpisodeDurationMs,
+            )
+          }
+          onClose={closeEpisodeActionMenu}
+        />
       )}
       <FixMatchDialog
         open={titleMenu === "match"}

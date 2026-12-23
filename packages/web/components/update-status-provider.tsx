@@ -105,7 +105,7 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
           wasUpdatingRef.current = stillUpdating;
         }
       } catch {
-        // Server may be restarting — keep polling until it comes back.
+        // Keep polling through transient errors until the update reports completion.
       }
 
       if (!cancelledRef.current) {

@@ -46,6 +46,7 @@ import {
   resolvePlaybackStream,
   resolveSavedProgressPositionMs,
   buildPlaybackTitle,
+  peekWatchPlaybackTitle,
   findEpisode,
   posterPathForWatchItem,
   previewPathForWatchItem,
@@ -84,6 +85,7 @@ import { detectClientCapabilities } from "@/lib/client-capabilities";
 import { reportServerUnreachable } from "@/lib/server-connection";
 import { Button } from "@/components/ui/button";
 import { CastButton } from "@/components/cast-button";
+import { AirPlayButton } from "@/components/airplay-button";
 import { PlaybackPosterBackdrop } from "@/components/playback-poster-backdrop";
 import { PlaybackStartupOverlay } from "@/components/playback-startup-overlay";
 import { TvCastButton, type TvCastPayload } from "@/components/tv-cast-button";
@@ -106,7 +108,6 @@ import {
 } from "@/lib/watch-helpers";
 import { FileDetailsDialog } from "@/components/file-details-dialog";
 import { VideoDisplayModeButton } from "@/components/video-display-mode-button";
-import { DirectDownloadButton } from "@/components/direct-download-button";
 import { OfflineDownloadButton } from "@/components/offline-download-button";
 import {
   getOfflineItem,
@@ -160,6 +161,16 @@ function WatchDesktopClient() {
   const [activeVideoSlot, setActiveVideoSlot] = useState<"a" | "b">("a");
   const activeVideoSlotRef = useRef<"a" | "b">("a");
   activeVideoSlotRef.current = activeVideoSlot;
+  const attachVideoA = useCallback((video: HTMLVideoElement | null) => {
+    video?.setAttribute("x-webkit-airplay", "allow");
+    videoARef.current = video;
+    if (activeVideoSlotRef.current === "a") videoRef.current = video;
+  }, []);
+  const attachStagingVideo = useCallback((video: HTMLVideoElement | null) => {
+    video?.setAttribute("x-webkit-airplay", "allow");
+    stagingVideoRef.current = video;
+    if (activeVideoSlotRef.current === "b") videoRef.current = video;
+  }, []);
   const qualityHandoffRef = useRef(false);
   const qualityHandoffInFlightRef = useRef(false);
   const pendingHlsOffsetRef = useRef(0);
@@ -227,7 +238,9 @@ function WatchDesktopClient() {
   const [timelineHoverPercent, setTimelineHoverPercent] = useState<number | null>(null);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(
+    () => peekWatchPlaybackTitle(type, fileId),
+  );
   const [mediaDetail, setMediaDetail] = useState<PlaybackMediaDetail | null>(null);
   const [posterPath, setPosterPath] = useState<string | null>(null);
   const [boundWatchItemKey, setBoundWatchItemKey] = useState(
@@ -269,6 +282,12 @@ function WatchDesktopClient() {
     // while the next item's stream info is still loading.
     setBoundWatchItemKey(watchItemKey);
     setStreamInfo(null);
+    setTitle(
+      peekWatchPlaybackTitle(type, fileId) ||
+        (mediaDetail?.id === Number(mediaId)
+          ? buildPlaybackTitle(type, mediaDetail, fileId)
+          : ""),
+    );
     setChapterMenuOpen(false);
     setAudioMenuOpen(false);
     setInitialResumeSeconds(null);
@@ -515,6 +534,24 @@ function WatchDesktopClient() {
     // Guard against a bogus tiny position when we know we were further along.
     if (positionMs <= 0) return;
 
+    const parsedMediaId =
+      mediaId && Number.isFinite(parseInt(mediaId, 10))
+        ? parseInt(mediaId, 10)
+        : undefined;
+    const homeProgress = parsedMediaId
+      ? {
+          type: type === "movie" ? "movie" as const : "episode" as const,
+          fileId,
+          mediaId: parsedMediaId,
+          positionMs,
+          durationMs,
+          completed: completed || playbackCompletedRef.current,
+          media: mediaDetail,
+          title: title || null,
+          posterPath,
+        }
+      : undefined;
+
     await api
       .saveProgress(
         {
@@ -524,10 +561,8 @@ function WatchDesktopClient() {
           durationMs,
         },
         {
-          mediaId:
-            mediaId && Number.isFinite(parseInt(mediaId, 10))
-              ? parseInt(mediaId, 10)
-              : undefined,
+          mediaId: parsedMediaId,
+          homeProgress,
         },
       )
       .catch(() => {});
@@ -538,7 +573,17 @@ function WatchDesktopClient() {
         positionMs,
       );
     }
-  }, [fileId, type, initialResumeSeconds, sourceDurationMs, offlineObjectUrl, mediaId]);
+  }, [
+    fileId,
+    type,
+    initialResumeSeconds,
+    sourceDurationMs,
+    offlineObjectUrl,
+    mediaId,
+    mediaDetail,
+    title,
+    posterPath,
+  ]);
 
   useEffect(() => {
     // The previous stream's cleanup runs before this effect. Until then its
@@ -919,6 +964,7 @@ function WatchDesktopClient() {
           stream.hlsQuality,
           playbackAudioTrackIndex,
           burnSubtitleId,
+          streamInfo?.airPlayToken,
         );
 
     let cancelled = false;
@@ -1389,6 +1435,7 @@ function WatchDesktopClient() {
       contentUrl: prepared.contentUrl,
       contentType: prepared.contentType,
       title: prepared.title,
+      durationSeconds: prepared.durationSeconds,
       posterUrl: prepared.posterUrl,
       subtitleUrl: prepared.subtitleUrl,
       subtitleLanguage: subtitles.find((s) => s.id === activeSubtitle)?.language,
@@ -1690,7 +1737,7 @@ function WatchDesktopClient() {
       <div data-watch-video-stage="" className="absolute inset-0 z-0">
         <PlaybackPosterBackdrop previewUrl={previewUrl} posterUrl={posterUrl} visible={showPosterBackdrop} />
         <video
-          ref={videoARef}
+          ref={attachVideoA}
           className={cn(
             "media-subtitles absolute inset-0 z-[2] h-full w-full",
             videoDisplayModeClass(videoDisplayMode),
@@ -1702,7 +1749,7 @@ function WatchDesktopClient() {
           onClick={togglePlay}
         />
         <video
-          ref={stagingVideoRef}
+          ref={attachStagingVideo}
           aria-hidden={activeVideoSlot !== "b"}
           className={cn(
             "media-subtitles absolute inset-0 z-[2] h-full w-full",
@@ -1992,7 +2039,7 @@ function WatchDesktopClient() {
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="flex items-center gap-1 sm:gap-2">
                 <WatchControlHint label="Back 10 seconds">
                   <Button
@@ -2128,7 +2175,7 @@ function WatchDesktopClient() {
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-1 sm:w-auto sm:flex-nowrap sm:justify-start">
                 <VideoDisplayModeButton
                   mode={videoDisplayMode}
                   onCycle={cycleVideoDisplayModeSetting}
@@ -2366,24 +2413,21 @@ function WatchDesktopClient() {
 
                 <CastButton onCast={handleCast} className="watch-control-btn" />
 
+                <AirPlayButton
+                  videoRef={videoRef}
+                  slot={activeVideoSlot}
+                  className="watch-control-btn"
+                />
+
                 <TvCastButton onCast={handleTvCast} className="watch-control-btn" />
 
                 {fileId && !Number.isNaN(fileId) ? (
-                  <>
-                    <WatchControlHint label="Download original video">
-                      <DirectDownloadButton
-                        fileId={fileId}
-                        type={type === "movie" ? "movie" : "episode"}
-                        size="sm"
-                        className="watch-control-btn"
-                      />
-                    </WatchControlHint>
-                    <OfflineDownloadButton
-                      fileId={fileId}
-                      type={type === "movie" ? "movie" : "episode"}
-                      size="sm"
-                    />
-                  </>
+                  <OfflineDownloadButton
+                    fileId={fileId}
+                    type={type === "movie" ? "movie" : "episode"}
+                    size="sm"
+                    compactOnMobile
+                  />
                 ) : null}
 
                 <WatchControlHint label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}>

@@ -1,6 +1,6 @@
 # Android TV quality and Play Store readiness
 
-Last audited **December 19, 2026** against the [Android TV app quality guidelines](https://developer.android.com/docs/quality-guidelines/tv-app-quality) (updated December 2, 2026), the [TV icon guidelines](https://developer.android.com/design/ui/tv/guides/system/tv-app-icon-guidelines), the [TV memory limits](https://developer.android.com/training/tv/playback/memory), and Google Play's [target API requirement](https://developer.android.com/google/play/requirements/target-sdk).
+Last audited **December 21, 2026** against the [Android TV app quality guidelines](https://developer.android.com/docs/quality-guidelines/tv-app-quality) (updated December 2, 2026), the [TV icon guidelines](https://developer.android.com/design/ui/tv/guides/system/tv-app-icon-guidelines), the [TV memory limits](https://developer.android.com/training/tv/playback/memory), the [store listing asset requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en), the [app content requirements](https://support.google.com/googleplay/android-developer/answer/9859455?hl=en), and Google Play's [target API requirement](https://developer.android.com/google/play/requirements/target-sdk) (updated December 16, 2026).
 
 The release target is **Tier 3 — TV Ready**, which is the submission baseline. Tier 2 and Tier 1 contain optional capabilities. The Play release currently targets Android TV API 34, which satisfies the TV-specific Play requirement through the current 2026 policy; recheck Google's deadline before each future release.
 
@@ -8,27 +8,27 @@ The release target is **Tier 3 — TV Ready**, which is the submission baseline.
 
 | Criteria | Compliance evidence |
 | --- | --- |
-| TV-LM, TV-LB, TV-BN | `SetupActivity` declares `ACTION_MAIN` + `LEANBACK_LAUNCHER`. The manifest uses an adaptive launcher icon without the deprecated `roundIcon`. Its density-specific foreground and monochrome layers use the canonical MEDIA! app icon (`packages/site/public/app-icon.png`), and density-specific `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/tv_banner.png` files at 160×90 through 640×360 reproduce the wordmark from `docs/brand/media-logo.svg`. |
-| TV-LS, TV-LO, TV-TR, TV-OV, TV-DP, TV-DM, TV-DB | Both activities are landscape-only, opaque, and full-screen. Web transforms, focus paths, setup controls, dialogs, and player chrome use at least a 5% horizontal/vertical safe area on TV. Remote Back unwinds menus, returns to Home, then exits to the TV launcher. All app actions remain reachable without a Menu key. |
-| TV-ML, TV-MT, TV-PS | The manifest declares Leanback and makes touch, telephony, camera, Bluetooth, NFC, GPS, microphone, and generic sensor hardware optional. `minSdk` is 21, below the API 31 ceiling. |
-| TV-NP | Google Play builds publish no system Watch Next or preview-channel rows and do not package `androidx.tvprovider`, its restricted APIs, or `READ_EPG_DATA`/`WRITE_EPG_DATA`. Video pauses when the app leaves the foreground and no media service continues playing in the background. Sideload/debug builds retain local launcher integration separately. |
-| TV-PC, TV-PP | Native D-pad injection maps Center to play/pause and Left/Right to seek when chrome is hidden. Dedicated Rewind, Fast Forward, Play, Pause, and Play/Pause remote keys are forwarded to the player. |
-| TV-BU, TV-BY | `FLAG_KEEP_SCREEN_ON` is held only for active foreground video playback, including buffering/seeking. Pausing, leaving the player, or switching apps clears it and permits Ambient Mode. |
-| TV-WB | All web content stays in the in-app WebView. Main-frame navigation is blocked for other hosts or disallowed schemes. |
-| TV-ME | `ActivityManager.isLowRamDevice()` is included in the allocator policy. Low-RAM devices cap ExoPlayer's buffer at 24 MB; active memory pressure caps it at 64 MB; playback gates and chunk sizes are derived from the resulting capacity and covered by unit tests. A physical 1 GB low-RAM TV is still required for final memory-profiler evidence. |
-| TV-G1, TV-G6 | Release verification builds an Android App Bundle. The app ships no `lib/**.so` native libraries, so all bundle APKs support 32-bit, 64-bit, and 16 KB page-size runtimes. `minSdk=21`, `targetSdk=34`, `versionCode=58`, `versionName=1.5.42`. |
-| TV-G2 | The release `network_security_config` compiles with `cleartextTrafficPermitted=false`; only sideload/debug allow LAN HTTP. Release accepts HTTPS only, blocks non-HTTPS playback, excludes app preferences from backup/device transfer, and packages only `INTERNET`, `ACCESS_NETWORK_STATE`, and AndroidX's non-exported dynamic-receiver permission. |
-| TV-G3, Android lint | `./gradlew :app:lintRelease` passes with **0 errors**. Remaining warnings are non-blocking dependency-update notices, intentional inlined MediaFormat constants, API-version attributes ignored by old releases, obsolete SDK guards, and a harmless root-frame optimization note. |
-| TV-G4, TV-G5 | The Play Console still needs a current unaltered 1920×1080 TV screenshot and App Access credentials for an externally reachable HTTPS demo server. These are listing/reviewer assets and cannot be completed from the repository alone. |
+| TV-LM, TV-LB, TV-BN | The adaptive launcher icon appears in Android TV Launcher and uses a centered vector M! within the circular safe zone for both full-color and themed icons. Legacy density assets use the same mark. The in-app launcher banner has density assets from 160×90 through 640×360, including the required 320×180 xhdpi banner, and contains the MEDIA! name. |
+| TV-LS, TV-LO, TV-OV, TV-TR | Both activities are landscape-only, opaque, and full-screen. Emulator runs reached setup and Home without crashes; TV layout regressions check 5% safe areas and whole controls at 720p and 1080p. |
+| TV-DP, TV-DM, TV-DB | D-pad controls reach setup, Home, menus, playback, and settings without a Menu key. Back unwinds menus, returns to Home, then exits to the TV launcher. |
+| TV-PS, TV-ML, TV-MT | `minSdk=21` is below the API 31 ceiling. `SetupActivity` declares `ACTION_MAIN` + `LEANBACK_LAUNCHER`. The manifest declares Leanback and makes touch, telephony, camera, Bluetooth, NFC, GPS, microphone, and generic sensor hardware optional. |
+| TV-WB | All web content stays in the in-app WebView. Main-frame navigation is blocked for other hosts or disallowed schemes, and the client does not launch a browser app. |
+| TV-NP, TV-PN, TV-PC, TV-PP, TV-BU, TV-BY | Video pauses when the app leaves the foreground and no media service continues playing in the background. Release builds publish no system Watch Next items or preview-channel rows and do not package `androidx.tvprovider`; sideload/debug retain that integration separately. Native D-pad injection maps Center to play/pause and Left/Right to seek when chrome is hidden. Dedicated transport and Play/Pause keys are forwarded to the player. `FLAG_KEEP_SCREEN_ON` is held only during active foreground video playback. |
+| TV-ME | `ActivityManager.isLowRamDevice()` is included in the allocator policy. Low-RAM devices cap ExoPlayer's buffer at 24 MB; active memory pressure caps it at 64 MB; playback gates and chunk sizes are derived from the resulting capacity and covered by unit tests. A physical low-RAM TV memory profile is still required before submission. |
+| TV-G1, TV-G6 | The release format is an Android App Bundle. The app ships no `lib/**.so` native libraries, so the bundle supports 32-bit, 64-bit, and 16 KB page-size runtimes. `minSdk=21`, `targetSdk=34`, `versionCode=58`, `versionName=1.5.42`. The AAB currently on disk is unsigned and must not be uploaded. |
+| TV-G2 | The release `network_security_config` compiles with `cleartextTrafficPermitted=false`; only sideload/debug allow LAN HTTP. Release accepts HTTPS only, blocks non-HTTPS playback, excludes app preferences from backup/device transfer, and packages no ads, analytics, or crash-reporting SDKs. The manifest requests only `INTERNET`, `ACCESS_NETWORK_STATE`, and AndroidX's non-exported dynamic-receiver permission. |
+| TV-G3, Android lint | Unit tests, release build, and `./gradlew :app:lintRelease` pass with **0 errors**. Remaining warnings are non-blocking API-level notes and the legacy full-bleed launcher PNG shape check. End-to-end Play release review with the demo server is still pending. |
+| TV-G4, TV-G5 | Play Console still needs current unaltered TV screenshots plus App Access sign-in instructions and credentials for an externally reachable HTTPS demo server. These are listing/reviewer assets and cannot be verified from the repository alone. |
 
-Advertising, game-controller, Live-tab, audio-only background, and Picture-in-Picture criteria do not apply.
+Conditional criteria that do not apply: TV-LG and TV-DK/TV-GP/TV-GC (not a game); TV-DL (no Live-tab feed); TV-AP/TV-AD/TV-AU/TV-AA (no ads); TV-PA (video apps do not publish system playback controls); TV-BA (no audio-only mode); and TV-IC/TV-IP/TV-IQ/TV-IH/TV-IE/TV-IS/TV-IX (no Picture-in-Picture).
 
 ## Checks completed for 1.5.42
 
 - `./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :app:bundleRelease :app:assembleSideload` passes.
-- Release AAB: `packages/android-tv/app/build/outputs/bundle/release/app-release.aab` (7.9 MiB, 8,310,649 bytes), SHA-256 `b9df9ea718fc356a8893cbcdd079640323b0bf37738b6489c6e24228a4f584b1`.
+- Unsigned release AAB: `packages/android-tv/app/build/outputs/bundle/release/app-release.aab` (7.9 MiB, 8,238,781 bytes), SHA-256 `aa0a3aaa1e14bdd22af6a5c0c6461a48c610182f070027bec256c193cadbd7cf`. `jarsigner -verify` reports it unsigned; configure the upload key and rebuild before upload.
 - The AAB contains no `base/lib/` or `.so` entries and includes Baseline Profile metadata.
-- Launcher icon and banner resources use the canonical MEDIA! artwork: adaptive and legacy icons match the site/PWA icon, the monochrome layer preserves the same `M!` geometry, and TV banners reproduce `docs/brand/media-logo.svg`.
+- The adaptive launcher icon uses a centered `M!` vector inside the circular safe zone, shared by the full-color and themed layers. The previous bitmap foreground had antialiasing halos and could clip the lower-left of the M under a circular mask. Legacy PNG icons were regenerated from the vector. The in-app TV banners retain the full MEDIA! wordmark from `docs/brand/media-logo.svg`.
+- The rebuilt icon was inspected as rendered by Android TV settings at 1920×1080 and 1280×720, and with the emulator booted in its native 3840×2160 display mode. The 4K run still rendered a 1920×1080 framebuffer because the existing AVD applies a size override. The emulator uses the app-list icon rather than the Hisense circular launcher mask; the new vector's centered geometry is covered by the circular-mask comparison.
 - Release badging reports `minSdkVersion=21`, `targetSdkVersion=34`, version `1.5.42` (58), and no TV EPG permissions.
 - Compiled release network config reports `cleartextTrafficPermitted=false`; sideload reports `true`.
 - Connected Hisense Android TV (Android 11/API 30, 1920×1080, density 320) was used to verify the 1.5.42 sideload installation and physical D-pad/Back behavior: hero focus moved to Details, Down reached the full Continue Watching card, Left opened the hidden sidebar, and Back restored the Home card.
@@ -66,14 +66,39 @@ Without those values, `app-release.aab` is built unsigned and is not ready to up
 
 ## Play Console submission checklist
 
-These are external release steps and are not verifiable from the repository:
+These items block or risk approval and cannot be verified in the repository alone.
 
-1. Upload the signed `app-release.aab` to a testing track first and run the Play pre-launch report.
-2. Set the public privacy policy URL to `https://www.projectmedia.app/privacy/` and confirm the in-app privacy notice matches it.
-3. Complete Data safety, including the user-configured server connection, stored server address/session token, Android system speech recognizer used by voice search, and the absence of app analytics or ads.
-4. Populate App Access with the full HTTPS demo-server address and test password so reviewers can reach the complete experience.
-5. Upload at least one unaltered, high-resolution Android TV screenshot from 1.5.42 after installing it on the reference TV.
-6. Recheck the target API requirement and Play policy deadlines before each later release.
+### Release and reviewer access
+
+1. **Sign the upload bundle.** None of the four `MEDIA_UPLOAD_*` values is configured in the release shell, and `jarsigner -verify` reports the generated `app-release.aab` as unsigned. Configure the Play upload key, enroll in Play App Signing, rebuild, and verify the signature before upload. If `versionCode` 58 was already uploaded, increment it first.
+2. **Provide an HTTPS demo server through App Access.** The Play release hides LAN/QR setup and accepts only `https://` server addresses. Reviewers cannot reach any app functionality without a working MEDIA! server. Keep a stable, publicly reachable demo server online for the whole review with a valid certificate, a watchable library, and the full feature set enabled. Enter its complete address and password under **App content → Sign-in details**, including that it is entered on the first setup screen. Use a dedicated review credential and rights-cleared demo media.
+3. **Run release QA against that demo.** Install the signed Play artifact on the physical reference TV and emulator, complete setup with the review URL/password, play video, exercise D-pad transport and Back, and confirm sign-out/privacy access. Upload to a testing track and resolve Play pre-launch report findings before production.
+
+### Store listing artwork and copy
+
+Current Google Play listing requirements are separate from the icons packaged in the APK:
+
+| Asset | Play requirement | Repository status |
+| --- | --- | --- |
+| Store icon | 512×512, 32-bit PNG with alpha, at most 1 MB | `packages/site/public/app-icon.png` is a valid 512×512 RGBA candidate. |
+| Feature graphic | 1024×500, JPEG or 24-bit PNG with no alpha | `docs/play-store/feature-graphic-1024x500.png` is ready. |
+| Android TV listing banner | 1280×720, JPEG or 24-bit PNG with no alpha | `docs/play-store/android-tv-banner-1280x720.png` is ready. This is separate from the 320×180 xhdpi banner packaged in the APK. |
+| Android TV screenshots | At least one current, unaltered TV screenshot; general listing rules also call for at least two screenshots across supported device types | `packages/site/public/screenshots/tv-home.png`, `tv-series.png`, and `tv-settings.png` are 1920×1080 RGB candidates. `tv-setup.png` has an alpha channel and is not uploadable as-is. Capture and upload current screenshots from the Play release; do not assume the marketing captures are current. |
+
+A complete listing also needs the app name, short description (80 characters), full description, contact email, category, and declared content. Draft copy and alt text are in [`docs/play-store/README.md`](play-store/README.md). Complete and confirm these fields in Play Console.
+
+### Privacy and policy declarations
+
+1. **Keep the updated privacy policy live.** `https://www.projectmedia.app/privacy/` returns HTTP 200 over HTTPS and the production deployment was verified on December 21 (main commit `1a867d15`). The live policy covers the Play TV app's HTTPS password flow, on-device server/token storage, voice search through Android's speech recognizer, and local deletion/sign-out, and is dated December 21, 2026. The Play release shows its privacy notice during setup and in Server settings.
+2. **Complete Data safety accurately.** The app has no developer-operated analytics, ads, crash reporting, or cloud account. It does transmit the server password, search terms, and library/playback requests to the user-configured server over HTTPS; speech is sent to Android's system recognizer when voice search is chosen. Those flows must be mapped against the current definitions of collection, sharing, ephemeral processing, and user-initiated transfer. Do not select “no data collected” without confirming that treatment. The declaration is global across every distributed artifact and must match the privacy policy and observed network behavior. There is no Play account-deletion form requirement when the app creates no developer account, but the policy must still explain that signing out clears only the TV and that the server operator handles server records.
+3. **Finish App content declarations.** Declare **No ads**, choose and justify the target audience, complete the IARC content-rating questionnaire (unrated apps can be removed), and confirm the app category and developer contact details. No dangerous permissions or Sensitive Permissions declaration should be requested by the Play release.
+
+### Account and device gates
+
+- **New personal developer accounts:** accounts created after November 13, 2023 must run a closed test with at least 12 testers opted in continuously for the preceding 14 days, then receive production-access approval. This adds at least two weeks before production even when the app and listing are complete. Organization accounts and older accounts are not subject to that rule.
+- **Low-RAM profile:** TV-ME still lacks a physical 1 GB low-RAM memory measurement. Functional heap-budget tests do not replace the requested memory profile. A failure on Google's low-RAM test device can result in rejection.
+- **Target API:** Android TV apps may target API 34 or higher for new submissions under the August 31, 2026 rule, so `targetSdk=34` is accepted today. Google's rule also limits existing apps targeting API 34 or lower to devices running an Android version no newer than the target; plan an API 35+ upgrade to avoid future availability loss on newer Android TV OS releases.
+- Recheck the Play Console policy status, target API deadline, and pre-launch report immediately before sending each release for review.
 
 ## Build artifacts
 

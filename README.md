@@ -36,10 +36,13 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **A living-room Home** | Opens on a featured title with Continue Watching and Fresh from your library ready nearby. The TV sidebar stays hidden until you press Left. |
 | **Remote-first Android TV** | D-pad navigation moves one predictable step at a time, keeps whole rows and controls visible, and remembers the current season or setting separately from focus. |
 | **A web app that feels the same** | The browser uses the same borderless visual system, media pages, search, settings, skeletons, and live activity notices as TV. |
+| **Finished artwork everywhere** | Missing or failed posters, backdrops, and episode stills fall back to generated artwork that matches the app's dark visual style while real artwork always loads first. |
+| **Guided first run** | A full-screen welcome transition leads into centered, reversible owner and library setup. Add one or more folders, name each anything, keep drafts across Back, scan Docker shared folders automatically, finish with an optional tested API keys step, and a full-width ready celebration that fades into your library. |
 | **Playback built for real libraries** | FFmpeg handles HLS remuxing and CPU or hardware-accelerated transcoding, with direct play, quality selection, multiple audio tracks, embedded subtitles, online subtitle search, chapters, and timeline previews. |
 | **Libraries and custom Decks** | Scan existing movie and TV folders, combine selected libraries into custom Decks, mark favorites, and move between titles without reorganizing your files. |
+| **Household profiles** | Owner, Adult, and Kids profiles keep watch history, favorites, and resume points separate. Kids can filter by movie and TV ratings, hide unrated titles, and exclude individual titles. Profiles support optional PINs, custom cropped pictures stored with your data across restarts and updates, and owner-controlled adult permissions. |
 | **Useful live activity** | Downloads show Downloading, Unpacking, and Finishing while files remain out of your library. Library scans show their current phase, message, and percentage, and completed scan results stay available in Settings. |
-| **Casting and downloads** | Cast from the web player to Chromecast, send playback from a phone or browser to the Android TV app, download original videos directly to your phone or computer, or save compressed titles for offline viewing on Android. |
+| **Casting and downloads** | Cast from the web player to Chromecast from a Cast-capable Chrome browser on desktop or Android over HTTPS, use AirPlay from supported Safari/WebKit devices, send playback from a phone or browser to the Android TV app, download original videos directly to your phone or computer, or save compressed titles for offline viewing on Android. |
 | **Built for switching from Plex** | Reuse your existing folders and import watched status and resume points from a Plex database. |
 
 ## Install
@@ -68,7 +71,7 @@ Replace `/path/to/movies` and `/path/to/tv` with your own folders. Remove a moun
 docker compose up -d
 ```
 
-Open `http://localhost:8096` and add your first library using the path inside the container, such as `/media/movies`. For updates, proxy setup, and more examples, see [docs/docker.md](docs/docker.md).
+Open `http://localhost:8096` and add your media folders. When MEDIA! detects Docker, onboarding, Browse, and **Settings → Media Libraries** list folders already shared under `/media` so you can add one or more as libraries; the app also shows the exact volume and `docker compose up -d --force-recreate` steps needed to share another drive. **Settings → Updates** keeps the Docker pull/recreate command visible for container installs. For proxy setup and more examples, see [docs/docker.md](docs/docker.md).
 
 ### Linux VPS without Docker
 
@@ -95,17 +98,22 @@ For development with hot reload, run `./scripts/dev.sh`.
 ### Update
 
 - **Docker:** `docker compose pull && docker compose up -d`
-- **Other installs:** open **Settings → Updates**, or run `./update.sh`
+- **Linux/source installs:** open **Settings → Updates**, or run `./update.sh`. Updates build in an isolated release directory, start beside the running server, switch traffic only after release-level health checks pass, drain active streams, and keep the previous release for rollback and automatic failover.
+- **Rollback:** `pnpm rollback` promotes the previously active staged release.
 - **Beta releases:** stable releases are used by default. Enable **Beta releases** in **Settings → Updates** to include GitHub pre-releases in update checks.
+
+See [docs/upgrades.md](docs/upgrades.md) for the staged release, health check, drain, backup, and rollback flow.
 
 ## Setup
 
-1. Open MEDIA! and add the folders containing your movies or TV shows.
-2. Scan the library and browse it as soon as the first titles appear.
-3. Optional: open **Settings → API keys** to add posters, clear logos, backgrounds, theme music, and online subtitle sources.
-4. Use **Settings → Media Libraries** to rescan, review the latest result, or create custom Decks.
+1. Open MEDIA! and press **Continue** on the welcome screen.
+2. Create the owner profile or skip it for now. You can add Adult and Kids profiles later with PINs, rating limits, hidden titles, and custom cropped pictures.
+3. Add one or more libraries for your movies or TV shows. Choose each folder, whether to scan it as Movies or TV Shows, and any library name you like. On Docker installs, onboarding lets you select one or more shared folders under `/media`, `/mnt`, and custom mounts, with on-screen steps when another host drive must be added.
+4. Scan the libraries. Before the first title screen, MEDIA! offers an optional API keys step for posters, online subtitles, and TV theme music. Entered keys are tested with each provider before saving, and you can skip the step.
+5. Press **Go to your library** on the ready screen to fade into your library. You can change API keys later under **Settings → API keys**.
+6. Use **Settings → Media Libraries** to rescan, review the latest result, or create custom Decks.
 
-Playback works without any API keys. To separate same-name titles, include the release or premiere year in folder or file names, such as `Little Women (1994).mkv`, `Little Women (2019).mkv`, and `Little Women (2017)/Season 01/`.
+Playback works without any API keys. Adding a valid TMDB key searches for matching titles and fills in posters, overviews, genres, ratings, and backdrops while keeping existing files and watch progress. When artwork is unavailable or fails to load, generated placeholders fill posters, backdrops, and episode stills. The Home prompt for adding a TMDB key can be dismissed. To separate same-name titles, include the release or premiere year in folder or file names, such as `Little Women (1994).mkv`, `Little Women (2019).mkv`, and `Little Women (2017)/Season 01/`.
 
 ## Switching from Plex
 
@@ -129,7 +137,8 @@ All API keys are optional for playback.
 | **[OpenSubtitles](https://www.opensubtitles.com/)** | Subtitle search and downloads during playback | [Consumer API key](https://www.opensubtitles.com/en/consumers) in **Settings → API keys** |
 | **[Wyzie](https://docs.wyzie.io/)** | Additional subtitle sources including SubDL and Podnapisi | [Wyzie key](https://store.wyzie.io/redeem) in **Settings → API keys** |
 | **Plex** | Watched status and resume-point migration | **Settings → Import from Plex** |
-| **Google Chromecast** | Cast from the web player to a Chromecast device | Built in; FFmpeg is required for formats Chromecast cannot play directly |
+| **Google Chromecast** | Cast from the web player to a Chromecast device | Built in for Cast-capable Chrome browsers on desktop or Android on the same network as the TV. Public casting requires a trusted HTTPS address; FFmpeg handles formats Chromecast cannot play directly. |
+| **Apple AirPlay** | Send the current video to AirPlay devices | Built in when the active browser video exposes Safari/WebKit's native AirPlay route picker. |
 | **MEDIA! on Android TV** | Send playback from a phone or browser to a TV on the same network | Use the cast button on the watch page while the TV app is open |
 
 Also built in: FFmpeg HLS remuxing and CPU or hardware-accelerated transcoding (VideoToolbox, VAAPI, Quick Sync, NVENC, and AMF when available), runtime client capability detection, selectable audio tracks on web and TV, styled ASS/SSA/SRT subtitles, bitmap PGS/DVD/VobSub burn-in, a live **Settings → Playback sessions** dashboard, local `theme.mp3` support, PWA installation, offline downloads on Android, direct downloads on phones and desktop, and optional timeline preview generation. The server prepares compact preview sprites in the background, one file at a time, so a newly added title may not have previews on its first play. Videos can be downloaded directly from the web player to phones and desktop, with compressed offline libraries available on Android.

@@ -8,6 +8,26 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 
+export const profiles = sqliteTable("profiles", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  avatarColor: text("avatar_color").notNull().default("cyan"),
+  avatarPath: text("avatar_path"),
+  isChild: integer("is_child", { mode: "boolean" }).notNull().default(false),
+  movieRatingLimit: text("movie_rating_limit").notNull().default("NC-17"),
+  tvRatingLimit: text("tv_rating_limit").notNull().default("TV-MA"),
+  hideUnrated: integer("hide_unrated", { mode: "boolean" }).notNull().default(false),
+  pinHash: text("pin_hash"),
+  /** False only for the seeded fallback profile until a user sets one up. */
+  isConfigured: integer("is_configured", { mode: "boolean" }).notNull().default(true),
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
 export const libraries = sqliteTable("libraries", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
@@ -42,6 +62,10 @@ export const mediaItems = sqliteTable(
     type: text("type", { enum: ["movie", "tv"] }).notNull(),
     genres: text("genres"),
     rating: real("rating"),
+    /** Normalized movie/TV maturity rating (for example PG-13 or TV-PG). */
+    contentRating: text("content_rating"),
+    /** When the TMDB maturity rating lookup last completed. Null means never checked. */
+    contentRatingCheckedAt: integer("content_rating_checked_at", { mode: "timestamp" }),
     matchConfidence: real("match_confidence"),
     needsMatch: integer("needs_match", { mode: "boolean" }).default(false),
     watchedAt: integer("watched_at", { mode: "timestamp" }),
@@ -186,6 +210,10 @@ export const watchProgress = sqliteTable(
   "watch_progress",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
+    profileId: integer("profile_id")
+      .notNull()
+      .default(1)
+      .references(() => profiles.id, { onDelete: "cascade" }),
     itemType: text("item_type", { enum: ["movie", "episode"] }).notNull(),
     itemId: integer("item_id").notNull(),
     positionMs: integer("position_ms").notNull().default(0),
@@ -197,6 +225,15 @@ export const watchProgress = sqliteTable(
   (table) => ({
     updatedAtIdx: index("watch_progress_updated_at_idx").on(table.updatedAt),
     itemLookupIdx: index("watch_progress_item_lookup_idx").on(
+      table.itemType,
+      table.itemId,
+    ),
+    profileUpdatedIdx: index("watch_progress_profile_updated_idx").on(
+      table.profileId,
+      table.updatedAt,
+    ),
+    profileItemLookupIdx: index("watch_progress_profile_item_lookup_idx").on(
+      table.profileId,
       table.itemType,
       table.itemId,
     ),
@@ -213,16 +250,73 @@ export const favorites = sqliteTable(
   "favorites",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
+    profileId: integer("profile_id")
+      .notNull()
+      .default(1)
+      .references(() => profiles.id, { onDelete: "cascade" }),
     mediaItemId: integer("media_item_id")
       .notNull()
-      .references(() => mediaItems.id, { onDelete: "cascade" })
-      .unique(),
+      .references(() => mediaItems.id, { onDelete: "cascade" }),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
       .$defaultFn(() => new Date()),
   },
   (table) => ({
     createdAtIdx: index("favorites_created_at_idx").on(table.createdAt),
+    profileMediaUnique: uniqueIndex("favorites_profile_media_unique").on(
+      table.profileId,
+      table.mediaItemId,
+    ),
+    profileCreatedIdx: index("favorites_profile_created_idx").on(
+      table.profileId,
+      table.createdAt,
+    ),
+  }),
+);
+
+export const profileTitleExclusions = sqliteTable(
+  "profile_title_exclusions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    mediaItemId: integer("media_item_id")
+      .notNull()
+      .references(() => mediaItems.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    profileMediaUnique: uniqueIndex("profile_title_exclusions_profile_media_unique").on(
+      table.profileId,
+      table.mediaItemId,
+    ),
+    profileIdx: index("profile_title_exclusions_profile_idx").on(table.profileId),
+  }),
+);
+
+export const profileWatchedItems = sqliteTable(
+  "profile_watched_items",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    mediaItemId: integer("media_item_id")
+      .notNull()
+      .references(() => mediaItems.id, { onDelete: "cascade" }),
+    watchedAt: integer("watched_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    profileMediaUnique: uniqueIndex("profile_watched_items_profile_media_unique").on(
+      table.profileId,
+      table.mediaItemId,
+    ),
+    profileIdx: index("profile_watched_items_profile_idx").on(table.profileId),
   }),
 );
 
@@ -252,6 +346,9 @@ export const scanJobs = sqliteTable("scan_jobs", {
   completedAt: integer("completed_at", { mode: "timestamp" }),
 });
 
+export type Profile = typeof profiles.$inferSelect;
+export type ProfileTitleExclusion = typeof profileTitleExclusions.$inferSelect;
+export type ProfileWatchedItem = typeof profileWatchedItems.$inferSelect;
 export type Library = typeof libraries.$inferSelect;
 export type MediaItem = typeof mediaItems.$inferSelect;
 export type TvSeason = typeof tvSeasons.$inferSelect;

@@ -15,12 +15,12 @@ export async function cachedFetch<T>(
   key: string,
   fetcher: () => Promise<T>,
   ttlMs = 30_000,
-  options?: { waitForFresh?: boolean },
+  options?: { waitForFresh?: boolean; force?: boolean },
 ): Promise<T> {
   const now = Date.now();
   const hit = cache.get(key) as CacheEntry<T> | undefined;
 
-  if (hit && hit.expiresAt > now) {
+  if (!options?.force && hit && hit.expiresAt > now) {
     return hit.data;
   }
 
@@ -29,7 +29,7 @@ export async function cachedFetch<T>(
     return pending;
   }
 
-  if (hit && !options?.waitForFresh) {
+  if (!options?.force && hit && !options?.waitForFresh) {
     void revalidate(key, fetcher, ttlMs).catch(() => {});
     return hit.data;
   }
@@ -105,6 +105,29 @@ export function invalidateApiCache(prefix?: string) {
     if (key.startsWith(prefix)) inflight.delete(key);
   }
   seedBlockedUntil.set(prefix, Date.now() + SEED_BLOCK_MS);
+}
+
+/** Mark cached entries stale while keeping their data available for first paint. */
+export function markApiCacheStale(prefix?: string) {
+  for (const [key, entry] of cache) {
+    if (!prefix || key === prefix || key.startsWith(prefix)) {
+      entry.expiresAt = 0;
+    }
+  }
+  for (const key of inflight.keys()) {
+    if (!prefix || key === prefix || key.startsWith(prefix)) {
+      inflight.delete(key);
+    }
+  }
+}
+
+/** Update an existing cached value in place without changing its lifetime. */
+export function updateApiCache<T>(key: string, updater: (current: T) => T): T | undefined {
+  const hit = cache.get(key) as CacheEntry<T> | undefined;
+  if (!hit) return undefined;
+  const next = updater(hit.data);
+  cache.set(key, { data: next, expiresAt: hit.expiresAt });
+  return next;
 }
 
 export function peekApiCache<T>(

@@ -34,6 +34,8 @@ export default function PrivacyPage() {
           <li>There is no central MEDIA! account, subscription, or cloud library.</li>
           <li>Library data and API keys remain on the server you run.</li>
           <li>Optional metadata and subtitle providers are contacted only when their features are used.</li>
+          <li>The Android TV app stores your server address and session token on the TV, and includes no advertising or analytics SDKs.</li>
+          <li>If you use voice search, Android&apos;s system speech recognizer turns your speech into search text.</li>
           <li>The public marketing site uses Vercel Web Analytics to measure aggregate page traffic.</li>
         </ul>
       </div>
@@ -44,7 +46,7 @@ export default function PrivacyPage() {
           MEDIA! stores configuration, the catalog database, watch progress and favorites, authentication settings, cached artwork, and temporary transcoding or preview data in the configuration and data directories you provide. In the Docker example these are <code>/config</code> and <code>/data</code>. Backups and access to those folders remain under your control.
         </p>
         <p>
-          MEDIA! does not require a cloud account or relay your library through a MEDIA! service. If you expose the server outside your home, you are responsible for using HTTPS, a VPN or reverse proxy, a strong server password, and appropriate firewall rules. MEDIA! currently supports one optional shared server password rather than separate user accounts.
+          MEDIA! does not require a cloud account or relay your library through a MEDIA! service. If you expose the server outside your home, you are responsible for using HTTPS, a VPN or reverse proxy, a strong server password, and appropriate firewall rules. Household profiles keep activity and child restrictions separate, while server access still uses one optional shared password rather than separate sign-in accounts.
         </p>
       </section>
 
@@ -73,7 +75,16 @@ export default function PrivacyPage() {
       <section className="prose privacy-section" aria-labelledby="android-title">
         <h2 id="android-title">Android TV and casting</h2>
         <p>
-          The Android TV app stores the server address and, when used, a remembered session token on the TV so you can return without signing in again. Sideload builds can connect to a server over LAN HTTP; use HTTPS when connecting outside a trusted network. The Play edition sends passwords over HTTPS and includes its privacy notice during setup and in Server settings.
+          When you connect the Android TV app, it stores the server address and, when used, a remembered session token on the TV so you can return without signing in again. The Play edition sends a password only to the server you configure, over HTTPS. It includes its privacy notice during setup and in Server settings. The TV app contains no advertising or analytics SDKs and does not send your library, search terms, playback activity, or credentials to any MEDIA! service.
+        </p>
+        <p>
+          Signing out of the TV app or clearing its data in Android settings removes the saved login from that TV. It does not delete records stored on your MEDIA! server. The server operator controls those records and determines how long they are kept; contact that operator about access, retention, or deletion.
+        </p>
+        <p>
+          Voice search is optional. When you choose it, Android&apos;s system speech recognizer processes your speech and returns the recognized text to the app. The recognizer is governed by its own provider&apos;s privacy policy. The app then sends your search text to the MEDIA! server you configured.
+        </p>
+        <p>
+          Sideload builds can connect to a server over LAN HTTP; use HTTPS when connecting outside a trusted network. Android TV casting sends discovery and playback requests only when you choose to cast.
         </p>
       </section>
 
@@ -89,7 +100,7 @@ export default function PrivacyPage() {
         <p>
           For privacy questions, open a GitHub issue without including secrets or personal library details. Report security vulnerabilities privately using the process in <a href="https://github.com/gabenunez/MEDIA/blob/main/SECURITY.md">SECURITY.md</a>.
         </p>
-        <p className="privacy-updated">Last updated December 19, 2026.</p>
+        <p className="privacy-updated">Last updated December 21, 2026.</p>
       </section>
     </div>
   );

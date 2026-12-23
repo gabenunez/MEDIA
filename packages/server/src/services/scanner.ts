@@ -27,7 +27,11 @@ import {
 } from "../db/schema.js";
 import { dedupeDuplicateSeasons } from "./dedupe-seasons.js";
 import { dedupeDuplicateEpisodes } from "./dedupe-episodes.js";
-import { MetadataService } from "./metadata.js";
+import {
+  MetadataService,
+  extractMovieContentRating,
+  extractTvContentRating,
+} from "./metadata.js";
 import { SubtitleService } from "./subtitles.js";
 import { ThemeService } from "./themes.js";
 import type { FanartArtworkService } from "./fanart-artwork.js";
@@ -153,6 +157,7 @@ export class ScannerService {
   private pendingMediaIds = new Set<number>();
   private revalidateTimer: ReturnType<typeof setTimeout> | null = null;
   private loggedIngestBacklog = false;
+  private backgroundPaused = false;
 
   constructor(
     private db: DatabaseInstance,
@@ -169,6 +174,7 @@ export class ScannerService {
   }
 
   async initializeLibraries(): Promise<void> {
+    this.backgroundPaused = false;
     // Merge duplicate show rows first so season/episode dedupe can then
     // consolidate across what used to be separate show entries.
     const removedShows = await this.dedupeTvShows();
@@ -225,6 +231,7 @@ export class ScannerService {
 
   /** Run a library scan in the background without blocking the caller. */
   scheduleScan(libraryId: number, options?: ScanOptions): void {
+    if (this.backgroundPaused) return;
     void this.scanLibrary(libraryId, options).catch((err) => {
       console.error(
         `Background scan failed for library ${libraryId}:`,
@@ -378,6 +385,7 @@ export class ScannerService {
   }
 
   startWatcher(libraryId: number, libraryPath: string): void {
+    if (this.backgroundPaused) return;
     if (this.watchers.has(libraryId)) return;
 
     const root = readLibraryRoot(libraryPath);
@@ -416,6 +424,25 @@ export class ScannerService {
     });
 
     this.watchers.set(libraryId, watcher);
+  }
+
+  /** Stop background scanners/watchers while this slot is draining requests. */
+  pauseBackgroundWork(): void {
+    this.backgroundPaused = true;
+    for (const watcher of this.watchers.values()) {
+      void watcher.close().catch(() => undefined);
+    }
+    this.watchers.clear();
+    for (const pending of this.pendingRemovals.values()) {
+      clearTimeout(pending.timer);
+    }
+    this.pendingRemovals.clear();
+    if (this.revalidateTimer) {
+      clearTimeout(this.revalidateTimer);
+      this.revalidateTimer = null;
+    }
+    this.pendingMediaIds.clear();
+    this.ingestQueue.clear();
   }
 
   async scanLibrary(libraryId: number, options: ScanOptions = {}): Promise<void> {
@@ -629,7 +656,14 @@ export class ScannerService {
     }
 
     const conditions = [
-      or(isNull(mediaItems.tmdbId), eq(mediaItems.needsMatch, true)),
+      or(
+        isNull(mediaItems.tmdbId),
+        eq(mediaItems.needsMatch, true),
+        and(
+          isNull(mediaItems.contentRating),
+          isNull(mediaItems.contentRatingCheckedAt),
+        ),
+      ),
     ];
     if (libraryId !== undefined) {
       conditions.push(eq(mediaItems.libraryId, libraryId));
@@ -653,6 +687,7 @@ export class ScannerService {
       onProgress?.({ total: items.length, updated, skipped });
     }
 
+    if (updated > 0) this.scheduleCatalogRevalidate(0);
     return { updated, skipped };
   }
 
@@ -693,6 +728,8 @@ export class ScannerService {
           backdropPath,
           genres: match.genres?.map((g) => g.name).join(", ") ?? null,
           rating: match.vote_average ?? null,
+          contentRating: extractMovieContentRating(match),
+          contentRatingCheckedAt: new Date(),
           matchConfidence: 1,
           needsMatch: false,
           updatedAt: new Date(),
@@ -728,6 +765,8 @@ export class ScannerService {
         backdropPath,
         genres: match.genres?.map((g) => g.name).join(", ") ?? null,
         rating: match.vote_average ?? null,
+        contentRating: extractTvContentRating(match),
+        contentRatingCheckedAt: new Date(),
         matchConfidence: 1,
         needsMatch: false,
         updatedAt: new Date(),
@@ -745,6 +784,20 @@ export class ScannerService {
   private async refreshMovieItem(
     item: typeof mediaItems.$inferSelect,
   ): Promise<boolean> {
+    if (item.tmdbId != null && !item.needsMatch) {
+      const details = await this.metadata.getMovieDetails(item.tmdbId);
+      if (!details) return false;
+
+      await this.db
+        .update(mediaItems)
+        .set({
+          contentRating: extractMovieContentRating(details),
+          contentRatingCheckedAt: new Date(),
+        })
+        .where(eq(mediaItems.id, item.id));
+      return true;
+    }
+
     const file = await this.db.query.movieFiles.findFirst({
       where: eq(movieFiles.mediaItemId, item.id),
     });
@@ -778,6 +831,8 @@ export class ScannerService {
         backdropPath,
         genres: match.genres?.map((g) => g.name).join(", ") ?? null,
         rating: match.vote_average ?? null,
+        contentRating: extractMovieContentRating(match),
+        contentRatingCheckedAt: new Date(),
         matchConfidence: confidence,
         needsMatch: confidence < 0.6,
         updatedAt: new Date(),
@@ -790,6 +845,20 @@ export class ScannerService {
   private async refreshTvItem(
     item: typeof mediaItems.$inferSelect,
   ): Promise<boolean> {
+    if (item.tmdbId != null && !item.needsMatch) {
+      const details = await this.metadata.getTvDetails(item.tmdbId);
+      if (!details) return false;
+
+      await this.db
+        .update(mediaItems)
+        .set({
+          contentRating: extractTvContentRating(details),
+          contentRatingCheckedAt: new Date(),
+        })
+        .where(eq(mediaItems.id, item.id));
+      return true;
+    }
+
     let showName = item.title;
     let showYear = item.year ?? undefined;
     const lib = await this.db.query.libraries.findFirst({
@@ -836,6 +905,8 @@ export class ScannerService {
         backdropPath,
         genres: match.genres?.map((g) => g.name).join(", ") ?? null,
         rating: match.vote_average ?? null,
+        contentRating: extractTvContentRating(match),
+        contentRatingCheckedAt: new Date(),
         matchConfidence: confidence,
         needsMatch: confidence < 0.6,
         updatedAt: new Date(),
@@ -1174,6 +1245,8 @@ export class ScannerService {
           type: "movie",
           genres: match?.genres?.map((g) => g.name).join(", ") ?? null,
           rating: match?.vote_average ?? null,
+          contentRating: match ? extractMovieContentRating(match) : null,
+          contentRatingCheckedAt: match ? new Date() : null,
           matchConfidence: confidence,
           needsMatch: !match || confidence < 0.6,
         })
@@ -1259,6 +1332,8 @@ export class ScannerService {
             type: "tv",
             genres: match?.genres?.map((g) => g.name).join(", ") ?? null,
             rating: match?.vote_average ?? null,
+            contentRating: match ? extractTvContentRating(match) : null,
+            contentRatingCheckedAt: match ? new Date() : null,
             matchConfidence: confidence,
             needsMatch: !match || confidence < 0.6,
           })

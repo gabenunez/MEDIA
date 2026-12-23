@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Folder, FolderOpen, Home, HardDrive } from "lucide-react";
 import { api, type BrowseResult, type BrowseShortcut } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,10 @@ interface FolderPickerProps {
   rootPath?: string;
   validateScope?: "library" | "deck";
   libraryId?: number;
+  placeholder?: string;
+  defaultPath?: string;
+  pinnedShortcuts?: BrowseShortcut[];
+  onValidationChange?: (state: "checking" | "valid" | "invalid" | null) => void;
 }
 
 export function FolderPicker({
@@ -26,23 +30,39 @@ export function FolderPicker({
   rootPath,
   validateScope = "library",
   libraryId,
+  placeholder = "/Users/you/Movies",
+  defaultPath,
+  pinnedShortcuts = [],
+  onValidationChange,
 }: FolderPickerProps) {
   const [open, setOpen] = useState(false);
   const [browse, setBrowse] = useState<BrowseResult | null>(null);
-  const [shortcuts, setShortcuts] = useState<BrowseShortcut[]>([]);
+  const [settingsShortcuts, setSettingsShortcuts] = useState<BrowseShortcut[]>([]);
   const [loading, setLoading] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
+  const validationCallback = useRef(onValidationChange);
+
+  useEffect(() => {
+    validationCallback.current = onValidationChange;
+  }, [onValidationChange]);
+
+  const visibleShortcuts = [
+    ...pinnedShortcuts,
+    ...settingsShortcuts.filter(
+      (shortcut) => !pinnedShortcuts.some((pinned) => pinned.path === shortcut.path),
+    ),
+  ];
 
   const loadBrowse = async (path?: string) => {
     setLoading(true);
     try {
       const [result, settings] = await Promise.all([
         api.browse((path ?? value) || undefined),
-        shortcuts.length ? Promise.resolve(null) : api.getSettings(),
+        pinnedShortcuts.length || settingsShortcuts.length ? Promise.resolve(null) : api.getSettings(),
       ]);
       setBrowse(result);
       if (settings?.browseShortcuts) {
-        setShortcuts(settings.browseShortcuts);
+        setSettingsShortcuts(settings.browseShortcuts);
       }
     } catch {
       setValidation("Could not browse this location");
@@ -52,7 +72,13 @@ export function FolderPicker({
   };
 
   useEffect(() => {
-    if (!value) return;
+    if (!value.trim()) {
+      setValidation(null);
+      validationCallback.current?.(null);
+      return;
+    }
+    setValidation(null);
+    validationCallback.current?.("checking");
     const timer = setTimeout(async () => {
       const result = await api
         .validatePath(value, {
@@ -61,6 +87,9 @@ export function FolderPicker({
         })
         .catch(() => null);
       setValidation(result?.valid ? null : result?.error ?? null);
+      validationCallback.current?.(
+        result ? (result.valid ? "valid" : "invalid") : null,
+      );
     }, 400);
     return () => clearTimeout(timer);
   }, [value, validateScope, libraryId]);
@@ -82,7 +111,7 @@ export function FolderPicker({
 
   const openPicker = async () => {
     setOpen(true);
-    await loadBrowse(value || rootPath || undefined);
+    await loadBrowse(value || rootPath || defaultPath || undefined);
   };
 
   const navigate = async (nextPath: string) => {
@@ -110,7 +139,7 @@ export function FolderPicker({
           id={inputId}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="/Users/you/Movies"
+          placeholder={placeholder}
           className={cn(validation && "ring-2 ring-red-400/50")}
         />
         <Button type="button" variant="outline" onClick={openPicker}>
@@ -133,7 +162,7 @@ export function FolderPicker({
             </div>
 
             <div className="mx-5 mb-2 flex flex-wrap gap-2 rounded-xl bg-muted/30 p-2">
-              {shortcuts.map((shortcut) => (
+              {visibleShortcuts.map((shortcut) => (
                 <Button
                   key={shortcut.path}
                   type="button"

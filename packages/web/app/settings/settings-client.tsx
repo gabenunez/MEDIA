@@ -32,6 +32,7 @@ import { SettingsSection } from "@/components/settings-shell";
 import { AliasManager } from "@/components/alias-manager";
 import { PhoneDownloadsSettings } from "@/components/phone-downloads-settings";
 import { TranscodeSessionsSettings } from "@/components/transcode-sessions-settings";
+import { SettingsProfileEntry } from "@/components/settings-profile-entry";
 import { useDocumentTitle } from "@/lib/use-document-title";
 
 export function SettingsClient() {
@@ -137,10 +138,12 @@ export function SettingsClient() {
     setPrefixMessage(null);
     try {
       const result = await api.updateServerSettings({ public_prefix: publicPrefix });
+      const normalizedPrefix = publicPrefix.trim().replace(/^\/+|\/+$/g, "");
+      const nextPath = normalizedPrefix ? `/${normalizedPrefix}/` : "/";
       setPrefixMessage(
         result.rebuild
-          ? "Prefix saved. MEDIA! is rebuilding and restarting — this page will reconnect shortly."
-          : "Prefix saved. MEDIA! is restarting — this page will reconnect shortly.",
+          ? `Prefix saved. MEDIA! is rebuilding and promoting without downtime. Continue at ${nextPath} shortly.`
+          : "Prefix saved. MEDIA! is promoting the new runtime without downtime.",
       );
     } catch (err) {
       setPrefixMessage(err instanceof Error ? err.message : "Failed to save prefix");
@@ -259,6 +262,8 @@ export function SettingsClient() {
 
   return (
     <div className="space-y-4">
+      <SettingsProfileEntry />
+
       <Card className="min-h-[10rem]">
         <CardContent className="p-4 sm:p-5">
           {initialLoad ? (

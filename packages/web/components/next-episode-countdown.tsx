@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TvFocusButton } from "@/components/tv/tv-focus-link";
 import { MediaImage } from "@/components/media-image";
+import { MediaArtPlaceholder } from "@/components/lazy-media-art-placeholder";
 import { api } from "@/lib/api";
 import { tvImageUrl } from "@/lib/tv-image";
 import { NEXT_EPISODE_COUNTDOWN_SECONDS } from "@/lib/playback-utils";
@@ -79,6 +81,7 @@ function PreviewStill({
   sizes,
   quality,
   eager,
+  onError,
 }: {
   url: string;
   ready: boolean;
@@ -86,6 +89,7 @@ function PreviewStill({
   sizes: string;
   quality: number;
   eager?: boolean;
+  onError?: () => void;
 }) {
   return (
     <MediaImage
@@ -101,6 +105,7 @@ function PreviewStill({
         ready ? "opacity-100" : "opacity-0",
         className,
       )}
+      onError={onError}
     />
   );
 }
@@ -120,10 +125,12 @@ export function NextEpisodeCountdownOverlay({
 }: NextEpisodeCountdownOverlayProps) {
   void _seriesTitle;
 
+  const [failedPreview, setFailedPreview] = useState<string | null>(null);
   const previewPath = countdown.episode.stillPath ?? fallbackArt ?? null;
   const previewUrl = tv
     ? tvImageUrl(previewPath, { hd: true })
     : api.imageUrl(previewPath);
+  const showPreview = Boolean(previewUrl && failedPreview !== previewUrl);
   const previewReady = usePreloadedImage(
     previewUrl,
     PLAYBACK_IMAGE_WIDTH,
@@ -181,17 +188,25 @@ export function NextEpisodeCountdownOverlay({
       data-tv-watch-next-preview=""
       className="relative aspect-video w-full overflow-hidden rounded-xl border-2 border-white/20 bg-neutral-950"
     >
-      {previewUrl ? (
+      {showPreview ? (
         <PreviewStill
-          url={previewUrl}
+          url={previewUrl!}
           ready={previewReady}
           eager={tv}
           quality={PLAYBACK_IMAGE_QUALITY}
           sizes={tv ? "32vw" : "20rem"}
+          onError={() => setFailedPreview(previewUrl)}
         />
       ) : (
-        <div className="flex h-full items-center justify-center bg-neutral-900 font-mono text-3xl font-bold text-white/35">
-          {String(countdown.episode.episodeNumber).padStart(2, "0")}
+        <div className="relative h-full w-full">
+          <MediaArtPlaceholder
+            variant="landscape"
+            seed={countdown.episode.id}
+            mediaType="tv"
+          />
+          <span className="absolute inset-0 z-[3] flex items-center justify-center font-mono text-3xl font-bold text-white/75 drop-shadow">
+            {String(countdown.episode.episodeNumber).padStart(2, "0")}
+          </span>
         </div>
       )}
 

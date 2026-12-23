@@ -89,7 +89,12 @@ describe("Fanart artwork", () => {
       data_dir: dir,
       server: {},
       metadata: { language: "fr-CA", fanart_api_key: "test-key" },
-      transcoding: { enabled: true, hls_segment_duration: 6, cache_dir: path.join(dir, "transcode") },
+      transcoding: {
+        enabled: true,
+        hls_segment_duration: 6,
+        cache_dir: path.join(dir, "transcode"),
+        hardware_acceleration: "none",
+      },
     } as AppConfig;
     const movies = path.join(dir, "movies");
     const tv = path.join(dir, "tv");
@@ -139,6 +144,8 @@ describe("Fanart artwork", () => {
     const metadata = {
       isConfigured: () => true,
       getTvdbId,
+      getMovieDetails: vi.fn(async () => null),
+      getTvDetails: vi.fn(async () => null),
       cacheImage: MetadataService.prototype.cacheImage,
       imageCacheDir: path.join(dir, "cache", "images"),
       resolveHdImageFilename: MetadataService.prototype.resolveHdImageFilename,

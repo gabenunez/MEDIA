@@ -2,6 +2,10 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { invalidateApiCache, seedApiCache } from "./api-cache";
+import {
+  recordOptimisticHomeProgress,
+  resetHomeProgressForTests,
+} from "./home-progress";
 import type { HomeData } from "./server-api";
 import { initialHomeData, useLiveHomeData } from "./use-live-home-data";
 
@@ -24,6 +28,7 @@ const cached = {
 
 afterEach(() => {
   invalidateApiCache();
+  resetHomeProgressForTests();
 });
 
 describe("initialHomeData", () => {
@@ -32,10 +37,11 @@ describe("initialHomeData", () => {
     expect(initialHomeData(null)).toEqual(cached);
   });
 
-  it("keeps an explicit seed ahead of the cache", () => {
-    seedApiCache("home", cached, 30_000);
+  it("prefers cached live data over an older server seed", () => {
     const seed = { ...cached, tmdbConfigured: false };
-    expect(initialHomeData(seed)).toBe(seed);
+    const cachedLive = { ...cached, tmdbConfigured: true };
+    seedApiCache("home", cachedLive, 30_000);
+    expect(initialHomeData(seed)).toBe(cachedLive);
   });
 
   it("stays empty when nothing has been fetched yet", () => {
@@ -44,6 +50,60 @@ describe("initialHomeData", () => {
 });
 
 describe("live Home", () => {
+  it("paints optimistic playback progress over a stale seed before reconciling", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const stale = { ...cached, continueWatching: [] };
+    seedApiCache("home", stale, 30_000);
+    recordOptimisticHomeProgress({
+      type: "movie",
+      fileId: 11,
+      mediaId: 7,
+      positionMs: 300_000,
+      durationMs: 600_000,
+      media: { id: 7, title: "Movie Night", type: "movie" },
+    });
+
+    let resolveHome!: (response: Response) => void;
+    const fetchHome = vi.fn(() => new Promise<Response>((resolve) => {
+      resolveHome = resolve;
+    }));
+    vi.stubGlobal("fetch", fetchHome);
+    useScanStatus.mockReturnValue({ status: null, activeScan: null, isScanning: false });
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    function HomeProbe() {
+      const { data } = useLiveHomeData(stale);
+      return createElement("span", null, data?.continueWatching[0]?.title ?? "None");
+    }
+
+    try {
+      await act(async () => root.render(createElement(HomeProbe)));
+      expect(container.textContent).toBe("Movie Night");
+      expect(fetchHome).toHaveBeenCalledOnce();
+
+      await act(async () => {
+        resolveHome(Response.json({
+          ...stale,
+          continueWatching: [{
+            id: 12,
+            itemType: "movie",
+            itemId: 11,
+            mediaId: 7,
+            title: "Server Movie Night",
+            positionMs: 300_000,
+            durationMs: 600_000,
+            percent: 50,
+          }],
+        }));
+      });
+      expect(container.textContent).toBe("Server Movie Night");
+    } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("replaces a cached catalog when the first live poll says its library was removed", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const initialData: HomeData = {

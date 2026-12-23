@@ -138,13 +138,21 @@ it.each([
         watchProgress: { positionMs: id === 42 ? 120_000 : 240_000, durationMs },
       };
     });
-    vi.spyOn(api, "getMedia").mockResolvedValue({
+    const pendingNextMedia: Array<(value: Record<string, unknown>) => void> = [];
+    let deferMediaLookup = false;
+    const showMedia = {
+      id: 37,
       title: "Test show",
       seasons: [{ seasonNumber: 1, episodes: [
-        { id: 42, episodeNumber: 1 },
-        { id: 43, episodeNumber: 2 },
+        { id: 42, episodeNumber: 1, title: "Opening" },
+        { id: 43, episodeNumber: 2, title: "The Next One" },
       ] }],
-    });
+    };
+    vi.spyOn(api, "getMedia").mockImplementation(() => (
+      deferMediaLookup
+        ? new Promise((resolve) => { pendingNextMedia.push(resolve); })
+        : Promise.resolve(showMedia)
+    ));
     const saveProgress = vi.spyOn(api, "saveProgress").mockResolvedValue({ success: true });
     vi.spyOn(api, "stopStream").mockResolvedValue({ success: true });
     // Change only the route; the watch component stays mounted.
@@ -155,6 +163,7 @@ it.each([
       const outgoing = JSON.parse(play.mock.lastCall?.[0] ?? "{}");
       expect(new URL(outgoing.url).searchParams.get("start")).toBe("120");
       await report(473); // 120s HLS offset + 473s into the stream.
+      deferMediaLookup = true;
       await act(async () => {
         if (transition === "autoplay") {
           window.__mediaNativePlayer?.onEnded?.();
@@ -164,6 +173,9 @@ it.each([
           playNow?.click();
         }
       });
+
+      await act(async () => { await Promise.resolve(); });
+      expect(document.title).toContain("The Next One");
 
       const incoming = JSON.parse(play.mock.lastCall?.[0] ?? "{}");
       expect(incoming).toMatchObject({
@@ -181,7 +193,14 @@ it.each([
           itemType: "episode", itemId: 42, durationMs: 600_000,
           positionMs: transition === "autoplay" ? 600_000 : 593_000,
         },
-        { mediaId: 37 },
+        expect.objectContaining({
+          mediaId: 37,
+          homeProgress: expect.objectContaining({
+            mediaId: 37,
+            fileId: 42,
+            completed: transition === "autoplay",
+          }),
+        }),
       );
       expect(saveProgress.mock.calls.every(([progress]) => progress.itemId === 42)).toBe(true);
 
@@ -192,9 +211,17 @@ it.each([
       await advance(10_000);
       expect(saveProgress).toHaveBeenLastCalledWith(
         { itemType: "episode", itemId: 43, durationMs: 900_000, positionMs: 30_000 },
-        { mediaId: 37 },
+        expect.objectContaining({
+          mediaId: 37,
+          homeProgress: expect.objectContaining({
+            mediaId: 37,
+            fileId: 43,
+            completed: false,
+          }),
+        }),
       );
     } finally {
+      for (const resolve of pendingNextMedia) resolve(showMedia);
       replace.mockReset();
       await dispose();
     }

@@ -52,10 +52,13 @@ declare global {
         MediaInfo: new (contentId: string, contentType: string) => CastMediaInfo;
         GenericMediaMetadata: new () => CastGenericMediaMetadata;
         LoadRequest: new (mediaInfo: CastMediaInfo) => CastLoadRequest;
+        Track: new (trackId: number, trackType: string) => CastTrack;
         TextTrackStyle: new () => CastTextTrackStyle;
         StreamType: { BUFFERED: string; LIVE: string };
-        TrackType: { TEXT: string };
-        TextTrackType: { SUBTITLES: string };
+        TrackType: { TEXT: string; AUDIO: string; VIDEO: string };
+        TextTrackType: { SUBTITLES: string; CAPTIONS: string; DESCRIPTIONS: string; CHAPTERS: string; METADATA: string };
+        HlsSegmentFormat: { TS: string; FMP4: string };
+        HlsVideoSegmentFormat: { MPEG2_TS: string; FMP4: string };
       };
       AutoJoinPolicy: { ORIGIN_SCOPED: string };
     };
@@ -109,7 +112,13 @@ declare global {
   }
 
   interface CastMediaInfo {
+    contentId: string;
+    contentType: string;
+    contentUrl?: string;
+    duration?: number | null;
     streamType: string;
+    hlsSegmentFormat?: string;
+    hlsVideoSegmentFormat?: string;
     metadata: CastGenericMediaMetadata;
     tracks?: CastTrack[];
     textTrackStyle?: CastTextTrackStyle;
@@ -122,8 +131,10 @@ declare global {
   }
 
   interface CastLoadRequest {
+    media: CastMediaInfo;
     currentTime?: number;
     autoplay?: boolean;
+    activeTrackIds?: number[];
   }
 
   interface CastTrack {

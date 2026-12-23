@@ -64,7 +64,7 @@ export default async function HomePage() {
       <section className="container home-highlights" aria-label="What you can do with MEDIA!">
         <div>
           <h2>Use the files you have</h2>
-          <p>Add your movie and TV folders. Your files stay where they are.</p>
+          <p>Guided first-run setup adds one or more folders without moving them, lets you revisit steps without losing entries, offers optional tested API keys, shows shared Docker drives automatically, and finishes with a full-width ready celebration that fades into your library. Missing posters and stills fall back to generated artwork so shelves stay finished.</p>
         </div>
         <div>
           <h2>Download anywhere</h2>
@@ -74,6 +74,11 @@ export default async function HomePage() {
           <h2>Keep your Plex progress</h2>
           <p>Bring over watched titles and resume points.</p>
           <Link className="text-link" href="/plex/">Switch from Plex <ArrowRight aria-hidden="true" /></Link>
+        </div>
+        <div>
+          <h2>Profiles for the household</h2>
+          <p>Owner, Adult, and Kids profiles with PINs, ratings, hidden titles, and custom pictures.</p>
+          <Link className="text-link" href="/docs/#accounts">Profile controls <ArrowRight aria-hidden="true" /></Link>
         </div>
         <div>
           <h2>Every track, handled</h2>

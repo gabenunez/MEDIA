@@ -4,7 +4,9 @@ import { resolveLegacyRouteRedirect } from "@media-app/shared";
 import { withBasePath } from "@/lib/base-path";
 import {
   isLoginPath,
+  normalizeInternalRewriteUrl,
   resolveAuthStatusUrl,
+  resolveExternalOrigin,
   safeInternalPath,
 } from "./lib/auth-html-gate";
 import {
@@ -20,12 +22,13 @@ import {
  * does not fetch library data. After login the client fully reloads.
  */
 export async function proxy(request: NextRequest) {
+  const publicOrigin = resolveExternalOrigin(request.nextUrl, request.headers);
   const redirect = resolveLegacyRouteRedirect(
     request.nextUrl.pathname,
     request.nextUrl.search,
   );
   if (redirect) {
-    return NextResponse.redirect(new URL(withBasePath(redirect), request.url));
+    return NextResponse.redirect(new URL(withBasePath(redirect), publicOrigin));
   }
 
   const status = await getAuthStatus(request);
@@ -37,9 +40,13 @@ export async function proxy(request: NextRequest) {
         request.nextUrl.searchParams.get("next"),
       );
       const dest = request.nextUrl.clone();
+      const external = new URL(publicOrigin);
+      dest.protocol = external.protocol;
+      dest.hostname = external.hostname;
+      dest.port = external.port;
       dest.search = "";
       if (next) {
-        const parsed = new URL(next, request.nextUrl.origin);
+        const parsed = new URL(next, publicOrigin);
         dest.pathname = parsed.pathname;
         dest.search = parsed.search;
       } else {
@@ -60,7 +67,7 @@ export async function proxy(request: NextRequest) {
   const loginUrl = request.nextUrl.clone();
   loginUrl.pathname = "/login/";
   loginUrl.search = search;
-  return NextResponse.rewrite(loginUrl);
+  return NextResponse.rewrite(normalizeInternalRewriteUrl(loginUrl));
 }
 
 export const config = {

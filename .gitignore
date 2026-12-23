@@ -16,3 +16,6 @@ config.yaml
 *.log
 pnpm-debug.log*
 *.tsbuildinfo
+
+# Staged zero-downtime releases
+releases/

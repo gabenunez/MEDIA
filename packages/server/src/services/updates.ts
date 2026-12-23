@@ -5,6 +5,9 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { GITHUB_REPO, compareVersions, isNewerVersion, normalizeVersion } from "@media-app/shared";
 import { resolveConfigDir } from "../utils/paths.js";
+import { isContainerInstall } from "../utils/container.js";
+
+export { isContainerInstall } from "../utils/container.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -146,14 +149,17 @@ export function detectInstallDir(): string {
 }
 
 export function getCurrentVersion(installDir = detectInstallDir()): string {
-  try {
-    const pkgPath = path.join(installDir, "package.json");
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as { version?: string };
-    if (pkg.version?.trim()) {
-      return normalizeVersion(pkg.version);
+  const candidates = [process.env.MEDIA_RELEASE_DIR?.trim(), installDir].filter(Boolean) as string[];
+  for (const dir of candidates) {
+    try {
+      const pkgPath = path.join(dir, "package.json");
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as { version?: string };
+      if (pkg.version?.trim()) {
+        return normalizeVersion(pkg.version);
+      }
+    } catch {
+      // try the next candidate
     }
-  } catch {
-    // fall through
   }
 
   return "0.0.0";
@@ -184,7 +190,7 @@ const UPDATE_STEP_LABELS: Record<UpdatePhase, string> = {
   preparing: "Prepare update",
   downloading: "Download release",
   building: "Build application",
-  restarting: "Restart server",
+  restarting: "Promote release",
   complete: "Complete",
   failed: "Failed",
   unknown: "Working",
@@ -533,11 +539,6 @@ export function isUpdateInProgress(): boolean {
     // Another process may be cleaning it up.
   }
   return false;
-}
-
-/** True when running inside the official Docker image. */
-export function isContainerInstall(): boolean {
-  return process.env.MEDIA_CONTAINER === "1";
 }
 
 function isUpdateSupported(installDir: string): boolean {

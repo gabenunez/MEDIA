@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppConfig } from "@media-app/shared";
 import type { ConfigManager } from "../config.js";
 import { runMigrations, type DatabaseInstance } from "../db/index.js";
@@ -63,10 +63,19 @@ describe("transcode session settings routes", () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     transcodeSessionTracker.clear();
     await app.close();
     sqlite.close();
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("reports container library guidance and already-shared media folders", async () => {
+    vi.stubEnv("MEDIA_CONTAINER", "1");
+    const response = await app.inject("/api/library-environment");
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ container: true });
+    expect(Array.isArray(response.json().mediaFolders)).toBe(true);
   });
 
   it("saves the beta release preference and validates input", async () => {

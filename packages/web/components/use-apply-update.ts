@@ -6,7 +6,7 @@ import { useUpdateStatus } from "@/components/update-status-provider";
 
 function updateErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message === "Failed to fetch") {
-    return "Could not reach the server. If an update is already running, wait for the restart and refresh this page.";
+    return "Could not reach the server. If an update is already running, wait for it to finish and refresh this page.";
   }
   if (error instanceof Error) return error.message;
   return "Update failed to start";

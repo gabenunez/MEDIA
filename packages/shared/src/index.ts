@@ -1,6 +1,7 @@
 export * from "./constants.js";
 export * from "./version.js";
 export * from "./types.js";
+export * from "./profiles.js";
 export * from "./stream-quality.js";
 export * from "./hardware-acceleration.js";
 export * from "./offline-quality.js";

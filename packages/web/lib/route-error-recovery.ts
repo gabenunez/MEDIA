@@ -9,6 +9,7 @@ const STATIC_APP_ROUTES = new Set([
   "/browse/",
   "/settings/",
   "/downloads/",
+  "/profiles/",
   "/continue/",
   "/recent/",
   "/favorites/",

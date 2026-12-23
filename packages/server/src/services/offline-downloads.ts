@@ -10,7 +10,7 @@ import {
   type TranscodingConfig,
   type VideoDynamicRange,
 } from "@media-app/shared";
-import { checkHevcEncoderAvailable, probeFile } from "../utils/ffmpeg.js";
+import { checkHevcEncoderAvailable, hasLiveForeignFfmpegInDir, probeFile } from "../utils/ffmpeg.js";
 import { progressFromFfmpegLine } from "../utils/ffmpeg-progress.js";
 import {
   getHardwareAcceleration,
@@ -18,6 +18,11 @@ import {
   resolveHardwareVideoEncoderPlan,
   type HardwareVideoEncoderPlan,
 } from "../utils/hardware-acceleration.js";
+import {
+  isProcessOwnerAlive,
+  removeProcessOwner,
+  writeProcessOwner,
+} from "../utils/process-owner.js";
 
 export type OfflineJobStatus = "queued" | "encoding" | "ready" | "error";
 
@@ -44,6 +49,7 @@ export interface OfflineJobMeta {
 interface ActiveEncode {
   process: ChildProcess;
   startedAt: number;
+  dir: string;
 }
 
 const OUTPUT_NAME = "output.mp4";
@@ -152,6 +158,7 @@ export function stopOfflineEncode(id: string): void {
   } catch {
     // already exited
   }
+  removeProcessOwner(session.dir);
   active.delete(id);
 }
 
@@ -171,6 +178,7 @@ export function recoverOrphanedOfflineJobs(cacheDir: string): number {
     const meta = readMeta(dir);
     if (!meta) continue;
     if (meta.status === "encoding" || meta.status === "queued") {
+      if (isProcessOwnerAlive(dir) || hasLiveForeignFfmpegInDir(dir)) continue;
       if (!active.has(meta.id)) {
         writeMeta(dir, {
           ...meta,
@@ -349,7 +357,8 @@ function runEncode(
     const child = spawn("ffmpeg", args, {
       stdio: ["ignore", "pipe", logStream],
     });
-    active.set(id, { process: child, startedAt: Date.now() });
+    writeProcessOwner(dir, { encoderPid: child.pid ?? null });
+    active.set(id, { process: child, startedAt: Date.now(), dir });
     updateMeta(dir, { status: "encoding", progress: 0, error: null });
 
     child.stdout?.on("data", (chunk: Buffer) => {
@@ -368,6 +377,7 @@ function runEncode(
         // closed
       }
       active.delete(id);
+      removeProcessOwner(dir);
       updateMeta(dir, { status: "error", error, progress: 0 });
       pumpQueue();
       reject(new Error(error));
@@ -384,6 +394,7 @@ function runEncode(
         // closed
       }
       active.delete(id);
+      removeProcessOwner(dir);
       pumpQueue();
 
       if (code !== 0 || !fs.existsSync(partial)) {

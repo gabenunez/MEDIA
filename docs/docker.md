@@ -47,9 +47,9 @@ simple image pull — nothing is lost.
    docker compose up -d
    ```
 
-4. Open **http://localhost:8096**. Under **Add your first library**, choose a type and browse to the folder under **Media** (or enter `/media/movies` or `/media/tv` directly). Select **Add and scan**. Add more folders in **Settings → Media Libraries**.
+4. Open **http://localhost:8096**. Under **Add your folders**, MEDIA! detects the container and lists folders already shared under `/media` and `/mnt`. Select one or more folders, choose whether each should scan as Movies or TV Shows, optionally give each a custom name, then select **Add libraries and scan**. You can also enter a custom folder path, or follow the on-screen volume and `docker compose up -d --force-recreate` steps if you need to expose another host drive. The same shared-folder guidance remains available from **Browse** and **Settings → Media Libraries**.
 
-You can watch as soon as titles appear. Add a [TMDB API key](https://www.themoviedb.org/settings/api) later for posters and descriptions, or set `TMDB_API_KEY` before starting the container for the first time.
+After scanning finds titles, MEDIA! offers an optional API keys step before the ready screen; keys are tested before saving and can be changed later in Settings. Press **Go to your library** when ready. Add a [TMDB API key](https://www.themoviedb.org/settings/api) for posters and descriptions, or set `TMDB_API_KEY` before starting the container for the first time.
 
 ---
 
@@ -77,7 +77,11 @@ docker compose up -d
 
 Your config, database, watch history, and artwork are in the `/config` and
 `/data` volumes, so they carry over untouched. The in-app updater is disabled
-inside containers and points you to this command instead.
+inside containers and **Settings → Updates** keeps this command visible instead.
+
+Docker Compose replaces the container, so expect a brief connection gap while
+the new container starts. Native Linux/systemd and source installs use the
+staged blue/green updater for zero-downtime promotion.
 
 Pin a specific version instead of `latest` for reproducible deploys:
 

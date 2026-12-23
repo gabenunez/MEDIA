@@ -10,6 +10,7 @@ import type { ScannerService } from "../services/scanner.js";
 import type { MetadataService } from "../services/metadata.js";
 import type { ThemeService } from "../services/themes.js";
 import { getBrowseShortcuts } from "../config.js";
+import { getContainerMediaFolders, isContainerInstall } from "../utils/container.js";
 import { browseDirectory, validateLibraryPath } from "../utils/paths.js";
 import {
   checkFfmpegAvailable,
@@ -40,6 +41,13 @@ import {
   getHardwareAcceleration,
   resetHardwareAccelerationState,
 } from "../utils/hardware-acceleration.js";
+import {
+  shouldValidateApiKey,
+  validateFanartApiKey,
+  validateOpenSubtitlesApiKey,
+  validateTmdbApiKey,
+  validateWyzieApiKey,
+} from "../services/api-key-validation.js";
 
 /** Report whether an API key is set (not the placeholder) and its masked preview. */
 function maskApiKey(raw?: string | null): { configured: boolean; preview: string } {
@@ -293,6 +301,14 @@ export async function settingsRoutes(
     },
   );
 
+  app.get("/api/library-environment", async () => {
+    const container = isContainerInstall();
+    return {
+      container,
+      mediaFolders: container ? getContainerMediaFolders() : [],
+    };
+  });
+
   app.get<{ Querystring: { path?: string } }>("/api/browse", async (request) => {
     return browseDirectory(request.query.path);
   });
@@ -485,6 +501,17 @@ export async function settingsRoutes(
         });
       }
 
+      try {
+        if (osKey !== undefined && shouldValidateApiKey(osKey)) {
+          await validateOpenSubtitlesApiKey(osKey);
+        }
+        if (wyzieKey !== undefined && shouldValidateApiKey(wyzieKey)) {
+          await validateWyzieApiKey(wyzieKey);
+        }
+      } catch (err) {
+        return reply.status(400).send({ error: errorMessage(err, "Invalid subtitle API key") });
+      }
+
       if (osKey !== undefined) {
         configManager.setOpenSubtitlesApiKey(osKey);
       }
@@ -512,6 +539,14 @@ export async function settingsRoutes(
         return reply.status(400).send({ error: "fanart_api_key is required" });
       }
 
+      if (shouldValidateApiKey(apiKey)) {
+        try {
+          await validateFanartApiKey(apiKey);
+        } catch (err) {
+          return reply.status(400).send({ error: errorMessage(err, "Invalid fanart.tv API key") });
+        }
+      }
+
       configManager.setFanartApiKey(apiKey);
       const trimmed = apiKey.trim();
       const configured = Boolean(trimmed && trimmed !== "YOUR_KEY_HERE");
@@ -535,6 +570,14 @@ export async function settingsRoutes(
       const apiKey = request.body?.tmdb_api_key;
       if (apiKey === undefined) {
         return reply.status(400).send({ error: "tmdb_api_key is required" });
+      }
+
+      if (shouldValidateApiKey(apiKey)) {
+        try {
+          await validateTmdbApiKey(apiKey);
+        } catch (err) {
+          return reply.status(400).send({ error: errorMessage(err, "Invalid TMDB API key") });
+        }
       }
 
       metadata.setApiKey(apiKey);

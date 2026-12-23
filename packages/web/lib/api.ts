@@ -1,4 +1,12 @@
 import { cachedFetch, invalidateApiCache } from "./api-cache";
+import {
+  clearPendingHomeProgress,
+  reconcileServerHomeProgress,
+  recordOptimisticHomeProgress,
+  settleHomeProgressSaves,
+  trackHomeProgressSave,
+  type HomeProgressContext,
+} from "./home-progress";
 import { withBasePath } from "./base-path";
 import {
   isServerUnreachableError,
@@ -93,6 +101,7 @@ export interface MediaItem {
   type: "movie" | "tv";
   genres?: string | null;
   rating?: number | null;
+  contentRating?: string | null;
   needsMatch?: boolean | null;
   matchConfidence?: number | null;
   watchedAt?: string | null;
@@ -148,6 +157,11 @@ export interface BrowseResult {
 export interface BrowseShortcut {
   label: string;
   path: string;
+}
+
+export interface LibraryEnvironment {
+  container: boolean;
+  mediaFolders: Array<BrowseShortcut & { kind: "movies" | "tv" | "other" }>;
 }
 
 export interface LibraryDeck {
@@ -362,6 +376,7 @@ export interface CastPrepareResponse {
   contentUrl: string;
   contentType: string;
   title: string;
+  durationSeconds?: number | null;
   posterUrl?: string | null;
   subtitleUrl?: string | null;
   startTime: number;
@@ -439,6 +454,8 @@ export interface StreamInfo {
   /** True when the server resolved playback from this client's runtime probe. */
   capabilitiesApplied?: boolean;
   nativeTvPlaybackMode?: "direct" | "remux" | "transcode" | "unsupported";
+  /** Short-lived, file-scoped token for AirPlay's device-side media fetches. */
+  airPlayToken?: string | null;
   dynamicRange?: {
     dolbyVision: boolean;
     dolbyVisionProfile: number | null;
@@ -461,6 +478,71 @@ export interface AuthStatus {
   authenticated: boolean;
   /** Present when server.public_prefix is configured (e.g. /reel). */
   publicPrefix?: string;
+}
+
+export interface ProfileStats {
+  totalTitles: number;
+  visibleTitles: number;
+  hiddenTitles: number;
+  hiddenByRating: number;
+  handPickedExclusions: number;
+}
+
+export interface UserProfile {
+  id: number;
+  name: string;
+  avatarColor: string;
+  avatarPath: string | null;
+  isChild: boolean;
+  movieRatingLimit: string;
+  tvRatingLimit: string;
+  hideUnrated: boolean;
+  hasPin: boolean;
+  createdAt: string;
+  updatedAt: string;
+  totalTitleCount: number;
+  visibleTitleCount: number;
+  stats: ProfileStats;
+}
+
+export interface ProfileExclusion {
+  id: number;
+  title: string;
+  year: number | null;
+  type: "movie" | "tv";
+  posterPath: string | null;
+  contentRating: string | null;
+  addedAt: string;
+}
+
+export interface ProfileDetail extends UserProfile {
+  exclusions: ProfileExclusion[];
+}
+
+export interface ProfileSearchResult extends MediaItem {
+  excluded: boolean;
+  allowedByRating: boolean;
+}
+
+export interface ProfilesResponse {
+  profiles: UserProfile[];
+  currentProfileId: number | null;
+  selected: boolean;
+}
+
+export interface ProfileCreateInput {
+  name: string;
+  avatarColor?: string;
+  isChild?: boolean;
+  movieRatingLimit?: string;
+  tvRatingLimit?: string;
+  hideUnrated?: boolean;
+  pin?: string;
+  verifyPin?: string;
+}
+
+export interface ProfileUpdateInput extends Partial<ProfileCreateInput> {
+  removePin?: boolean;
 }
 
 export const api = {
@@ -493,12 +575,71 @@ export const api = {
       },
     ),
   getStatus: () => fetchApi<ServerStatus>("/api/status", { cache: "no-store" }),
-  getHome: () =>
+  getProfiles: () => fetchApi<ProfilesResponse>("/api/profiles", { cache: "no-store" }),
+  getProfile: (id: number) =>
+    fetchApi<ProfileDetail>(`/api/profiles/${id}`, { cache: "no-store" }),
+  createProfile: (data: ProfileCreateInput) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>("/api/profiles", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateProfile: (id: number, data: ProfileUpdateInput) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>(`/api/profiles/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  deleteProfile: (id: number) =>
+    fetchApi<{ success: boolean }>(`/api/profiles/${id}`, { method: "DELETE" }),
+  uploadProfileAvatar: (id: number, file: File, verifyPin?: string) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>(`/api/profiles/${id}/avatar`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": file.type,
+        ...(verifyPin ? { "X-Profile-Pin": verifyPin } : {}),
+      },
+      body: file,
+    }),
+  deleteProfileAvatar: (id: number, verifyPin?: string) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>(`/api/profiles/${id}/avatar`, {
+      method: "DELETE",
+      ...(verifyPin ? { headers: { "X-Profile-Pin": verifyPin } } : {}),
+    }),
+  switchProfile: (id: number, pin?: string) =>
+    fetchApi<{ success: boolean; profile: UserProfile }>(`/api/profiles/${id}/switch`, {
+      method: "POST",
+      body: JSON.stringify(pin ? { pin } : {}),
+    }).then((result) => {
+      clearPendingHomeProgress();
+      invalidateApiCache();
+      return result;
+    }),
+  addProfileExclusion: (profileId: number, mediaItemId: number) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>(
+      `/api/profiles/${profileId}/exclusions`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ mediaItemId }),
+      },
+    ),
+  removeProfileExclusion: (profileId: number, mediaItemId: number) =>
+    fetchApi<{ success: boolean; profile: ProfileDetail }>(
+      `/api/profiles/${profileId}/exclusions/${mediaItemId}`,
+      { method: "DELETE" },
+    ),
+  searchProfileExclusions: (profileId: number, query: string) =>
+    fetchApi<{ results: ProfileSearchResult[] }>(
+      `/api/profiles/${profileId}/exclusions/search?q=${encodeURIComponent(query)}`,
+    ),
+  getHome: (options?: { force?: boolean }) =>
     cachedFetch(
       "home",
-      () => fetchApi<HomeData>("/api/home"),
+      async () => {
+        const revision = await settleHomeProgressSaves();
+        const data = await fetchApi<HomeData>("/api/home");
+        return reconcileServerHomeProgress(data, revision);
+      },
       30_000,
-      { waitForFresh: true },
+      { waitForFresh: true, force: options?.force },
     ),
   getDecks: () =>
     cachedFetch("decks", () => fetchApi<LibraryDeck[]>("/api/decks"), 60_000),
@@ -597,6 +738,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ sourcePaths }),
     }),
+  getLibraryEnvironment: () => fetchApi<LibraryEnvironment>("/api/library-environment"),
   browse: (path?: string) =>
     fetchApi<BrowseResult>(
       `/api/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`,
@@ -610,7 +752,7 @@ export const api = {
       },
     ),
   createLibrary: (data: { name: string; type: "movies" | "tv"; path: string }) =>
-    fetchApi<{ success: boolean }>("/api/libraries", {
+    fetchApi<{ success: boolean; library?: Library }>("/api/libraries", {
       method: "POST",
       body: JSON.stringify(data),
     }),
@@ -690,7 +832,7 @@ export const api = {
       return result;
     }),
   setMediaWatched: (mediaItemId: number, watched: boolean) =>
-    fetchApi<{ success: boolean; watched: boolean }>(`/api/media/${mediaItemId}/watched`, {
+    fetchApi<{ success: boolean; watched: boolean; watchedAt?: string | null }>(`/api/media/${mediaItemId}/watched`, {
       method: "PATCH",
       body: JSON.stringify({ watched }),
     }).then((result) => {
@@ -867,9 +1009,18 @@ export const api = {
       positionMs: number;
       durationMs?: number;
     },
-    options?: { keepalive?: boolean; mediaId?: number },
+    options?: {
+      keepalive?: boolean;
+      mediaId?: number;
+      homeProgress?: HomeProgressContext;
+    },
   ) => {
-    const request = options?.keepalive
+    const homeProgress = options?.homeProgress;
+    if (homeProgress) {
+      recordOptimisticHomeProgress(homeProgress);
+    }
+
+    const rawRequest = options?.keepalive
       ? fetch(apiUrl("/api/watch-progress"), {
           method: "POST",
           credentials: "include",
@@ -886,9 +1037,12 @@ export const api = {
           method: "POST",
           body: JSON.stringify(data),
         });
+    const request = homeProgress
+      ? trackHomeProgressSave(rawRequest)
+      : rawRequest;
 
     return request.then((result) => {
-      invalidateApiCache("home");
+      if (!homeProgress) invalidateApiCache("home");
       invalidateApiCache("continue");
       if (options?.mediaId && Number.isFinite(options.mediaId)) {
         invalidateApiCache(`media:${options.mediaId}`);
@@ -961,9 +1115,13 @@ export const api = {
     hlsQuality?: StreamQuality | "remux",
     audioTrackIndex?: number | null,
     burnSubtitleId?: number | null,
+    airPlayToken?: string | null,
   ) => {
     if (quality === "original" && !hlsQuality && burnSubtitleId == null) {
-      return apiUrl(`/api/stream/${fileId}?type=${type}`);
+      const direct = apiUrl(`/api/stream/${fileId}?type=${type}`);
+      return airPlayToken
+        ? `${direct}&castToken=${encodeURIComponent(airPlayToken)}`
+        : direct;
     }
     const effectiveQuality = hlsQuality ?? quality;
     const params = new URLSearchParams({ type, quality: effectiveQuality });
@@ -980,6 +1138,9 @@ export const api = {
     }
     if (cacheKey !== undefined) {
       params.set("_", String(cacheKey));
+    }
+    if (airPlayToken) {
+      params.set("castToken", airPlayToken);
     }
     return apiUrl(`/api/stream/${fileId}/hls/master.m3u8?${params.toString()}`);
   },

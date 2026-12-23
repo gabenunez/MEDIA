@@ -2,11 +2,10 @@
 #
 # Deploy MEDIA! to a remote server over SSH — one command, reliable.
 #
-# It SSHes to the host, fast-forwards the checkout to the target ref, then runs
-# the robust `restart-prod.sh --rebuild` on the server. That restart stops the
-# old stack by *listening socket* (not fragile pkill), rebuilds with the right
-# MEDIA_PUBLIC_PREFIX, and starts a fresh supervisor — so a stale old process
-# can never keep serving after a deploy.
+# It SSHes to the host, updates the control scripts to the target ref, then
+# runs the staged blue/green updater. The live process keeps serving while the
+# candidate release is fetched, built, migrated, and health-checked; promotion
+# is an atomic gateway switch followed by a drain of the previous slot.
 #
 # Usage:
 #   scripts/deploy-server.sh [user@host] [remote_dir] [git_ref]
@@ -57,29 +56,31 @@ git fetch --tags --force origin "$REF"
 git reset --hard FETCH_HEAD
 echo "now at: $(git log --oneline -1)"
 
-echo "== restart with rebuild (socket-truth stop, correct prefix, fresh start) =="
-bash scripts/restart-prod.sh --rebuild
+echo "== stage, build, and promote without downtime =="
+MEDIA_INSTALL_DIR="$REMOTE_DIR" MEDIA_RELEASE_REF="$REF" MEDIA_NONINTERACTIVE=1 \
+  bash scripts/update.sh
 
 echo "== wait for health =="
 PORT="$(awk '/^server:/{f=1} f&&/^  port:/{print $2; exit}' config.yaml 2>/dev/null)"
 PORT="${PORT:-8096}"
-API_PORT=$((PORT + 1))
+PREFIX="$(awk '/^server:/{f=1} f&&/^  public_prefix:/{gsub(/"/, "", $2); print $2; exit}' config.yaml 2>/dev/null || true)"
+PREFIX="${PREFIX%/}"
 ok=""
 for _ in $(seq 1 60); do
-  if curl -sf -m 3 "http://127.0.0.1:${API_PORT}/api/health" >/dev/null 2>&1 \
-     && curl -sf -m 3 "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
+  if curl -sf -m 3 "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1 \
+     && curl -sf -m 3 "http://127.0.0.1:${PORT}${PREFIX}/" >/dev/null 2>&1; then
     ok=1; break
   fi
   sleep 1
 done
 if [ -z "$ok" ]; then
-  echo "HEALTH CHECK FAILED — api :$API_PORT / gateway :$PORT not responding" >&2
+  echo "HEALTH CHECK FAILED — gateway :$PORT or public web path ${PREFIX:-/} not responding" >&2
   exit 1
 fi
-echo "healthy: api :$API_PORT + gateway :$PORT"
+echo "healthy: gateway :$PORT (${PREFIX:-/})"
 
-# Confirm the freshly started API process is actually new (not a stale one).
-echo "running: $(ps -eo etime,cmd | grep '[d]ist/index.js' | head -1 | sed 's/^ *//')"
+echo "== active release =="
+node scripts/release-manager.mjs status
 REMOTE
 
 step "Deploy complete — $HOST is now on '$REF'"

@@ -1,261 +1,34 @@
 #!/usr/bin/env bash
+# Stable MEDIA! service supervisor. It keeps the runtime supervisor alive even
+# on non-systemd seedboxes, while systemd still provides boot integration and
+# a second restart layer.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
+export MEDIA_INSTALL_DIR="${MEDIA_INSTALL_DIR:-$ROOT}"
+export PATH="${HOME}/node/bin:${PATH:-}"
 
-# Only one production supervisor may own the API/Web pair.
-SUPERVISOR_LOCK_DIR="$ROOT/data/.start-prod.lock"
-mkdir -p "$ROOT/data"
-if ! mkdir "$SUPERVISOR_LOCK_DIR" 2>/dev/null; then
-  existing_pid="$(cat "$SUPERVISOR_LOCK_DIR/pid" 2>/dev/null || true)"
-  if [[ -n "$existing_pid" ]] && kill -0 "$existing_pid" 2>/dev/null; then
-    echo "MEDIA! supervisor already running (pid $existing_pid)" >&2
-    exit 0
-  fi
-  rm -rf "$SUPERVISOR_LOCK_DIR"
-  mkdir "$SUPERVISOR_LOCK_DIR"
-fi
-echo "$$" >"$SUPERVISOR_LOCK_DIR/pid"
+stopping=0
+child_pid=""
 
-read_config_port() {
-  local config="$ROOT/config.yaml"
-  if [[ -f "$config" ]]; then
-    awk '/^server:/{found=1} found && /^  port:/{print $2; exit}' "$config"
+forward_stop() {
+  stopping=1
+  if [[ -n "$child_pid" ]] && kill -0 "$child_pid" 2>/dev/null; then
+    kill -TERM "$child_pid" 2>/dev/null || true
   fi
 }
 
-read_config_public_prefix() {
-  local config="$ROOT/config.yaml"
-  if [[ -f "$config" ]]; then
-    awk '/^server:/{found=1} found && /^  public_prefix:/{gsub(/"/, "", $2); print $2; exit}' "$config"
-  fi
-}
+trap forward_stop TERM INT
 
-CONFIG_PORT="$(read_config_port || true)"
-PUBLIC_PORT="${MEDIA_PORT:-${CONFIG_PORT:-8096}}"
-# Drop build-only env so a prior `pnpm build` cannot point runtime at the prerender API.
-unset MEDIA_PRERENDER_BUILD MEDIA_PRERENDER_API_PORT MEDIA_INTERNAL_API_URL
-API_PORT="${MEDIA_INTERNAL_API_PORT:-$((PUBLIC_PORT + 1))}"
-HOST="${MEDIA_HOST:-0.0.0.0}"
-PUBLIC_PREFIX="${MEDIA_PUBLIC_PREFIX:-$(read_config_public_prefix || true)}"
-PUBLIC_PREFIX="${PUBLIC_PREFIX%/}"
-if [[ -n "$PUBLIC_PREFIX" && "$PUBLIC_PREFIX" != /* ]]; then
-  PUBLIC_PREFIX="/$PUBLIC_PREFIX"
-fi
-export MEDIA_PUBLIC_PREFIX="${PUBLIC_PREFIX}"
-if [[ -z "${MEDIA_INTERNAL_TOKEN:-}" ]]; then
-  MEDIA_INTERNAL_TOKEN="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
-fi
-export MEDIA_INTERNAL_TOKEN
-
-if [[ ! -f "$ROOT/packages/web/.next/standalone/packages/web/server.js" ]]; then
-  echo "Missing Next standalone build. Run: pnpm build" >&2
-  exit 1
-fi
-
-API_PID=""
-WEB_PID=""
-GATEWAY_PID=""
-LOG_PRUNE_PID=""
-
-# Resolve the file our launcher redirects stdout/stderr into, so we can keep it
-# trimmed to the last 30 days instead of letting it grow without bound.
-resolve_log_file() {
-  if [[ -n "${MEDIA_LOG_FILE:-}" ]]; then
-    printf '%s' "$MEDIA_LOG_FILE"
-  elif [[ -f "${HOME}/.config/media-app/reel.log" ]]; then
-    printf '%s' "${HOME}/.config/media-app/reel.log"
-  elif [[ -f "${HOME}/.config/reel/reel.log" ]]; then
-    printf '%s' "${HOME}/.config/reel/reel.log"
-  else
-    printf '%s' "${HOME}/.config/media-app/reel.log"
-  fi
-}
-
-LOG_FILE="$(resolve_log_file)"
-LOG_RETENTION_DAYS="${MEDIA_LOG_RETENTION_DAYS:-30}"
-
-# Prune once now, then daily. Runs in the background so it never blocks the
-# stack; failures are non-fatal (the log just stays longer).
-start_log_pruner() {
-  [[ -f "$ROOT/scripts/prune-logs.mjs" ]] || return 0
-  (
-    while true; do
-      node "$ROOT/scripts/prune-logs.mjs" "$LOG_FILE" "$LOG_RETENTION_DAYS" || true
-      sleep 86400
-    done
-  ) &
-  LOG_PRUNE_PID=$!
-}
-
-cleanup_children() {
-  if [[ -n "$GATEWAY_PID" ]] && kill -0 "$GATEWAY_PID" 2>/dev/null; then
-    kill "$GATEWAY_PID" 2>/dev/null || true
-    wait "$GATEWAY_PID" 2>/dev/null || true
-  fi
-  if [[ -n "$WEB_PID" ]] && kill -0 "$WEB_PID" 2>/dev/null; then
-    kill "$WEB_PID" 2>/dev/null || true
-    wait "$WEB_PID" 2>/dev/null || true
-  fi
-  if [[ -n "$API_PID" ]] && kill -0 "$API_PID" 2>/dev/null; then
-    kill "$API_PID" 2>/dev/null || true
-    wait "$API_PID" 2>/dev/null || true
-  fi
-  GATEWAY_PID=""
-  WEB_PID=""
-  API_PID=""
-}
-
-stop_log_pruner() {
-  if [[ -n "$LOG_PRUNE_PID" ]] && kill -0 "$LOG_PRUNE_PID" 2>/dev/null; then
-    kill "$LOG_PRUNE_PID" 2>/dev/null || true
-    wait "$LOG_PRUNE_PID" 2>/dev/null || true
-  fi
-  LOG_PRUNE_PID=""
-}
-
-shutdown() {
-  trap - EXIT INT TERM
-  cleanup_children
-  stop_log_pruner
-  rm -rf "$SUPERVISOR_LOCK_DIR"
-  exit 0
-}
-
-trap 'cleanup_children; stop_log_pruner; rm -rf "$SUPERVISOR_LOCK_DIR"' EXIT
-trap shutdown INT TERM
-
-start_api() {
-  MEDIA_API_ONLY=1 MEDIA_INTERNAL_API_PORT="$API_PORT" MEDIA_WEB_INTERNAL_URL="http://127.0.0.1:${PUBLIC_PORT}" \
-    node packages/server/dist/index.js &
-  API_PID=$!
-}
-
-start_web() {
-  # When a public prefix is set, Next binds loopback-only and a tiny gateway
-  # owns PUBLIC_PORT so "/" can 302 to "{prefix}/" (Next alone 404s outside basePath).
-  # The gateway also sends /api straight to Fastify so streams skip Next's proxy.
-  local web_host="$HOST"
-  local web_port="$PUBLIC_PORT"
-  if [[ -n "$PUBLIC_PREFIX" ]]; then
-    web_host="127.0.0.1"
-    web_port="$((PUBLIC_PORT + 2))"
-  fi
-
-  HOSTNAME="$web_host" PORT="$web_port" \
-    MEDIA_INTERNAL_API_URL="http://127.0.0.1:${API_PORT}" \
-    MEDIA_INTERNAL_API_PORT="$API_PORT" \
-    MEDIA_RUNTIME_API_PORT="$API_PORT" \
-    MEDIA_PUBLIC_PREFIX="$PUBLIC_PREFIX" \
-    NEXT_PUBLIC_BASE_PATH="$PUBLIC_PREFIX" \
-    node packages/web/.next/standalone/packages/web/server.js &
-  WEB_PID=$!
-
-  if [[ -n "$PUBLIC_PREFIX" ]]; then
-    if ! wait_for_web "$web_port"; then
-      echo "MEDIA! web failed to become ready on :${web_port}" >&2
-      return 1
-    fi
-    MEDIA_HOST="$HOST" \
-      MEDIA_GATEWAY_PORT="$PUBLIC_PORT" \
-      MEDIA_WEB_UPSTREAM_PORT="$web_port" \
-      MEDIA_API_UPSTREAM_PORT="$API_PORT" \
-      MEDIA_PUBLIC_PREFIX="$PUBLIC_PREFIX" \
-      node "$ROOT/scripts/public-gateway.mjs" &
-    GATEWAY_PID=$!
-  fi
-}
-
-wait_for_web() {
-  local port="$1"
-  local probe_path="${PUBLIC_PREFIX:-}/"
-  for _ in $(seq 1 120); do
-    # Any HTTP response means Next is accepting connections (including 404/307).
-    if curl -sS -m 1 -o /dev/null "http://127.0.0.1:${port}${probe_path}" 2>/dev/null ||
-      curl -sS -m 1 -o /dev/null "http://127.0.0.1:${port}/" 2>/dev/null; then
-      return 0
-    fi
-    if ! kill -0 "$WEB_PID" 2>/dev/null; then
-      wait "$WEB_PID" 2>/dev/null || true
-      return 1
-    fi
-    sleep 0.25
-  done
-  return 1
-}
-
-wait_for_api() {
-  for _ in $(seq 1 120); do
-    if curl -sf "http://127.0.0.1:${API_PORT}/api/health" >/dev/null 2>&1; then
-      return 0
-    fi
-    if ! kill -0 "$API_PID" 2>/dev/null; then
-      wait "$API_PID" 2>/dev/null || true
-      return 1
-    fi
-    sleep 0.25
-  done
-  return 1
-}
-
-monitor_stack() {
-  local api_failures=0
-
-  while kill -0 "$API_PID" 2>/dev/null && kill -0 "$WEB_PID" 2>/dev/null; do
-    if [[ -n "$GATEWAY_PID" ]] && ! kill -0 "$GATEWAY_PID" 2>/dev/null; then
-      echo "MEDIA! gateway exited — restarting stack" >&2
-      return 1
-    fi
-
-    sleep 10
-
-    if curl -sf "http://127.0.0.1:${API_PORT}/api/health" >/dev/null 2>&1; then
-      api_failures=0
-      continue
-    fi
-
-    api_failures=$((api_failures + 1))
-    if [[ "$api_failures" -ge 3 ]]; then
-      echo "MEDIA! API stopped responding — restarting stack" >&2
-      return 1
-    fi
-  done
-
-  return 1
-}
-
-start_log_pruner
-
-while true; do
-  cleanup_children
-  start_api
-
-  if ! wait_for_api; then
-    echo "MEDIA! API failed to start — retrying in 5s" >&2
-    cleanup_children
-    sleep 5
-    continue
-  fi
-
-  if ! start_web; then
-    echo "MEDIA! web/gateway failed to start — retrying in 5s" >&2
-    cleanup_children
-    sleep 5
-    continue
-  fi
-
-  echo ""
-  echo "MEDIA! running:"
-  echo "  Web: http://localhost:${PUBLIC_PORT}${PUBLIC_PREFIX:+$PUBLIC_PREFIX/}"
-  echo "  API: http://127.0.0.1:${API_PORT}"
-  if [[ -n "$PUBLIC_PREFIX" ]]; then
-    echo "  Root / redirects to ${PUBLIC_PREFIX}/"
-  fi
-  echo ""
-
-  monitor_stack || true
-  echo "MEDIA! restarting stack in 2s..." >&2
-  cleanup_children
-  sleep 2
+while [[ "$stopping" -eq 0 ]]; do
+  node "$ROOT/scripts/runtime-supervisor.mjs" "$@" &
+  child_pid=$!
+  wait "$child_pid"
+  code=$?
+  child_pid=""
+  [[ "$stopping" -eq 1 ]] && break
+  echo "MEDIA! runtime exited (code $code); restarting in 1s" >&2
+  sleep 1
 done
+
+exit 0

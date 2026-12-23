@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -5,11 +8,18 @@ import { describe, expect, it, vi } from "vitest";
 import type { HomeData } from "@/lib/api";
 import { selectTvHomeSpotlight } from "@/lib/tv-home-spotlight";
 import { TvHomeSpotlight } from "@/components/tv/tv-home-spotlight";
-import { HomeView } from "./home-view";
+import { HomeView, shouldShowProfileSetup, shouldShowWelcome } from "./home-view";
 
 const mode = vi.hoisted(() => ({ tv: true }));
 const live = vi.hoisted(() => ({ isScanning: false }));
+const profileState = vi.hoisted(() => ({ profiles: [] as Array<Record<string, unknown>> }));
 vi.mock("@/lib/tv-mode", () => ({ useTvMode: () => mode.tv }));
+vi.mock("@/components/profile-provider", () => ({
+  useOptionalProfiles: () => ({
+    profiles: profileState.profiles,
+    currentProfile: profileState.profiles[0] ?? null,
+  }),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/components/auth-gate", () => ({
   useAuth: () => ({ loading: false, required: false, authenticated: true }),
@@ -122,6 +132,41 @@ describe("TV Home shelf order", () => {
   });
 });
 
+describe("first-run profile onboarding", () => {
+  const base = {
+    isTv: false,
+    unlocked: true,
+    hasData: true,
+    hasContent: false,
+    isScanning: false,
+    libraryCount: 0,
+    profileCount: 0,
+    profileSetupSkipped: false,
+  };
+
+  it("opens profile setup for a fresh install with no configured profile", () => {
+    expect(shouldShowProfileSetup(base)).toBe(true);
+  });
+
+  it("shows the welcome immediately until the fresh setup has been acknowledged", () => {
+    expect(shouldShowWelcome({ showProfileSetup: true, welcomeSeen: false })).toBe(true);
+    expect(shouldShowWelcome({ showProfileSetup: true, welcomeSeen: true })).toBe(false);
+    expect(shouldShowWelcome({ showProfileSetup: false, welcomeSeen: false })).toBe(false);
+  });
+
+  it.each([
+    ["already configured", { profileCount: 1 }],
+    ["skipped", { profileSetupSkipped: true }],
+    ["has a library", { libraryCount: 1 }],
+    ["has content", { hasContent: true }],
+    ["while scanning", { isScanning: true }],
+    ["on TV", { isTv: true }],
+    ["while locked", { unlocked: false }],
+  ])("stays out of the way when %s", (_label, override) => {
+    expect(shouldShowProfileSetup({ ...base, ...override })).toBe(false);
+  });
+});
+
 it("renders the prepared clear logo immediately on web for a resumable episode", () => {
   mode.tv = false;
   try {
@@ -158,9 +203,46 @@ it("uses the same spotlight on web and exposes shelf and setup links without scr
         .map((card) => card.getAttribute("data-tv-poster-layout")),
     ).toEqual(["landscape", "row", "row"]);
     expect(container.querySelector('a[aria-label="View all: Continue Watching"]')?.getAttribute("href")).toMatch(/^\/continue\/?$/);
-    expect(container.querySelector(".catalog-home-notices a")?.getAttribute("href")).toMatch(/^\/settings\/?#api-keys$/);
+    expect(container.querySelector("[data-home-tmdb-notice] a")?.getAttribute("href")).toMatch(/^\/settings\/?#api-keys$/);
+    expect(container.querySelector('[aria-label="Dismiss TMDB key notice"]')).toBeTruthy();
+    expect(container.querySelector(".tv-home-page")?.firstElementChild?.hasAttribute("data-home-tmdb-notice")).toBe(true);
+    expect(container.querySelector("[data-pwa-install-banner]")).toBeNull();
+    expect(container.textContent).not.toContain("Install MEDIA!");
     expect([...container.querySelectorAll("a")].some((link) => /^\/browse\/?$/.test(link.getAttribute("href") ?? ""))).toBe(true);
   } finally {
+    mode.tv = true;
+  }
+});
+
+it("dismisses the TMDB notice and remembers it across reloads", async () => {
+  mode.tv = false;
+  live.isScanning = false;
+  localStorage.clear();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  let root = createRoot(container);
+  try {
+    await act(async () => root.render(createElement(HomeView, { initialData: home })));
+    const dismissButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Dismiss TMDB key notice"]',
+    );
+    expect(dismissButton).toBeTruthy();
+    await act(async () => dismissButton?.click());
+    expect(container.querySelector("[data-home-tmdb-notice]")).toBeNull();
+    expect(localStorage.getItem("media:tmdb-tip-dismissed:/")).toBe("1");
+
+    await act(async () => root.unmount());
+    container.replaceChildren();
+    root = createRoot(container);
+    await act(async () => root.render(createElement(HomeView, { initialData: home })));
+    expect(container.querySelector("[data-home-tmdb-notice]")).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+    live.isScanning = false;
     mode.tv = true;
   }
 });
@@ -181,4 +263,42 @@ it("does not render the library scan loader in web home chrome", () => {
     live.isScanning = false;
     mode.tv = true;
   }
+});
+
+it("shows the first-run welcome without flashing the Home loading skeleton", async () => {
+  mode.tv = false;
+  live.isScanning = false;
+  profileState.profiles = [];
+  sessionStorage.clear();
+  const empty = {
+    continueWatching: [],
+    recentlyAdded: [],
+    favorites: [],
+    libraries: [],
+    decks: [],
+    tmdbConfigured: false,
+    recentPlay: null,
+  } satisfies HomeData;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(createElement(HomeView, { initialData: empty })));
+    expect(container.querySelector(".tv-home-page, [data-tv-home-shelf], .animate-pulse")).toBeNull();
+    await vi.waitFor(() => expect(container.textContent).toContain("Welcome to MEDIA!"));
+    expect(container.querySelector(".tv-home-page, [data-tv-home-shelf], .animate-pulse")).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+    profileState.profiles = [];
+    mode.tv = true;
+  }
+});
+
+it("imports the welcome screen eagerly so slow chunk loads cannot suspend into the Home skeleton", () => {
+  const source = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "home-view.tsx"), "utf8");
+  expect(source).toContain('import { FirstViewing } from "@/components/catalog/first-viewing";');
+  expect(source).not.toContain('from "next/dynamic"');
 });

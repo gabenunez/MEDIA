@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Clapperboard, Film, Loader2, Search, Tv, X } from "lucide-react";
+import { Film, Loader2, Search, Tv, X } from "lucide-react";
 import { api, type MediaItem } from "@/lib/api";
 import { MediaImage } from "@/components/media-image";
+import { MediaArtPlaceholder } from "@/components/lazy-media-art-placeholder";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { rememberMediaType } from "@/lib/media-type-hints";
@@ -254,11 +255,12 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
 }
 
 function SearchResultPoster({ item }: { item: MediaItem }) {
+  const [failed, setFailed] = useState(false);
   const imageUrl = api.imageUrl(item.posterPath);
 
   return (
     <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
-      {imageUrl ? (
+      {imageUrl && !failed ? (
         <MediaImage
           src={imageUrl}
           alt=""
@@ -266,15 +268,10 @@ function SearchResultPoster({ item }: { item: MediaItem }) {
           height={56}
           sizes="40px"
           className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-          {item.type === "movie" ? (
-            <Clapperboard className="h-4 w-4 text-primary" />
-          ) : (
-            <Tv className="h-4 w-4 text-primary" />
-          )}
-        </div>
+        <MediaArtPlaceholder variant="poster" seed={item.id} mediaType={item.type} />
       )}
     </div>
   );

@@ -25,11 +25,13 @@ export function OfflineDownloadButton({
   type,
   size = "lg",
   className,
+  compactOnMobile = false,
 }: {
   fileId: number;
   type: OfflineWatchType;
   size?: "sm" | "lg" | "icon";
   className?: string;
+  compactOnMobile?: boolean;
 }) {
   const isTvMode = useTvMode();
   const supportsOfflineDownloads = useOfflineDownloadsSupported();
@@ -112,7 +114,11 @@ export function OfflineDownloadButton({
         ) : (
           <Download className="h-4 w-4" />
         )}
-        {size !== "icon" ? <span className="max-w-[11rem] truncate">{label}</span> : null}
+        {size !== "icon" ? (
+          <span className={cn("max-w-[11rem] truncate", compactOnMobile && "hidden sm:inline")}>
+            {label}
+          </span>
+        ) : null}
       </Button>
       {error ? <p className="max-w-[16rem] text-xs text-red-300">{error}</p> : null}
     </div>

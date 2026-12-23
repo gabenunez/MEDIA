@@ -20,19 +20,6 @@ export function supportsOfflineDownloads(): boolean {
   return isMobileClient() && !isIosDevice();
 }
 
-export function isStandalonePwa(): boolean {
-  if (typeof window === "undefined") return false;
-  if (window.matchMedia("(display-mode: standalone)").matches) return true;
-  const nav = navigator as Navigator & { standalone?: boolean };
-  return Boolean(nav.standalone);
-}
-
-export function shouldOfferPwaInstall(): boolean {
-  if (typeof window === "undefined") return false;
-  if (isStandalonePwa()) return false;
-  return true;
-}
-
 const AUTH_CACHE_KEY = "media:auth-status";
 
 export function cacheAuthStatus(status: {

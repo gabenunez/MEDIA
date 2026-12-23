@@ -102,6 +102,153 @@ describe("TV living-room catalog scale", () => {
   });
 });
 
+describe("web catalog shelf scrollbars", () => {
+  const css = readTvGlobalsCss(webRoot);
+  const tvRow = readFileSync(
+    path.join(webRoot, "components/tv/tv-row.tsx"),
+    "utf8",
+  );
+
+  it("keeps web shelves on the shared horizontal scroll row without native scrollbars", () => {
+    expect(tvRow).toContain('className={tvScrollRowClassName}');
+    expect(tvRow).not.toContain('isTv && "scrollbar-hide"');
+    const rowClass = tvRow.match(/const tvScrollRowClassName =\s*"([^"]+)"/)?.[1] ?? "";
+    expect(rowClass).toContain("scrollbar-hide");
+    expect(rowClass).toContain("overflow-x-auto");
+  });
+
+  it("hides native scrollbar tracks for both TV and web scroll rows", () => {
+    const catalogRow = extractCssBlock(css, ".catalog-ui .tv-row-section > .tv-scroll-row {");
+    expect(catalogRow).not.toMatch(/scrollbar-width:\s*thin/);
+    expect(catalogRow).not.toMatch(/scrollbar-color:/);
+
+    const hideHeader = ":is(.tv-ui, .catalog-ui) .tv-scroll-row,\n  :is(.tv-ui, .catalog-ui) [data-tv-scroll-row] {";
+    const hideBlock = extractCssBlock(css, hideHeader);
+    expect(hideBlock).toMatch(/scrollbar-width:\s*none/);
+    expect(hideBlock).toMatch(/-ms-overflow-style:\s*none/);
+
+    const webkitBlock = extractCssBlock(
+      css,
+      ":is(.tv-ui, .catalog-ui) .tv-scroll-row::-webkit-scrollbar,\n  :is(.tv-ui, .catalog-ui) [data-tv-scroll-row]::-webkit-scrollbar {",
+    );
+    expect(webkitBlock).toMatch(/display:\s*none/);
+    expect(webkitBlock).toMatch(/width:\s*0/);
+    expect(webkitBlock).toMatch(/height:\s*0/);
+  });
+
+  it("fades the right edge of overflowing desktop shelves", () => {
+    expect(tvRow).toContain('data-overflow-after={overflow.after ? "" : undefined}');
+
+    const fadeBlock = extractCssBlock(
+      css,
+      ".catalog-ui .catalog-shelf-scroll-shell[data-overflow-after]::after {",
+    );
+    expect(fadeBlock).toMatch(/position:\s*absolute/);
+    expect(fadeBlock).toMatch(/inset-block:\s*0/);
+    expect(fadeBlock).toMatch(/pointer-events:\s*none/);
+    expect(fadeBlock).toMatch(/background:\s*linear-gradient\(/);
+    expect(fadeBlock).not.toMatch(/backdrop-filter/);
+  });
+});
+
+describe("web desktop max-width container", () => {
+  const css = readTvGlobalsCss(webRoot);
+
+  it("caps web catalog pages and rows at the shared container width", () => {
+    const root = extractCssBlock(css, ":root {");
+    expect(readCssCustomProps(root)["--web-page-max-width"]).toBe("80rem");
+
+    const container = extractCssBlock(css, ".web-page-container {");
+    expect(container).toMatch(/width:\s*100%/);
+    expect(container).toMatch(/max-width:\s*var\(--web-page-max-width\)/);
+    expect(container).toMatch(/margin-inline:\s*auto/);
+
+    const catalog = extractCssBlock(
+      css,
+      ".catalog-ui :is(.tv-page, .related-catalog-row, .tv-media-split, .tv-media-related) {",
+    );
+    expect(catalog).toMatch(/max-width:\s*var\(--web-page-max-width\)/);
+    expect(catalog).toMatch(/margin-inline:\s*auto/);
+  });
+
+  it("keeps the web Home hero full-bleed while content and shelves stay in the container", () => {
+    const home = extractCssBlock(css, ".catalog-ui .tv-home-page {");
+    expect(home).toMatch(/--web-home-offset:\s*max\(/);
+    expect(home).toMatch(/max-width:\s*none/);
+    expect(home).toMatch(/margin-inline:\s*0/);
+
+    const spotlight = extractCssBlock(css, ".catalog-ui .tv-home-spotlight {");
+    expect(spotlight).toMatch(/padding-inline:\s*var\(--web-home-offset\)/);
+
+    expect(
+      extractCssBlock(
+        css,
+        ".catalog-ui .tv-home-spotlight-image:not(.tv-home-spotlight-poster) {",
+      ),
+    ).toBe("");
+
+    const section = extractCssBlock(css, ".catalog-ui .tv-home-page > .tv-row-section {");
+    expect(section).toMatch(/padding-inline:\s*var\(--web-home-offset\)/);
+
+    const row = extractCssBlock(
+      css,
+      ".catalog-ui .tv-home-page > .tv-row-section > .catalog-shelf-scroll-shell > .tv-scroll-row {",
+    );
+    expect(row).toMatch(/margin-inline:\s*0/);
+    expect(row).toMatch(/padding-inline:\s*0/);
+    expect(row).toMatch(/scroll-padding-inline:\s*var\(--tv-page-gutter\)/);
+    expect(row).not.toMatch(/mask-image:/);
+  });
+
+  it("keeps TV catalog geometry full-width", () => {
+    const shared = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));
+    const catalog = readCssCustomProps(extractCssBlock(css, "\n  .catalog-ui {"));
+    expect(shared["--tv-catalog-width"]).toBe("100vw");
+    expect(catalog["--tv-catalog-width"]).toBe(
+      "min(100vw, var(--web-page-max-width))",
+    );
+  });
+
+  it("aligns the navbar and media copy to the container without squeezing backdrops", () => {
+    const navbar = readFileSync(path.join(webRoot, "components/navbar.tsx"), "utf8");
+    expect(navbar).toContain('web-page-container web-page-gutter flex h-16');
+
+    const movieCopy = extractCssBlock(css, ".catalog-ui .tv-media-cinema .tv-media-header-copy {");
+    expect(movieCopy).toMatch(/width:\s*min\(100%,\s*var\(--web-page-max-width\)\)/);
+    expect(movieCopy).toMatch(/margin-inline:\s*auto/);
+    expect(css).not.toMatch(/\.catalog-ui \.tv-media-cinema\s*\{[^}]*max-width:/);
+  });
+});
+
+describe("desktop web typography cap", () => {
+  const css = readTvGlobalsCss(webRoot);
+
+  it("caps viewport text scaling for web while leaving TV scaling unchanged", () => {
+    const shared = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));
+    const catalog = readCssCustomProps(extractCssBlock(css, "\n  .catalog-ui {"));
+
+    expect(shared["--tv-font-vw"]).toBe("1vw");
+    expect(shared["--tv-font-vh"]).toBe("1vh");
+    expect(catalog["--tv-font-vw"]).toBe("min(1vw, 14.4px)");
+    expect(catalog["--tv-font-vh"]).toBe("min(1vh, 9px)");
+
+    const cappedSelectors = [
+      ":is(.tv-ui, .catalog-ui) .tv-page-title {",
+      ":is(.tv-ui, .catalog-ui) .tv-section-heading {",
+      ":is(.tv-ui, .catalog-ui) .tv-home-spotlight-copy h1 {",
+      ":is(.tv-ui, .catalog-ui) .tv-home-spotlight-action {",
+      ":is(.tv-ui, .catalog-ui) .tv-media-title {",
+    ];
+    for (const selector of cappedSelectors) {
+      expect(extractCssBlock(css, selector)).toMatch(
+        /font-size:.*var\(--tv-font-vw\)/,
+      );
+    }
+
+    expect(extractCssBlock(css, ".tv-ui .tv-home-spotlight-copy h1 {")).toContain("7vh");
+  });
+});
+
 describe("TV media detail layouts", () => {
   const css = readTvGlobalsCss(webRoot);
   const tvUi = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));
@@ -191,11 +338,17 @@ describe("TV media detail layouts", () => {
     expect(episodeHeader).not.toMatch(/background:\s*hsl/);
     expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-episode-list {")).toMatch(/padding-bottom:\s*0\.75rem/);
     expect(extractCssBlock(css, ".tv-ui .tv-media-episode-list {")).toMatch(
-      /padding-block:\s*0\.1875rem\s+max\(0\.75rem,\s*5vh\)/,
+      /padding-block:\s*0\.1875rem/,
+    );
+    expect(extractCssBlock(css, ".tv-ui .tv-media-episodes {")).toMatch(
+      /padding-bottom:\s*max\(0\.75rem,\s*5vh\)/,
     );
     expect(css).toMatch(/\.tv-media-split \.tv-media-episode-list\s*\{[^}]*overflow-y:\s*auto/);
     expect(mediaView).toMatch(/data-tv-series-page=/);
     expect(mediaView).toMatch(/ref=\{episodeListRef\}[\s\S]{0,80}data-tv-scroll-viewport/);
+    expect(mediaView).toContain("fitTvEpisodeList");
+    expect(mediaView).toContain("revealNextTvEpisode");
+    expect(mediaView).toContain("keepTvEpisodeListAligned");
   });
 
   it("does not let tv-4k inflate the series hero", () => {

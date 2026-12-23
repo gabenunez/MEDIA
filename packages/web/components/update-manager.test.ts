@@ -68,6 +68,65 @@ beforeEach(() => {
 });
 
 describe("UpdateManager beta releases setting", () => {
+  it("shows the new checked state immediately while the save is still in flight", async () => {
+    let finishSave!: (value: { success: boolean; includeBetaReleases: boolean }) => void;
+    mocks.saveUpdateSettings.mockReturnValue(new Promise((resolve) => {
+      finishSave = resolve;
+    }));
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(createElement(UpdateManager));
+      });
+      const sectionToggle = container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+      await act(async () => sectionToggle.click());
+      const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+
+      await act(async () => {
+        checkbox.click();
+        await Promise.resolve();
+      });
+
+      expect(checkbox.checked).toBe(true);
+      expect(checkbox.disabled).toBe(true);
+      expect(mocks.setIncludeBetaReleases).toHaveBeenCalledWith(true);
+
+      await act(async () => {
+        finishSave({ success: true, includeBetaReleases: true });
+        await Promise.resolve();
+      });
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("always shows the Docker update command for container installs", async () => {
+    mocks.status = {
+      ...stableStatus,
+      container: true,
+      updateSupported: false,
+    };
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(createElement(UpdateManager));
+    });
+    const sectionToggle = container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    await act(async () => sectionToggle.click());
+
+    expect(container.textContent).toContain("Running in Docker");
+    expect(container.textContent).toContain("docker compose pull && docker compose up -d");
+    expect(container.querySelector("[data-docker-update-note]")).toBeTruthy();
+
+    await act(async () => root.unmount());
+  });
+
   it("saves the opt-in and immediately refreshes update status", async () => {
     const container = document.createElement("div");
     document.body.append(container);

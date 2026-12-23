@@ -2,6 +2,510 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.37 - 2026-12-22
+
+> **Beta release.** Made the TMDB notice on Home dismissible.
+
+### Home
+
+- Added a close button to the TMDB key notice on desktop and mobile.
+- Remembered the dismissal in browser storage so the notice stays hidden across reloads.
+- Kept the notice hidden on Android TV and whenever a TMDB key is already configured.
+
+## 1.0.3-beta.36 - 2026-12-22
+
+> **Beta release.** Refined the generated fallback artwork to match the shared Home reference.
+
+### Artwork
+
+- Matched the hero grid density, translucent panel, and softly shaded pale orb to the reference.
+- Rebuilt the card artwork with stronger orange, lime, teal, and moss palettes, bold concentric rings, large planets, and sweeping stems.
+- Kept the lightweight inline SVG renderer lazily loaded and improved its tall-page framing.
+
+## 1.0.3-beta.35 - 2026-12-22
+
+> **Beta release.** Added generated fallback artwork and cleaned up the Home notice area.
+
+### Artwork
+
+- Added inline SVG placeholders for missing or failed posters, backdrops, episode stills, search results, profile titles, and countdown previews.
+- Seeded artwork by title or episode so cards vary while matching the dark Home hero treatment.
+- Lazy-loaded the placeholder renderer so pages with real artwork do not download it until a fallback appears.
+
+### Home
+
+- Removed the phone installation callout and its unused install-offer helpers.
+- Moved the optional TMDB key notice into the full-width strip directly below the navigation bar.
+
+## 1.0.3-beta.34 - 2026-12-22
+
+> **Beta release.** Expanded the final ready celebration to the full width of the setup card.
+
+### Onboarding
+
+- Made the ready step a full-width finale card with the "You're ready to go!" heading, large poster artwork, stronger glow, and confetti across the full card.
+- Moved the first title and "Go to your library" action into a full-width footer while keeping Back at the top-left.
+- Kept the fade into the library, reduced-motion behavior, and zero-overflow layout on desktop and mobile.
+- Updated README and site copy for the full-width ready card.
+
+## 1.0.3-beta.33 - 2026-12-22
+
+> **Beta release.** Added a final setup celebration and verified the no-key and key-added library flows.
+
+### Onboarding
+
+- Updated the final setup step with a "You're ready to go!" heading, a stronger ready glow, and a compact CSS-only confetti burst.
+- Replaced the final title and Home actions with a single "Go to your library" action that fades the setup card out and the library in.
+- Disabled confetti and used a short opacity fade when reduced motion is enabled.
+- Updated README, Docker docs, and site setup copy for the ready screen.
+
+### Verification
+
+- Verified the no-key path on the live demo: Home, movie and TV title pages, stream info, and direct playback work without any API keys, using filename-derived titles and no artwork.
+- Added an integration test that adds a valid TMDB key through the settings endpoint, confirms the key is used for TMDB search and detail requests, and verifies the library item is enriched with TMDB and IMDb IDs, overview, genres, rating, content rating, poster, and backdrop.
+
+## 1.0.3-beta.32 - 2026-12-22
+
+> **Beta release.** Added an optional API key onboarding step and moved Back into the remaining setup headers.
+
+### Onboarding
+
+- Added a dedicated optional API keys step before Now Showing, with fields for TMDB, OpenSubtitles, Wyzie, and fanart.tv plus provider links.
+- API keys are tested with each provider before saving; rejected or unreachable keys show an error and are not written to config.
+- Moved Back into the top-left header for the Scan and Now Showing steps so primary actions stay together.
+- Renumbered Now Showing to step 05 and removed its collapsed extras section now that API keys have their own step.
+
+### API keys
+
+- Added server-side validation for TMDB, fanart.tv, OpenSubtitles, and Wyzie before settings endpoints save keys.
+
+## 1.0.3-beta.31 — 2026-12-22
+
+> **Beta release.** Added multi-folder library onboarding and fixed the clipped A edge in the welcome wordmark.
+
+### Onboarding
+
+- Rebuilt library setup around one or more folder cards, each with its own folder path, Movies or TV Shows scan type, and free-form library name.
+- Selecting Docker shared folders now adds them as separate libraries; custom folders can be added at any path and named anything, such as Anime or Home Videos.
+- Updated the primary action to add all selected libraries, preserved folder drafts across Back navigation, blocked duplicate folder paths, and updated existing libraries instead of duplicating them.
+- Moved Back into the library step header to match profile setup.
+- Added paint room around the gradient MEDIA wordmark so the right edge of the A is no longer clipped before the lime exclamation point, and restored a small gap between them.
+
+## 1.0.3-beta.30 — 2026-12-22
+
+> **Beta release.** Moved onboarding Back navigation into the profile step header.
+
+### Onboarding
+
+- Moved the profile step’s Back control to the top-left of the setup card, opposite the step label.
+- Kept Create profile / Continue and Skip for now together in the bottom action row.
+
+## 1.0.3-beta.29 — 2026-12-22
+
+> **Beta release.** Aligned the welcome screen logo with the Android TV brand mark and eliminated the transition scrollbar.
+
+### Onboarding
+
+- Replaced the cyan welcome tile with the Android TV launcher mark: dark surface, geometric cyan M, and lime exclamation point.
+- Matched the welcome wordmark to the Android TV splash and banner with a lime exclamation accent and soft mint-white subtitle.
+- Clipped the full-screen welcome exit animation to the viewport so continuing into setup never flashes horizontal or vertical scrollbars.
+- Verified the welcome screen still loads without the Home skeleton on desktop and mobile.
+
+## 1.0.3-beta.28 — 2026-12-22
+
+> **Beta release.** Removed the remaining first-load Home skeleton flash before onboarding.
+
+### Onboarding
+
+- Loaded the welcome screen eagerly with Home so slow first-load chunk downloads cannot suspend into the Home loading skeleton.
+- Added regression coverage that keeps the welcome screen out of a lazy loading boundary.
+
+## 1.0.3-beta.27 — 2026-12-22
+
+> **Beta release.** Added reversible onboarding, removed the first-load skeleton flash, and fixed HTTPS proxy authentication rewrites.
+
+### Onboarding
+
+- Added Back navigation across Profiles, Library, Scan, and Ready setup stages without losing profile or library drafts.
+- Preserved profile color, picture choices, library type, path, and name when moving backward and forward through setup.
+- Reused the existing profile and library when returning to earlier steps instead of creating duplicates.
+- Disabled forward actions while required fields were missing, paths were checking or invalid, or saves were in progress.
+- Removed the Home loading skeleton from fresh first-run loads so the welcome screen appears directly.
+
+### Reverse proxy
+
+- Forced internal loopback auth rewrites to HTTP even when the browser connected through public HTTPS, preventing 500 responses.
+- Preserved the forwarded public origin for login and legacy-route redirects.
+- Added regression coverage for HTTPS proxy rewrites and public-host redirects.
+
+## 1.0.3-beta.26 — 2026-12-22
+
+> **Beta release.** Expanded Docker guidance across Settings and Browse and refined first-run layout.
+
+### Onboarding
+
+- Made the welcome transition fill the full viewport edge to edge.
+- Centered every remaining setup card vertically and horizontally on desktop and mobile.
+- Simplified the library step copy.
+
+### Docker
+
+- Opened Browse at the shared parent folder and pinned detected Docker folders as immediate shortcuts, avoiding the container `/root` shortcut.
+- Added a persistent Docker panel under **Settings → Media Libraries** with shared-folder shortcuts that prefill new libraries.
+- Made **Settings → Updates** always show the Docker pull and recreate command for container installs.
+- Applied shared Docker folder shortcuts to Deck and download-alias folder pickers as well.
+- Updated README, Docker docs, installation guidance, and site FAQ content.
+
+## 1.0.3-beta.25 — 2026-12-22
+
+> **Beta release.** Added guided onboarding and Docker-aware library setup.
+
+### Onboarding
+
+- Added a click-to-continue “Welcome to MEDIA!” transition before first-run profile setup, with a cinematic exit into the setup card.
+- Kept the welcome screen minimal and preserved reduced-motion behavior.
+- Hid the global app header across the welcome and setup stages so onboarding stays focused.
+- Remembered the welcome acknowledgment for the browser session so refreshes during setup go straight to the profile form.
+- Locked “Your movie night starts here.” to exactly two intentional lines at desktop and phone widths.
+
+### Docker libraries
+
+- Detected container installs from the official image marker and runtime metadata.
+- Listed readable folders already shared under `/media`, `/mnt`, and custom Docker bind mounts as one-click library choices, while excluding app-state volumes.
+- Added plain-language volume mapping and `docker compose up -d --force-recreate` guidance when a host drive still needs to be shared.
+- Updated README, Docker docs, installation guidance, and site FAQ content for the new setup flow.
+
+## 1.0.3-beta.24 — 2026-12-22
+
+> **Beta release.** Fixed uploaded profile pictures behind a public prefix.
+
+### Web
+
+- Loaded uploaded profile pictures directly through the base-path-aware `/api/images/…` endpoint instead of routing them through Next.js’s image optimizer.
+- Preserved direct handling for local blob previews while fixing profile pictures under `/reel` and other public prefixes.
+- Added regression coverage for direct avatar requests and prefixed image URLs.
+
+## 1.0.3-beta.23 — 2026-12-22
+
+> **Beta release.** Kept profile pictures across restarts and tightened mobile Cast controls.
+
+### Profiles
+
+- Stored uploaded profile pictures in the persistent `data/profile-avatars` directory so restart and cache cleanup no longer break them.
+- Migrated existing cached profile pictures at startup while keeping their `/api/images/profile-avatar-…` URLs compatible.
+- Added regression coverage for restart persistence, cache cleanup, and legacy profile-picture migration.
+
+### Mobile web
+
+- Kept Chromecast controls hidden on phone watch pages until the Cast SDK reports a usable device, and allowed the mobile utility row to wrap instead of crowding its controls.
+- Updated README and site FAQ guidance for persistent profile pictures, Cast availability, and backups.
+
+## 1.0.3-beta.22 — 2026-12-22
+
+> **Beta release.** Fixed AirPlay playback on authenticated servers.
+
+### AirPlay
+
+- Included a short-lived, file-scoped signed media token in direct and HLS playback URLs so AirPlay receivers can fetch manifests and segments without the iPhone’s session cookie.
+- Explicitly enabled WebKit AirPlay on both active and staging video elements.
+- Preserved the token through native HLS segment URLs so AirPlay playback remains authenticated throughout the stream.
+- Added regression coverage for signed direct and HLS stream URLs.
+
+## 1.0.3-beta.21 — 2026-12-22
+
+> **Beta release.** Added native AirPlay controls where Safari/WebKit supports them.
+
+### Web and mobile
+
+- Added an AirPlay button to the desktop and mobile watch controls when the active video exposes WebKit’s native AirPlay route picker.
+- Opened Safari’s system AirPlay picker directly from the video element and reflected the connected wireless state in the button.
+- Reattached route state tracking when the player switches video slots during quality handoff.
+- Kept the button hidden on browsers that do not implement Apple’s route-picker API, and placed it in the existing responsive mobile utility row.
+- Updated README and site FAQ guidance and added AirPlay capability tests.
+
+## 1.0.3-beta.20 — 2026-12-22
+
+> **Beta release.** Chromecast controls now fit on mobile watch pages.
+
+### Mobile web
+
+- Moved the utility controls onto a second row on phone-width watch pages so Chromecast, Quality, Subtitles, display mode, and Fullscreen remain inside the viewport instead of clipping off the right edge.
+- Made the watch-page offline save button icon-only on phones to leave room for Cast and device controls.
+- Kept Android Chrome Cast support while continuing to omit the Web Sender button on unsupported iOS Chrome.
+- Updated the README and site FAQ to describe Cast-capable Chrome on desktop and Android.
+
+## 1.0.3-beta.19 — 2026-12-22
+
+> **Beta release.** Episodes without external still artwork now get representative frames from their own timeline sprites.
+
+### Web
+
+- Added episode artwork fallback for episodes whose metadata providers do not supply a still image, including the current season of *Dance Moms: A New Era*.
+- Chose one stable, varied frame per episode from the middle of its cached timeline sprite, avoiding dark opening frames and end credits.
+- Cropped the selected sprite cell directly in the browser, preserving the episode-number placeholder while thumbnails are loading or unavailable.
+- Added regression coverage for sprite-grid geometry, deterministic frame selection, and the shared episode-row fallback.
+
+## 1.0.3-beta.18 — 2026-12-22
+
+> **Beta release.** Fixed video pages failing when the Cast SDK had not loaded yet.
+
+### Web
+
+- Made the Cast button derive its connected, connecting, and no-device flags through a guarded helper instead of reading the Cast SDK global during render.
+- Restored movie, episode, and other video pages that failed with “Something went wrong” when the browser had not yet created the Cast SDK global.
+- Added regression coverage for rendering Cast button state before the SDK exists and for mapping the SDK's device states afterward.
+
+## 1.0.3-beta.17 — 2026-12-22
+
+> **Beta release.** More reliable Chromecast session handling and playback, plus Android TV Play Store readiness documentation.
+
+### Cast
+
+- Load public Chromecast media over HTTPS directly and issue a single `loadMedia` request, avoiding the unreliable HTTP-first fallback behind reverse proxies.
+- Send media duration, MPEG-TS HLS format hints, poster artwork, and direct-play resume position in the Cast load request.
+- Attach the selected WebVTT subtitle as an active Cast text track so subtitles accompany the stream.
+- Handle Cast SDK states explicitly: disable the button while discovery is pending, when no devices are available, or while connecting, instead of starting a session that cannot succeed.
+- Distinguish Cast session failures from media-loading failures so connection errors no longer report a misleading stream-URL problem.
+- Added regression coverage for Cast load requests, subtitles, resume position, HTTPS URLs, and error classification.
+
+### Android TV and documentation
+
+- Added Play Store listing artwork and copy for the Android TV app, including the 1280×720 TV banner and 1024×500 feature graphic.
+- Updated the Android TV quality audit with current Google Play requirements, upload blockers, account gates, and device-testing status.
+- Updated the public Android TV privacy disclosures for HTTPS passwords, voice search, local sign-out, and server-side data retention.
+
+## 1.0.3-beta.16 — 2026-12-21
+
+> **Beta release.** Soft right-edge fades on overflowing desktop shelves.
+
+### Web
+
+- Added a contained right-edge fade to desktop shelves when more titles are available to scroll, replacing harsh clipping with a smooth transition into the page background.
+- Gave web shelves a dedicated scroll-row wrapper so the fade overlay renders reliably inside the centered `80rem` container.
+- Kept mobile and Android TV shelf behavior unchanged.
+
+## 1.0.3-beta.15 — 2026-12-21
+
+> **Beta release.** Capped desktop web type scaling and refreshed Android TV launcher icons.
+
+### Web
+
+- Capped viewport-driven desktop typography at a 1440×900 reference scale so text stops growing on larger monitors.
+- Applied the cap across Home, media pages, catalog headings, buttons, activity notices, onboarding, and title artwork while leaving TV scaling unchanged.
+
+### Android TV
+
+- Replaced the density-specific launcher foreground and monochrome images with a centered vector M! adaptive icon inside the launcher safe zone.
+- Updated the legacy launcher PNGs to use the same mark and refreshed the Android TV quality documentation.
+
+## 1.0.3-beta.14 — 2026-12-21
+
+> **Beta release.** Balanced desktop Home artwork and contained shelf rows.
+
+### Web
+
+- Centered the desktop Home hero backdrop across the full hero width so featured artwork no longer anchors to the right edge.
+- Kept shelf rows inside the centered `80rem` container so cards no longer bleed or clip against the browser's right edge.
+- Updated hero image sizing hints for full-width desktop artwork while preserving the centered copy and section alignment.
+
+## 1.0.3-beta.13 — 2026-12-21
+
+> **Beta release.** Stable artwork integration tests without real hardware encoder probes.
+
+### Testing
+
+- Disabled hardware-acceleration probing in the Fanart artwork route test fixture so `GET /api/settings` no longer invokes a real `ffmpeg` VideoToolbox smoke test.
+- Restored the standard Vitest timeouts after removing the real probe that caused hangs when ffmpeg was available.
+
+## 1.0.3-beta.12 — 2026-12-21
+
+> **Beta release.** Full-bleed desktop Home with edge-faded shelves and accurate zero-downtime update messaging.
+
+### Web
+
+- Made the desktop Home hero backdrop full-bleed while keeping the hero copy, section headings, controls, and first cards aligned to the centered `80rem` container.
+- Added a responsive right-edge fade to web Home shelves so partially visible next cards read as carousel overflow instead of hard-clipped artwork.
+- Kept mobile hero images full-width without the desktop mask and left Android TV layouts unchanged.
+
+### Updates
+
+- Updated in-app update messaging to reflect zero-downtime staged upgrades: the current version stays online while the new release is built and promoted, then the page refreshes automatically.
+- Added regression coverage for the update progress copy.
+
+## 1.0.3-beta.11 — 2026-12-21
+
+> **Beta release.** Restored the centered desktop max-width container.
+
+### Web
+
+- Restored the shared `80rem` (`max-w-7xl`) desktop container for Home, catalog pages, media pages, and related rows so wide browser windows no longer stretch content edge to edge.
+- Aligned the navbar and PWA install banner to the same centered container.
+- Kept Android TV catalog geometry full-width and preserved edge-to-edge movie and series backdrops while capping their content.
+- Added regression coverage for the desktop container, TV full-width behavior, and media content alignment.
+
+## 1.0.3-beta.10 — 2026-12-21
+
+> **Beta release.** Hidden native scrollbars on web catalog shelves.
+
+### Web
+
+- Removed the native horizontal scrollbars that appeared beneath overflowing Continue Watching, Fresh from your library, Favorites, and other web catalog shelves.
+- Restored the shared hidden-scrollbar behavior for web and TV scroll rows while keeping horizontal scrolling, trackpad gesture support, touch swiping, and shelf arrow controls.
+- Added regression coverage confirming web shelves keep their horizontal overflow behavior without the thin native scrollbar styling.
+
+## 1.0.3-beta.9 — 2026-12-21
+
+> **Beta release.** Zero-downtime blue/green upgrades with automatic recovery, failover, and rollback.
+
+### Updates
+
+- Reworked source and Linux updates into staged blue/green releases. Each candidate is fetched, built, and health-checked in its own directory while the current release keeps serving.
+- Added a stable managed gateway that owns the public port and switches traffic atomically without restarting the gateway process.
+- Added release-aware health checks through the public gateway, SQLite backup, and migration preflight against a snapshot before promotion.
+- Added active stream draining with cross-process HLS ownership and resumable partial transcodes during slot handoff.
+- Added `pnpm rollback` / `scripts/rollback.sh` to promote the previous staged release, plus `pnpm release:status` for active slot and gateway inspection.
+- Settings reverse-proxy prefix changes now rebuild and promote through the same zero-downtime path, with prefixes tracked per slot.
+
+### Recovery and availability
+
+- Added a service loop that restarts a crashed runtime supervisor on both systemd and non-systemd installs.
+- Added automatic failover to the previous, another retained, or root release when the active slot remains unhealthy for 30 seconds.
+- Hardened the one-time legacy cutover by starting the managed gateway before stopping the old server, retrying public-port binding, and restoring the legacy server if all promotion paths fail.
+- Added stale-PID detection, orphaned slot-child cleanup, and immediate gateway restart with bind retries so a failed process cannot leave the server permanently offline.
+- Preserved active scanners, watchers, and thumbnail work only on the active slot, and synced the install checkout after promotion so future updates use the new control scripts.
+
+### Documentation and website
+
+- Added `docs/upgrades.md`, updated README, reverse-proxy, Docker, and site FAQ/install guidance for staged upgrades, rollback, and failover.
+
+## 1.0.3-beta.8 — 2026-12-21
+
+> **Beta release.** Large profile photos can now be selected before client-side compression.
+
+### Profiles
+
+- Removed the 5 MB source-image restriction when choosing a profile picture. Larger photos are accepted and compressed in the browser to a lossless 512×512 PNG before upload.
+- Kept the server-side safety limit for the compressed upload payload.
+- Added validation coverage confirming large source images are accepted while unsupported file types are still rejected.
+
+## 1.0.3-beta.7 — 2026-12-21
+
+> **Beta release.** A simpler Settings profile link and lossless profile picture uploads.
+
+### Profiles
+
+- Replaced the Settings profile card and inline picture controls with a compact **Profiles** link that opens `/profiles/` to edit your own profile.
+- Profile picture crops are now encoded as lossless PNG in the browser before upload.
+- The server stores profile pictures as lossless WebP, preserving the uploaded pixels exactly.
+- Kept crop, zoom, preview, PIN verification, and immediate picture updates through the profile icon menu in Profiles.
+
+### Documentation
+
+- Updated the README to direct users to **Profiles** from Settings when editing their own name and picture.
+
+## 1.0.3-beta.6 — 2026-12-21
+
+> **Beta release.** Profile picture actions now live behind the profile icon.
+
+### Profiles
+
+- Removed the inline **Profile picture** section from profile editing and onboarding.
+- Clicking a profile icon now opens an **Upload photo** and **Remove photo** menu. Remove is disabled when the profile has no custom picture.
+- Settings uses the same icon menu for the active profile, including PIN-verified upload and removal with immediate updates across the app.
+- Cropping, zoom, live preview, and file validation remain available from the menu.
+
+## 1.0.3-beta.5 — 2026-12-21
+
+> **Beta release.** Profile editing refinements, a Settings avatar shortcut, and refreshed profile documentation.
+
+### Profiles
+
+- Non-owner adults can now edit their own name and profile picture while continuing to manage Kids profiles. Owner and other Adult profiles remain protected.
+- Clicking the active profile icon in Settings now opens the crop-and-upload flow directly, with PIN verification and immediate updates across the app without a refresh.
+- Profile image uploads update the navbar, chooser, Profiles page, and Settings immediately.
+- Replaced the disabled child-account switch on Owner profiles with a protected shield indicator and simplified the Owner label.
+- Styled the PIN-removal checkbox to match the rest of the interface and removed redundant profile picture helper copy.
+
+### Documentation and website
+
+- Updated the README, documentation FAQ, privacy page, and website highlights to describe Owner, Adult, and Kids profiles accurately.
+
+## 1.0.3-beta.4 — 2026-12-21
+
+> **Beta release.** Guided profile onboarding, protected owner and adult roles, PIN verification, and custom cropped profile pictures.
+
+### Profiles
+
+- Added optional profile setup to first-run onboarding. Users can create the owner profile immediately or skip it and set it up later under **Settings → Profiles**.
+- Profile controls stay hidden until a profile is configured, while a compact **Profiles · Not set up** row in Settings links to setup.
+- Added **Owner**, **Adult**, and **Kids** roles. Non-owner adults can only manage kids profiles, and the owner account cannot be edited or deleted by any other profile.
+- Added PIN verification before creating or saving profile changes and before changing profile pictures.
+- Added custom profile picture uploads in onboarding and Profiles, with drag-to-position cropping, zoom controls, and a live avatar preview. Uploads support JPG, PNG, WebP, and GIF up to 5 MB, are processed to square WebP images, and render through Next.js image optimization.
+
+## 1.0.3-beta.3 — 2026-12-21
+
+> **Beta release.** Instant profile updates, refined web episode actions, and reliable maturity ratings for child profiles.
+
+### Profiles
+
+- New profiles appear immediately after creation, and switching profiles takes effect without a page refresh.
+- Profile creation, edits, deletions, and title exclusions update in place, while profile API responses are no longer cached by the browser.
+- Simplified the profile chooser by removing extra helper text.
+
+### Web episode actions
+
+- Redesigned web episode actions as compact icon buttons on desktop, with a touch-friendly overflow sheet for download, restart, and watched actions on smaller screens and touch devices. Android TV remains unchanged.
+- Moved the movie download option into the **More** menu on web.
+
+### Child profiles
+
+- Existing movies and TV shows now scan TMDB maturity ratings during normal library scans and metadata refreshes, restoring eligible titles for child accounts.
+- Added a one-time rating-check marker so titles without a recognized rating are not queried again on every scan.
+
+## 1.0.3-beta.2 — 2026-12-21
+
+> **Beta release.** Profile page, media downloads, TV spacing, and faster Home updates.
+
+### Profiles
+
+- Moved profile management out of Settings and into its own **Profiles** page, with a dedicated `/profiles/switch/` chooser for changing who is watching.
+
+### Downloads
+
+- Moved original-video downloads from the web player to movie and series pages. Individual episodes can now be downloaded from their own row; Android TV is unchanged.
+
+### TV
+
+- TV series pages now open with the next episode in view. Episode rows fit the viewport cleanly and stay aligned while scrolling, removing the gap at the top of the episode list.
+
+### Home
+
+- Playback progress now updates Home immediately with the current movie or episode—and advances to the next episode before navigation—avoiding delayed spotlight swaps and major layout shifts.
+- Home reconciles after the progress save commits, and server progress cache revalidation now runs faster.
+
+## 1.0.3-beta.1 — 2026-12-21
+
+> **Beta release.** Profiles, child accounts, and playback fixes.
+
+### Profiles and child accounts
+
+- Added profiles with names, color avatars, and optional adult PINs. Each profile keeps its own watch progress, favorites, watched history, and Continue Watching.
+- Added child accounts with separate movie and TV rating limits, an option to hide unrated titles, and per-profile exclusions for individual movies or series.
+- Added profile selection and management across web and TV. Hidden titles stay out of Home, Browse, Search, Favorites, and Continue Watching without removing anything from the library.
+
+### Playback
+
+- Fixed resuming from **Continue Watching** in web browsers so player controls work without refreshing the page.
+- Fixed TV next-episode auto-play so the episode title appears immediately instead of briefly showing blank.
+
+### Updates
+
+- Fixed the **Beta releases** setting so the first click applies immediately.
+
+### Website
+
+- Refreshed release cards more frequently and revalidated them hourly.
+
 ## 1.0.2 — 2026-12-20
 
 ### Direct downloads

@@ -5,12 +5,14 @@ import { api } from "@/lib/api";
 import { detectClientCapabilities } from "@/lib/client-capabilities";
 import { routes } from "@/lib/routes";
 import {
+  buildPlaybackTitle,
   findNextEpisode,
   formatEpisodeLabel,
   NEXT_EPISODE_COUNTDOWN_SECONDS,
   remainingInNextEpisodeWindow,
   resolvePlaybackStream,
   resolveWatchSessionQuality,
+  rememberWatchPlaybackTitle,
   type NextEpisodeInfo,
   type PlaybackMediaDetail,
 } from "@/lib/playback-utils";
@@ -57,6 +59,14 @@ export function useNextEpisodeCountdown(options: {
       }
 
       navigatingRef.current = true;
+      const detail = mediaRef.current;
+      if (detail) {
+        rememberWatchPlaybackTitle(
+          "episode",
+          next.episode.id,
+          buildPlaybackTitle("episode", detail, next.episode.id),
+        );
+      }
       clearCountdown();
       onNavigate(routes.watch("episode", next.episode.id, parseInt(mediaId, 10), { startSeconds: 0 }));
     },

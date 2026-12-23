@@ -20,6 +20,7 @@ import {
 import { createStreamSessionId } from "../utils/stream-session.js";
 import { appendQueryParam, getCastBaseUrl, toAbsoluteUrl } from "../utils/network.js";
 import type { AuthService } from "../services/auth.js";
+import { ProfileService } from "../services/profiles.js";
 import {
   consumePendingTvCast,
   getTvPresenceLabel,
@@ -35,6 +36,8 @@ export async function castRoutes(
   config: AppConfig,
   auth: AuthService,
 ) {
+  const profiles = new ProfileService(db);
+
   function requireSessionToken(request: Parameters<typeof auth.getSessionToken>[0]) {
     return auth.getSessionToken(request);
   }
@@ -75,6 +78,10 @@ export async function castRoutes(
 
     if (!isTvPresent(sessionToken)) {
       return reply.status(409).send({ error: "MEDIA! TV is not active on your account" });
+    }
+    const profile = await profiles.current(request);
+    if (!(await profiles.canAccessFile(profile, fileId, type))) {
+      return reply.status(404).send({ error: "Not found" });
     }
 
     queueTvCast(sessionToken, request.body);
@@ -134,6 +141,10 @@ export async function castRoutes(
     }
 
     if (!filePath || !fs.existsSync(filePath)) {
+      return reply.status(404).send({ error: "File not found" });
+    }
+    const profile = await profiles.current(request);
+    if (!(await profiles.canAccessFile(profile, fileId, type))) {
       return reply.status(404).send({ error: "File not found" });
     }
 
@@ -254,10 +265,16 @@ export async function castRoutes(
       "cast prepare",
     );
 
+    const durationSeconds =
+      probe?.durationMs && probe.durationMs > 0
+        ? probe.durationMs / 1000
+        : null;
+
     return {
       contentUrl,
       contentType,
       title: title ?? path.basename(filePath),
+      durationSeconds,
       posterUrl,
       subtitleUrl,
       startTime: startSeconds,
