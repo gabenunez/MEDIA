@@ -48,7 +48,10 @@ export class ThumbnailBackfill {
   constructor(
     private readonly db: DatabaseInstance,
     private readonly cacheRoot: string,
-    private readonly options: { onError: (error: unknown) => void },
+    private readonly options: {
+      onError: (error: unknown) => void;
+      isOtherBackgroundWorkBusy?: () => boolean;
+    },
   ) {}
 
   start(): void {
@@ -192,6 +195,7 @@ export class ThumbnailBackfill {
   async runOnce(): Promise<void> {
     const now = Date.now();
     if (this.stopped || !this.isIdle(now) || this.current) return;
+    if (this.options.isOtherBackgroundWorkBusy?.()) return;
     for (const [key, until] of this.retryAfter) {
       if (until <= now) this.retryAfter.delete(key);
     }

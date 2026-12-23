@@ -1,9 +1,9 @@
 "use client";
 
-import { Fragment, useEffect, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { AuthProvider } from "@/components/auth-gate";
-import { ProfileProvider, useProfiles } from "@/components/profile-provider";
-import { ProfileChooser } from "@/components/profile-chooser";
+import { ProfileProvider } from "@/components/profile-provider";
+import { ProfileGatedContent } from "@/components/profile-gated-content";
 import { AudioUnlock } from "@/components/audio-unlock";
 import { PwaRegister } from "@/components/pwa-register";
 import { ThemeMusicSettingsProvider } from "@/components/theme-music-settings";
@@ -19,49 +19,10 @@ import {
   TvServerUnreachableOverlay,
 } from "@/components/tv/tv-server-connection";
 import { TvModeProvider, useTvMode } from "@/lib/tv-mode";
-import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import {
   clearStaleChunkReloadGuard,
   installStaleChunkRecovery,
 } from "@/lib/stale-chunk-recovery";
-
-function ProfileGateError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="fixed inset-0 z-[200] grid place-items-center bg-background px-4">
-      <div className="max-w-sm rounded-2xl bg-card p-6 text-center shadow-2xl ring-1 ring-border/70">
-        <h1 className="text-lg font-bold">Profiles unavailable</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{message}</p>
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-4 inline-flex h-10 items-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground"
-        >
-          Try again
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function ProfileGatedContent({ children }: { children: ReactNode }) {
-  const { profiles, currentProfile, selected, loading, error, refresh } = useProfiles();
-
-  useEffect(() => {
-    if (error) markTvBootContentReady();
-  }, [error]);
-
-  if (loading) {
-    return <div className="fixed inset-0 z-[200] bg-background" role="status" aria-label="Loading profiles" />;
-  }
-  if (error) {
-    return <ProfileGateError message={error} onRetry={() => void refresh()} />;
-  }
-  if (profiles.length > 1 && !selected) {
-    return <ProfileChooser mode="gate" />;
-  }
-
-  return <Fragment key={currentProfile?.id ?? 0}>{children}</Fragment>;
-}
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const isTvMode = useTvMode();

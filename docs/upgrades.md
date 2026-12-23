@@ -13,6 +13,10 @@ Linux/systemd and source installs use staged blue/green releases.
 
 The public listener is owned by the stable runtime supervisor, so the gateway PID does not change during a normal upgrade. Existing direct streams continue on the old slot until they finish. HLS transcodes use shared cache ownership markers, allowing the new slot to serve continued playlist and segment requests without starting a duplicate encoder. If an old slot must be retired at the drain timeout, partial HLS output is preserved so the new slot can resume it.
 
+## Update discovery
+
+The server checks `https://www.projectmedia.app/api/update-feed/` for release metadata. The website refreshes its public GitHub release lookup at most once every five minutes and serves the cached stable and beta releases, so MEDIA! servers do not call the GitHub API directly. Set `MEDIA_UPDATE_FEED_URL` to point an install at a different compatible feed.
+
 ## Commands
 
 ```bash

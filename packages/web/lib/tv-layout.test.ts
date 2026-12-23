@@ -339,6 +339,9 @@ describe("TV media detail layouts", () => {
     expect(episodeHeader).toMatch(/background:\s*transparent/);
     expect(episodeHeader).not.toMatch(/background:\s*hsl/);
     expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-episode-list {")).toMatch(/padding-bottom:\s*0\.75rem/);
+    expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) [data-tv-vertical] [data-tv-item].tv-media-episode {")).toMatch(
+      /padding:\s*0\.125rem\s+clamp\(0\.45rem,\s*1vw,\s*0\.85rem\)\s+0\.125rem\s+0\.125rem/,
+    );
     expect(extractCssBlock(css, ".tv-ui .tv-media-episode-list {")).toMatch(
       /padding-block:\s*0\.1875rem/,
     );

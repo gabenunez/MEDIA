@@ -65,10 +65,14 @@ async function main() {
   const profiles = new ProfileService(db);
 
   const app = Fastify({ logger: true, trustProxy: TRUSTED_PROXIES });
+  let markerDetector!: PlaybackMarkerDetector;
   const thumbnailBackfill = new ThumbnailBackfill(db, config.transcoding.cache_dir, {
     onError: (err) => app.log.error(err, "Thumbnail backfill failed"),
+    // Let requested marker work run between thumbnail jobs instead of waiting
+    // for a large thumbnail backlog to drain completely.
+    isOtherBackgroundWorkBusy: () => markerDetector?.isBusy() ?? false,
   });
-  const markerDetector = new PlaybackMarkerDetector(db, {
+  markerDetector = new PlaybackMarkerDetector(db, {
     onError: (err) => app.log.error(err, "Playback marker detection failed"),
     isOtherBackgroundWorkBusy: () => thumbnailBackfill.isBusy(),
   });

@@ -39,7 +39,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **Finished artwork everywhere** | Missing or failed posters, backdrops, and episode stills fall back to generated artwork that matches the app's dark visual style while real artwork always loads first. |
 | **Up next notifications** | A compact dot-and-count signal appears in the header only when setup or update tasks need action. It opens a card stack with persistent update alerts and dismissible setup tasks. |
 | **Guided first run** | A full-screen welcome transition leads into centered, reversible owner and library setup. Add one or more folders, name each anything, keep drafts across Back, scan Docker shared folders automatically, finish with an optional tested API keys step, and a full-width ready celebration that fades into your library. |
-| **Playback built for real libraries** | FFmpeg handles HLS remuxing and CPU or hardware-accelerated transcoding, with direct play, quality selection, multiple audio tracks, embedded subtitles, online subtitle search, chapters, timeline previews, background intro and credits detection, marked skip regions, and next episode prompts when credits begin. |
+| **Playback built for real libraries** | FFmpeg handles HLS remuxing and CPU or hardware-accelerated transcoding, with direct play, quality selection, multiple audio tracks, embedded subtitles, online subtitle search, chapters, timeline previews, background intro detection, movie credits detection, embedded episode credits, marked skip regions, and next episode prompts when credits begin. |
 | **Libraries and custom Decks** | Scan existing movie and TV folders, combine selected libraries into custom Decks, mark favorites, and move between titles without reorganizing your files. |
 | **Household profiles** | Owner, Adult, and Kids profiles keep watch history, favorites, and resume points separate. Kids can filter by movie and TV ratings, hide unrated titles, and exclude individual titles. Profiles support optional PINs, custom cropped pictures stored with your data across restarts and updates, and owner-controlled adult permissions. |
 | **Useful live activity** | Downloads show Downloading, Unpacking, and Finishing while files remain out of your library. Library scans show their current phase, message, and percentage, and completed scan results stay available in Settings. |
@@ -101,7 +101,7 @@ For development with hot reload, run `./scripts/dev.sh`.
 - **Docker:** `docker compose pull && docker compose up -d`
 - **Linux/source installs:** open **Settings → Updates**, or run `./update.sh`. Updates build in an isolated release directory, start beside the running server, switch traffic only after release-level health checks pass, drain active streams, and keep the previous release for rollback and automatic failover.
 - **Rollback:** `pnpm rollback` promotes the previously active staged release.
-- **Beta releases:** stable releases are used by default. Enable **Beta releases** in **Settings → Updates** to include GitHub pre-releases in update checks.
+- **Beta releases:** stable releases are used by default. Enable **Beta releases** in **Settings → Updates** to include prerelease builds. Update checks use the cached release feed on projectmedia.app, which refreshes from GitHub every five minutes.
 
 See [docs/upgrades.md](docs/upgrades.md) for the staged release, health check, drain, backup, and rollback flow.
 

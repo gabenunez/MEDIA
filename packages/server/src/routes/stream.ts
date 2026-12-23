@@ -10,6 +10,7 @@ import type { SubtitleService } from "../services/subtitles.js";
 import type { AuthService } from "../services/auth.js";
 import type { ThumbnailBackfill } from "../services/thumbnail-backfill.js";
 import { PlaybackMarkerDetector, playbackMarkersAnalyzed } from "../services/playback-marker-detector.js";
+import { markersFromChapters, mergePlaybackMarkers } from "../services/playback-marker-analysis.js";
 import { parseHttpRange } from "../utils/http-range.js";
 import { attachmentContentDisposition } from "../utils/content-disposition.js";
 import { subtitleHasContent } from "../utils/subtitle-content.js";
@@ -91,6 +92,8 @@ type StreamFile = {
   audioCodec?: string | null;
   markersAnalyzedMtimeMs?: number | null;
   markersAnalyzerVersion?: number | null;
+  markersIntroAnalyzedMtimeMs?: number | null;
+  markersIntroAnalyzerVersion?: number | null;
 };
 
 /** Per disk read for progressive/direct playback. Smaller reads refill the
@@ -233,6 +236,8 @@ export async function streamRoutes(
           audioCodec: episode.audioCodec,
           markersAnalyzedMtimeMs: episode.markersAnalyzedMtimeMs,
           markersAnalyzerVersion: episode.markersAnalyzerVersion,
+          markersIntroAnalyzedMtimeMs: episode.markersIntroAnalyzedMtimeMs,
+          markersIntroAnalyzerVersion: episode.markersIntroAnalyzerVersion,
         }
       : null;
   }
@@ -476,7 +481,10 @@ export async function streamRoutes(
       const thumbCached = getCachedThumbnailPaths(thumbDir, file.fileMtimeMs);
       const markersAnalyzed = playbackMarkersAnalyzed(file);
       if (!markersAnalyzed) markerDetector?.request(type, fileId);
-      const markers = readPlaybackMarkers(type, fileId);
+      const markers = mergePlaybackMarkers(
+        readPlaybackMarkers(type, fileId),
+        markersFromChapters(probe?.chapters, metadata.durationMs ?? 0),
+      );
 
       return {
         id: file.id,

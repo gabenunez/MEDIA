@@ -5,6 +5,7 @@ import {
   detectCreditsMarker,
   detectSeasonIntroMarkers,
   markersFromChapters,
+  mergePlaybackMarkers,
 } from "./playback-marker-analysis.js";
 
 function audioTheme(signature: number, seconds: number, startSec: number): number[] {
@@ -162,6 +163,24 @@ describe("credits detection", () => {
     expect(marker?.startMs).toBe(400_000);
     expect(marker?.skipToMs).toBe(460_000);
     expect(marker?.endMs).toBe(460_000);
+  });
+});
+
+describe("playback marker priority", () => {
+  it("keeps manual overrides, then chapters, then hybrid markers", () => {
+    const hybrid = {
+      kind: "credits" as const,
+      startMs: 400_000,
+      endMs: 600_000,
+      skipToMs: 600_000,
+      confidence: 0.8,
+      source: "hybrid" as const,
+    };
+    const chapter = { ...hybrid, startMs: 410_000, confidence: 1, source: "chapters" as const };
+    const manual = { ...hybrid, startMs: 420_000, confidence: 1, source: "manual" as const };
+
+    expect(mergePlaybackMarkers([hybrid], [chapter])).toEqual([chapter]);
+    expect(mergePlaybackMarkers([manual], [chapter])).toEqual([manual]);
   });
 });
 

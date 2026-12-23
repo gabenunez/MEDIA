@@ -172,6 +172,24 @@ describe("idle preview backfill", () => {
     expect(generate.mock.calls.map(([file]) => file)).toEqual([moviePath, moviePath, episodePath]);
   });
 
+  it("yields a turn to requested marker work without losing the thumbnail queue", async () => {
+    let markerWorkPending = true;
+    const gated = new ThumbnailBackfill(db, directory, {
+      onError: (error) => { throw error; },
+      isOtherBackgroundWorkBusy: () => markerWorkPending,
+    });
+    try {
+      await gated.runOnce();
+      expect(generate).not.toHaveBeenCalled();
+
+      markerWorkPending = false;
+      await gated.runOnce();
+      expect(generate).toHaveBeenCalledTimes(1);
+    } finally {
+      gated.stop();
+    }
+  });
+
   it("does not run during a legacy stream or its buffered playback window", async () => {
     const finish = backfill.beginStream();
     vi.setSystemTime(Date.now() + 240_000);

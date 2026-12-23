@@ -10,8 +10,14 @@ import {
   mediaItems,
   movieFiles,
   playbackMarkers,
+  tvEpisodes,
+  tvSeasons,
 } from "../db/schema.js";
-import { PlaybackMarkerDetector, playbackMarkersAnalyzed } from "./playback-marker-detector.js";
+import {
+  PlaybackMarkerDetector,
+  playbackCreditsAnalyzed,
+  playbackMarkersAnalyzed,
+} from "./playback-marker-detector.js";
 
 const mocks = vi.hoisted(() => ({
   probeFile: vi.fn(),
@@ -116,6 +122,63 @@ describe("PlaybackMarkerDetector persistence", () => {
     expect(mocks.detectCreditsMarker).toHaveBeenCalledTimes(1);
     expect(mocks.extractAudioFeatures).not.toHaveBeenCalled();
     expect(mocks.extractVisualFeatures).toHaveBeenCalledTimes(1);
+  });
+
+  function seedEpisode(): { episodeId: number; mtimeMs: number } {
+    const filePath = path.join(tempDir, "episode.mkv");
+    fs.writeFileSync(filePath, "fixture");
+    const mtimeMs = Math.trunc(fs.statSync(filePath).mtimeMs);
+    db.insert(libraries).values({ name: "TV", type: "tv", path: tempDir }).run();
+    db.insert(mediaItems).values({ libraryId: 1, title: "Dance Moms", type: "tv" }).run();
+    const season = db.insert(tvSeasons).values({ mediaItemId: 1, seasonNumber: 1 })
+      .returning({ id: tvSeasons.id }).get();
+    const episode = db.insert(tvEpisodes).values({
+      seasonId: season.id,
+      episodeNumber: 1,
+      title: "Pilot",
+      filePath,
+      durationMs: 2_687_402,
+      fileMtimeMs: mtimeMs,
+    }).returning({ id: tvEpisodes.id }).get();
+    return { episodeId: episode.id, mtimeMs };
+  }
+
+  it("uses embedded chapters for episode credits and never runs movie credits inference", async () => {
+    const { episodeId } = seedEpisode();
+    mocks.probeFile.mockResolvedValue({
+      durationMs: 2_687_402,
+      videoCodec: "h264",
+      chapters: [{ startMs: 2_659_323, title: "Credits" }],
+      audioTracks: [],
+      subtitleStreams: [],
+      dynamicRange: {},
+    });
+    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+
+    detector.request("episode", episodeId);
+    await detector.runOnce();
+
+    const stored = db.select().from(playbackMarkers)
+      .where(eq(playbackMarkers.fileId, episodeId)).all();
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({
+      fileType: "episode",
+      kind: "credits",
+      startMs: 2_659_323,
+      endMs: 2_687_402,
+      source: "chapters",
+    });
+    const episode = db.select().from(tvEpisodes).where(eq(tvEpisodes.id, episodeId)).get()!;
+    expect(playbackCreditsAnalyzed(episode)).toBe(true);
+    expect(playbackMarkersAnalyzed(episode)).toBe(false);
+    expect(mocks.extractVisualFeatures).not.toHaveBeenCalled();
+    expect(mocks.detectCreditsMarker).not.toHaveBeenCalled();
+
+    await detector.runOnce();
+    const refreshed = db.select().from(tvEpisodes).where(eq(tvEpisodes.id, episodeId)).get()!;
+    expect(playbackMarkersAnalyzed(refreshed)).toBe(true);
+    expect(db.select().from(playbackMarkers).where(eq(playbackMarkers.fileId, episodeId)).all())
+      .toHaveLength(1);
   });
 
   it("keeps a manual marker when hybrid analysis refreshes the file", async () => {

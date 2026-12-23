@@ -43,7 +43,16 @@ export function usePlaybackMarkers(
       void api.getPlaybackMarkers(fileId, type)
         .then((next) => {
           if (cancelled) return;
-          setState({ fileId, markers: next.markers, analyzed: next.analyzed });
+          setState((current) => ({
+            fileId,
+            // Stream metadata can expose embedded chapter markers before the
+            // background worker has persisted them. Keep those visible while
+            // polling instead of briefly blanking the skip regions.
+            markers: next.analyzed || next.markers.length > 0 || current.fileId !== fileId
+              ? next.markers
+              : current.markers,
+            analyzed: next.analyzed,
+          }));
         })
         .catch(() => {
           // Keep polling through transient server or network failures.

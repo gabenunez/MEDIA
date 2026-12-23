@@ -42,6 +42,8 @@ describe("ProfileAvatar", () => {
       fill: true,
       sizes: "96px",
       quality: 80,
+      loading: "eager",
+      fetchPriority: "high",
       unoptimized: true,
     });
   });

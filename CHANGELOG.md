@@ -2,6 +2,30 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.1.1-beta.3 - 2026-12-22
+
+> **Beta release.** Fixed background credits analysis, made profile icons immediate, moved update checks behind the website cache, and tightened episode row spacing.
+
+### Credits and intros
+
+- Kept hybrid movie credits inference while episodes use embedded credits chapters immediately, including on the first playback response.
+- Added keyframe-only visual sampling for movie credits with held-frame motion normalization and a full-decode fallback for sparse keyframes.
+- Split episode credits and season intro analysis into independent stages with migration `0019_episode_intro_markers.sql`.
+- Gave requested marker work turns between thumbnail jobs and prioritized queued requests so the background worker cannot be starved by a large thumbnail backlog.
+- Added marker priority merging so manual overrides win over chapters, which win over inferred markers.
+
+### Profiles and playback
+
+- Removed the full shell remount during profile switches, eliminating the page flash and keeping navigation persistent.
+- Preloaded profile pictures before revealing the app, switching profiles, or replacing an uploaded avatar. Avatars now request immediately with high priority.
+- Reduced the left inset on episode rows so thumbnails align with the row's tight vertical spacing.
+
+### Updates and website
+
+- Pointed server update checks at `https://www.projectmedia.app/api/update-feed/` instead of calling GitHub directly.
+- Added the versioned update feed to the website with five-minute revalidation and shared GitHub release caching, plus optional authenticated GitHub requests.
+- Updated updater wording, upgrade documentation, privacy disclosures, and the website FAQ for the cached feed.
+
 ## 1.1.1-beta.2 - 2026-12-22
 
 > **Beta release.** Added local intro and credits detection, skip controls, timeline markers, and earlier next episode prompts.

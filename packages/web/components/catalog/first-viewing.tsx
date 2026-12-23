@@ -8,6 +8,7 @@ import { MediaIcon } from "@/components/media-icon";
 import { OnboardingApiKeysForm } from "@/components/onboarding-api-keys-form";
 import { OnboardingLibrariesForm } from "@/components/onboarding-libraries-form";
 import { ProfileAvatar } from "@/components/profile-avatar";
+import { preloadProfileAvatar } from "@/lib/profile-avatar-cache";
 import { ProfileAvatarPicker } from "@/components/profile-avatar-picker";
 import { useProfiles } from "@/components/profile-provider";
 import { Button } from "@/components/ui/button";
@@ -510,6 +511,7 @@ function ProfileSetupForm({
       }
       avatarDrafts.delete(avatarDraftKey);
       invalidateApiCache();
+      if (avatarFile) await preloadProfileAvatar(profile.avatarPath);
       upsertProfile(profile);
       onContinue(profile);
     } catch (err) {

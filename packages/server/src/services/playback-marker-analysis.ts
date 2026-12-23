@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import type { MediaChapter, PlaybackMarker } from "@media-app/shared";
 
-export const PLAYBACK_MARKER_ANALYZER_VERSION = 1;
+export const PLAYBACK_MARKER_ANALYZER_VERSION = 2;
 
 const AUDIO_SAMPLE_RATE = 8000;
 const AUDIO_FRAME_SAMPLES = AUDIO_SAMPLE_RATE;
@@ -31,6 +31,26 @@ export interface SeasonAudioFeatures {
 export interface SeasonIntroMatch {
   episodeId: number;
   marker: PlaybackMarker;
+}
+
+/** Keep the highest-priority valid marker of each kind across sources. */
+export function mergePlaybackMarkers(
+  ...groups: ReadonlyArray<readonly PlaybackMarker[]>
+): PlaybackMarker[] {
+  const priority: Record<PlaybackMarker["source"], number> = {
+    manual: 3,
+    chapters: 2,
+    hybrid: 1,
+  };
+  const byKind = new Map<PlaybackMarker["kind"], PlaybackMarker>();
+  for (const marker of groups.flat()) {
+    if (marker.endMs <= marker.startMs || marker.skipToMs <= marker.startMs) continue;
+    const existing = byKind.get(marker.kind);
+    if (!existing || priority[marker.source] > priority[existing.source]) {
+      byKind.set(marker.kind, marker);
+    }
+  }
+  return [...byKind.values()];
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -179,15 +199,11 @@ export async function extractAudioFeatures(
   return Float32Array.from(values);
 }
 
-function visualFeaturesForFrame(
-  current: Uint8Array,
-  previous: Uint8Array | null,
-): [number, number, number, number] {
+function baseVisualFeatures(current: Uint8Array): [number, number, number] {
   let sum = 0;
   let squareSum = 0;
   let edgeSum = 0;
   let edgeCount = 0;
-  let motionSum = 0;
   for (let index = 0; index < current.length; index += 1) {
     const value = current[index]! / 255;
     sum += value;
@@ -202,19 +218,33 @@ function visualFeaturesForFrame(
       edgeSum += Math.abs(current[index]! - current[index + VISUAL_WIDTH]!) / 255;
       edgeCount += 1;
     }
-    if (previous) motionSum += Math.abs(current[index]! - previous[index]!) / 255;
   }
   const count = current.length;
   const brightness = sum / count;
   const contrast = Math.sqrt(Math.max(0, squareSum / count - brightness * brightness));
   const edge = edgeCount > 0 ? edgeSum / edgeCount : 0;
-  const motion = previous ? motionSum / count : 0;
-  return [brightness, contrast, edge, motion];
+  return [brightness, contrast, edge];
+}
+
+function pixelMotion(
+  current: Uint8Array,
+  previous: Uint8Array,
+): { changed: boolean; motion: number } {
+  let difference = 0;
+  let motion = 0;
+  for (let index = 0; index < current.length; index += 1) {
+    const absolute = Math.abs(current[index]! - previous[index]!);
+    difference += absolute;
+    motion += absolute / 255;
+  }
+  return { changed: difference > 0, motion: motion / current.length };
 }
 
 /**
  * Decode sparse grayscale samples from the ending window. Only four scalar
- * features per sample are retained in memory.
+ * features per sample are retained in memory. Keyframe-only decoding keeps
+ * 4K movie scans fast; repeated held frames have the next keyframe's motion
+ * spread across the held interval so normal motion statistics stay meaningful.
  */
 export async function extractVisualFeatures(
   filePath: string,
@@ -222,56 +252,89 @@ export async function extractVisualFeatures(
 ): Promise<Float32Array> {
   const { startSeconds, durationSeconds, signal } = options;
   if (!(durationSeconds > 0)) return new Float32Array();
-  const values: number[] = [];
-  const current = new Uint8Array(VISUAL_FRAME_BYTES);
-  let previous: Uint8Array | null = null;
-  let framePosition = 0;
-  let carry = Buffer.alloc(0);
 
-  const consume = (chunk: Buffer) => {
-    let buffer = chunk;
-    if (carry.length > 0) {
-      buffer = Buffer.concat([carry, chunk]);
-      carry = Buffer.alloc(0);
-    }
-    let offset = 0;
-    while (offset < buffer.length) {
-      const take = Math.min(VISUAL_FRAME_BYTES - framePosition, buffer.length - offset);
-      current.set(buffer.subarray(offset, offset + take), framePosition);
-      framePosition += take;
-      offset += take;
-      if (framePosition === VISUAL_FRAME_BYTES) {
-        values.push(...visualFeaturesForFrame(current, previous));
-        previous = previous ?? new Uint8Array(VISUAL_FRAME_BYTES);
-        previous.set(current);
-        framePosition = 0;
+  const extract = async (keyframesOnly: boolean): Promise<Float32Array> => {
+    const values: number[] = [];
+    const current = new Uint8Array(VISUAL_FRAME_BYTES);
+    let previousFrame: Uint8Array | null = null;
+    let lastDistinctFrame: Uint8Array | null = null;
+    let heldSamples = 0;
+    let framePosition = 0;
+    let carry = Buffer.alloc(0);
+
+    const consume = (chunk: Buffer) => {
+      let buffer = chunk;
+      if (carry.length > 0) {
+        buffer = Buffer.concat([carry, chunk]);
+        carry = Buffer.alloc(0);
       }
-    }
+      let offset = 0;
+      while (offset < buffer.length) {
+        const take = Math.min(VISUAL_FRAME_BYTES - framePosition, buffer.length - offset);
+        current.set(buffer.subarray(offset, offset + take), framePosition);
+        framePosition += take;
+        offset += take;
+        if (framePosition === VISUAL_FRAME_BYTES) {
+          const [brightness, contrast, edge] = baseVisualFeatures(current);
+          if (!previousFrame || !lastDistinctFrame) {
+            values.push(brightness, contrast, edge, 0);
+            previousFrame = Uint8Array.from(current);
+            lastDistinctFrame = Uint8Array.from(current);
+          } else {
+            const compared = pixelMotion(current, previousFrame);
+            if (!compared.changed) {
+              values.push(brightness, contrast, edge, 0);
+              heldSamples += 1;
+            } else {
+              const distinct = pixelMotion(current, lastDistinctFrame);
+              const heldSpan = heldSamples + 1;
+              const motionPerSample = distinct.motion / heldSpan;
+              values.push(brightness, contrast, edge, 0);
+              const frameIndex = values.length / VISUAL_FEATURE_STRIDE - 1;
+              for (let held = 0; held < heldSpan; held += 1) {
+                values[(frameIndex - held) * VISUAL_FEATURE_STRIDE + 3] = motionPerSample;
+              }
+              previousFrame.set(current);
+              lastDistinctFrame.set(current);
+              heldSamples = 0;
+            }
+          }
+          framePosition = 0;
+        }
+      }
+    };
+
+    await runLowPriorityFfmpeg([
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-nostdin",
+      "-threads",
+      "1",
+      "-ss",
+      Math.max(0, startSeconds).toFixed(3),
+      "-t",
+      durationSeconds.toFixed(3),
+      ...(keyframesOnly ? ["-skip_frame", "nokey"] : []),
+      "-i",
+      filePath,
+      "-an",
+      "-sn",
+      "-vf",
+      `fps=1/${VISUAL_SAMPLE_SECONDS}:round=up,scale=${VISUAL_WIDTH}:${VISUAL_HEIGHT},format=gray`,
+      "-f",
+      "rawvideo",
+      "pipe:1",
+    ], signal, consume);
+
+    return Float32Array.from(values);
   };
 
-  await runLowPriorityFfmpeg([
-    "-hide_banner",
-    "-loglevel",
-    "error",
-    "-nostdin",
-    "-threads",
-    "1",
-    "-ss",
-    Math.max(0, startSeconds).toFixed(3),
-    "-t",
-    durationSeconds.toFixed(3),
-    "-i",
-    filePath,
-    "-an",
-    "-sn",
-    "-vf",
-    `fps=1/${VISUAL_SAMPLE_SECONDS},scale=${VISUAL_WIDTH}:${VISUAL_HEIGHT},format=gray`,
-    "-f",
-    "rawvideo",
-    "pipe:1",
-  ], signal, consume);
-
-  return Float32Array.from(values);
+  const fast = await extract(true);
+  const minimumFrames = Math.min(6, Math.ceil(durationSeconds / VISUAL_SAMPLE_SECONDS));
+  if (fast.length / VISUAL_FEATURE_STRIDE >= minimumFrames) return fast;
+  signal?.throwIfAborted();
+  return extract(false);
 }
 
 function audioFrameCount(features: Float32Array): number {

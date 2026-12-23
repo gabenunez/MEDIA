@@ -11,7 +11,13 @@ export { isContainerInstall } from "../utils/container.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=100`;
+export const DEFAULT_UPDATE_FEED_URL = "https://www.projectmedia.app/api/update-feed/";
+
+function updateFeedUrl(): string {
+  return process.env.MEDIA_UPDATE_FEED_URL?.trim() ||
+    process.env.REEL_UPDATE_FEED_URL?.trim() ||
+    DEFAULT_UPDATE_FEED_URL;
+}
 const CHECK_CACHE_MS = 15 * 60 * 1000;
 const REMOTE_FETCH_TIMEOUT_MS = 8_000;
 
@@ -82,11 +88,11 @@ export interface UpdateProgress {
   logTail: string[];
 }
 
-export interface GitHubRelease {
+export interface UpdateRelease {
   tag_name: string;
   name: string;
   html_url: string;
-  body: string;
+  body?: string | null;
   published_at: string;
   draft: boolean;
   prerelease: boolean;
@@ -549,7 +555,7 @@ function isUpdateSupported(installDir: string): boolean {
   return fs.existsSync(updateScript) && fs.existsSync(installDir);
 }
 
-function releaseVersion(release: GitHubRelease): string | null {
+function releaseVersion(release: UpdateRelease): string | null {
   const tag = release.tag_name?.trim();
   if (!tag) return null;
   const version = normalizeVersion(tag);
@@ -557,10 +563,10 @@ function releaseVersion(release: GitHubRelease): string | null {
 }
 
 export function selectLatestRelease(
-  releases: readonly GitHubRelease[],
+  releases: readonly UpdateRelease[],
   includeBetaReleases = false,
-): GitHubRelease | null {
-  let latest: { release: GitHubRelease; version: string } | null = null;
+): UpdateRelease | null {
+  let latest: { release: UpdateRelease; version: string } | null = null;
 
   for (const release of releases) {
     if (!release || release.draft || (release.prerelease && !includeBetaReleases)) continue;
@@ -574,33 +580,32 @@ export function selectLatestRelease(
   return latest?.release ?? null;
 }
 
-async function fetchLatestReleaseFromGitHubApi(
+async function fetchLatestReleaseFromWebsite(
   includeBetaReleases = false,
-): Promise<GitHubRelease | null> {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "User-Agent": `MEDIA/${getCurrentVersion()}`,
-  };
-  const token = process.env.GITHUB_TOKEN?.trim();
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
+): Promise<UpdateRelease | null> {
+  const res = await fetchWithTimeout(updateFeedUrl(), {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": `MEDIA/${getCurrentVersion()}`,
+    },
+  });
 
-  const res = await fetchWithTimeout(GITHUB_RELEASES_API, { headers });
-
-  if (res.status === 404) {
-    return null;
-  }
+  if (res.status === 404) return null;
 
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    const detail = body?.message ?? `HTTP ${res.status}`;
-    throw new Error(`GitHub API error: ${detail}`);
+    const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    const detail = body?.error ?? body?.message ?? `HTTP ${res.status}`;
+    throw new Error(`Update feed error: ${detail}`);
   }
 
-  const payload = (await res.json()) as unknown;
-  if (!Array.isArray(payload)) return null;
-  return selectLatestRelease(payload as GitHubRelease[], includeBetaReleases);
+  const payload = (await res.json().catch(() => null)) as {
+    version?: unknown;
+    releases?: unknown;
+  } | null;
+  if (!payload || payload.version !== 1 || !Array.isArray(payload.releases)) {
+    throw new Error("Update feed returned invalid data");
+  }
+  return selectLatestRelease(payload.releases as UpdateRelease[], includeBetaReleases);
 }
 
 export async function checkForUpdates(
@@ -647,7 +652,7 @@ export async function checkForUpdates(
   let updateCheckWarning: string | null = null;
 
   try {
-    const release = await fetchLatestReleaseFromGitHubApi(includeBetaReleases);
+    const release = await fetchLatestReleaseFromWebsite(includeBetaReleases);
     if (release) {
       latestVersion = normalizeVersion(release.tag_name);
       latestReleaseName = release.name || release.tag_name;
@@ -714,9 +719,9 @@ export async function prepareUpdateApply(
   let releaseTag = requestedTag?.trim() || null;
 
   if (!releaseTag) {
-    let release: GitHubRelease | null = null;
+    let release: UpdateRelease | null = null;
     try {
-      release = await fetchLatestReleaseFromGitHubApi(includeBetaReleases);
+      release = await fetchLatestReleaseFromWebsite(includeBetaReleases);
     } catch {
       throw new Error("Could not check for releases");
     }

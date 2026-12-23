@@ -4,7 +4,8 @@ import {
   normalizeReleaseTag,
   prepareUpdateApply,
   selectLatestRelease,
-  type GitHubRelease,
+  DEFAULT_UPDATE_FEED_URL,
+  type UpdateRelease,
 } from "./updates.js";
 
 const originalFetch = globalThis.fetch;
@@ -12,8 +13,8 @@ const originalFetch = globalThis.fetch;
 function release(
   version: string,
   prerelease = false,
-  overrides: Partial<GitHubRelease> = {},
-): GitHubRelease {
+  overrides: Partial<UpdateRelease> = {},
+): UpdateRelease {
   return {
     tag_name: `v${version}`,
     name: `MEDIA! v${version}`,
@@ -82,11 +83,11 @@ describe("selectLatestRelease", () => {
 });
 
 describe("checkForUpdates", () => {
-  it("respects the beta release preference when checking GitHub", async () => {
+  it("respects the beta release preference from the website update feed", async () => {
     const stable = release("99.1.0");
     const beta = release("99.2.0", true);
     const fetchMock = vi.fn().mockImplementation(async () =>
-      new Response(JSON.stringify([beta, stable]), {
+      new Response(JSON.stringify({ version: 1, releases: [beta, stable] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
@@ -97,8 +98,10 @@ describe("checkForUpdates", () => {
     const withBeta = await checkForUpdates(true, { includeBetaReleases: true });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.github.com/repos/gabenunez/MEDIA/releases?per_page=100",
-      expect.anything(),
+      DEFAULT_UPDATE_FEED_URL,
+      expect.objectContaining({
+        headers: expect.objectContaining({ Accept: "application/json" }),
+      }),
     );
     expect(stableOnly).toMatchObject({
       latestVersion: "99.1.0",
@@ -110,6 +113,19 @@ describe("checkForUpdates", () => {
       latestIsPrerelease: true,
       includeBetaReleases: true,
     });
+  });
+
+  it("reports an invalid update feed instead of calling GitHub directly", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ releases: "invalid" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const status = await checkForUpdates(true, { includeBetaReleases: true });
+    expect(status.updateCheckWarning).toBe("Update feed returned invalid data");
+    expect(status.latestVersion).toBeNull();
   });
 });
 

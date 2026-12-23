@@ -146,6 +146,8 @@ export const tvEpisodes = sqliteTable(
     stillPath: text("still_path"),
     markersAnalyzedMtimeMs: integer("markers_analyzed_mtime_ms"),
     markersAnalyzerVersion: integer("markers_analyzer_version"),
+    markersIntroAnalyzedMtimeMs: integer("markers_intro_analyzed_mtime_ms"),
+    markersIntroAnalyzerVersion: integer("markers_intro_analyzer_version"),
     airDate: text("air_date"),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()

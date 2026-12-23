@@ -4,6 +4,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type UserProfile } from "@/lib/api";
 import { ProfileProvider, useProfiles } from "./profile-provider";
 
+const avatarCache = vi.hoisted(() => ({
+  preloadProfileAvatar: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@/lib/profile-avatar-cache", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/profile-avatar-cache")>(),
+  preloadProfileAvatar: avatarCache.preloadProfileAvatar,
+}));
+
 const mainProfile: UserProfile = {
   id: 1,
   name: "Main",
@@ -32,6 +41,7 @@ const mayaProfile: UserProfile = {
   id: 2,
   name: "Maya",
   avatarColor: "rose",
+  avatarPath: "/api/images/profile-avatar-2-maya.webp",
   isChild: true,
   movieRatingLimit: "PG",
   tvRatingLimit: "TV-PG",
@@ -53,6 +63,7 @@ function ProfileSwitchProbe() {
 }
 
 afterEach(() => {
+  avatarCache.preloadProfileAvatar.mockClear();
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
@@ -76,6 +87,39 @@ describe("ProfileProvider switching", () => {
 
       expect(container.textContent).toContain("none:unselected");
       expect(getProfiles).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("prepares profile pictures before revealing the app shell", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    let finishAvatar = () => {};
+    avatarCache.preloadProfileAvatar.mockImplementationOnce(() => new Promise<void>((resolve) => {
+      finishAvatar = resolve;
+    }));
+    vi.spyOn(api, "getProfiles").mockResolvedValue({
+      profiles: [mayaProfile],
+      currentProfileId: mayaProfile.id,
+      selected: true,
+    });
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(ProfileProvider, null, createElement(ProfileSwitchProbe)));
+      });
+      await act(async () => { await Promise.resolve(); });
+      expect(container.textContent).toContain("none:unselected");
+      expect(avatarCache.preloadProfileAvatar).toHaveBeenCalledWith(mayaProfile.avatarPath);
+
+      await act(async () => {
+        finishAvatar();
+        await Promise.resolve();
+      });
+      expect(container.textContent).toContain("Maya:selected");
     } finally {
       await act(async () => root.unmount());
       vi.unstubAllGlobals();
@@ -122,6 +166,7 @@ describe("ProfileProvider switching", () => {
 
       expect(container.textContent).toContain("Maya:selected");
       expect(switchProfile).toHaveBeenCalledWith(2, undefined);
+      expect(avatarCache.preloadProfileAvatar).toHaveBeenCalledWith(mayaProfile.avatarPath);
       expect(getProfiles).toHaveBeenCalledTimes(1);
     } finally {
       await act(async () => root.unmount());

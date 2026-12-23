@@ -170,7 +170,7 @@ export function UpdateManager() {
             <span className="min-w-0 flex-1">
               <span className="block font-medium">Beta releases</span>
               <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-                Include GitHub pre-releases when checking for updates. Beta builds may be less stable.
+                Include prerelease builds when checking for updates. Beta builds may be less stable.
               </span>
             </span>
             {savingBetaPreference ? (
@@ -262,7 +262,7 @@ export function UpdateManager() {
                   )}
                 </>
               ) : (
-                <>No published GitHub releases found yet.</>
+                <>No published releases found yet.</>
               )}
             </div>
           )}

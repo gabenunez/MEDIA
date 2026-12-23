@@ -60,7 +60,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "Can MEDIA! skip intros and detect credits?",
     answer:
-      "Yes. MEDIA! learns intros per TV season, so shows whose theme changes between seasons keep a separate match. It detects a sustained credits transition near the end of a movie or episode, preserves a detected post-credits scene when you choose Skip credits, and highlights both regions on the seek bar. When regular end credits begin, the next episode card opens so you can move on or cancel. Detection runs in the background only while the server is idle.",
+      "Yes. MEDIA! learns intros per TV season, so shows whose theme changes between seasons keep a separate match. It detects a sustained credits transition near the end of a movie, uses embedded credits chapters for episodes, preserves a detected post-credits scene when you choose Skip credits, and highlights both regions on the seek bar. When regular end credits begin, the next episode card opens so you can move on or cancel. Detection runs in the background only while the server is idle.",
   },
   {
     id: "playback-sessions",
@@ -95,7 +95,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Maintenance",
     question: "How do updates work?",
     answer:
-      "Docker installs update with docker compose pull followed by docker compose up -d, which briefly replaces the container. Source and Linux installations upgrade from Settings → Updates or ./update.sh: MEDIA! builds an isolated release, preflights database migrations, starts the candidate beside the live server, switches traffic after release-level health checks pass, drains active streams, and keeps the previous release for rollback and automatic failover if a release later becomes unhealthy. The in-app updater is disabled inside containers; Settings → Updates keeps the Docker pull and recreate command visible. Enable Beta releases in Settings → Updates to include GitHub pre-releases. Releases and an Atom feed are published from GitHub.",
+      "Docker installs update with docker compose pull followed by docker compose up -d, which briefly replaces the container. Source and Linux installations upgrade from Settings → Updates or ./update.sh: MEDIA! builds an isolated release, preflights database migrations, starts the candidate beside the live server, switches traffic after release-level health checks pass, drains active streams, and keeps the previous release for rollback and automatic failover if a release later becomes unhealthy. The in-app updater is disabled inside containers; Settings → Updates keeps the Docker pull and recreate command visible. Enable Beta releases in Settings → Updates to include prerelease builds. Update checks use the cached release feed on projectmedia.app, which reads public releases from GitHub every five minutes. Releases and an Atom feed are also published on GitHub.",
   },
   {
     id: "release-status",
@@ -116,7 +116,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Privacy",
     question: "Which external services can MEDIA! contact?",
     answer:
-      "No cloud account is required, and your library database stays on your server. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, and GitHub for update checks. API keys remain in your local configuration.",
+      "No cloud account is required, and your library database stays on your server. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, projectmedia.app for cached update checks, and GitHub when you follow project links. API keys remain in your local configuration.",
   },
 ];
 
