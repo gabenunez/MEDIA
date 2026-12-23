@@ -32,6 +32,7 @@ import { SettingsSection } from "@/components/settings-shell";
 import { AliasManager } from "@/components/alias-manager";
 import { PhoneDownloadsSettings } from "@/components/phone-downloads-settings";
 import { TranscodeSessionsSettings } from "@/components/transcode-sessions-settings";
+import { BackgroundJobsSettings } from "@/components/background-jobs-settings";
 import { SettingsProfileEntry } from "@/components/settings-profile-entry";
 import { useDocumentTitle } from "@/lib/use-document-title";
 
@@ -687,6 +688,8 @@ export function SettingsClient() {
             <PhoneDownloadsSettings />
 
             <TranscodeSessionsSettings />
+
+            <BackgroundJobsSettings />
 
             <SettingsSection
               icon={Database}

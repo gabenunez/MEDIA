@@ -1802,6 +1802,8 @@ function WatchDesktopClient() {
       <PlaybackSkipPrompt
         marker={activePlaybackMarker(playbackMarkers, optimisticAbsoluteSeconds ?? absoluteCurrentTime)}
         onSkip={(marker) => seekToAbsolute(playbackMarkerSkipTargetSeconds(marker, totalDurationSeconds))}
+        raised={showControls}
+        besideNextEpisode={Boolean(countdown && countdownLabel)}
       />
 
       {countdown && countdownLabel && (

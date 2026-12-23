@@ -152,6 +152,48 @@ export interface ServerStatus {
   pendingDownloads?: PendingDownload[];
 }
 
+
+export type BackgroundJobStatus = "running" | "waiting" | "paused" | "complete" | "empty";
+
+export type BackgroundJobWaitReason = "playback" | "other-job";
+
+export interface BackgroundJobActivity {
+  label: string;
+  stage?: string | null;
+}
+
+export interface BackgroundJobCount {
+  completed: number;
+  total: number;
+}
+
+export type PlaybackMarkerJobType = "movie-credits" | "episode-credits" | "season-intros";
+
+export interface PlaybackMarkersBackgroundProgress {
+  status: BackgroundJobStatus;
+  waitingFor?: BackgroundJobWaitReason | null;
+  current: (BackgroundJobActivity & { job: PlaybackMarkerJobType }) | null;
+  movieCredits: BackgroundJobCount;
+  episodeCredits: BackgroundJobCount;
+  seasonIntros: BackgroundJobCount;
+}
+
+export interface TimelinePreviewsBackgroundProgress {
+  status: BackgroundJobStatus;
+  waitingFor?: BackgroundJobWaitReason | null;
+  completed: number;
+  total: number;
+  current: (BackgroundJobActivity & {
+    framesCompleted?: number;
+    framesTotal?: number;
+  }) | null;
+}
+
+export interface BackgroundJobsSnapshot {
+  playbackMarkers: PlaybackMarkersBackgroundProgress;
+  timelinePreviews: TimelinePreviewsBackgroundProgress;
+}
+
 /** An embedded chapter on the original media timeline. */
 export interface MediaChapter {
   startMs: number;

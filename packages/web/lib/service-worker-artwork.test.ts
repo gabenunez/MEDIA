@@ -4,7 +4,7 @@ import { fileURLToPath, URL } from "node:url";
 import vm from "node:vm";
 import { expect, it, vi } from "vitest";
 
-it("leaves current scan results and artwork availability to the network, even with a public prefix", () => {
+it("leaves live scan, update, and background job status to the network, even with a public prefix", () => {
   const events = new Map<string, (event: unknown) => void>();
   const source = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/sw.js"), "utf8");
   vm.runInNewContext(source, {
@@ -23,6 +23,7 @@ it("leaves current scan results and artwork availability to the network, even wi
     "/reel/api/media/42/logo",
     "/reel/api/updates/check?force=1",
     "/reel/api/updates/progress",
+    "/reel/api/background-jobs",
   ]) {
     const respondWith = vi.fn();
     events.get("fetch")!({

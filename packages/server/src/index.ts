@@ -24,6 +24,7 @@ import { castRoutes } from "./routes/cast.js";
 import { AuthService, isCastMediaPath, isInternalMediaApiRequest, isPublicPath } from "./services/auth.js";
 import { authRoutes } from "./routes/auth.js";
 import { updateRoutes } from "./routes/updates.js";
+import { backgroundJobRoutes } from "./routes/background-jobs.js";
 import { resolveLegacyRouteRedirect, resolveSpaIndexFile } from "@media-app/shared";
 import {
   pruneStaleTranscodeCache,
@@ -152,6 +153,7 @@ async function main() {
 
   const isChildBlockedApiPath = (pathname: string, method: string): boolean => {
     if (pathname === "/api/updates/apply") return true;
+    if (pathname === "/api/background-jobs") return true;
     if (pathname.startsWith("/api/settings")) return true;
     if (pathname.startsWith("/api/metadata/")) return true;
     if (/^\/api\/profiles\/\d+\/switch$/.test(pathname)) return false;
@@ -186,6 +188,7 @@ async function main() {
   await apiRoutes(app, db, config, scanner, metadata, themes, fanart, pendingDownloads);
   await settingsRoutes(app, db, configManager, scanner, metadata, themes);
   await updateRoutes(app, configManager);
+  await backgroundJobRoutes(app, markerDetector, thumbnailBackfill);
   await castRoutes(app, db, config, auth);
   await streamRoutes(app, db, config, thumbnailBackfill, fanart, auth, markerDetector);
   await offlineRoutes(app, db, config);

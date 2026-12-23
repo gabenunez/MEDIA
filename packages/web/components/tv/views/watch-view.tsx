@@ -3334,6 +3334,8 @@ export function TvWatchView() {
 
         <PlaybackSkipPrompt
           tv
+          raised={controlsVisible}
+          besideNextEpisode={Boolean(countdown && countdownLabel)}
           marker={activeMarker}
           onSkip={(marker) => {
             seekToAbsolute(playbackMarkerSkipTargetSeconds(marker, totalDurationSeconds));

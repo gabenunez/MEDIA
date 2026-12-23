@@ -61,7 +61,18 @@ MEDIA! learns intros locally from each TV season separately. Shows that change t
 
 Movie credits detection scans the final part of the file for a sustained drop in motion, picture changes, and audio energy. It favors precision: a short quiet scene followed by several minutes of story is ignored. When a recognizable post-credits scene follows the credits, Skip credits jumps to that scene instead of the end of the file. Episodes use embedded credits chapters when they are present and do not run the movie credits scan.
 
-Analysis runs in the background, one file at a time, at low process priority. It pauses while media is streaming and throttles itself during thumbnail work. The player highlights detected intro and credits regions on the seek bar, offers Skip intro or Skip credits while the playhead is inside a region, and opens the next episode card when regular end credits begin.
+Analysis runs in the background, one file at a time, at low process priority. It pauses while media is streaming and throttles itself during thumbnail work. The player highlights detected intro and credits regions on the seek bar, offers themed Skip intro or Skip credits controls in the bottom-right while the playhead is inside a region, and opens the next episode card when regular end credits begin. The skip control lifts above the player chrome while controls are visible and shifts beside the next episode card during credits.
+
+## Background job progress
+
+Open **Settings → Background jobs** to see live progress for background media work. The dashboard polls the server every few seconds and shows:
+
+- Movie credits, episode credits, and season intro analysis, each with completed and total counts.
+- The title currently being analyzed and its stage, such as checking embedded chapters, sampling audio, analyzing picture, or matching intro music.
+- Timeline preview sprites, including completed files and frame progress for the sprite currently being built.
+- Whether a job is running, waiting, paused for playback, or up to date.
+
+Background work pauses while a stream is active and resumes automatically after playback finishes.
 
 ## Playback session dashboard
 

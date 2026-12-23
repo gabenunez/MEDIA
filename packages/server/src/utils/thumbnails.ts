@@ -18,6 +18,12 @@ const HAS_IONICE = process.platform === "linux";
 
 type ThumbnailPaths = { vttPath: string; spritePath: string };
 
+export interface ThumbnailSpriteProgress {
+  phase: "extracting" | "building";
+  completed: number;
+  total: number;
+}
+
 function formatVttTimestamp(seconds: number): string {
   const totalMs = Math.max(0, Math.round(seconds * 1000));
   const hours = Math.floor(totalMs / 3_600_000);
@@ -76,6 +82,19 @@ export function getCachedThumbnailPaths(
     }
   }
   return null;
+}
+
+export async function hasCachedThumbnail(
+  outputDir: string,
+  fileMtimeMs?: number | null,
+): Promise<boolean> {
+  const vtt = await fs.promises.stat(path.join(outputDir, "thumbs.vtt")).catch(() => null);
+  if (!vtt?.size || (fileMtimeMs != null && vtt.mtimeMs < fileMtimeMs)) return false;
+  for (const name of ["sprite.webp", "sprite.jpg"]) {
+    const sprite = await fs.promises.stat(path.join(outputDir, name)).catch(() => null);
+    if (sprite?.size) return true;
+  }
+  return false;
 }
 
 /**
@@ -154,6 +173,7 @@ export async function ensureThumbnailSprite(
   durationMs: number,
   signal: AbortSignal,
   fileMtimeMs?: number | null,
+  onProgress?: (progress: ThumbnailSpriteProgress) => void,
 ): Promise<ThumbnailPaths | null> {
   const cached = getCachedThumbnailPaths(outputDir, fileMtimeMs);
   if (cached) return cached;
@@ -184,10 +204,12 @@ export async function ensureThumbnailSprite(
 
     const frameName = (index: number) => `f-${String(index).padStart(4, "0")}.jpg`;
     const missing: number[] = [];
+    onProgress?.({ phase: "extracting", completed: 0, total: count });
     for (const [index, timeSec] of timestamps.entries()) {
       if (!await extractFrame(filePath, timeSec, path.join(framesDir, frameName(index)), signal)) {
         missing.push(index);
       }
+      onProgress?.({ phase: "extracting", completed: index + 1, total: count });
     }
 
     // Bail only if we got nothing at all; a few missing frames (e.g. a seek
@@ -222,6 +244,7 @@ export async function ensureThumbnailSprite(
 
     // Stage the sprite beside its destination for an atomic rename. Cache
     // readers should never see an unfinished sprite or a partial VTT.
+    onProgress?.({ phase: "building", completed: count, total: count });
     outputTemp = fs.mkdtempSync(path.join(outputDir, ".build-"));
     const tileArgs = [
       "-hide_banner",

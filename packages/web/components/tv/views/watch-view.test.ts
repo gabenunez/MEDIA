@@ -158,13 +158,17 @@ it("shows marker spans, skip controls, and the next episode card when credits be
     expect(container.querySelector('[data-playback-marker-span="credits"]')).not.toBeNull();
     const skipIntro = container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="intro"]');
     expect(skipIntro?.textContent).toContain("Skip intro");
+    expect(skipIntro?.closest(".watch-skip-prompt")?.classList.contains("watch-skip-prompt--tv"))
+      .toBe(true);
     await act(async () => { skipIntro?.click(); });
     expect(seekTo).toHaveBeenLastCalledWith(90_000);
     await report(90);
 
     await report(481);
-    expect(container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="credits"]')?.textContent)
-      .toContain("Skip credits");
+    const skipCredits = container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="credits"]');
+    expect(skipCredits?.textContent).toContain("Skip credits");
+    expect(skipCredits?.closest(".watch-skip-prompt")?.getAttribute("data-beside-next-episode"))
+      .toBe("true");
     const nextEpisode = container.querySelector('[data-tv-watch-next-episode]');
     expect(nextEpisode?.textContent).toContain("Next episode playing in 14 seconds");
     expect(nextEpisode?.textContent).toContain("S5E2");

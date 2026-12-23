@@ -208,4 +208,74 @@ describe("PlaybackMarkerDetector persistence", () => {
       source: "manual",
     });
   });
+
+  it("reports movie credits progress and the movie currently being analyzed", async () => {
+    seedMovie();
+    let releaseVisual!: (value: Float32Array) => void;
+    mocks.extractVisualFeatures.mockImplementationOnce(() => new Promise((resolve) => {
+      releaseVisual = resolve;
+    }));
+    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    detector.start();
+    try {
+      const before = await detector.getProgress();
+      expect(before).toMatchObject({
+        status: "waiting",
+        current: null,
+        movieCredits: { completed: 0, total: 1 },
+        episodeCredits: { completed: 0, total: 0 },
+        seasonIntros: { completed: 0, total: 0 },
+      });
+
+      const job = detector.runOnce();
+      await vi.waitFor(() => expect(mocks.extractVisualFeatures).toHaveBeenCalled());
+      const during = await detector.getProgress();
+      expect(during).toMatchObject({
+        status: "running",
+        movieCredits: { completed: 0, total: 1 },
+        current: {
+          job: "movie-credits",
+          label: "Test Movie",
+          stage: "Analyzing picture",
+        },
+      });
+
+      releaseVisual(new Float32Array(16));
+      await job;
+
+      const after = await detector.getProgress();
+      expect(after).toMatchObject({
+        status: "complete",
+        current: null,
+        movieCredits: { completed: 1, total: 1 },
+      });
+    } finally {
+      detector.stop();
+    }
+  });
+
+  it("tracks episode credits and season intro progress separately", async () => {
+    seedEpisode();
+    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    detector.start();
+    try {
+      const before = await detector.getProgress();
+      expect(before.episodeCredits).toEqual({ completed: 0, total: 1 });
+      expect(before.seasonIntros).toEqual({ completed: 0, total: 1 });
+
+      await detector.runOnce();
+      const afterCredits = await detector.getProgress();
+      expect(afterCredits.episodeCredits).toEqual({ completed: 1, total: 1 });
+      expect(afterCredits.seasonIntros).toEqual({ completed: 0, total: 1 });
+      expect(afterCredits.status).toBe("waiting");
+
+      await detector.runOnce();
+      const afterIntros = await detector.getProgress();
+      expect(afterIntros.episodeCredits).toEqual({ completed: 1, total: 1 });
+      expect(afterIntros.seasonIntros).toEqual({ completed: 1, total: 1 });
+      expect(afterIntros.status).toBe("complete");
+    } finally {
+      detector.stop();
+    }
+  });
 });

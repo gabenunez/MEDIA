@@ -17,6 +17,7 @@ import {
 } from "./server-connection";
 import { serializeClientCapabilities, type ClientCapabilities } from "@media-app/shared";
 import type {
+  BackgroundJobsSnapshot,
   HardwareAccelerationBackend,
   LibraryScanResult,
   MediaAudioTrack,
@@ -26,7 +27,7 @@ import type {
   ServerStatus,
   TranscodeSessionReport,
 } from "@media-app/shared";
-export type { ServerStatus } from "@media-app/shared";
+export type { BackgroundJobsSnapshot, ServerStatus } from "@media-app/shared";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -578,6 +579,8 @@ export const api = {
       },
     ),
   getStatus: () => fetchApi<ServerStatus>("/api/status", { cache: "no-store" }),
+  getBackgroundJobs: () =>
+    fetchApi<BackgroundJobsSnapshot>("/api/background-jobs", { cache: "no-store" }),
   getProfiles: () => fetchApi<ProfilesResponse>("/api/profiles", { cache: "no-store" }),
   getProfile: (id: number) =>
     fetchApi<ProfileDetail>(`/api/profiles/${id}`, { cache: "no-store" }),

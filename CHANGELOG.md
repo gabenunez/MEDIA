@@ -2,6 +2,27 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.1.1-beta.5 - 2026-12-22
+
+> **Beta release.** Added a live background jobs dashboard to Settings and moved the skip prompt into a themed bottom-right control.
+
+### Background jobs
+
+- Added **Settings → Background jobs** with live progress for movie credits, episode credits, season intros, and timeline preview sprites.
+- Shows the title and stage currently being processed, completed and total counts, and whether work is waiting for playback or another job.
+- Added a no-store `/api/background-jobs` endpoint that reports marker and preview backlog progress without caching.
+- Added per-frame progress while timeline preview sprites are generated.
+
+### Playback controls
+
+- Moved Skip intro and Skip credits to the bottom-right of the player with a compact dark-glass style, an accent icon for intros, and primary-tone styling for credits.
+- Lifted the skip control above the player chrome while controls are visible and moved it beside the next episode card during credits.
+- Restricted hover styling to devices that support hover so touch devices no longer keep a bright state after tapping.
+
+### Documentation
+
+- Updated the README, playback guide, and website FAQ for the background jobs dashboard and updated skip controls.
+
 ## 1.1.1-beta.4 - 2026-12-22
 
 > **Beta release.** Restored generated episode thumbnails in the timeline and made the beta update toggle apply on the first click.

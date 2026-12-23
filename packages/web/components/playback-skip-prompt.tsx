@@ -9,35 +9,53 @@ export function PlaybackSkipPrompt({
   marker,
   onSkip,
   tv = false,
+  raised = false,
+  besideNextEpisode = false,
 }: {
   marker: PlaybackMarker | null;
   onSkip: (marker: PlaybackMarker) => void;
   tv?: boolean;
+  /** Lift above the bottom player chrome while controls are visible. */
+  raised?: boolean;
+  /** Keep clear of the next-episode card when it occupies the bottom-right corner. */
+  besideNextEpisode?: boolean;
 }) {
   if (!marker) return null;
   const label = marker.kind === "intro" ? "Skip intro" : "Skip credits";
-  const className = cn(
-    "pointer-events-auto inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-bold shadow-[0_12px_36px_rgba(0,0,0,0.48)] backdrop-blur-sm transition-colors",
-    marker.kind === "intro"
-      ? "border-accent/35 bg-black/80 text-accent hover:bg-accent hover:text-accent-foreground"
-      : "border-primary/35 bg-black/80 text-primary hover:bg-primary hover:text-primary-foreground",
+  const content = (
+    <>
+      <span className="watch-skip-icon" aria-hidden="true">
+        <SkipForward className="h-4 w-4" />
+      </span>
+      <span>{label}</span>
+    </>
   );
   return (
-    <div className="pointer-events-none absolute right-4 top-20 z-30 sm:right-6 sm:top-24">
+    <div
+      className={cn("watch-skip-prompt", tv && "watch-skip-prompt--tv")}
+      data-raised={raised ? "true" : undefined}
+      data-beside-next-episode={besideNextEpisode ? "true" : undefined}
+    >
       {tv ? (
         <TvFocusButton
+          data-skip-marker={marker.kind}
           data-tv-skip-marker={marker.kind}
+          data-kind={marker.kind}
           autoFocus
           onClick={() => onSkip(marker)}
-          className={className}
+          className="watch-skip-button"
         >
-          <SkipForward className="size-4" aria-hidden="true" />
-          {label}
+          {content}
         </TvFocusButton>
       ) : (
-        <button type="button" onClick={() => onSkip(marker)} className={className}>
-          <SkipForward className="size-4" aria-hidden="true" />
-          {label}
+        <button
+          type="button"
+          data-skip-marker={marker.kind}
+          data-kind={marker.kind}
+          onClick={() => onSkip(marker)}
+          className="watch-skip-button"
+        >
+          {content}
         </button>
       )}
     </div>

@@ -33,7 +33,7 @@ function shouldBypass(request, url) {
   // Next client-router payloads must match the current server build.
   if (request.headers.has("rsc") || url.searchParams.has("_rsc")) return true;
   // Live scan progress, completed results, and the refreshed catalog need fresh data.
-  if (/\/api\/(home|status|settings)\/?$/.test(url.pathname)) return true;
+  if (/\/api\/(home|status|settings|background-jobs)\/?$/.test(url.pathname)) return true;
   // Update checks must never serve a stale beta-preference snapshot.
   if (/\/api\/updates\/(?:check|progress)\/?$/.test(url.pathname)) return true;
   // Logo availability can change after a scan. A cached 204 is still "ok",

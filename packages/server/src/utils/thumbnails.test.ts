@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { buildVtt, computeThumbInterval } from "./thumbnails.js";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { buildVtt, computeThumbInterval, hasCachedThumbnail } from "./thumbnails.js";
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 const THUMB_WIDTH = 160;
 const THUMB_HEIGHT = 90;
@@ -46,5 +55,23 @@ describe("buildVtt", () => {
     const vtt = buildVtt("sprite.jpg", 20, 15);
     // 20s / 15s => 2 cues; last cue ends at 20.000, not 30.000.
     expect(vtt).toContain("00:00:15.000 --> 00:00:20.000");
+  });
+});
+
+describe("hasCachedThumbnail", () => {
+  it("requires a sprite and rejects previews older than the media file", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-thumb-cache-"));
+    tempDirs.push(dir);
+    fs.writeFileSync(path.join(dir, "thumbs.vtt"), "WEBVTT");
+    expect(await hasCachedThumbnail(dir)).toBe(false);
+
+    fs.writeFileSync(path.join(dir, "sprite.webp"), "sprite");
+    const cachedAt = fs.statSync(path.join(dir, "thumbs.vtt")).mtimeMs;
+    expect(await hasCachedThumbnail(dir)).toBe(true);
+    expect(await hasCachedThumbnail(dir, cachedAt + 1_000)).toBe(false);
+
+    const refreshedAt = new Date(cachedAt + 2_000);
+    fs.utimesSync(path.join(dir, "thumbs.vtt"), refreshedAt, refreshedAt);
+    expect(await hasCachedThumbnail(dir, cachedAt + 1_000)).toBe(true);
   });
 });

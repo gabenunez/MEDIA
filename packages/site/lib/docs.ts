@@ -63,6 +63,13 @@ export const FAQ_ITEMS: FaqItem[] = [
       "Yes. MEDIA! learns intros per TV season, so shows whose theme changes between seasons keep a separate match. It detects a sustained credits transition near the end of a movie, uses embedded credits chapters for episodes, preserves a detected post-credits scene when you choose Skip credits, and highlights both regions on the seek bar. When regular end credits begin, the next episode card opens so you can move on or cancel. Detection runs in the background only while the server is idle.",
   },
   {
+    id: "background-jobs",
+    category: "Playback",
+    question: "Can I see the progress of background analysis?",
+    answer:
+      "Yes. Open Settings → Background jobs to see live progress for movie credits, episode credits, season intros, and timeline preview sprites. Each job shows completed and total counts, the title currently being processed and its stage, and whether work is waiting for playback to finish. Background analysis resumes automatically once streaming stops.",
+  },
+  {
     id: "playback-sessions",
     category: "Playback",
     question: "Can I see what is currently transcoding?",
