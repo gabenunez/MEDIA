@@ -11,6 +11,19 @@ export function activePlaybackMarker(
   return null;
 }
 
+export const SKIP_INTRO_FADE_PROGRESS = 0.25;
+
+/** Fade late intro prompts once 25% of the title has played. */
+export function shouldFadeSkipIntroPrompt(
+  marker: PlaybackMarker | null | undefined,
+  positionSeconds: number,
+  durationSeconds: number,
+): boolean {
+  return marker?.kind === "intro" &&
+    durationSeconds > 0 &&
+    positionSeconds >= durationSeconds * SKIP_INTRO_FADE_PROGRESS;
+}
+
 export function playbackMarkerSkipTargetSeconds(
   marker: PlaybackMarker,
   durationSeconds: number,

@@ -5,6 +5,7 @@ import {
   creditsCountdownStartSeconds,
   playbackMarkerSkipTargetSeconds,
   playbackMarkerSpanPercent,
+  shouldFadeSkipIntroPrompt,
 } from "./playback-markers";
 
 const intro: PlaybackMarker = {
@@ -30,6 +31,13 @@ describe("playback markers", () => {
     expect(activePlaybackMarker([intro, credits], 59)).toBeNull();
     expect(activePlaybackMarker([intro, credits], 75)).toBe(intro);
     expect(activePlaybackMarker([intro, credits], 90)).toBeNull();
+  });
+
+  it("fades only the intro prompt once 25% of the title has played", () => {
+    expect(shouldFadeSkipIntroPrompt(intro, 149.9, 600)).toBe(false);
+    expect(shouldFadeSkipIntroPrompt(intro, 150, 600)).toBe(true);
+    expect(shouldFadeSkipIntroPrompt(credits, 540, 600)).toBe(false);
+    expect(shouldFadeSkipIntroPrompt(intro, 150, 0)).toBe(false);
   });
 
   it("marks the skippable span for the seek bar", () => {

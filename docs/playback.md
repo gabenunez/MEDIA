@@ -65,7 +65,7 @@ Movie credits inference samples the final 10% of the file, capped at 15 minutes.
 
 For recap-style shows whose clips change every episode, such as Dance Moms, a season with no recurring audio intro falls back to reading the opening on-screen lower-thirds. Text such as PREVIOUSLY ON and COMING UP is confirmed with OCR, and the pre-roll block is saved as the episode intro. This OCR fallback uses Tesseract when it is available and is included in the Docker image.
 
-Analysis runs in the background, one file at a time, at low process priority. It pauses while media is streaming and throttles itself during thumbnail work. The player highlights detected intro and credits regions on the seek bar, offers themed Skip intro or Skip credits controls in the bottom-right while the playhead is inside a region, and opens the next episode card when regular end credits begin. The skip control lifts above the player chrome while controls are visible and shifts beside the next episode card during credits.
+Analysis runs in the background, one file at a time, at low process priority. It pauses while media is streaming and throttles itself during thumbnail work. The player highlights detected intro and credits regions on the seek bar, offers themed Skip intro or Skip credits controls in the bottom-right while the playhead is inside a region, and opens the next episode card when regular end credits begin. The skip control lifts above the player chrome while controls are visible and shifts beside the next episode card during credits. Skip intro fades after 25% of the title has played and becomes inert and unfocusable, while Skip credits stays available.
 
 ## Background job progress
 

@@ -646,3 +646,57 @@ it("restarts through HLS with the chosen audio when direct track selection is un
     await dispose();
   }
 });
+
+it("fades a late intro skip prompt after 25% while keeping skip credits visible", async () => {
+  const markers: PlaybackMarker[] = [
+    {
+      kind: "intro",
+      startMs: 60_000,
+      endMs: 300_000,
+      skipToMs: 300_000,
+      confidence: 0.95,
+      source: "hybrid",
+    },
+    {
+      kind: "credits",
+      startMs: 480_000,
+      endMs: 600_000,
+      skipToMs: 600_000,
+      confidence: 0.92,
+      source: "hybrid",
+    },
+  ];
+  const { mount, dispose, container, report } = nativeWatchHarness(undefined, {
+    type: "episode",
+    durationMs: 600_000,
+    markers,
+  });
+  vi.spyOn(api, "getMedia").mockResolvedValue({
+    id: 37,
+    title: "Late intro",
+    seasons: [{ seasonNumber: 1, episodes: [{ id: 42, episodeNumber: 1, title: "Pilot" }] }],
+  });
+  window.history.replaceState(null, "", "/watch/episode/42/?media=37");
+  try {
+    await mount();
+    await report(149.5);
+    const introPrompt = container.querySelector(".watch-skip-prompt");
+    const introButton = container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="intro"]');
+    expect(introPrompt?.getAttribute("data-faded")).toBeNull();
+    expect(introButton?.hasAttribute("data-tv-item")).toBe(true);
+
+    await report(150);
+    expect(introPrompt?.getAttribute("data-faded")).toBe("true");
+    expect(introPrompt?.hasAttribute("inert")).toBe(true);
+    expect(introButton?.tabIndex).toBe(-1);
+    expect(introButton?.hasAttribute("data-tv-item")).toBe(false);
+
+    await report(481);
+    const creditsButton = container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="credits"]');
+    const creditsPrompt = creditsButton?.closest(".watch-skip-prompt");
+    expect(creditsPrompt?.getAttribute("data-faded")).toBeNull();
+    expect(creditsPrompt?.hasAttribute("inert")).toBe(false);
+  } finally {
+    await dispose();
+  }
+});

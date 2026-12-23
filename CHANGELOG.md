@@ -2,6 +2,19 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.1.1-beta.9 - 2026-12-23
+
+> **Beta release.** Faded late Skip intro prompts after 25% playback while keeping Skip credits available.
+
+### Playback
+
+- Faded the Skip intro prompt after 25% of the title has played instead of leaving a late intro marker over the video.
+- Made faded intro prompts inert and unfocusable on web and TV while Skip credits stays fully available.
+
+### Documentation
+
+- Documented the Skip intro fade behavior in the README, playback guide, and website FAQ.
+
 ## 1.1.1-beta.8 - 2026-12-23
 
 > **Beta release.** Kept desktop Home shelf artwork unobscured while the arrows show there are more titles.

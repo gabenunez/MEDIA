@@ -77,7 +77,7 @@ import { NextEpisodeCountdownOverlay } from "@/components/next-episode-countdown
 import { cn, formatDuration, resolveWatchInitialResumeSeconds } from "@/lib/utils";
 import { formatDynamicRangeChromeSuffix } from "@media-app/shared";
 import { usePlaybackMarkers } from "@/lib/use-playback-markers";
-import { activePlaybackMarker, creditsCountdownStartSeconds, playbackMarkerSkipTargetSeconds } from "@/lib/playback-markers";
+import { activePlaybackMarker, creditsCountdownStartSeconds, playbackMarkerSkipTargetSeconds, shouldFadeSkipIntroPrompt } from "@/lib/playback-markers";
 import { PlaybackMarkerSpans } from "@/components/playback-marker-spans";
 import { PlaybackSkipPrompt } from "@/components/playback-skip-prompt";
 import {
@@ -1480,6 +1480,14 @@ function WatchDesktopClient() {
       : null;
   const isOptimisticScrub = scrubPreview !== null || optimisticAbsoluteSeconds !== null;
   const displayedProgress = scrubPreview ?? optimisticProgressPercent ?? progress;
+
+  const skipPromptPosition = optimisticAbsoluteSeconds ?? absoluteCurrentTime;
+  const activeSkipMarker = activePlaybackMarker(playbackMarkers, skipPromptPosition);
+  const skipPromptFaded = shouldFadeSkipIntroPrompt(
+    activeSkipMarker,
+    skipPromptPosition,
+    totalDurationSeconds,
+  );
   const displayedAbsoluteTime =
     scrubPreview !== null && absoluteDurationMs > 0
       ? (scrubPreview / 100) * totalDurationSeconds
@@ -1800,10 +1808,11 @@ function WatchDesktopClient() {
       {showBufferingBar && <div className="watch-buffering-bar" aria-hidden="true" />}
 
       <PlaybackSkipPrompt
-        marker={activePlaybackMarker(playbackMarkers, optimisticAbsoluteSeconds ?? absoluteCurrentTime)}
+        marker={activeSkipMarker}
         onSkip={(marker) => seekToAbsolute(playbackMarkerSkipTargetSeconds(marker, totalDurationSeconds))}
         raised={showControls}
         besideNextEpisode={Boolean(countdown && countdownLabel)}
+        faded={skipPromptFaded}
       />
 
       {countdown && countdownLabel && (

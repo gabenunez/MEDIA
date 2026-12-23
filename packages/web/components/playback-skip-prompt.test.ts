@@ -68,4 +68,19 @@ describe("PlaybackSkipPrompt", () => {
     expect(html).toContain('data-tv-skip-marker="intro"');
     expect(html).toContain('data-raised="true"');
   });
+
+  it("marks a faded intro prompt inert and non-focusable on TV", () => {
+    const html = renderToStaticMarkup(
+      createElement(PlaybackSkipPrompt, {
+        marker: introMarker,
+        onSkip: vi.fn(),
+        tv: true,
+        faded: true,
+      }),
+    );
+    expect(html).toContain('data-faded="true"');
+    expect(html).toContain(" inert=\"\"");
+    expect(html).toContain('tabindex="-1"');
+    expect(html).not.toContain('data-tv-item=""');
+  });
 });

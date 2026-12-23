@@ -101,7 +101,7 @@ import { isTv4KClient } from "@/lib/tv-mode-detect";
 import { cn, formatDuration, resolveWatchInitialResumeSeconds, START_FROM_BEGINNING_LABEL } from "@/lib/utils";
 import { formatDynamicRangeChromeSuffix, type PlaybackMarker } from "@media-app/shared";
 import { usePlaybackMarkers } from "@/lib/use-playback-markers";
-import { activePlaybackMarker, creditsCountdownStartSeconds, playbackMarkerSkipTargetSeconds } from "@/lib/playback-markers";
+import { activePlaybackMarker, creditsCountdownStartSeconds, playbackMarkerSkipTargetSeconds, shouldFadeSkipIntroPrompt } from "@/lib/playback-markers";
 import { PlaybackMarkerSpans } from "@/components/playback-marker-spans";
 import { PlaybackSkipPrompt } from "@/components/playback-skip-prompt";
 import { useDocumentTitle } from "@/lib/use-document-title";
@@ -2230,9 +2230,12 @@ export function TvWatchView() {
       ? ((optimisticAbsoluteSeconds * 1000) / absoluteDurationMs) * 100
       : null;
   const displayedProgress = scrubPreview ?? optimisticProgressPercent ?? progress;
-  const activeMarker = activePlaybackMarker(
-    playbackMarkers,
-    optimisticAbsoluteSeconds ?? absoluteCurrentTime,
+  const skipPromptPosition = optimisticAbsoluteSeconds ?? absoluteCurrentTime;
+  const activeMarker = activePlaybackMarker(playbackMarkers, skipPromptPosition);
+  const skipPromptFaded = shouldFadeSkipIntroPrompt(
+    activeMarker,
+    skipPromptPosition,
+    totalDurationSeconds,
   );
   // Live playhead only — including scrubPreview here made OK/blur compare the
   // preview against itself, so the seek never committed.
@@ -2693,14 +2696,14 @@ export function TvWatchView() {
   const showHoldScrub = holdScrubPreview !== null &&
     !controlsVisible && showTransportControls && totalDurationSeconds > 0;
 
+  const activeMarkerKind = activeMarker && !skipPromptFaded ? activeMarker.kind : null;
   const previousMarkerKindRef = useRef<string | null>(null);
   useEffect(() => {
-    const kind = activeMarker?.kind ?? null;
-    if (previousMarkerKindRef.current && !kind && !controlsVisible) {
+    if (previousMarkerKindRef.current && !activeMarkerKind && !controlsVisible) {
       releaseWatchFocus();
     }
-    previousMarkerKindRef.current = kind;
-  }, [activeMarker?.kind, controlsVisible, releaseWatchFocus]);
+    previousMarkerKindRef.current = activeMarkerKind;
+  }, [activeMarkerKind, controlsVisible, releaseWatchFocus]);
 
   useEffect(() => {
     if (!blockingOverlayVisible) return;
@@ -3337,6 +3340,7 @@ export function TvWatchView() {
           raised={controlsVisible}
           besideNextEpisode={Boolean(countdown && countdownLabel)}
           marker={activeMarker}
+          faded={skipPromptFaded}
           onSkip={(marker) => {
             seekToAbsolute(playbackMarkerSkipTargetSeconds(marker, totalDurationSeconds));
             releaseWatchFocus();
