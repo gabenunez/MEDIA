@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.37 - 2026-12-22
+
+> **Beta release.** Made the TMDB notice on Home dismissible.
+
+### Home
+
+- Added a close button to the TMDB key notice on desktop and mobile.
+- Remembered the dismissal in browser storage so the notice stays hidden across reloads.
+- Kept the notice hidden on Android TV and whenever a TMDB key is already configured.
+
 ## 1.0.3-beta.36 - 2026-12-22
 
 > **Beta release.** Refined the generated fallback artwork to match the shared Home reference.

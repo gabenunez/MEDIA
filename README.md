@@ -113,7 +113,7 @@ See [docs/upgrades.md](docs/upgrades.md) for the staged release, health check, d
 5. Press **Go to your library** on the ready screen to fade into your library. You can change API keys later under **Settings → API keys**.
 6. Use **Settings → Media Libraries** to rescan, review the latest result, or create custom Decks.
 
-Playback works without any API keys. Adding a valid TMDB key searches for matching titles and fills in posters, overviews, genres, ratings, and backdrops while keeping existing files and watch progress. When artwork is unavailable or fails to load, generated placeholders fill posters, backdrops, and episode stills. To separate same-name titles, include the release or premiere year in folder or file names, such as `Little Women (1994).mkv`, `Little Women (2019).mkv`, and `Little Women (2017)/Season 01/`.
+Playback works without any API keys. Adding a valid TMDB key searches for matching titles and fills in posters, overviews, genres, ratings, and backdrops while keeping existing files and watch progress. When artwork is unavailable or fails to load, generated placeholders fill posters, backdrops, and episode stills. The Home prompt for adding a TMDB key can be dismissed. To separate same-name titles, include the release or premiere year in folder or file names, such as `Little Women (1994).mkv`, `Little Women (2019).mkv`, and `Little Women (2017)/Season 01/`.
 
 ## Switching from Plex
 
