@@ -977,10 +977,13 @@ export const api = {
       `/api/stream/${fileId}/markers?type=${type}`,
     ),
   checkForUpdates: (force = false) =>
-    fetchApi<UpdateStatus>(`/api/updates/check${force ? "?force=1" : ""}`),
+    fetchApi<UpdateStatus>(`/api/updates/check${force ? "?force=1" : ""}`, {
+      cache: "no-store",
+    }),
   getUpdateProgress: () =>
     fetchApi<{ updateInProgress: boolean; progress: UpdateProgress | null }>(
       "/api/updates/progress",
+      { cache: "no-store" },
     ),
   saveUpdateSettings: (includeBetaReleases: boolean) =>
     fetchApi<{ success: boolean; includeBetaReleases: boolean }>("/api/settings/updates", {

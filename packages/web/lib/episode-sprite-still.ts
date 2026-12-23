@@ -41,8 +41,11 @@ export function buildEpisodeSpriteStyle(
 
   const xRange = spriteWidth - cue.width;
   const yRange = spriteHeight - cue.height;
-  const positionX = xRange > 0 ? -(cue.x / xRange) * 100 : 0;
-  const positionY = yRange > 0 ? -(cue.y / yRange) * 100 : 0;
+  // CSS background-position percentages are multiplied by the travel range
+  // (container minus image), so positive percentages shift the oversized
+  // sprite left/up to the selected cell.
+  const positionX = xRange > 0 ? (cue.x / xRange) * 100 : 0;
+  const positionY = yRange > 0 ? (cue.y / yRange) * 100 : 0;
 
   return {
     backgroundImage: `url("${spriteUrl}")`,

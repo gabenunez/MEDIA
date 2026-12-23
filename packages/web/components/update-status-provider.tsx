@@ -37,6 +37,7 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
   const cancelledRef = useRef(false);
   const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const runPollRef = useRef<() => Promise<void>>(async () => {});
+  const preferenceVersionRef = useRef(0);
 
   const schedulePoll = useCallback((delayMs: number) => {
     if (pollTimeoutRef.current) {
@@ -53,10 +54,14 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
       options: { reschedule?: boolean } = {},
     ): Promise<UpdateStatus | null> => {
       const { reschedule = true } = options;
+      const preferenceVersion = preferenceVersionRef.current;
       if (force) setChecking(true);
 
       try {
         const next = await api.checkForUpdates(force);
+        // A check started before the beta preference changed carries the old
+        // release channel. Discard it instead of snapping the checkbox back.
+        if (preferenceVersion !== preferenceVersionRef.current) return null;
         setStatus(next);
 
         if (next?.updateInProgress) {
@@ -147,6 +152,7 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
   }, [refresh, schedulePoll]);
 
   const setIncludeBetaReleases = useCallback((include: boolean) => {
+    preferenceVersionRef.current += 1;
     setStatus((previous) =>
       previous ? { ...previous, includeBetaReleases: include } : previous,
     );

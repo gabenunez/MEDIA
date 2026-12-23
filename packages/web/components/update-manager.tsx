@@ -55,10 +55,6 @@ export function UpdateManager() {
             : "Unknown";
 
   useEffect(() => {
-    void refresh(true);
-  }, [refresh]);
-
-  useEffect(() => {
     if (needsAttention && !hadAttention.current) setExpanded(true);
     hadAttention.current = needsAttention;
   }, [needsAttention]);

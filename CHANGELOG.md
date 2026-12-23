@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.1.1-beta.4 - 2026-12-22
+
+> **Beta release.** Restored generated episode thumbnails in the timeline and made the beta update toggle apply on the first click.
+
+### Episode artwork
+
+- Corrected timeline sprite crop offsets so generated episode thumbnails show the right frame instead of blank blocks.
+- Kept the generated SVG placeholder visible until the sprite frame is ready.
+
+### Updates
+
+- Prevented the service worker and HTTP cache from serving stale update check and progress responses, so the beta toggle reflects the change immediately.
+- Discarded stale in-flight update checks after a preference change and removed the duplicate refresh on the settings page.
+
 ## 1.1.1-beta.3 - 2026-12-22
 
 > **Beta release.** Fixed background credits analysis, made profile icons immediate, moved update checks behind the website cache, and tightened episode row spacing.

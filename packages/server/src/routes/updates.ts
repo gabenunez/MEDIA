@@ -10,12 +10,16 @@ import {
 import { errorMessage } from "./util.js";
 
 export async function updateRoutes(app: FastifyInstance, configManager: ConfigManager) {
-  app.get("/api/updates/progress", async () => ({
-    updateInProgress: isUpdateInProgress(),
-    progress: isUpdateInProgress() ? getUpdateProgress() : null,
-  }));
+  app.get("/api/updates/progress", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    return {
+      updateInProgress: isUpdateInProgress(),
+      progress: isUpdateInProgress() ? getUpdateProgress() : null,
+    };
+  });
 
-  app.get<{ Querystring: { force?: string } }>("/api/updates/check", async (request) => {
+  app.get<{ Querystring: { force?: string } }>("/api/updates/check", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
     const force = request.query.force === "1";
     return checkForUpdates(force, {
       includeBetaReleases: configManager.get().updates?.include_beta === true,

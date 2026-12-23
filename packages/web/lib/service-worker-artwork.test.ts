@@ -16,7 +16,14 @@ it("leaves current scan results and artwork availability to the network, even wi
       addEventListener: (name: string, listener: (event: unknown) => void) => events.set(name, listener),
     },
   });
-  for (const url of ["/reel/api/settings", "/reel/api/status", "/reel/api/media/42?slim=1", "/reel/api/media/42/logo"]) {
+  for (const url of [
+    "/reel/api/settings",
+    "/reel/api/status",
+    "/reel/api/media/42?slim=1",
+    "/reel/api/media/42/logo",
+    "/reel/api/updates/check?force=1",
+    "/reel/api/updates/progress",
+  ]) {
     const respondWith = vi.fn();
     events.get("fetch")!({
       request: { url: `https://media.example${url}`, method: "GET", headers: new Headers() },
