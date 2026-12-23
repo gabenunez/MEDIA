@@ -60,7 +60,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "Can MEDIA! skip intros and detect credits?",
     answer:
-      "Yes. MEDIA! learns intros per TV season, so shows whose theme changes between seasons keep a separate match. It detects a sustained credits transition near the end of a movie, uses embedded credits chapters for episodes, preserves a detected post-credits scene when you choose Skip credits, and highlights both regions on the seek bar. When regular end credits begin, the next episode card opens so you can move on or cancel. Detection runs in the background only while the server is idle.",
+      "Yes. MEDIA! learns intros per TV season, so shows whose theme changes between seasons keep a separate match. It compares several representative episodes with quarter-second audio alignment, widens the opening scan when cold opens run long, and falls back to reading on-screen Previously on and Coming up lower-thirds for shows whose recap clips change every episode. It also detects a sustained credits transition near the end of a movie, uses embedded credits chapters for episodes, preserves a detected post-credits scene when you choose Skip credits, and highlights both regions on the seek bar. When regular end credits begin, the next episode card opens so you can move on or cancel. Detection runs in the background only while the server is idle.",
   },
   {
     id: "background-jobs",

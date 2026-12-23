@@ -64,14 +64,20 @@ describe("season-scoped intro detection", () => {
       skipToMs: 73_000,
       source: "hybrid",
     });
-    expect(seasonTwo.find((entry) => entry.episodeId === 202)?.marker).toMatchObject({
+    const seasonTwoEp202 = seasonTwo.find((entry) => entry.episodeId === 202)?.marker;
+    expect(seasonTwoEp202).toMatchObject({
       kind: "intro",
       startMs: 40_000,
-      endMs: 64_000,
-      skipToMs: 64_000,
     });
-    expect(seasonOne[0]!.marker.endMs - seasonOne[0]!.marker.startMs).toBe(18_000);
-    expect(seasonTwo[0]!.marker.endMs - seasonTwo[0]!.marker.startMs).toBe(24_000);
+    expect(seasonTwoEp202?.endMs).toBeGreaterThanOrEqual(64_000);
+    expect(seasonTwoEp202?.endMs).toBeLessThanOrEqual(66_000);
+    expect(seasonTwoEp202?.skipToMs).toBe(seasonTwoEp202?.endMs);
+    const seasonOneLength = seasonOne[0]!.marker.endMs - seasonOne[0]!.marker.startMs;
+    const seasonTwoLength = seasonTwo[0]!.marker.endMs - seasonTwo[0]!.marker.startMs;
+    expect(seasonOneLength).toBeGreaterThanOrEqual(18_000);
+    expect(seasonOneLength).toBeLessThanOrEqual(20_000);
+    expect(seasonTwoLength).toBeGreaterThanOrEqual(24_000);
+    expect(seasonTwoLength).toBeLessThanOrEqual(26_000);
   });
 
   it("ignores silent or unrelated audio", () => {
@@ -80,6 +86,63 @@ describe("season-scoped intro detection", () => {
       { episodeId: 1, durationMs: 20 * 60_000, features: silent },
       { episodeId: 2, durationMs: 20 * 60_000, features: silent },
     ])).toEqual([]);
+  });
+
+
+  it("finds intros with different cold-open offsets and durations while ignoring an outlier episode", () => {
+    const stepSeconds = 0.25;
+    const stride = AUDIO_FEATURE_STRIDE;
+    const fineTheme = (signature: number, lengthSec: number) => {
+      const theme = audioTheme(signature, lengthSec, 0);
+      const frames: number[] = [];
+      for (let frame = 0; frame < Math.floor(lengthSec / stepSeconds); frame += 1) {
+        const second = Math.min(lengthSec - 1, Math.floor(frame * stepSeconds));
+        frames.push(...theme.slice(second * stride, (second + 1) * stride));
+      }
+      return frames;
+    };
+    const fineEpisode = (
+      signature: number,
+      startSec: number | null,
+      lengthSec: number,
+      scanSec: number,
+      noiseSeed: number,
+    ) => {
+      const frameCount = Math.floor(scanSec / stepSeconds);
+      const values = new Float32Array(frameCount * stride);
+      let state = (noiseSeed * 1103515245 + 12345) >>> 0;
+      for (let frame = 0; frame < frameCount; frame += 1) {
+        const offset = frame * stride;
+        values[offset] = 0.05 + ((state >>> 8) % 11) * 0.003;
+        for (let band = 1; band < stride; band += 1) {
+          state = (state * 1664525 + 1013904223 + band * 97) >>> 0;
+          values[offset + band] = 1.8 + ((state >>> 12) % 100) * 0.022;
+        }
+      }
+      if (startSec !== null) {
+        const themeFrames = fineTheme(signature, lengthSec);
+        const startFrame = Math.round(startSec / stepSeconds);
+        values.set(themeFrames.slice(0, (frameCount - startFrame) * stride), startFrame * stride);
+      }
+      return values;
+    };
+
+    const episodes = [
+      { episodeId: 1, durationMs: 91 * 60_000, features: fineEpisode(1, null, 0, 120, 9) },
+      { episodeId: 2, durationMs: 45 * 60_000, features: fineEpisode(5, 18, 17, 120, 1) },
+      { episodeId: 3, durationMs: 45 * 60_000, features: fineEpisode(5, 47, 23, 120, 2) },
+      { episodeId: 4, durationMs: 45 * 60_000, features: fineEpisode(5, 72, 18, 120, 3) },
+      { episodeId: 5, durationMs: 45 * 60_000, features: fineEpisode(5, null, 0, 120, 4) },
+    ].map((episode) => ({ ...episode, stepSeconds }));
+
+    const matches = detectSeasonIntroMarkers(episodes);
+    const byId = new Map(matches.map((match) => [match.episodeId, match.marker]));
+    expect([...byId.keys()].sort()).toEqual([2, 3, 4]);
+    expect(byId.get(2)).toMatchObject({ kind: "intro", source: "hybrid" });
+    expect(Math.abs((byId.get(2)?.startMs ?? 0) - 18_000)).toBeLessThan(1_500);
+    expect(Math.abs((byId.get(3)?.startMs ?? 0) - 47_000)).toBeLessThan(1_500);
+    expect(Math.abs((byId.get(4)?.startMs ?? 0) - 72_000)).toBeLessThan(1_500);
+    expect((byId.get(3)?.endMs ?? 0) - (byId.get(3)?.startMs ?? 0)).toBeGreaterThan(15_000);
   });
 });
 

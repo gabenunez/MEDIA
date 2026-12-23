@@ -38,7 +38,7 @@ RUN CI=true pnpm install --prod --frozen-lockfile
 FROM node:20-bookworm-slim AS runtime
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ffmpeg curl tini \
+  && apt-get install -y --no-install-recommends ffmpeg curl tini tesseract-ocr tesseract-ocr-eng \
   && rm -rf /var/lib/apt/lists/*
 
 RUN corepack enable && corepack prepare pnpm@10.26.1 --activate

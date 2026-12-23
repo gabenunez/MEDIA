@@ -17,14 +17,20 @@ import {
   type PlaybackMarkerRow,
 } from "../db/schema.js";
 import { probeFile } from "../utils/ffmpeg.js";
+import { findRecapIntroMarker } from "./recap-intro-detector.js";
 import {
+  INTRO_AUDIO_HOP_SECONDS,
+  PLAYBACK_INTRO_ANALYZER_VERSION,
   PLAYBACK_MARKER_ANALYZER_VERSION,
   detectCreditsMarker,
   detectSeasonIntroMarkers,
   extractAudioFeatures,
+  extractIntroAudioFeatures,
   extractVisualFeatures,
   markersFromChapters,
   mergePlaybackMarkers,
+  type SeasonAudioFeatures,
+  type SeasonIntroMatch,
 } from "./playback-marker-analysis.js";
 
 type FileType = "movie" | "episode";
@@ -41,9 +47,12 @@ const RECENT_STREAM_MS = 3 * 60_000;
 const RETRY_MS = 5 * 60_000;
 const SWEEP_RETRY_MS = 60_000;
 const MIN_CREDITS_MEDIA_MS = 4 * 60_000;
-const INTRO_SCAN_MAX_SECONDS = 18 * 60;
-const MOVIE_CREDITS_WINDOW_SECONDS = 12 * 60;
-const CREDITS_WINDOW_MIN_SECONDS = 90;
+const MOVIE_CREDITS_WINDOW_FRACTION = 0.1;
+const MOVIE_CREDITS_WINDOW_MAX_SECONDS = 15 * 60;
+const INTRO_PRIMARY_SCAN_FRACTION = 0.15;
+const INTRO_PRIMARY_SCAN_MAX_SECONDS = 8 * 60;
+const INTRO_EXPANDED_SCAN_FRACTION = 0.3;
+const INTRO_EXPANDED_SCAN_MAX_SECONDS = 15 * 60;
 
 type AnalyzedFile = {
   fileMtimeMs?: number | null;
@@ -81,7 +90,7 @@ export function playbackCreditsAnalyzed(row: AnalyzedFile): boolean {
 }
 
 export function playbackIntroAnalyzed(row: AnalyzedFile): boolean {
-  return row.markersIntroAnalyzerVersion === PLAYBACK_MARKER_ANALYZER_VERSION &&
+  return row.markersIntroAnalyzerVersion === PLAYBACK_INTRO_ANALYZER_VERSION &&
     row.markersIntroAnalyzedMtimeMs === fileMtime(row);
 }
 
@@ -160,6 +169,7 @@ export class PlaybackMarkerDetector {
   async getProgress(): Promise<PlaybackMarkersBackgroundProgress> {
     const now = Date.now();
     const version = PLAYBACK_MARKER_ANALYZER_VERSION;
+    const introVersion = PLAYBACK_INTRO_ANALYZER_VERSION;
     const movies = this.db.select({
       total: sql<number>`count(*)`,
       completed: sql<number>`coalesce(sum(case when ${movieFiles.markersAnalyzerVersion} = ${version} and ${movieFiles.markersAnalyzedMtimeMs} = coalesce(${movieFiles.fileMtimeMs}, 0) then 1 else 0 end), 0)`,
@@ -167,7 +177,7 @@ export class PlaybackMarkerDetector {
     const episodes = this.db.select({
       total: sql<number>`count(*)`,
       creditsCompleted: sql<number>`coalesce(sum(case when ${tvEpisodes.markersAnalyzerVersion} = ${version} and ${tvEpisodes.markersAnalyzedMtimeMs} = coalesce(${tvEpisodes.fileMtimeMs}, 0) then 1 else 0 end), 0)`,
-      introsCompleted: sql<number>`coalesce(sum(case when ${tvEpisodes.markersIntroAnalyzerVersion} = ${version} and ${tvEpisodes.markersIntroAnalyzedMtimeMs} = coalesce(${tvEpisodes.fileMtimeMs}, 0) then 1 else 0 end), 0)`,
+      introsCompleted: sql<number>`coalesce(sum(case when ${tvEpisodes.markersIntroAnalyzerVersion} = ${introVersion} and ${tvEpisodes.markersIntroAnalyzedMtimeMs} = coalesce(${tvEpisodes.fileMtimeMs}, 0) then 1 else 0 end), 0)`,
     }).from(tvEpisodes).get() ?? { total: 0, creditsCompleted: 0, introsCompleted: 0 };
 
     const total = movies.total + episodes.total * 2;
@@ -341,7 +351,9 @@ export class PlaybackMarkerDetector {
         skipToMs: Math.round(marker.skipToMs),
         confidence: marker.confidence,
         source: marker.source,
-        algorithmVersion: PLAYBACK_MARKER_ANALYZER_VERSION,
+        algorithmVersion: marker.kind === "intro"
+          ? PLAYBACK_INTRO_ANALYZER_VERSION
+          : PLAYBACK_MARKER_ANALYZER_VERSION,
         updatedAt: new Date(),
       }).run();
     }
@@ -361,7 +373,7 @@ export class PlaybackMarkerDetector {
       ...(introChapterFound
         ? {
             markersIntroAnalyzedMtimeMs: mtimeMs,
-            markersIntroAnalyzerVersion: PLAYBACK_MARKER_ANALYZER_VERSION,
+            markersIntroAnalyzerVersion: PLAYBACK_INTRO_ANALYZER_VERSION,
           }
         : {}),
     };
@@ -371,7 +383,7 @@ export class PlaybackMarkerDetector {
   private markEpisodeIntroAnalyzed(fileId: number, mtimeMs: number): void {
     this.db.update(tvEpisodes).set({
       markersIntroAnalyzedMtimeMs: mtimeMs,
-      markersIntroAnalyzerVersion: PLAYBACK_MARKER_ANALYZER_VERSION,
+      markersIntroAnalyzerVersion: PLAYBACK_INTRO_ANALYZER_VERSION,
     }).where(eq(tvEpisodes.id, fileId)).run();
   }
 
@@ -385,8 +397,8 @@ export class PlaybackMarkerDetector {
     if (durationMs < MIN_CREDITS_MEDIA_MS || !streams.hasVideo) return null;
     const durationSeconds = durationMs / 1000;
     const windowSeconds = Math.min(
-      MOVIE_CREDITS_WINDOW_SECONDS,
-      Math.max(CREDITS_WINDOW_MIN_SECONDS, durationSeconds * 0.2),
+      durationSeconds * MOVIE_CREDITS_WINDOW_FRACTION,
+      MOVIE_CREDITS_WINDOW_MAX_SECONDS,
     );
     const startSeconds = Math.max(0, durationSeconds - windowSeconds);
     const actualDuration = Math.min(windowSeconds, durationSeconds - startSeconds);
@@ -489,8 +501,7 @@ export class PlaybackMarkerDetector {
       .all();
     if (!episodes.length) return;
 
-    const audioCandidates: Array<{ episodeId: number; durationMs: number; features: Float32Array }> = [];
-
+    const eligible: Array<{ episode: EpisodeRow; durationMs: number }> = [];
     for (const [index, episode] of episodes.entries()) {
       signal.throwIfAborted();
       if (playbackIntroAnalyzed(episode)) continue;
@@ -506,6 +517,7 @@ export class PlaybackMarkerDetector {
         continue;
       }
       try {
+        this.setStage(`Checking episode ${index + 1} of ${episodes.length}`);
         const probe = await probeFile(episode.filePath, { includeChapters: true, signal });
         signal.throwIfAborted();
         const durationMs = probe?.durationMs || episode.durationMs || 0;
@@ -515,23 +527,7 @@ export class PlaybackMarkerDetector {
           this.markEpisodeIntroAnalyzed(episode.id, fileMtime(episode));
           continue;
         }
-        const scanSeconds = Math.min(
-          INTRO_SCAN_MAX_SECONDS,
-          Math.max(90, (durationMs / 1000) * 0.28),
-        );
-        this.setStage(`Sampling episode ${index + 1} of ${episodes.length}`);
-        const features = await extractAudioFeatures(episode.filePath, {
-          startSeconds: 0,
-          durationSeconds: scanSeconds,
-          signal,
-        });
-        signal.throwIfAborted();
-        if (features.length > 0) {
-          audioCandidates.push({ episodeId: episode.id, durationMs, features });
-        } else {
-          this.replaceMarkerKinds("episode", episode.id, ["intro"], []);
-          this.markEpisodeIntroAnalyzed(episode.id, fileMtime(episode));
-        }
+        eligible.push({ episode, durationMs });
       } catch (error) {
         if (signal.aborted) throw error;
         this.options.onError(error);
@@ -540,21 +536,152 @@ export class PlaybackMarkerDetector {
       }
     }
 
-    this.setStage("Matching intro music");
-    const introByEpisode = new Map(
-      detectSeasonIntroMarkers(audioCandidates).map((match) => [match.episodeId, match.marker]),
-    );
-    for (const episode of episodes) {
-      signal.throwIfAborted();
-      if (playbackIntroAnalyzed(episode)) continue;
-      const existingIntro = this.readMarkers("episode", episode.id)
-        .find((marker) => marker.kind === "intro");
-      if (existingIntro?.source === "chapters") {
-        this.markEpisodeIntroAnalyzed(episode.id, fileMtime(episode));
-        continue;
+    let primaryCandidates: SeasonAudioFeatures[] = [];
+    let primaryAudioMatches: SeasonIntroMatch[] = [];
+    if (eligible.length >= 2) {
+      const collect = async (
+        items: typeof eligible,
+        fraction: number,
+        maxSeconds: number,
+        stageLabel: string,
+      ): Promise<SeasonAudioFeatures[]> => {
+        const candidates: SeasonAudioFeatures[] = [];
+        for (const [index, item] of items.entries()) {
+          signal.throwIfAborted();
+          const scanSeconds = Math.min((item.durationMs / 1000) * fraction, maxSeconds);
+          this.setStage(`${stageLabel} episode ${index + 1} of ${items.length}`);
+          try {
+            const features = await extractIntroAudioFeatures(item.episode.filePath, {
+              startSeconds: 0,
+              durationSeconds: scanSeconds,
+              signal,
+            });
+            signal.throwIfAborted();
+            if (features.length > 0) {
+              candidates.push({
+                episodeId: item.episode.id,
+                durationMs: item.durationMs,
+                features,
+                stepSeconds: INTRO_AUDIO_HOP_SECONDS,
+              });
+            }
+          } catch (error) {
+            if (signal.aborted) throw error;
+            this.options.onError(error);
+          }
+        }
+        return candidates;
+      };
+
+      const collectExpanded = async (items: typeof eligible) => collect(
+        items,
+        INTRO_EXPANDED_SCAN_FRACTION,
+        INTRO_EXPANDED_SCAN_MAX_SECONDS,
+        "Scanning wider",
+      );
+
+      primaryCandidates = await collect(
+        eligible,
+        INTRO_PRIMARY_SCAN_FRACTION,
+        INTRO_PRIMARY_SCAN_MAX_SECONDS,
+        "Sampling",
+      );
+      primaryAudioMatches = detectSeasonIntroMarkers(primaryCandidates);
+      const matchedIds = new Set(primaryAudioMatches.map((match) => match.episodeId));
+      const half = Math.ceil(eligible.length * 0.5);
+
+      // Shows like Dance Moms do not repeat one intro recording across
+      // episodes; their pre-roll is a fresh "Previously on" montage each week.
+      // If audio matching found little or nothing, read the on-screen recap
+      // wording for the remaining episodes. Recognized recap markers count
+      // toward coverage so we can skip the wider audio scan when they succeed.
+      const recapMarkers = new Map<number, PlaybackMarker>();
+      if (eligible.length > 0 && matchedIds.size < half) {
+        for (const [index, item] of eligible.entries()) {
+          if (matchedIds.has(item.episode.id)) continue;
+          signal.throwIfAborted();
+          this.setStage(`Checking recap titles episode ${index + 1} of ${eligible.length}`);
+          try {
+            const recapMarker = await findRecapIntroMarker(item.episode.filePath, {
+              durationMs: item.durationMs,
+              signal,
+            });
+            if (recapMarker) {
+              recapMarkers.set(item.episode.id, recapMarker);
+              matchedIds.add(item.episode.id);
+            }
+          } catch (error) {
+            if (signal.aborted) throw error;
+            this.options.onError(error);
+          }
+        }
       }
-      const match = introByEpisode.get(episode.id);
-      this.replaceMarkerKinds("episode", episode.id, ["intro"], match ? [match] : []);
+
+      const audioMarkers = new Map<number, PlaybackMarker>(
+        primaryAudioMatches.map((match) => [match.episodeId, match.marker]),
+      );
+      const unmatched = eligible.filter((item) => !matchedIds.has(item.episode.id));
+      // Retry episodes that did not get a marker in the narrower audio pass.
+      // When audio matching found nothing and the recap pass already covered
+      // most of the season, leave the remaining episodes without an intro
+      // marker instead of rescanning the whole season a second time.
+      const shouldExpandAudio =
+        matchedIds.size < half ||
+        (primaryAudioMatches.length > 0 && unmatched.length > 0);
+      if (shouldExpandAudio && unmatched.length > 0) {
+        this.setStage("Widening intro search");
+        const expanded = await collectExpanded(unmatched);
+        const merged = new Map<number, SeasonAudioFeatures>();
+        for (const candidate of primaryCandidates) merged.set(candidate.episodeId, candidate);
+        for (const candidate of expanded) merged.set(candidate.episodeId, candidate);
+        for (const match of detectSeasonIntroMarkers([...merged.values()])) {
+          const existing = audioMarkers.get(match.episodeId);
+          if (!existing || match.marker.endMs - match.marker.startMs > existing.endMs - existing.startMs) {
+            audioMarkers.set(match.episodeId, match.marker);
+          }
+        }
+      }
+
+      const finalMatches: SeasonIntroMatch[] = [];
+      for (const item of eligible) {
+        const marker = audioMarkers.get(item.episode.id) ?? recapMarkers.get(item.episode.id);
+        if (marker) finalMatches.push({ episodeId: item.episode.id, marker });
+      }
+      this.setStage("Saving intro markers");
+      const byEpisode = new Map(finalMatches.map((match) => [match.episodeId, match.marker]));
+      for (const { episode } of eligible) {
+        signal.throwIfAborted();
+        const marker = byEpisode.get(episode.id);
+        this.replaceMarkerKinds("episode", episode.id, ["intro"], marker ? [marker] : []);
+        this.markEpisodeIntroAnalyzed(episode.id, fileMtime(episode));
+      }
+      return;
+    }
+
+    // Season with fewer than two eligible episodes: there is no recurring
+    // audio intro to compare, but an individual episode can still open with
+    // a recap lower-third.
+    const finalMatches: SeasonIntroMatch[] = [];
+    for (const [index, item] of eligible.entries()) {
+      signal.throwIfAborted();
+      this.setStage(`Checking recap titles episode ${index + 1} of ${eligible.length}`);
+      try {
+        const recapMarker = await findRecapIntroMarker(item.episode.filePath, {
+          durationMs: item.durationMs,
+          signal,
+        });
+        if (recapMarker) finalMatches.push({ episodeId: item.episode.id, marker: recapMarker });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        this.options.onError(error);
+      }
+    }
+    this.setStage("Saving intro markers");
+    const byEpisode = new Map(finalMatches.map((match) => [match.episodeId, match.marker]));
+    for (const { episode } of eligible) {
+      signal.throwIfAborted();
+      const marker = byEpisode.get(episode.id);
+      this.replaceMarkerKinds("episode", episode.id, ["intro"], marker ? [marker] : []);
       this.markEpisodeIntroAnalyzed(episode.id, fileMtime(episode));
     }
   }

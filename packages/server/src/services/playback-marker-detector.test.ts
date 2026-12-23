@@ -16,14 +16,25 @@ import {
 import {
   PlaybackMarkerDetector,
   playbackCreditsAnalyzed,
+  playbackIntroAnalyzed,
   playbackMarkersAnalyzed,
 } from "./playback-marker-detector.js";
+import {
+  AUDIO_FEATURE_STRIDE,
+  PLAYBACK_INTRO_ANALYZER_VERSION,
+  PLAYBACK_MARKER_ANALYZER_VERSION,
+} from "./playback-marker-analysis.js";
 
 const mocks = vi.hoisted(() => ({
   probeFile: vi.fn(),
   extractAudioFeatures: vi.fn(),
+  extractIntroAudioFeatures: vi.fn(),
   extractVisualFeatures: vi.fn(),
   detectCreditsMarker: vi.fn(),
+}));
+
+const recapMocks = vi.hoisted(() => ({
+  findRecapIntroMarker: vi.fn(),
 }));
 
 vi.mock("../utils/ffmpeg.js", () => ({
@@ -35,12 +46,57 @@ vi.mock("./playback-marker-analysis.js", async (importOriginal) => {
   return {
     ...actual,
     extractAudioFeatures: mocks.extractAudioFeatures,
+    extractIntroAudioFeatures: mocks.extractIntroAudioFeatures,
     extractVisualFeatures: mocks.extractVisualFeatures,
     detectCreditsMarker: mocks.detectCreditsMarker,
   };
 });
 
+vi.mock("./recap-intro-detector.js", () => ({
+  findRecapIntroMarker: recapMocks.findRecapIntroMarker,
+}));
+
 const MIGRATIONS = fileURLToPath(new URL("../../drizzle", import.meta.url));
+
+const INTRO_STEP_SECONDS = 0.25;
+
+function introFeatureFrames(options: {
+  durationSeconds: number;
+  themeStartSec: number | null;
+  themeLengthSec: number;
+  signature: number;
+  noiseSeed: number;
+}): Float32Array {
+  const { durationSeconds, themeStartSec, themeLengthSec, signature, noiseSeed } = options;
+  const frameCount = Math.floor(durationSeconds / INTRO_STEP_SECONDS);
+  const values = new Float32Array(frameCount * AUDIO_FEATURE_STRIDE);
+  let state = (noiseSeed * 1103515245 + 12345) >>> 0;
+  for (let frame = 0; frame < frameCount; frame += 1) {
+    const time = frame * INTRO_STEP_SECONDS;
+    const offset = frame * AUDIO_FEATURE_STRIDE;
+    if (
+      themeStartSec !== null &&
+      time >= themeStartSec &&
+      time < themeStartSec + themeLengthSec
+    ) {
+      const localSecond = Math.floor(time - themeStartSec);
+      const phase = localSecond % 4;
+      values[offset] = 0.18;
+      for (let band = 0; band < 6; band += 1) {
+        values[offset + 1 + band] =
+          1.5 + signature * 0.4 + phase * 0.6 + band * 0.25 +
+          Math.sin((localSecond + band) * 0.7) * 0.2;
+      }
+    } else {
+      values[offset] = 0.05 + ((state >>> 8) % 11) * 0.003;
+      for (let band = 1; band < AUDIO_FEATURE_STRIDE; band += 1) {
+        state = (state * 1664525 + 1013904223 + band * 97) >>> 0;
+        values[offset + band] = 1.8 + ((state >>> 12) % 100) * 0.022;
+      }
+    }
+  }
+  return values;
+}
 
 describe("PlaybackMarkerDetector persistence", () => {
   let tempDir: string;
@@ -58,6 +114,8 @@ describe("PlaybackMarkerDetector persistence", () => {
       dynamicRange: {},
     });
     mocks.extractAudioFeatures.mockReset().mockResolvedValue(new Float32Array(16));
+    mocks.extractIntroAudioFeatures.mockReset().mockResolvedValue(new Float32Array(0));
+    recapMocks.findRecapIntroMarker.mockReset().mockResolvedValue(null);
     mocks.extractVisualFeatures.mockReset().mockResolvedValue(new Float32Array(16));
     mocks.detectCreditsMarker.mockReset().mockReturnValue({
       kind: "credits",
@@ -181,6 +239,30 @@ describe("PlaybackMarkerDetector persistence", () => {
       .toHaveLength(1);
   });
 
+  it("limits movie credits inference to the final 10 percent of the file", async () => {
+    const { filePath } = seedMovie();
+    mocks.probeFile.mockResolvedValue({
+      durationMs: 1_200_000,
+      videoCodec: "h264",
+      chapters: [],
+      audioTracks: [{ index: 0 }],
+      subtitleStreams: [],
+      dynamicRange: {},
+    });
+    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+
+    await detector.runOnce();
+
+    expect(mocks.extractAudioFeatures).toHaveBeenCalledWith(
+      filePath,
+      expect.objectContaining({ startSeconds: 1080, durationSeconds: 120 }),
+    );
+    expect(mocks.extractVisualFeatures).toHaveBeenCalledWith(
+      filePath,
+      expect.objectContaining({ startSeconds: 1080, durationSeconds: 120 }),
+    );
+  });
+
   it("keeps a manual marker when hybrid analysis refreshes the file", async () => {
     const { fileId } = seedMovie();
     db.insert(playbackMarkers).values({
@@ -277,5 +359,185 @@ describe("PlaybackMarkerDetector persistence", () => {
     } finally {
       detector.stop();
     }
+  });
+
+  it("retries with a wider intro scan when the first pass finds no intro", async () => {
+    db.insert(libraries).values({ name: "TV", type: "tv", path: tempDir }).run();
+    db.insert(mediaItems).values({ libraryId: 1, title: "Long Cold Opens", type: "tv" }).run();
+    const season = db.insert(tvSeasons).values({ mediaItemId: 1, seasonNumber: 1 })
+      .returning({ id: tvSeasons.id }).get();
+    const paths = [path.join(tempDir, "one.mkv"), path.join(tempDir, "two.mkv")];
+    for (const [index, filePath] of paths.entries()) {
+      fs.writeFileSync(filePath, "fixture");
+      const mtimeMs = Math.trunc(fs.statSync(filePath).mtimeMs);
+      db.insert(tvEpisodes).values({
+        seasonId: season.id,
+        episodeNumber: index + 1,
+        title: `Episode ${index + 1}`,
+        filePath,
+        durationMs: 600_000,
+        fileMtimeMs: mtimeMs,
+        markersAnalyzerVersion: PLAYBACK_MARKER_ANALYZER_VERSION,
+        markersAnalyzedMtimeMs: mtimeMs,
+      }).run();
+    }
+    mocks.probeFile.mockResolvedValue({
+      durationMs: 600_000,
+      videoCodec: "h264",
+      chapters: [],
+      audioTracks: [{ index: 0 }],
+      subtitleStreams: [],
+      dynamicRange: {},
+    });
+    mocks.extractIntroAudioFeatures.mockImplementation(
+      async (filePath: string, options: { durationSeconds: number }) => {
+        const episodeIndex = paths.indexOf(filePath);
+        const isPrimary = options.durationSeconds <= 100;
+        return introFeatureFrames({
+          durationSeconds: options.durationSeconds,
+          themeStartSec: isPrimary ? null : episodeIndex === 0 ? 22 : 54,
+          themeLengthSec: 18,
+          signature: 4,
+          noiseSeed: episodeIndex + 1,
+        });
+      },
+    );
+
+    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    await detector.runOnce();
+
+    const durations = mocks.extractIntroAudioFeatures.mock.calls.map(
+      (call) => (call[1] as { durationSeconds: number }).durationSeconds,
+    );
+    expect(durations).toEqual([90, 90, 180, 180]);
+    const markers = db.select().from(playbackMarkers)
+      .where(eq(playbackMarkers.kind, "intro")).all();
+    expect(markers).toHaveLength(2);
+    expect(markers.every((marker) => marker.source === "hybrid")).toBe(true);
+    expect(markers.every((marker) => marker.algorithmVersion === PLAYBACK_INTRO_ANALYZER_VERSION))
+      .toBe(true);
+    const episodes = db.select().from(tvEpisodes).all();
+    expect(episodes.every((episode) => playbackIntroAnalyzed(episode))).toBe(true);
+  });
+
+  it("does not run a wider intro scan when the first pass finds the intro", async () => {
+    db.insert(libraries).values({ name: "TV", type: "tv", path: tempDir }).run();
+    db.insert(mediaItems).values({ libraryId: 1, title: "Quick Intro", type: "tv" }).run();
+    const season = db.insert(tvSeasons).values({ mediaItemId: 1, seasonNumber: 1 })
+      .returning({ id: tvSeasons.id }).get();
+    const paths = [path.join(tempDir, "quick-one.mkv"), path.join(tempDir, "quick-two.mkv")];
+    for (const [index, filePath] of paths.entries()) {
+      fs.writeFileSync(filePath, "fixture");
+      const mtimeMs = Math.trunc(fs.statSync(filePath).mtimeMs);
+      db.insert(tvEpisodes).values({
+        seasonId: season.id,
+        episodeNumber: index + 1,
+        title: `Episode ${index + 1}`,
+        filePath,
+        durationMs: 600_000,
+        fileMtimeMs: mtimeMs,
+        markersAnalyzerVersion: PLAYBACK_MARKER_ANALYZER_VERSION,
+        markersAnalyzedMtimeMs: mtimeMs,
+      }).run();
+    }
+    mocks.probeFile.mockResolvedValue({
+      durationMs: 600_000,
+      videoCodec: "h264",
+      chapters: [],
+      audioTracks: [{ index: 0 }],
+      subtitleStreams: [],
+      dynamicRange: {},
+    });
+    mocks.extractIntroAudioFeatures.mockImplementation(
+      async (filePath: string, options: { durationSeconds: number }) => {
+        const episodeIndex = paths.indexOf(filePath);
+        return introFeatureFrames({
+          durationSeconds: options.durationSeconds,
+          themeStartSec: episodeIndex === 0 ? 18 : 42,
+          themeLengthSec: 18,
+          signature: 6,
+          noiseSeed: episodeIndex + 1,
+        });
+      },
+    );
+
+    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    await detector.runOnce();
+
+    const durations = mocks.extractIntroAudioFeatures.mock.calls.map(
+      (call) => (call[1] as { durationSeconds: number }).durationSeconds,
+    );
+    expect(durations).toEqual([90, 90]);
+    expect(
+      db.select().from(playbackMarkers).where(eq(playbackMarkers.kind, "intro")).all(),
+    ).toHaveLength(2);
+  });
+
+  it("falls back to OCR recap markers when audio matching finds no intro", async () => {
+    db.insert(libraries).values({ name: "TV", type: "tv", path: tempDir }).run();
+    db.insert(mediaItems).values({ libraryId: 1, title: "Recap Show", type: "tv" }).run();
+    const season = db.insert(tvSeasons).values({ mediaItemId: 1, seasonNumber: 1 })
+      .returning({ id: tvSeasons.id }).get();
+    const paths = [path.join(tempDir, "recap-one.mkv"), path.join(tempDir, "recap-two.mkv")];
+    for (const [index, filePath] of paths.entries()) {
+      fs.writeFileSync(filePath, "fixture");
+      const mtimeMs = Math.trunc(fs.statSync(filePath).mtimeMs);
+      db.insert(tvEpisodes).values({
+        seasonId: season.id,
+        episodeNumber: index + 1,
+        title: `Episode ${index + 1}`,
+        filePath,
+        durationMs: 600_000,
+        fileMtimeMs: mtimeMs,
+        markersAnalyzerVersion: PLAYBACK_MARKER_ANALYZER_VERSION,
+        markersAnalyzedMtimeMs: mtimeMs,
+      }).run();
+    }
+    mocks.probeFile.mockResolvedValue({
+      durationMs: 600_000,
+      videoCodec: "h264",
+      chapters: [],
+      audioTracks: [{ index: 0 }],
+      subtitleStreams: [],
+      dynamicRange: {},
+    });
+    mocks.extractIntroAudioFeatures.mockImplementation(
+      async (filePath: string, options: { durationSeconds: number }) =>
+        introFeatureFrames({
+          durationSeconds: options.durationSeconds,
+          themeStartSec: null,
+          themeLengthSec: 0,
+          signature: 2,
+          noiseSeed: paths.indexOf(filePath) + 1,
+        }),
+    );
+    recapMocks.findRecapIntroMarker.mockImplementation(async (filePath: string) =>
+      filePath === paths[0]
+        ? {
+            kind: "intro",
+            startMs: 0,
+            endMs: 37_000,
+            skipToMs: 37_000,
+            confidence: 0.9,
+            source: "hybrid",
+          }
+        : null,
+    );
+
+    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    await detector.runOnce();
+
+    expect(recapMocks.findRecapIntroMarker).toHaveBeenCalledTimes(2);
+    const markers = db.select().from(playbackMarkers)
+      .where(eq(playbackMarkers.kind, "intro")).all();
+    expect(markers).toHaveLength(1);
+    expect(markers[0]).toMatchObject({
+      fileType: "episode",
+      startMs: 0,
+      endMs: 37_000,
+      source: "hybrid",
+    });
+    const episodes = db.select().from(tvEpisodes).all();
+    expect(episodes.every((episode) => playbackIntroAnalyzed(episode))).toBe(true);
   });
 });

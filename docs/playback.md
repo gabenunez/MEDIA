@@ -61,6 +61,10 @@ MEDIA! learns intros locally from each TV season separately. Shows that change t
 
 Movie credits detection scans the final part of the file for a sustained drop in motion, picture changes, and audio energy. It favors precision: a short quiet scene followed by several minutes of story is ignored. When a recognizable post-credits scene follows the credits, Skip credits jumps to that scene instead of the end of the file. Episodes use embedded credits chapters when they are present and do not run the movie credits scan.
 
+Movie credits inference samples the final 10% of the file, capped at 15 minutes. Intro matching samples the opening 15% of each episode first, up to 8 minutes, then retries with a wider 30% window, up to 15 minutes, for episodes that did not match. It compares several representative episodes per season with quarter-second audio alignment, then grows each matched episode's start and end independently so different cold-open lengths and intro durations are handled.
+
+For recap-style shows whose clips change every episode, such as Dance Moms, a season with no recurring audio intro falls back to reading the opening on-screen lower-thirds. Text such as PREVIOUSLY ON and COMING UP is confirmed with OCR, and the pre-roll block is saved as the episode intro. This OCR fallback uses Tesseract when it is available and is included in the Docker image.
+
 Analysis runs in the background, one file at a time, at low process priority. It pauses while media is streaming and throttles itself during thumbnail work. The player highlights detected intro and credits regions on the seek bar, offers themed Skip intro or Skip credits controls in the bottom-right while the playhead is inside a region, and opens the next episode card when regular end credits begin. The skip control lifts above the player chrome while controls are visible and shifts beside the next episode card during credits.
 
 ## Background job progress

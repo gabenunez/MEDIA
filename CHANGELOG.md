@@ -2,6 +2,28 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.1.1-beta.6 - 2026-12-23
+
+> **Beta release.** Reworked intro detection for variable cold opens and added OCR detection for Previously On recaps.
+
+### Intro detection
+
+- Replaced the single reference-episode matcher with a consensus across several representative episodes per season.
+- Switched to 0.25-second overlapping audio features with smoothing for reliable sub-second alignment.
+- Added sliding core matching and per-episode boundary growth so different cold-open lengths and intro durations are handled.
+- Added an adaptive scan that checks the opening 15% of each episode first, up to 8 minutes, then widens to 30%, up to 15 minutes, for episodes that did not match.
+- Bumped the intro analyzer version so existing TV seasons reanalyze automatically.
+
+### Recap detection
+
+- Added an OCR fallback for recap-style shows whose clips change every episode, recognizing Previously On and Coming up lower-thirds in the opening 90 seconds and treating the pre-roll as the intro.
+- Added Tesseract to the Docker runtime image. Source installs skip the recap fallback when Tesseract is not available.
+- Limited movie credits inference to the final 10% of the file, capped at 15 minutes.
+
+### Documentation
+
+- Updated the playback guide, README, and website FAQ for the improved intro matching and recap detection behavior.
+
 ## 1.1.1-beta.5 - 2026-12-22
 
 > **Beta release.** Added a live background jobs dashboard to Settings and moved the skip prompt into a themed bottom-right control.
