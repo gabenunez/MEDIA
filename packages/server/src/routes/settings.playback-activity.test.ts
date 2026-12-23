@@ -84,13 +84,14 @@ describe("playback activity settings route", () => {
   });
 
   it("hides profile labels when profiles have not been configured", async () => {
+    const updatedAt = new Date(Math.floor((Date.now() - 5_000) / 1_000) * 1_000);
     db.insert(watchProgress).values({
       profileId: 1,
       itemType: "movie",
       itemId: 10,
       positionMs: 30_000,
       durationMs: 60_000,
-      updatedAt: new Date("2026-12-23T12:00:00.000Z"),
+      updatedAt,
     }).run();
 
     const response = await app.inject("/api/settings/playback-activity");
@@ -104,7 +105,7 @@ describe("playback activity settings route", () => {
           expect.objectContaining({
             title: "Owner Movie",
             percent: 50,
-            updatedAt: "2026-12-23T12:00:00.000Z",
+            updatedAt: updatedAt.toISOString(),
           }),
         ],
       },
@@ -120,6 +121,19 @@ describe("playback activity settings route", () => {
       { id: 2, name: "Sam", avatarColor: "amber", isChild: false },
       { id: 3, name: "Maya", avatarColor: "violet", isChild: true },
     ]).run();
+    db.insert(mediaItems).values({
+      id: 4,
+      libraryId: 1,
+      type: "movie",
+      title: "Old Movie",
+    }).run();
+    db.insert(movieFiles).values({
+      id: 40,
+      mediaItemId: 4,
+      filePath: path.join(dir, "old.mkv"),
+      durationMs: 60_000,
+    }).run();
+    const now = Date.now();
     db.insert(watchProgress).values([
       {
         profileId: 1,
@@ -127,7 +141,7 @@ describe("playback activity settings route", () => {
         itemId: 10,
         positionMs: 30_000,
         durationMs: 60_000,
-        updatedAt: new Date("2026-12-23T12:00:00.000Z"),
+        updatedAt: new Date(now - 15_000),
       },
       {
         profileId: 2,
@@ -135,7 +149,7 @@ describe("playback activity settings route", () => {
         itemId: 20,
         positionMs: 15_000,
         durationMs: 60_000,
-        updatedAt: new Date("2026-12-23T12:02:00.000Z"),
+        updatedAt: new Date(now - 5_000),
       },
       {
         profileId: 3,
@@ -143,7 +157,15 @@ describe("playback activity settings route", () => {
         itemId: 30,
         positionMs: 45_000,
         durationMs: 60_000,
-        updatedAt: new Date("2026-12-23T12:01:00.000Z"),
+        updatedAt: new Date(now - 10_000),
+      },
+      {
+        profileId: 1,
+        itemType: "movie",
+        itemId: 40,
+        positionMs: 30_000,
+        durationMs: 60_000,
+        updatedAt: new Date(now - 2 * 60 * 60_000),
       },
     ]).run();
 
@@ -163,6 +185,9 @@ describe("playback activity settings route", () => {
     expect(ownerBody.watchStatus.profilesIncluded).toBe(true);
     expect(ownerBody.watchStatus.items.map((item: { profile: { name: string } }) => item.profile.name))
       .toEqual(["Sam", "Maya", "Gabe"]);
+    expect(ownerBody.watchStatus.items.map((item: { title: string }) => item.title))
+      .not.toContain("Old Movie");
+    expect(ownerBody.watchStatus.activityWindowMs).toBe(30_000);
     expect(ownerBody.transcodeSessions.sessions[0]).toMatchObject({
       id: "movie-10-720p-0",
       kind: "transcode",

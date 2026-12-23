@@ -61,6 +61,7 @@ const now = Date.now();
 const snapshot: PlaybackActivitySnapshot = {
   watchStatus: {
     profilesIncluded: true,
+    activityWindowMs: 30_000,
     items: [
       {
         id: 1,
@@ -80,7 +81,7 @@ const snapshot: PlaybackActivitySnapshot = {
         positionMs: 30 * 60_000,
         durationMs: 60 * 60_000,
         percent: 50,
-        updatedAt: new Date(now - 5 * 60_000).toISOString(),
+        updatedAt: new Date(now - 5_000).toISOString(),
       },
       {
         id: 2,
@@ -101,7 +102,7 @@ const snapshot: PlaybackActivitySnapshot = {
         positionMs: 45 * 60_000,
         durationMs: 60 * 60_000,
         percent: 75,
-        updatedAt: new Date(now - 2 * 60_000).toISOString(),
+        updatedAt: new Date(now - 2_000).toISOString(),
       },
       {
         id: 3,
@@ -122,7 +123,7 @@ const snapshot: PlaybackActivitySnapshot = {
         positionMs: 0,
         durationMs: 45 * 60_000,
         percent: 0,
-        updatedAt: new Date(now - 60_000).toISOString(),
+        updatedAt: new Date(now - 1_000).toISOString(),
       },
     ],
   },
@@ -173,7 +174,8 @@ describe("PlaybackActivitySettings", () => {
   it("combines watch progress with profile and explicit transcoding status", async () => {
     const { container, root } = await renderPlaybackActivity();
     try {
-      expect(container.textContent).toContain("Currently watching");
+      expect(container.textContent).toContain("Active watching");
+      expect(container.textContent).toContain("3 active watching");
       expect(container.textContent).toContain("Gabe");
       expect(container.textContent).toContain("Maya");
       expect(container.textContent).toContain("Sam");
@@ -195,6 +197,7 @@ describe("PlaybackActivitySettings", () => {
     mocks.getPlaybackActivity.mockResolvedValue({
       ...snapshot,
       watchStatus: {
+        ...snapshot.watchStatus,
         profilesIncluded: false,
         items: [snapshot.watchStatus.items[0]!],
       },

@@ -245,13 +245,15 @@ export async function settingsRoutes(
     const configuredProfiles = await profileService.listRecords();
     const profilesIncluded = configuredProfiles.length > 0;
     const profilesToList = profilesIncluded ? configuredProfiles : [actor];
+    const transcodeSessions = getTranscodeSessionReport();
     const watchStatus = await listWatchStatus(db, profilesToList, {
       profilesIncluded,
+      activeWithinMs: 30_000,
     });
 
     return {
       watchStatus,
-      transcodeSessions: getTranscodeSessionReport(),
+      transcodeSessions,
     };
   });
 

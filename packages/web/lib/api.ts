@@ -390,6 +390,7 @@ export interface WatchStatusItem extends Omit<ContinueWatchingItem, "durationMs"
 
 export interface WatchStatusSnapshot {
   profilesIncluded: boolean;
+  activityWindowMs: number;
   items: WatchStatusItem[];
 }
 

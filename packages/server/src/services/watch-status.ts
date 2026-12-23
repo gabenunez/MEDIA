@@ -19,6 +19,7 @@ export interface WatchStatusItem extends ContinueWatchingEntry {
 
 export interface WatchStatusSnapshot {
   profilesIncluded: boolean;
+  activityWindowMs: number;
   items: WatchStatusItem[];
 }
 
@@ -32,13 +33,21 @@ function toWatchProfile(profile: ProfileRecord): WatchStatusProfile {
   };
 }
 
-/** Current Continue Watching rows across the requested profiles, newest first. */
+/** Active playback progress across profiles, newest first. */
 export async function listWatchStatus(
   db: DatabaseInstance,
   profiles: ProfileRecord[],
-  options: { profilesIncluded: boolean; perProfileLimit?: number },
+  options: {
+    profilesIncluded: boolean;
+    perProfileLimit?: number;
+    activeWithinMs?: number;
+    nowMs?: number;
+  },
 ): Promise<WatchStatusSnapshot> {
   const perProfileLimit = Math.min(100, Math.max(1, options.perProfileLimit ?? 100));
+  const activityWindowMs = Math.max(1, options.activeWithinMs ?? 30_000);
+  const nowMs = options.nowMs ?? Date.now();
+  const activeCutoff = nowMs - activityWindowMs;
   const batches = await Promise.all(
     profiles.map(async (profile) => {
       const { items } = await listContinueWatching(db, {
@@ -69,6 +78,10 @@ export async function listWatchStatus(
       ...item,
       updatedAt: updatedAtById.get(item.id) ?? null,
     }))
+    .filter((item) => {
+      const updatedAt = item.updatedAt ? Date.parse(item.updatedAt) : Number.NaN;
+      return Number.isFinite(updatedAt) && updatedAt >= activeCutoff && updatedAt <= nowMs + 60_000;
+    })
     .sort((left, right) => {
       const leftAt = left.updatedAt ? Date.parse(left.updatedAt) : 0;
       const rightAt = right.updatedAt ? Date.parse(right.updatedAt) : 0;
@@ -77,6 +90,7 @@ export async function listWatchStatus(
 
   return {
     profilesIncluded: options.profilesIncluded,
+    activityWindowMs,
     items,
   };
 }

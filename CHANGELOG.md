@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.13 - 2026-12-23
+
+> **Beta release.** Limited Playback sessions to playback that is actively updating.
+
+### Playback activity
+
+- Filtered Playback sessions to watch progress updated within the last 30 seconds so stale Continue Watching entries no longer appear as active playback.
+- Kept standalone active transcode and remux rows visible, and relabeled the watching list and counters around active playback.
+- Preserved older Continue Watching entries on Home and across catalog views.
+
+### Documentation
+
+- Updated README, playback guide, and website FAQ to describe the 30-second active playback window.
+
 ## 1.1.1-beta.12 - 2026-12-23
 
 > **Beta release.** Fixed release failover so updates keep the new staged build instead of rolling back to stale root artifacts.

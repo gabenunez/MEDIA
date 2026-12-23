@@ -80,9 +80,9 @@ Background work pauses while a stream is active and resumes automatically after 
 
 ## Playback activity dashboard
 
-Open **Settings → Playback → Playback sessions** to see current watch progress across profiles together with live HLS activity. The dashboard polls the server every three seconds and shows:
+Open **Settings → Playback → Playback sessions** to see active playback across profiles together with live HLS activity. The dashboard polls the server every three seconds and shows:
 
-- Current Continue Watching rows across configured profiles, newest activity first, including the profile badge when profiles exist.
+- Playback with watch progress saved in the last 30 seconds across configured profiles, newest activity first, including the profile badge when profiles exist. Older Continue Watching entries remain on Home but are omitted here.
 - Watch percentage, time left, next-episode state, poster artwork, and last activity for each title.
 - An explicit `Transcoding`, `Remuxing · not transcoding`, or `Not transcoding` label on every watching row.
 - Matching encoder details for active work, including quality, CPU or hardware encoder, selected audio track, burned bitmap subtitle, encoding progress, elapsed time, and fallback details.

@@ -74,7 +74,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "Can I see what is currently being watched or transcoding?",
     answer:
-      "Open Settings → Playback → Playback sessions to see current watch progress across profiles together with live HLS encoding. Each watching row shows its profile when profiles are configured, watch percentage, time left, last activity, and whether it is Transcoding, Remuxing · not transcoding, or Not transcoding. Active encodes also show quality, audio selection, burned subtitles, CPU or hardware encoder, progress, elapsed time, and fallback details, with Stop controls for one session or all active sessions. Only Owner and Adult profiles can open this view.",
+      "Open Settings → Playback → Playback sessions to see active playback across profiles together with live HLS encoding. Only playback with a progress update from the last 30 seconds appears here. Each watching row shows its profile when profiles are configured, watch percentage, time left, last activity, and whether it is Transcoding, Remuxing · not transcoding, or Not transcoding. Active encodes also show quality, audio selection, burned subtitles, CPU or hardware encoder, progress, elapsed time, and fallback details, with Stop controls for one session or all active sessions. Only Owner and Adult profiles can open this view.",
   },
   {
     id: "naming",

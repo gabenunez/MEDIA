@@ -432,7 +432,7 @@ export function PlaybackActivitySettings() {
       : activeSessions.length > 0
         ? `${activeSessions.length} active`
         : watchItems.length > 0
-          ? `${watchItems.length} in progress`
+          ? `${watchItems.length} active watching`
           : "Idle";
 
   return (
@@ -441,7 +441,7 @@ export function PlaybackActivitySettings() {
       statusTone={error ? "attention" : activeSessions.length > 0 ? "positive" : "neutral"}
       icon={Activity}
       title="Playback sessions"
-      description="Current watch progress across profiles, with live transcoding and remuxing status."
+      description="Active watch progress across profiles, with live transcoding and remuxing status."
     >
       {loading ? (
         <div className="space-y-2" aria-label="Loading playback activity">
@@ -468,7 +468,7 @@ export function PlaybackActivitySettings() {
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/40 px-2.5 py-1 text-xs">
               <Clock3 className="h-3.5 w-3.5 text-muted-foreground" />
-              {watchItems.length} in progress
+              {watchItems.length} active watching
             </span>
             {summary.hardwareCount > 0 ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/40 px-2.5 py-1 text-xs">
@@ -507,8 +507,8 @@ export function PlaybackActivitySettings() {
             {watchItems.length > 0 ? (
               <div>
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-sm font-semibold">Currently watching</h3>
-                  <span className="text-[11px] text-muted-foreground">{watchItems.length} titles</span>
+                  <h3 className="text-sm font-semibold">Active watching</h3>
+                  <span className="text-[11px] text-muted-foreground">{watchItems.length} active</span>
                 </div>
                 <div className="mt-2 space-y-2">
                   {watchItems.map((item) => {
@@ -555,7 +555,7 @@ export function PlaybackActivitySettings() {
             {watchItems.length === 0 && unmatchedActiveSessions.length === 0 ? (
               <div className="flex items-start gap-2.5 rounded-xl bg-muted/25 px-4 py-4 text-sm text-muted-foreground">
                 <Play className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                Nothing is in progress. Start a movie or episode and it will appear here with its profile and encoding status.
+                No active playback right now. Start a movie or episode and it will appear here with its profile and encoding status.
               </div>
             ) : null}
 
