@@ -2,6 +2,41 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.15 - 2026-12-23
+
+> **Beta release.** Hardened web, server, and Android TV security, removed compressed offline downloads, and changed the default port to 1818.
+
+### Security
+
+- Added strict profile access checks to subtitle, search, download, and delete routes, and replaced client-supplied provider URLs with short-lived server-issued download tokens.
+- Bound Cast and AirPlay tokens to the exact media file, type, and subtitle, and blocked cast tokens from control routes.
+- Added file, media type, quality, cache key, and watch progress validation across streaming APIs.
+- Removed wildcard CORS from management APIs while keeping credential-free CORS for media playback, subtitles, and artwork.
+- Added cross-site write blocking, CSP framing restrictions, frame denial, MIME sniffing protection, referrer and permissions policies, HSTS over HTTPS, and private caching for authenticated media.
+- Marked session cookies Secure over HTTPS, removed browser session tokens from login JSON, enforced eight-character passwords, rate limited profile PIN guessing, and restricted sensitive config and session secret files to mode 0600.
+- Sanitized forwarded headers in the public gateway so direct clients cannot bypass login or PIN rate limits.
+- Redacted Cast and API credentials from request logs.
+- Restricted Android native playback and subtitle requests to the configured server origin, disabled WebView file access, and hardened pairing requests.
+- Upgraded static-file and build dependencies and resolved all reported npm advisories.
+
+### Downloads
+
+- Removed compressed offline downloads, including server encoding jobs, client storage, the downloads page, navigation entry, player controls, Settings section, service worker routes, shared encode planning, and related documentation.
+- Kept direct original-video downloads on phones, tablets, and desktop.
+
+### Networking
+
+- Changed the default MEDIA! port from 8096 to 1818 across new configs, Docker, installers, deployment scripts, website documentation, and Android TV pairing.
+- Existing `config.yaml` port settings remain unchanged.
+
+### Build
+
+- Ordered web builds after the server build so catalog prerendering can reliably reach the built API.
+
+### Documentation
+
+- Updated README, playback, Docker, upgrade, reverse proxy, installer, and website documentation for the security changes, offline removal, and new default port.
+
 ## 1.1.1-beta.14 - 2026-12-23
 
 > **Beta release.** Kept paused playback visible on open devices and fixed the Settings bar while scrolling.

@@ -7,7 +7,7 @@
 #   MEDIA_REPO=https://github.com/gabenunez/MEDIA.git
 #   MEDIA_BRANCH=main
 #   MEDIA_INSTALL_DIR=/opt/media-app
-#   REEL_PORT=8096
+#   REEL_PORT=1818
 #   MEDIA_USER=reel
 #   MEDIA_NONINTERACTIVE=1
 

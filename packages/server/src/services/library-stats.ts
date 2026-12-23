@@ -33,7 +33,7 @@ export async function listLibrariesWithCounts(
     id: lib.id,
     name: lib.name,
     type: lib.type,
-    path: lib.path,
+    path: profile?.isChild ? "" : lib.path,
     itemCount: counts.get(lib.id) ?? 0,
     lastScannedAt: lib.lastScannedAt?.toISOString() ?? null,
   }));

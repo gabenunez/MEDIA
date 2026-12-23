@@ -51,7 +51,6 @@ Selecting a bitmap track starts an HLS transcode at the current position and bur
 Bitmap burn-in has intentional limitations:
 
 - Timing and positioning are baked into the encoded video, so the in-player subtitle offset controls are hidden.
-- The track is not available on downloaded offline files.
 - Selecting or clearing a bitmap track restarts the stream at the current playback position.
 - Burned bitmap output goes through the normal CPU or hardware H.264 encoder path.
 

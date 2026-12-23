@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import type { AppConfig } from "@media-app/shared";
 import type { DatabaseInstance } from "../db/index.js";
 import { eq } from "drizzle-orm";
-import { movieFiles, tvEpisodes } from "../db/schema.js";
+import { movieFiles, subtitles, tvEpisodes } from "../db/schema.js";
 import {
   startHlsTranscodeWithFallback,
   resolveHlsSession,
@@ -48,7 +48,11 @@ export async function castRoutes(
       return reply.status(401).send({ error: "Authentication required" });
     }
 
-    recordTvPresence(sessionToken, request.body?.label?.trim() || "MEDIA! TV");
+    const rawLabel = request.body?.label;
+    const label = typeof rawLabel === "string"
+      ? rawLabel.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80)
+      : "";
+    recordTvPresence(sessionToken, label || "MEDIA! TV");
     return { success: true };
   });
 
@@ -72,7 +76,12 @@ export async function castRoutes(
     }
 
     const { fileId, type } = request.body ?? {};
-    if (!fileId || (type !== "movie" && type !== "episode")) {
+    if (
+      typeof fileId !== "number" ||
+      !Number.isSafeInteger(fileId) ||
+      fileId <= 0 ||
+      (type !== "movie" && type !== "episode")
+    ) {
       return reply.status(400).send({ error: "Invalid TV cast request" });
     }
 
@@ -84,7 +93,18 @@ export async function castRoutes(
       return reply.status(404).send({ error: "Not found" });
     }
 
-    queueTvCast(sessionToken, request.body);
+    queueTvCast(sessionToken, {
+      fileId,
+      type,
+      title: typeof request.body.title === "string" ? request.body.title.slice(0, 240) : undefined,
+      posterPath: typeof request.body.posterPath === "string" ? request.body.posterPath.slice(0, 512) : null,
+      mediaId: typeof request.body.mediaId === "string" ? request.body.mediaId.slice(0, 32) : null,
+      startTimeMs:
+        typeof request.body.startTimeMs === "number" &&
+        Number.isFinite(request.body.startTimeMs)
+          ? Math.max(0, request.body.startTimeMs)
+          : undefined,
+    });
     return { success: true };
   });
 
@@ -123,8 +143,19 @@ export async function castRoutes(
     const { fileId, type, subtitleId, title, posterPath, startTimeMs, senderOrigin } =
       request.body;
 
-    if (!fileId || (type !== "movie" && type !== "episode")) {
+    if (
+      typeof fileId !== "number" ||
+      !Number.isSafeInteger(fileId) ||
+      fileId <= 0 ||
+      (type !== "movie" && type !== "episode")
+    ) {
       return reply.status(400).send({ error: "Invalid cast request" });
+    }
+    if (
+      subtitleId !== undefined &&
+      (typeof subtitleId !== "number" || !Number.isSafeInteger(subtitleId) || subtitleId <= 0)
+    ) {
+      return reply.status(400).send({ error: "Invalid subtitle selection" });
     }
 
     let filePath: string | null = null;
@@ -146,6 +177,21 @@ export async function castRoutes(
     const profile = await profiles.current(request);
     if (!(await profiles.canAccessFile(profile, fileId, type))) {
       return reply.status(404).send({ error: "File not found" });
+    }
+
+    if (subtitleId !== undefined) {
+      const subtitle = await db.query.subtitles.findFirst({
+        where: eq(subtitles.id, subtitleId),
+      });
+      const belongsToFile = Boolean(
+        subtitle &&
+          (type === "movie"
+            ? subtitle.movieFileId === fileId
+            : subtitle.episodeId === fileId),
+      );
+      if (!belongsToFile) {
+        return reply.status(404).send({ error: "Subtitle track not found" });
+      }
     }
 
     const castBase = getCastBaseUrl(request, config, senderOrigin);

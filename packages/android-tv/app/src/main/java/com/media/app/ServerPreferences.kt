@@ -6,7 +6,7 @@ import java.net.URI
 object ServerPreferences {
     private const val PREFS_NAME = "media_tv"
     private const val KEY_SERVER_URL = "server_url"
-    private const val DEFAULT_LAN_PORT = "8096"
+    private const val DEFAULT_LAN_PORT = "1818"
 
     fun getServerUrl(context: Context): String? {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -42,7 +42,7 @@ object ServerPreferences {
      * Supports:
      * - Full URLs with or without an explicit port: `https://host/reel`
      * - Host + optional path without scheme: `host/reel` → `https://host/reel` (public hosts)
-     * - LAN hosts with empty port → `http://host:8096`
+     * - LAN hosts with empty port → `http://host:1818`
      * - Explicit port field when the address has no scheme
      */
     fun normalizeServerUrl(hostInput: String, portInput: String): String? {

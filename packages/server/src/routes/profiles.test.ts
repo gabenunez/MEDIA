@@ -697,6 +697,43 @@ describe("user profiles", () => {
     expect(ok.headers["set-cookie"]).toContain(`media_profile=${id}`);
   });
 
+  it("rate limits profile PIN guessing and still accepts other clients", async () => {
+    configureMainProfile();
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/profiles",
+      payload: { name: "Teen", avatarColor: "violet", isChild: true, pin: "2468" },
+    });
+    const id = created.json().profile.id as number;
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const wrong = await app.inject({
+        method: "POST",
+        url: `/api/profiles/${id}/switch`,
+        remoteAddress: "203.0.113.50",
+        payload: { pin: "0000" },
+      });
+      expect(wrong.statusCode).toBe(attempt === 4 ? 429 : 401);
+    }
+
+    const locked = await app.inject({
+      method: "POST",
+      url: `/api/profiles/${id}/switch`,
+      remoteAddress: "203.0.113.50",
+      payload: { pin: "2468" },
+    });
+    expect(locked.statusCode).toBe(429);
+    expect(locked.headers["retry-after"]).toBeDefined();
+
+    const otherClient = await app.inject({
+      method: "POST",
+      url: `/api/profiles/${id}/switch`,
+      remoteAddress: "203.0.113.51",
+      payload: { pin: "2468" },
+    });
+    expect(otherClient.statusCode).toBe(200);
+  });
+
   it("scopes watch progress and favorites to the active profile", async () => {
     configureMainProfile();
     db.insert(profiles).values({

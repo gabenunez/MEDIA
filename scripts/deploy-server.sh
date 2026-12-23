@@ -62,7 +62,7 @@ MEDIA_INSTALL_DIR="$REMOTE_DIR" MEDIA_RELEASE_REF="$REF" MEDIA_NONINTERACTIVE=1 
 
 echo "== wait for health =="
 PORT="$(awk '/^server:/{f=1} f&&/^  port:/{print $2; exit}' config.yaml 2>/dev/null)"
-PORT="${PORT:-8096}"
+PORT="${PORT:-1818}"
 PREFIX="$(awk '/^server:/{f=1} f&&/^  public_prefix:/{gsub(/"/, "", $2); print $2; exit}' config.yaml 2>/dev/null || true)"
 PREFIX="${PREFIX%/}"
 ok=""

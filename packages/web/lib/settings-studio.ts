@@ -28,7 +28,6 @@ export const SETTINGS_STUDIO_SECTIONS = [
   { id: "library-decks", label: "Library Decks", tab: "libraries" },
   { id: "video-encoding", label: "Video encoding", tab: "playback" },
   { id: "missing-download-aliases", label: "Missing download aliases", tab: "playback" },
-  { id: "device-downloads", label: "Downloads on this device", tab: "playback" },
   { id: "background-jobs", label: "Background jobs", tab: "playback" },
   { id: "playback-sessions", label: "Playback sessions", tab: "playback" },
   { id: "api-keys", label: "API keys", tab: "connections" },

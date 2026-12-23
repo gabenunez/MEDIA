@@ -8,7 +8,7 @@ function appUrl(path) {
   return `${BASE_PATH}${normalized}`;
 }
 
-const PRECACHE = [appUrl("/"), appUrl("/downloads/")];
+const PRECACHE = [appUrl("/")];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -40,7 +40,6 @@ function shouldBypass(request, url) {
   // so keep both the title payload and its authenticated logo out of this cache.
   if (/\/api\/media\/\d+(?:\/logo)?\/?$/.test(url.pathname)) return true;
   if (url.pathname.includes("/api/stream/")) return true;
-  if (url.pathname.includes("/api/offline/")) return true;
   if (url.pathname.includes("/api/watch-progress")) return true;
   if (url.pathname.endsWith("/sw.js")) return true;
   const dest = request.destination;
@@ -83,8 +82,6 @@ async function networkFirst(request) {
   } catch {
     const cached = await cache.match(request);
     if (cached) return cached;
-    const downloads = await cache.match(appUrl("/downloads/"));
-    if (downloads) return downloads;
     return new Response("Offline", { status: 503, statusText: "Offline" });
   }
 }

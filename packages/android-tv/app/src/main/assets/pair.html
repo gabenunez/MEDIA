@@ -30,7 +30,7 @@
 
       <label id="portField">
         <span>Port <span class="optional">(optional for https:// URLs)</span></span>
-        <input id="port" name="port" type="number" inputmode="numeric" placeholder="8096 for LAN" />
+        <input id="port" name="port" type="number" inputmode="numeric" placeholder="1818 for LAN" />
       </label>
 
       <label id="passwordField">
@@ -90,7 +90,7 @@
             token,
             host: hostInput.value.trim(),
             port: hostLooksLikeAbsoluteUrl(hostInput.value) ? "" : portInput.value.trim(),
-            password: document.getElementById("password").value.trim(),
+            password: document.getElementById("password").value,
           }),
         });
 

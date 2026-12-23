@@ -32,9 +32,6 @@ vi.mock("@/components/update-manager", () => ({
 vi.mock("@/components/alias-manager", () => ({
   AliasManager: () => "ALIAS_MANAGER_COMPONENT",
 }));
-vi.mock("@/components/phone-downloads-settings", () => ({
-  PhoneDownloadsSettings: () => "PHONE_DOWNLOADS_COMPONENT",
-}));
 vi.mock("@/components/playback-activity-settings", () => ({
   PlaybackActivitySettings: () => "PLAYBACK_ACTIVITY_COMPONENT",
 }));
@@ -141,7 +138,6 @@ describe("SettingsClient Studio", () => {
         "DECK_MANAGER_COMPONENT",
         "Video encoding",
         "ALIAS_MANAGER_COMPONENT",
-        "PHONE_DOWNLOADS_COMPONENT",
         "PLAYBACK_ACTIVITY_COMPONENT",
         "BACKGROUND_JOBS_COMPONENT",
         "API_KEYS_COMPONENT",
@@ -179,7 +175,6 @@ describe("SettingsClient Studio", () => {
       expect([...column?.children ?? []].map((child) => child.id)).toEqual([
         "video-encoding",
         "missing-download-aliases",
-        "device-downloads",
         "playback-sessions",
         "background-jobs",
       ]);

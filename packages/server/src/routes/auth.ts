@@ -20,7 +20,8 @@ export async function authRoutes(
   configManager: ConfigManager,
   loginAttempts = new LoginRateLimiter(),
 ) {
-  app.get("/api/auth/status", async (request) => {
+  app.get("/api/auth/status", async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
     const required = auth.isPasswordRequired();
     const publicPrefix = configManager.get().server.public_prefix ?? "";
     return {
@@ -34,6 +35,7 @@ export async function authRoutes(
   app.post<{ Body: { password?: string; rememberTv?: boolean } }>(
     "/api/auth/login",
     async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
       if (!auth.isPasswordRequired()) {
         return { success: true };
       }
@@ -44,8 +46,9 @@ export async function authRoutes(
         return rejectLocked(reply, gate.retryAfterSeconds);
       }
 
-      const password = (request.body?.password ?? "").trim();
+      const password = request.body?.password;
       const passwordOk =
+        typeof password === "string" &&
         password.length > 0 &&
         password.length <= MAX_PASSWORD_LENGTH &&
         auth.verifyPassword(password);
@@ -62,9 +65,10 @@ export async function authRoutes(
       const rememberTv = request.body?.rememberTv === true;
       const token = auth.createSessionToken(rememberTv);
       reply.header("Cache-Control", "no-store");
-      reply.header("Set-Cookie", auth.allSessionCookies(token, rememberTv && request.protocol === "https"));
-      // Native TV pairing reads this when HttpURLConnection drops Set-Cookie headers.
-      return { success: true, token };
+      reply.header("Set-Cookie", auth.allSessionCookies(token, request.protocol === "https"));
+      // Only native TV pairing needs the body token when HttpURLConnection drops
+      // Set-Cookie. Browsers keep the session in the HttpOnly cookie.
+      return rememberTv ? { success: true, token } : { success: true };
     },
   );
 
@@ -90,8 +94,11 @@ export async function authRoutes(
     Body: { password?: string; currentPassword?: string; remove?: boolean };
   }>("/api/settings/password", async (request, reply) => {
     const required = auth.isPasswordRequired();
-    const { password = "", currentPassword = "", remove = false } =
-      request.body ?? {};
+    const body = request.body ?? {};
+    const password = typeof body.password === "string" ? body.password : "";
+    const currentPassword =
+      typeof body.currentPassword === "string" ? body.currentPassword : "";
+    const remove = body.remove === true;
 
     if (required) {
       if (!auth.isAuthenticated(request)) {
@@ -115,8 +122,8 @@ export async function authRoutes(
     if (!password.trim()) {
       return reply.status(400).send({ error: "Password is required" });
     }
-    if (password.length < 4) {
-      return reply.status(400).send({ error: "Password must be at least 4 characters" });
+    if (password.length < 8) {
+      return reply.status(400).send({ error: "Password must be at least 8 characters" });
     }
     if (password.length > MAX_PASSWORD_LENGTH) {
       return reply.status(400).send({ error: "Password is too long" });
@@ -124,7 +131,7 @@ export async function authRoutes(
 
     auth.setPassword(password);
     const token = auth.createSessionToken();
-    reply.header("Set-Cookie", auth.allSessionCookies(token));
+    reply.header("Set-Cookie", auth.allSessionCookies(token, request.protocol === "https"));
 
     return { success: true, passwordConfigured: true };
   });

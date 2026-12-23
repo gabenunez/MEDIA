@@ -19,7 +19,6 @@ export const routes = {
     type ? `/favorites/${type}/` : "/favorites/",
   continueWatching: () => "/continue/",
   recentlyAdded: () => "/recent/",
-  downloads: () => "/downloads/",
   profiles: () => "/profiles/",
   profilesSwitch: () => "/profiles/switch/",
   browse: () => "/browse/",

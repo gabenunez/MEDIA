@@ -13,7 +13,7 @@ data class ConnectResult(
     val error: String? = null,
     val sessionToken: String? = null,
     val passwordRequired: Boolean = false,
-    /** Server base URL including public_prefix when configured (e.g. http://host:8096/reel). */
+    /** Server base URL including public_prefix when configured (e.g. http://host:1818/reel). */
     val serverUrl: String? = null,
 )
 

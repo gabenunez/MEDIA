@@ -160,7 +160,9 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             loadWithOverviewMode = true
             textZoom = 100
-            if (!allowCleartextServer) mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
 
         val bridge = MediaAndroidBridge(hasUhdDisplay())
@@ -471,17 +473,9 @@ class MainActivity : AppCompatActivity() {
         return mode.physicalWidth >= 3840 && mode.physicalHeight >= 2160
     }
 
-    private fun serverHost(): String {
-        return try {
-            java.net.URI(serverUrl).host ?: ""
-        } catch (_: Exception) {
-            ""
-        }
-    }
-
     private fun shouldBlockNavigation(target: Uri): Boolean =
         !ServerPreferences.isAllowedServerUrl(target.toString(), allowCleartextServer) ||
-            !target.host.equals(serverHost(), ignoreCase = true)
+            !ServerOrigin.matches(target.toString(), serverUrl, allowCleartextServer)
 
     private fun pauseAllPlayback() {
         if (nativePlayer.isActive()) {

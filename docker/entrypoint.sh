@@ -21,7 +21,7 @@ if [[ ! -f "$CONFIG_FILE" ]]; then
   cat > "$CONFIG_FILE" <<EOF
 # MEDIA! configuration — most options are also editable in the web UI (/settings).
 server:
-  port: ${MEDIA_PORT:-8096}
+  port: ${MEDIA_PORT:-1818}
   host: 0.0.0.0
   # public_prefix: /media   # set when served behind a reverse proxy subpath
 

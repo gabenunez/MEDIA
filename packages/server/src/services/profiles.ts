@@ -92,8 +92,8 @@ function readProfileCookie(request: FastifyRequest): number | null {
   return null;
 }
 
-export function profileCookie(profileId: number): string {
-  return `${PROFILE_COOKIE}=${profileId}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${PROFILE_COOKIE_MAX_AGE_SECONDS}`;
+export function profileCookie(profileId: number, secure = false): string {
+  return `${PROFILE_COOKIE}=${profileId}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${PROFILE_COOKIE_MAX_AGE_SECONDS}${secure ? "; Secure" : ""}`;
 }
 
 export function profileRatingSql(profile: ProfileRecord): SQL | undefined {
@@ -237,8 +237,8 @@ export class ProfileService {
     return readProfileCookie(request) !== null;
   }
 
-  cookieFor(profileId: number): string {
-    return profileCookie(profileId);
+  cookieFor(profileId: number, secure = false): string {
+    return profileCookie(profileId, secure);
   }
 
   async get(profileId: number): Promise<ProfileRecord | null> {

@@ -26,7 +26,6 @@ describe("Settings Studio navigation", () => {
       "Library Decks",
       "Video encoding",
       "Missing download aliases",
-      "Downloads on this device",
       "Background jobs",
       "Playback sessions",
       "API keys",
@@ -50,7 +49,7 @@ describe("Settings Studio navigation", () => {
       tab: "connections",
     });
     expect(settingsStudioSection("profiles")).toBeNull();
-    expect(settingsStudioSectionIndex("background-jobs")).toBe(5);
+    expect(settingsStudioSectionIndex("background-jobs")).toBe(4);
     expect(settingsStudioTabForHash("#api-keys")).toBe("connections");
     expect(settingsStudioTabForHash("#system-status")).toBe("system");
     expect(settingsStudioTabForHash("#unknown")).toBeNull();

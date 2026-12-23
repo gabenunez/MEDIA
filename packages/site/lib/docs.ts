@@ -11,14 +11,14 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Access",
     question: "Can I watch MEDIA! outside my home network?",
     answer:
-      "MEDIA! runs on the server you control and does not provide a cloud relay. At home, open the server address on port 8096. For access away from home, connect through a VPN or publish the server through an HTTPS reverse proxy and enable the server password in Settings first.",
+      "MEDIA! runs on the server you control and does not provide a cloud relay. At home, open the server address on port 1818. For access away from home, connect through a VPN or publish the server through an HTTPS reverse proxy and enable the server password in Settings first.",
   },
   {
     id: "https",
     category: "Access",
     question: "How do I enable HTTPS?",
     answer:
-      "MEDIA! listens over HTTP on port 8096. Terminate TLS at Apache, nginx, or another reverse proxy and forward every path under the chosen hostname or subpath. Forward X-Forwarded-Proto so Chromecast and other clients receive HTTPS stream URLs. Chromecast playback requires a Cast-capable Chrome browser on desktop or Android on the same network as the TV and a publicly trusted certificate when casting through a public hostname. AirPlay uses Safari/WebKit’s native route picker when the browser supports it.",
+      "MEDIA! listens over HTTP on port 1818. Terminate TLS at Apache, nginx, or another reverse proxy and forward every path under the chosen hostname or subpath. Forward X-Forwarded-Proto so Chromecast and other clients receive HTTPS stream URLs. Chromecast playback requires a Cast-capable Chrome browser on desktop or Android on the same network as the TV and a publicly trusted certificate when casting through a public hostname. AirPlay uses Safari/WebKit’s native route picker when the browser supports it.",
   },
   {
     id: "accounts",

@@ -189,7 +189,7 @@ function saveGatewayInfo(status, config) {
 }
 
 const config = readConfigFields(path.join(ROOT, "config.yaml"));
-const configuredPort = Number(process.env.MEDIA_PORT || config.port || 8096);
+const configuredPort = Number(process.env.MEDIA_PORT || config.port || 1818);
 const configuredHost = process.env.MEDIA_HOST || config.host || "0.0.0.0";
 const configuredPrefix = normalizePublicPrefix(
   process.env.MEDIA_PUBLIC_PREFIX ?? config.publicPrefix,

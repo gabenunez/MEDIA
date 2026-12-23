@@ -21,7 +21,7 @@ simple image pull — nothing is lost.
        container_name: media
        restart: unless-stopped
        ports:
-         - "8096:8096"
+         - "1818:1818"
        environment:
          TMDB_API_KEY: ""          # optional; can also be set in the web UI
          OPENSUBTITLES_API_KEY: "" # optional
@@ -32,7 +32,7 @@ simple image pull — nothing is lost.
          - /path/to/movies:/media/movies:ro
          - /path/to/tv:/media/tv:ro
        healthcheck:
-         test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8096/api/health"]
+         test: ["CMD", "curl", "-fsS", "http://127.0.0.1:1818/api/health"]
          interval: 30s
          timeout: 5s
          retries: 3
@@ -47,7 +47,7 @@ simple image pull — nothing is lost.
    docker compose up -d
    ```
 
-4. Open **http://localhost:8096**. Under **Add your folders**, MEDIA! detects the container and lists folders already shared under `/media` and `/mnt`. Select one or more folders, choose whether each should scan as Movies or TV Shows, optionally give each a custom name, then select **Add libraries and scan**. You can also enter a custom folder path, or follow the on-screen volume and `docker compose up -d --force-recreate` steps if you need to expose another host drive. The same shared-folder guidance remains available from **Browse** and **Settings → Libraries → Media Libraries**.
+4. Open **http://localhost:1818**. Under **Add your folders**, MEDIA! detects the container and lists folders already shared under `/media` and `/mnt`. Select one or more folders, choose whether each should scan as Movies or TV Shows, optionally give each a custom name, then select **Add libraries and scan**. You can also enter a custom folder path, or follow the on-screen volume and `docker compose up -d --force-recreate` steps if you need to expose another host drive. The same shared-folder guidance remains available from **Browse** and **Settings → Libraries → Media Libraries**.
 
 After scanning finds titles, MEDIA! offers an optional API keys step before the ready screen; keys are tested before saving and can be changed later in Settings. Press **Go to your library** when ready. Add a [TMDB API key](https://www.themoviedb.org/settings/api) for posters and descriptions, or set `TMDB_API_KEY` before starting the container for the first time.
 
@@ -57,7 +57,7 @@ After scanning finds titles, MEDIA! offers an optional API keys step before the 
 
 ```bash
 docker run -d --name media \
-  -p 8096:8096 \
+  -p 1818:1818 \
   -v "$PWD/config:/config" \
   -v "$PWD/data:/data" \
   -v /path/to/movies:/media/movies:ro \
@@ -117,7 +117,7 @@ reads these optional environment variables on **first run** (when it seeds
 | `OPENSUBTITLES_API_KEY` | _(empty)_ | Online subtitle search (OpenSubtitles). |
 | `WYZIE_API_KEY` | _(empty)_ | Extra subtitle sources via Wyzie (SubDL, Podnapisi, and more). |
 | `MEDIA_LANGUAGE` | `en-US` | Metadata language. |
-| `MEDIA_PORT` | `8096` | Internal listen port. |
+| `MEDIA_PORT` | `1818` | Internal listen port. |
 
 To change config later, edit `./config/config.yaml` and restart the container,
 or use the Settings page.
@@ -125,7 +125,7 @@ or use the Settings page.
 ### Hardware-accelerated encoding
 
 MEDIA! detects supported encoders and runs a small startup test before using
-them. Streaming and phone offline exports use the selected hardware encoder;
+them. Streaming uses the selected hardware encoder;
 CPU encoding is the automatic fallback. Configure it in **Settings → Playback → Video
 encoding**, or in `config/config.yaml`:
 
@@ -186,7 +186,7 @@ See [`docs/reverse-proxy.md`](./reverse-proxy.md) for Apache/nginx examples.
 
 ```bash
 docker build -t media-app:local .
-docker run -d --name media -p 8096:8096 \
+docker run -d --name media -p 1818:1818 \
   -v "$PWD/config:/config" -v "$PWD/data:/data" \
   media-app:local
 ```
@@ -200,7 +200,7 @@ Or with compose — uncomment `build: .` (and comment out `image:`) in
 
 - **Health:** `docker inspect --format '{{.State.Health.Status}}' media`
 - **Logs:** `docker compose logs -f media`
-- **API check:** `curl http://localhost:8096/api/health`
+- **API check:** `curl http://localhost:1818/api/health`
 - **No posters?** Set a TMDB API key in Settings, then rescan.
 - **Library empty?** Confirm the library path matches the **container** mount
   path, and that the media volume is readable.

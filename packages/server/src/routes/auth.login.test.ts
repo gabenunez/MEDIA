@@ -1,5 +1,5 @@
 import Fastify from "fastify";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ConfigManager } from "../config.js";
 import type { AuthService } from "../services/auth.js";
 import { LOGIN_FAILURE_LIMIT } from "../services/login-rate-limit.js";
@@ -114,6 +114,36 @@ describe("password login lockout behind the local gateway", () => {
   });
 });
 
+describe("secure session cookies", () => {
+  it("marks browser session cookies Secure whenever HTTPS reaches the trusted proxy", async () => {
+    const allSessionCookies = vi.fn((_token: string, secure = false) => [
+      `media_session=session-token; Path=/; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`,
+    ]);
+    const auth = {
+      ...fakeAuth(),
+      allSessionCookies,
+    } as unknown as AuthService;
+    const app = Fastify({ trustProxy: TRUSTED_PROXIES });
+    await authRoutes(app, auth, {} as ConfigManager);
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      remoteAddress: "127.0.0.1",
+      headers: {
+        "x-forwarded-for": "203.0.113.5, 127.0.0.1",
+        "x-forwarded-proto": "https",
+      },
+      payload: { password: "correct-horse" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(allSessionCookies).toHaveBeenCalledWith("session-token", true);
+    expect(String(response.headers["set-cookie"])).toContain("Secure");
+    await app.close();
+  });
+});
+
 describe("password login lockout", () => {
   it("locks a client after 10 failures and still rejects the right password", async () => {
     const app = await loginApp();
@@ -147,7 +177,7 @@ describe("password login lockout", () => {
       payload: { password: "correct-horse" },
     });
     expect(otherClient.statusCode).toBe(200);
-    expect(otherClient.json()).toMatchObject({ success: true, token: "session-token" });
+    expect(otherClient.json()).toEqual({ success: true });
 
     await app.close();
   });

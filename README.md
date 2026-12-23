@@ -43,7 +43,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **Libraries and custom Decks** | Scan existing movie and TV folders, combine selected libraries into custom Decks, mark favorites, and move between titles without reorganizing your files. |
 | **Household profiles** | Owner, Adult, and Kids profiles keep watch history, favorites, and resume points separate. Kids can filter by movie and TV ratings, hide unrated titles, and exclude individual titles. Profiles support optional PINs, custom cropped pictures stored with your data across restarts and updates, and owner-controlled adult permissions. |
 | **Useful live activity** | Downloads show Downloading, Unpacking, and Finishing while files remain out of your library. Library scans show their current phase, message, and percentage, and completed scan results stay available in Settings. **Settings → Playback → Playback sessions** shows playback open across profiles, including devices that are currently paused, with Playing and Paused labels, live encoder activity, and clear Transcoding, Remuxing · not transcoding, and Not transcoding states; only Owner and Adult profiles can open it. **Settings → Playback → Background jobs** shows live progress for movie credits, episode credits, season intros, and timeline preview sprites, including the current title and stage. |
-| **Casting and downloads** | Cast from the web player to Chromecast from a Cast-capable Chrome browser on desktop or Android over HTTPS, use AirPlay from supported Safari/WebKit devices, send playback from a phone or browser to the Android TV app, download original videos directly to your phone or computer, or save compressed titles for offline viewing on Android. |
+| **Casting and downloads** | Cast from the web player to Chromecast from a Cast-capable Chrome browser on desktop or Android over HTTPS, use AirPlay from supported Safari/WebKit devices, send playback from a phone or browser to the Android TV app, download original videos directly to your phone or computer. |
 | **Built for switching from Plex** | Reuse your existing folders and import watched status and resume points from a Plex database. |
 
 ## Install
@@ -58,7 +58,7 @@ services:
     container_name: media
     restart: unless-stopped
     ports:
-      - "8096:8096"
+      - "1818:1818"
     volumes:
       - ./config:/config
       - ./data:/data
@@ -72,7 +72,7 @@ Replace `/path/to/movies` and `/path/to/tv` with your own folders. Remove a moun
 docker compose up -d
 ```
 
-Open `http://localhost:8096` and add your media folders. When MEDIA! detects Docker, onboarding, Browse, and **Settings → Libraries → Media Libraries** list folders already shared under `/media` so you can add one or more as libraries; the app also shows the exact volume and `docker compose up -d --force-recreate` steps needed to share another drive. **Settings → System → Updates** keeps the Docker pull/recreate command visible for container installs. For proxy setup and more examples, see [docs/docker.md](docs/docker.md).
+Open `http://localhost:1818` and add your media folders. When MEDIA! detects Docker, onboarding, Browse, and **Settings → Libraries → Media Libraries** list folders already shared under `/media` so you can add one or more as libraries; the app also shows the exact volume and `docker compose up -d --force-recreate` steps needed to share another drive. **Settings → System → Updates** keeps the Docker pull/recreate command visible for container installs. For proxy setup and more examples, see [docs/docker.md](docs/docker.md).
 
 ### Linux VPS without Docker
 
@@ -80,7 +80,7 @@ Open `http://localhost:8096` and add your media folders. When MEDIA! detects Doc
 curl -fsSL https://raw.githubusercontent.com/gabenunez/MEDIA/main/install.sh | bash
 ```
 
-When the installer finishes, open `http://YOUR_SERVER:8096` and add your media folders.
+When the installer finishes, open `http://YOUR_SERVER:1818` and add your media folders.
 
 ### From source
 
@@ -142,7 +142,7 @@ All API keys are optional for playback.
 | **Apple AirPlay** | Send the current video to AirPlay devices | Built in when the active browser video exposes Safari/WebKit's native AirPlay route picker. |
 | **MEDIA! on Android TV** | Send playback from a phone or browser to a TV on the same network | Use the cast button on the watch page while the TV app is open |
 
-Also built in: FFmpeg HLS remuxing and CPU or hardware-accelerated transcoding (VideoToolbox, VAAPI, Quick Sync, NVENC, and AMF when available), runtime client capability detection, selectable audio tracks on web and TV, styled ASS/SSA/SRT subtitles, bitmap PGS/DVD/VobSub burn-in, a one-column **Settings → Playback → Playback sessions** dashboard combining open playing and paused devices with profile details and explicit encoding status, a **Settings → Playback → Background jobs** progress view, local `theme.mp3` support, PWA installation, offline downloads on Android, direct downloads on phones and desktop, and optional timeline preview generation. The server prepares compact preview sprites in the background, one file at a time, so a newly added title may not have previews on its first play. Videos can be downloaded directly from the web player to phones and desktop, with compressed offline libraries available on Android.
+Also built in: FFmpeg HLS remuxing and CPU or hardware-accelerated transcoding (VideoToolbox, VAAPI, Quick Sync, NVENC, and AMF when available), runtime client capability detection, selectable audio tracks on web and TV, styled ASS/SSA/SRT subtitles, bitmap PGS/DVD/VobSub burn-in, a one-column **Settings → Playback → Playback sessions** dashboard combining open playing and paused devices with profile details and explicit encoding status, a **Settings → Playback → Background jobs** progress view, local `theme.mp3` support, PWA installation, direct downloads on phones and desktop, and optional timeline preview generation. The server prepares compact preview sprites in the background, one file at a time, so a newly added title may not have previews on its first play. Videos can be downloaded directly from the web player to phones and desktop.
 
 See the [playback guide](docs/playback.md) for codec detection, audio switching, styled and bitmap subtitle behavior, and session telemetry.
 

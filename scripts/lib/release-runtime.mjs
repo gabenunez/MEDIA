@@ -41,7 +41,7 @@ function unquoteYamlValue(raw) {
  */
 export function readConfigFields(configPath) {
   const out = {
-    port: 8096,
+    port: 1818,
     host: "0.0.0.0",
     publicPrefix: "",
     dataDir: "./data",

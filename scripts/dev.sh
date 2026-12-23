@@ -11,7 +11,7 @@ fi
 
 pnpm install
 
-API_PORT="${MEDIA_INTERNAL_API_PORT:-8096}"
+API_PORT="${MEDIA_INTERNAL_API_PORT:-1818}"
 if [[ -z "${MEDIA_INTERNAL_TOKEN:-}" ]]; then
   MEDIA_INTERNAL_TOKEN="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
 fi

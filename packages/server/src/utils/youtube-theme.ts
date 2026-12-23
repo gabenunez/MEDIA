@@ -52,10 +52,27 @@ export async function compressThemeMp3(filePath: string): Promise<void> {
   }
 }
 
+function isAllowedYoutubeUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    const host = url.hostname.toLowerCase();
+    return (
+      host === "youtube.com" ||
+      host.endsWith(".youtube.com") ||
+      host === "youtu.be" ||
+      host.endsWith(".youtube-nocookie.com")
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function downloadYoutubeTheme(
   youtubeUrl: string,
   outputPath: string,
 ): Promise<boolean> {
+  if (!isAllowedYoutubeUrl(youtubeUrl)) return false;
   if (fs.existsSync(outputPath)) {
     await ensureCompressedThemeMp3(outputPath);
     return true;

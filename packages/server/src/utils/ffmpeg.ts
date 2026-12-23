@@ -1649,6 +1649,10 @@ export function enforceTranscodeCapacity(keepSessionId?: string): void {
     stopHlsSession(id);
     if (activeSessions.size < MAX_CONCURRENT_TRANSCODES) break;
   }
+  const remaining = [...activeSessions.keys()].filter((id) => id !== keepSessionId).length;
+  if (remaining >= MAX_CONCURRENT_TRANSCODES) {
+    throw new Error("Maximum concurrent playback encoders reached");
+  }
 }
 
 export function killOrphanFfmpegInCache(cacheDir: string): number {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, Download, Film, Heart, Home, Lock, Settings, ShieldCheck, Tv, Users } from "lucide-react";
+import { ChevronDown, Film, Heart, Home, Lock, Settings, ShieldCheck, Tv, Users } from "lucide-react";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { useProfiles } from "@/components/profile-provider";
 import { MediaIcon, MediaWordmark } from "@/components/media-icon";
@@ -14,12 +14,10 @@ import { AppNotifications } from "@/components/app-notifications";
 import { isNavActive } from "@/lib/nav-utils";
 import { prefetchCatalogHref, prefetchTvRoute } from "@/lib/prefetch-artwork";
 import { routes } from "@/lib/routes";
-import { useOfflineDownloadsSupported } from "@/lib/use-mobile-client";
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const supportsOfflineDownloads = useOfflineDownloadsSupported();
   const { profiles, currentProfile } = useProfiles();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -68,7 +66,6 @@ export function Navbar() {
     return null;
   }
 
-  const downloadsActive = isNavActive(pathname, "/downloads");
   const favoritesActive = isNavActive(pathname, "/favorites");
   const settingsActive = isNavActive(pathname, "/settings");
 
@@ -95,15 +92,6 @@ export function Navbar() {
 
           <nav aria-label="Main" className={mainNavGroupClassName}>
             <NavTab href={routes.home()} icon={Home} label="Home" active={homeActive} compact />
-            {supportsOfflineDownloads ? (
-              <NavTab
-                href={routes.downloads()}
-                icon={Download}
-                label="Downloads"
-                active={downloadsActive}
-                compact
-              />
-            ) : null}
             <NavTab
               href={routes.favorites()}
               icon={Heart}

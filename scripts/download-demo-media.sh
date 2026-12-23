@@ -134,6 +134,6 @@ cat <<'NOTE'
 
 All titles are public domain or Creative Commons (Blender open movies are CC-BY).
 Trigger a scan from Settings → Libraries, or:
-  curl -X POST http://localhost:8096/api/libraries/1/scan
-  curl -X POST http://localhost:8096/api/libraries/2/scan
+  curl -X POST http://localhost:1818/api/libraries/1/scan
+  curl -X POST http://localhost:1818/api/libraries/2/scan
 NOTE

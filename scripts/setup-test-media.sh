@@ -78,5 +78,5 @@ echo "Test media ready:"
 find "$MOVIES" "$TV" -type f | sort
 echo ""
 echo "Trigger a scan from Settings, or run:"
-echo "  curl -X POST http://localhost:8096/api/libraries/1/scan"
-echo "  curl -X POST http://localhost:8096/api/libraries/2/scan"
+echo "  curl -X POST http://localhost:1818/api/libraries/1/scan"
+echo "  curl -X POST http://localhost:1818/api/libraries/2/scan"

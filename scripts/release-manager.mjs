@@ -1493,7 +1493,7 @@ async function promoteFromLegacy({
 }
 
 async function promoteRelease(release, options = {}) {
-  const publicPort = Number(process.env.MEDIA_PORT || readConfigFields(CONFIG_PATH).port || 8096);
+  const publicPort = Number(process.env.MEDIA_PORT || readConfigFields(CONFIG_PATH).port || 1818);
   const publicPrefix = normalizePublicPrefix(
     release.publicPrefix ??
       process.env.MEDIA_PUBLIC_PREFIX ??
@@ -1776,7 +1776,7 @@ async function restartCommand() {
     return;
   }
   acquireUpgradeLock("restart");
-  const publicPort = Number(process.env.MEDIA_PORT || readConfigFields(CONFIG_PATH).port || 8096);
+  const publicPort = Number(process.env.MEDIA_PORT || readConfigFields(CONFIG_PATH).port || 1818);
   const publicPrefix = normalizePublicPrefix(
     process.env.MEDIA_PUBLIC_PREFIX ?? readConfigFields(CONFIG_PATH).publicPrefix,
   );

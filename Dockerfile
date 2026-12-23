@@ -46,7 +46,7 @@ RUN corepack enable && corepack prepare pnpm@10.26.1 --activate
 ENV NODE_ENV=production \
     MEDIA_CONFIG_DIR=/config \
     MEDIA_DATA_DIR=/data \
-    MEDIA_PORT=8096
+    MEDIA_PORT=1818
 
 WORKDIR /app
 
@@ -74,10 +74,10 @@ COPY docker/entrypoint.sh /usr/local/bin/media-entrypoint
 RUN chmod +x /usr/local/bin/media-entrypoint
 
 VOLUME ["/config", "/data"]
-EXPOSE 8096
+EXPOSE 1818
 
 # tini reaps zombie ffmpeg/node children from the supervisor cleanly.
 ENTRYPOINT ["/usr/bin/tini", "--", "media-entrypoint"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD curl -fsS "http://127.0.0.1:${MEDIA_PORT:-8096}/api/health" || exit 1
+  CMD curl -fsS "http://127.0.0.1:${MEDIA_PORT:-1818}/api/health" || exit 1

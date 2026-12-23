@@ -127,7 +127,7 @@ prepare_install_dir() {
 
   prompt MEDIA_INSTALL_DIR "Install directory" "${MEDIA_INSTALL_DIR:-/opt/media-app}"
   prompt MEDIA_USER "Linux user to run MEDIA!" "${MEDIA_USER:-reel}"
-  prompt REEL_PORT "Port" "${REEL_PORT:-8096}"
+  prompt REEL_PORT "Port" "${REEL_PORT:-1818}"
 
   if [[ ! -d "$MEDIA_INSTALL_DIR" ]]; then
     $SUDO mkdir -p "$MEDIA_INSTALL_DIR"
@@ -257,6 +257,7 @@ WorkingDirectory=${MEDIA_INSTALL_DIR}
 ExecStart=/bin/bash scripts/start-prod.sh
 Restart=on-failure
 RestartSec=10
+NoNewPrivileges=true
 Environment=NODE_ENV=production
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 

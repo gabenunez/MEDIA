@@ -1,10 +1,14 @@
-import { gunzipSync } from "node:zlib";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { ConfigManager } from "../config.js";
 import { subtitleHasContent } from "../utils/subtitle-content.js";
+import {
+  assertPublicHttpsUrl,
+  gunzipLimited,
+  readResponseBytesLimited,
+} from "../utils/safe-external-url.js";
 
 const API_BASE = "https://api.opensubtitles.com/api/v1";
 const USER_AGENT = "MEDIA/0.1.0";
@@ -168,12 +172,16 @@ export class OpenSubtitlesService {
       throw new Error("OpenSubtitles did not return a download link");
     }
 
-    const fileRes = await fetch(data.link);
+    await assertPublicHttpsUrl(data.link);
+    const fileRes = await fetch(data.link, {
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
     if (!fileRes.ok) {
       throw new Error(`Failed to download subtitle file (${fileRes.status})`);
     }
 
-    const buffer = Buffer.from(await fileRes.arrayBuffer());
+    const buffer = await readResponseBytesLimited(fileRes, 8 * 1024 * 1024);
     if (buffer.length === 0) {
       throw new Error("Downloaded subtitle file is empty");
     }
@@ -193,7 +201,7 @@ export class OpenSubtitlesService {
     let payload = buffer;
 
     if (payload[0] === 0x1f && payload[1] === 0x8b) {
-      payload = gunzipSync(payload);
+      payload = gunzipLimited(payload, 8 * 1024 * 1024);
     } else if (payload[0] === 0x50 && payload[1] === 0x4b) {
       payload = this.extractFromZip(payload);
     }
@@ -213,7 +221,10 @@ export class OpenSubtitlesService {
     );
     fs.writeFileSync(tmpIn, buffer);
     try {
-      const listing = execFileSync("unzip", ["-Z1", tmpIn], { encoding: "utf-8" });
+      const listing = execFileSync("unzip", ["-Z1", tmpIn], {
+        encoding: "utf-8",
+        maxBuffer: 8 * 1024 * 1024,
+      });
       const srtFile =
         listing
           .split("\n")
@@ -225,7 +236,9 @@ export class OpenSubtitlesService {
         throw new Error("Subtitle archive did not contain an SRT file");
       }
 
-      return execFileSync("unzip", ["-p", tmpIn, srtFile]);
+      return execFileSync("unzip", ["-p", tmpIn, srtFile], {
+        maxBuffer: 8 * 1024 * 1024,
+      });
     } finally {
       try {
         fs.unlinkSync(tmpIn);

@@ -79,22 +79,39 @@ function filterHeaders(source, drop) {
   return out;
 }
 
+function isLoopbackAddress(address) {
+  const value = String(address || "").replace(/^::ffff:/, "");
+  return value === "127.0.0.1" || value === "::1";
+}
+
+function stripForwardingHeaders(headers) {
+  for (const key of Object.keys(headers)) {
+    const lower = key.toLowerCase();
+    if (lower === "forwarded" || lower.startsWith("x-forwarded-")) {
+      delete headers[key];
+    }
+  }
+}
+
 /**
- * Headers for the direct Fastify hop. Keep whatever an outer Apache/nginx
- * already set (Chromecast needs its https proto and public host); fill the
- * gaps for direct LAN clients the way Next's rewrite proxy used to.
+ * Headers for the upstream web or API hop. Preserve proxy metadata only when
+ * this gateway itself received the request from a local reverse proxy. Direct
+ * clients cannot spoof X-Forwarded-* to bypass login or PIN rate limits.
  */
 export function apiRequestHeaders(req) {
   const headers = filterHeaders(req.headers, DROP_REQUEST_HEADERS);
+  const remote = req.socket?.remoteAddress || "";
+  const fromTrustedProxy = isLoopbackAddress(remote);
+  if (!fromTrustedProxy) stripForwardingHeaders(headers);
+
   if (!headers["x-forwarded-host"] && req.headers.host) {
     headers["x-forwarded-host"] = req.headers.host;
   }
   if (!headers["x-forwarded-proto"]) {
     headers["x-forwarded-proto"] = req.socket?.encrypted ? "https" : "http";
   }
-  const remote = req.socket?.remoteAddress;
   if (remote) {
-    const prior = headers["x-forwarded-for"];
+    const prior = fromTrustedProxy ? headers["x-forwarded-for"] : null;
     headers["x-forwarded-for"] = prior ? `${prior}, ${remote}` : remote;
   }
   return headers;
@@ -178,6 +195,11 @@ export function createGateway({
   };
 
   const server = http.createServer((req, res) => {
+    if (!req.url || !req.url.startsWith("/")) {
+      res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Bad request");
+      return;
+    }
     const upstreams = currentRoute();
     if (!upstreams) {
       res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Retry-After": "1" });
@@ -211,7 +233,7 @@ export function createGateway({
     proxy(req, res, {
       port: Number(upstreams.webPort),
       path: route.path,
-      headers: filterHeaders(req.headers, DROP_REQUEST_HEADERS),
+      headers: apiRequestHeaders(req),
       onStart: () => track(slot, 1),
       onEnd: () => track(slot, -1),
     });
@@ -389,7 +411,7 @@ function listenWithRetry(server, port, host, maxWaitMs = 60_000) {
 const isMain = isRunDirectly();
 
 if (isMain) {
-  const publicPort = Number(process.env.MEDIA_GATEWAY_PORT || process.env.PORT || "8096");
+  const publicPort = Number(process.env.MEDIA_GATEWAY_PORT || process.env.PORT || "1818");
   const host = process.env.MEDIA_HOST || "0.0.0.0";
   const stateFile = process.env.MEDIA_ACTIVE_STATE_FILE || "";
   const controlSocket = process.env.MEDIA_GATEWAY_CONTROL_SOCKET || "";

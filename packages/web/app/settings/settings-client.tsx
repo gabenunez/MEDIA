@@ -42,7 +42,6 @@ import { DeckManager } from "@/components/deck-manager";
 import { UpdateManager } from "@/components/update-manager";
 import { SettingsSection } from "@/components/settings-shell";
 import { AliasManager } from "@/components/alias-manager";
-import { PhoneDownloadsSettings } from "@/components/phone-downloads-settings";
 import { PlaybackActivitySettings } from "@/components/playback-activity-settings";
 import { BackgroundJobsSettings } from "@/components/background-jobs-settings";
 import { SettingsProfileEntry } from "@/components/settings-profile-entry";
@@ -554,7 +553,7 @@ export function SettingsClient({
         title="Video encoding"
         status={hardwareStatus}
         statusTone={hardwareStatusTone}
-        description="Hardware encoding speeds up browser, cast, and offline transcodes. Compatible input video is always copied without re-encoding, and CPU encoding remains the automatic fallback."
+        description="Hardware encoding speeds up browser and cast transcodes. Compatible input video is always copied without re-encoding, and CPU encoding remains the automatic fallback."
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
@@ -652,11 +651,6 @@ export function SettingsClient({
                   )
                 }
               />
-            </div>
-            <div id="device-downloads" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
-              {!initialLoad && settings ? (
-                <PhoneDownloadsSettings />
-              ) : null}
             </div>
             <div id="playback-sessions" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               {initialLoad ? (
@@ -941,7 +935,8 @@ export function SettingsClient({
                         type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder={settings?.passwordConfigured ? "New password" : "Password"}
+                        placeholder={settings?.passwordConfigured ? "New password (8+ characters)" : "Password (8+ characters)"}
+                        minLength={8}
                         autoComplete="new-password"
                       />
                       <Input
@@ -949,6 +944,7 @@ export function SettingsClient({
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Confirm password"
+                        minLength={8}
                         autoComplete="new-password"
                       />
                     </div>

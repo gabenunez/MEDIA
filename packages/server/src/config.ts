@@ -42,7 +42,7 @@ export function normalizeConfig(raw: AppConfig, configDir: string): AppConfig {
   const config = { ...raw };
 
   if (!config.server) {
-    config.server = { port: 8096, host: "0.0.0.0" };
+    config.server = { port: 1818, host: "0.0.0.0" };
   }
   if (!config.metadata) {
     config.metadata = { tmdb_api_key: "", language: "en-US" };
@@ -124,7 +124,7 @@ export function ensureConfigExists(): string {
   const configPath = path.join(getProjectRoot(), "config.yaml");
   const defaultConfig = `# MEDIA! media server — settings can be managed in the web UI at /settings
 server:
-  port: 8096
+  port: 1818
   host: 0.0.0.0
 
 libraries: []
@@ -146,7 +146,7 @@ data_dir: ./data
 `;
 
   fs.mkdirSync(path.dirname(configPath), { recursive: true });
-  fs.writeFileSync(configPath, defaultConfig, "utf-8");
+  fs.writeFileSync(configPath, defaultConfig, { encoding: "utf-8", mode: 0o600 });
   return configPath;
 }
 
@@ -158,6 +158,11 @@ export class ConfigManager {
   constructor() {
     this.configPath = ensureConfigExists();
     this.configDir = path.dirname(this.configPath);
+    try {
+      fs.chmodSync(this.configPath, 0o600);
+    } catch {
+      // Best effort on filesystems without POSIX modes.
+    }
     this.reload();
   }
 
@@ -224,7 +229,7 @@ export class ConfigManager {
   setPublicPrefix(prefix: string): void {
     const trimmed = prefix.trim().replace(/\/+$/, "");
     if (!this.config.server) {
-      this.config.server = { port: 8096, host: "0.0.0.0" };
+      this.config.server = { port: 1818, host: "0.0.0.0" };
     }
     if (!trimmed) {
       delete this.config.server.public_prefix;
@@ -299,7 +304,15 @@ export class ConfigManager {
       },
     };
 
-    fs.writeFileSync(this.configPath, yaml.dump(payload, { lineWidth: 120 }), "utf-8");
+    fs.writeFileSync(this.configPath, yaml.dump(payload, { lineWidth: 120 }), {
+      encoding: "utf-8",
+      mode: 0o600,
+    });
+    try {
+      fs.chmodSync(this.configPath, 0o600);
+    } catch {
+      // Best effort on filesystems without POSIX modes.
+    }
     this.reload();
   }
 }

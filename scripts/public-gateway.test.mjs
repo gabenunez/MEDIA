@@ -115,6 +115,25 @@ describe("apiRequestHeaders", () => {
     expect(out.connection).toBeUndefined();
   });
 
+  it("drops spoofed forwarding headers from direct clients", () => {
+    const out = apiRequestHeaders(
+      req(
+        {
+          host: "10.0.0.8:8096",
+          "x-forwarded-host": "evil.example",
+          "x-forwarded-proto": "https",
+          "x-forwarded-for": "198.51.100.99",
+          forwarded: "for=198.51.100.99;proto=https",
+        },
+        { remoteAddress: "192.168.1.20", encrypted: false },
+      ),
+    );
+    expect(out["x-forwarded-host"]).toBe("10.0.0.8:8096");
+    expect(out["x-forwarded-proto"]).toBe("http");
+    expect(out["x-forwarded-for"]).toBe("192.168.1.20");
+    expect(out.forwarded).toBeUndefined();
+  });
+
   it("keeps what an outer HTTPS proxy already set", () => {
     const out = apiRequestHeaders(
       req(

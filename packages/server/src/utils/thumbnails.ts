@@ -65,6 +65,9 @@ export function buildVtt(
 }
 
 export function thumbnailCacheDir(cacheRoot: string, type: string, fileId: number): string {
+  if ((type !== "movie" && type !== "episode") || !Number.isSafeInteger(fileId) || fileId <= 0) {
+    throw new Error("Invalid thumbnail cache key");
+  }
   return path.join(cacheRoot, "thumbnails", `${type}-${fileId}`);
 }
 

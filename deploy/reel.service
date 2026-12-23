@@ -10,6 +10,7 @@ WorkingDirectory=/opt/media-app
 ExecStart=/bin/bash scripts/start-prod.sh
 Restart=on-failure
 RestartSec=10
+NoNewPrivileges=true
 Environment=NODE_ENV=production
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 

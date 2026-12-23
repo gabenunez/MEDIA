@@ -8,7 +8,7 @@ Linux/systemd and source installs use staged blue/green releases.
 4. Start the candidate API and web server on the inactive loopback slot while the current release keeps serving traffic.
 5. Check `/api/health` and the web entry point.
 6. Atomically switch the stable public gateway to the candidate slot.
-7. Let the previous slot drain active requests, HLS sessions, and offline encodes, then retire it.
+7. Let the previous slot drain active requests and HLS sessions, then retire it.
 8. Sync the checked-out source in the install root to the promoted release and prune old staged builds.
 
 The public listener is owned by the stable runtime supervisor, so the gateway PID does not change during a normal upgrade. Existing direct streams continue on the old slot until they finish. HLS transcodes use shared cache ownership markers, allowing the new slot to serve continued playlist and segment requests without starting a duplicate encoder. If an old slot must be retired at the drain timeout, partial HLS output is preserved so the new slot can resume it.

@@ -3,7 +3,7 @@
 # Quick start:
 #   1. Edit the host paths under volumes; remove any media mount you don't need.
 #   2. Run docker compose up -d
-#   3. Open http://localhost:8096 and add your first library.
+#   3. Open http://localhost:1818 and add your first library.
 #
 # Update:
 #   docker compose pull && docker compose up -d
@@ -16,8 +16,10 @@ services:
     # build: .
     container_name: media
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - "8096:8096"
+      - "1818:1818"
     environment:
       # Optional — you can also set these later in the web UI (/settings).
       TMDB_API_KEY: "${TMDB_API_KEY:-}"
@@ -41,7 +43,7 @@ services:
     # NVIDIA NVENC: install NVIDIA Container Toolkit, then enable:
     # gpus: all
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8096/api/health"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:1818/api/health"]
       interval: 30s
       timeout: 5s
       retries: 3
