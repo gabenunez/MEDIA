@@ -22,11 +22,19 @@
     --radius: 0.5rem;
     --web-page-gutter: clamp(1rem, 2vw, 2rem);
     --web-page-max-width: 80rem;
+    --web-navbar-height: calc(7.8125rem + 1px);
+    --web-settings-studio-nav-height: 3.25rem;
     --subtitle-cue-size: 1.3em;
     --subtitle-cue-font: system-ui, -apple-system, "Segoe UI", sans-serif;
     --subtitle-cue-color: rgba(255, 255, 255, 1);
     --subtitle-cue-background: transparent;
     --subtitle-cue-shadow: rgb(0 0 0) -1px -1px 0, rgb(0 0 0) 1px -1px 0, rgb(0 0 0) -1px 1px 0, rgb(0 0 0) 1px 1px 0;
+  }
+
+  @media (min-width: 640px) {
+    :root {
+      --web-navbar-height: calc(4.5rem + 1px);
+    }
   }
 
   * {
@@ -100,6 +108,17 @@
     width: 100%;
     max-width: var(--web-page-max-width);
     margin-inline: auto;
+  }
+
+  .settings-studio-sticky {
+    position: sticky;
+    top: var(--web-navbar-height);
+  }
+
+  .settings-studio-jump-target {
+    scroll-margin-top: calc(
+      var(--web-navbar-height) + var(--web-settings-studio-nav-height) + 1rem
+    );
   }
 
   .poster-shadow {

@@ -8,6 +8,7 @@ import {
   Film,
   Loader2,
   MonitorPlay,
+  Pause,
   Play,
   Square,
   Zap,
@@ -86,6 +87,26 @@ export function formatLastActivity(iso: string | null, nowMs: number): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
+}
+
+function PlaybackStateBadge({ state }: { state: WatchStatusItem["playbackState"] }) {
+  if (!state) return null;
+  const playing = state === "playing";
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+        playing ? "bg-primary/15 text-primary" : "bg-muted/70 text-foreground/80",
+      )}
+    >
+      {playing ? (
+        <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+      ) : (
+        <Pause className="h-3 w-3 fill-current" aria-hidden="true" />
+      )}
+      {playing ? "Playing" : "Paused"}
+    </span>
+  );
 }
 
 function EncodingBadge({
@@ -194,6 +215,7 @@ function WatchActivityRow({
                 {item.profile.name}
               </span>
             ) : null}
+            <PlaybackStateBadge state={item.playbackState} />
             <EncodingBadge session={session} />
           </div>
           {item.subtitle ? (
@@ -216,7 +238,10 @@ function WatchActivityRow({
             </div>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
               <span>{watchStatus}</span>
-              <span>Updated {formatLastActivity(item.updatedAt, nowMs)}</span>
+              <span>
+                {item.presenceUpdatedAt ? "Seen" : "Updated"}{" "}
+                {formatLastActivity(item.presenceUpdatedAt ?? item.updatedAt, nowMs)}
+              </span>
             </div>
           </div>
 
@@ -408,6 +433,8 @@ export function PlaybackActivitySettings() {
   );
   const transcodeCount = activeSessions.filter((session) => session.kind === "transcode").length;
   const remuxCount = activeSessions.filter((session) => session.kind === "remux").length;
+  const playingCount = watchItems.filter((item) => item.playbackState === "playing").length;
+  const pausedCount = watchItems.filter((item) => item.playbackState === "paused").length;
 
   const { sessionByWatchItem, unmatchedActiveSessions } = useMemo(() => {
     const matched = new Map<string, TranscodeSessionSnapshot>();
@@ -415,7 +442,7 @@ export function PlaybackActivitySettings() {
     for (const item of watchItems) {
       const session = activeEncodingSessionFor(item, activeSessions);
       if (!session) continue;
-      matched.set(`${item.profile.id}:${item.id}`, session);
+      matched.set(`${item.profile.id}:${item.itemType}:${item.itemId}`, session);
       matchedSessionIds.add(session.id);
     }
     return {
@@ -432,7 +459,7 @@ export function PlaybackActivitySettings() {
       : activeSessions.length > 0
         ? `${activeSessions.length} active`
         : watchItems.length > 0
-          ? `${watchItems.length} active watching`
+          ? `${watchItems.length} open`
           : "Idle";
 
   return (
@@ -441,7 +468,7 @@ export function PlaybackActivitySettings() {
       statusTone={error ? "attention" : activeSessions.length > 0 ? "positive" : "neutral"}
       icon={Activity}
       title="Playback sessions"
-      description="Active watch progress across profiles, with live transcoding and remuxing status."
+      description="Playback open across profiles, including paused devices, with live playing state and encoding status."
     >
       {loading ? (
         <div className="space-y-2" aria-label="Loading playback activity">
@@ -468,8 +495,20 @@ export function PlaybackActivitySettings() {
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/40 px-2.5 py-1 text-xs">
               <Clock3 className="h-3.5 w-3.5 text-muted-foreground" />
-              {watchItems.length} active watching
+              {watchItems.length} open
             </span>
+            {playingCount > 0 ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/40 px-2.5 py-1 text-xs">
+                <Play className="h-3 w-3 fill-current text-primary" />
+                {playingCount} playing
+              </span>
+            ) : null}
+            {pausedCount > 0 ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/40 px-2.5 py-1 text-xs">
+                <Pause className="h-3 w-3 fill-current text-muted-foreground" />
+                {pausedCount} paused
+              </span>
+            ) : null}
             {summary.hardwareCount > 0 ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/40 px-2.5 py-1 text-xs">
                 <Zap className="h-3.5 w-3.5 text-primary" />
@@ -507,12 +546,12 @@ export function PlaybackActivitySettings() {
             {watchItems.length > 0 ? (
               <div>
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-sm font-semibold">Active watching</h3>
-                  <span className="text-[11px] text-muted-foreground">{watchItems.length} active</span>
+                  <h3 className="text-sm font-semibold">Open playback</h3>
+                  <span className="text-[11px] text-muted-foreground">{watchItems.length} open</span>
                 </div>
                 <div className="mt-2 space-y-2">
                   {watchItems.map((item) => {
-                    const key = `${item.profile.id}:${item.id}`;
+                    const key = `${item.profile.id}:${item.itemType}:${item.itemId}`;
                     const session = sessionByWatchItem.get(key) ?? null;
                     return (
                       <WatchActivityRow
@@ -555,7 +594,7 @@ export function PlaybackActivitySettings() {
             {watchItems.length === 0 && unmatchedActiveSessions.length === 0 ? (
               <div className="flex items-start gap-2.5 rounded-xl bg-muted/25 px-4 py-4 text-sm text-muted-foreground">
                 <Play className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                No active playback right now. Start a movie or episode and it will appear here with its profile and encoding status.
+                No open playback right now. A movie or episode stays here while its watch page is open, even when paused.
               </div>
             ) : null}
 

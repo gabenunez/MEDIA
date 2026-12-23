@@ -28,6 +28,7 @@ import {
   listContinueWatching,
   listRecentlyAdded,
 } from "../services/home-rows.js";
+import { playbackPresenceTracker } from "../services/playback-presence.js";
 import {
   ProfileService,
   getProfileWatchedAt,
@@ -705,6 +706,66 @@ export async function apiRoutes(
     scheduleWatchProgressRevalidation();
     return { success: true, id: row.id };
   });
+
+  app.put<{
+    Params: { sessionId: string };
+    Body: {
+      itemType?: unknown;
+      itemId?: unknown;
+      state?: unknown;
+    };
+  }>("/api/playback-presence/:sessionId", async (request, reply) => {
+    const { sessionId } = request.params;
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(sessionId)) {
+      return reply.status(400).send({ error: "Invalid playback session id" });
+    }
+    const itemType = request.body?.itemType;
+    if (itemType !== "movie" && itemType !== "episode") {
+      return reply.status(400).send({ error: "itemType must be movie or episode" });
+    }
+    const itemId = request.body?.itemId;
+    if (
+      typeof itemId !== "number" ||
+      !Number.isSafeInteger(itemId) ||
+      itemId <= 0
+    ) {
+      return reply.status(400).send({ error: "itemId must be a positive integer" });
+    }
+    const state = request.body?.state;
+    if (state !== "playing" && state !== "paused") {
+      return reply.status(400).send({ error: "state must be playing or paused" });
+    }
+
+    const profile = await profiles.current(request);
+    if (!(await profiles.canAccessFile(profile, itemId, itemType))) {
+      return reply.status(404).send({ error: "Not found" });
+    }
+
+    const session = playbackPresenceTracker.heartbeat({
+      sessionId,
+      profileId: profile.id,
+      itemType,
+      itemId,
+      state,
+    });
+    if (!session) {
+      return reply.status(409).send({ error: "Playback session was closed or belongs to another viewer" });
+    }
+    return { success: true };
+  });
+
+  app.delete<{ Params: { sessionId: string } }>(
+    "/api/playback-presence/:sessionId",
+    async (request, reply) => {
+      const { sessionId } = request.params;
+      if (!/^[A-Za-z0-9_-]{8,128}$/.test(sessionId)) {
+        return reply.status(400).send({ error: "Invalid playback session id" });
+      }
+      const profile = await profiles.current(request);
+      const closed = playbackPresenceTracker.close(sessionId, profile.id);
+      return { success: true, closed };
+    },
+  );
 
   app.get<{ Params: { filename: string }; Querystring: { hd?: string } }>(
     "/api/images/:filename",

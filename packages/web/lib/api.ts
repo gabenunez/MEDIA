@@ -382,10 +382,14 @@ export interface WatchStatusProfile {
   isChild: boolean;
 }
 
+export type PlaybackPresenceState = "playing" | "paused";
+
 export interface WatchStatusItem extends Omit<ContinueWatchingItem, "durationMs"> {
   durationMs: number;
   profile: WatchStatusProfile;
   updatedAt: string | null;
+  playbackState: PlaybackPresenceState | null;
+  presenceUpdatedAt: string | null;
 }
 
 export interface WatchStatusSnapshot {
@@ -918,6 +922,30 @@ export const api = {
     fetchApi<PlaybackActivitySnapshot>("/api/settings/playback-activity", {
       cache: "no-store",
     }),
+  updatePlaybackPresence: (
+    sessionId: string,
+    data: {
+      itemType: "movie" | "episode";
+      itemId: number;
+      state: PlaybackPresenceState;
+    },
+  ) =>
+    fetchApi<{ success: boolean }>(
+      `/api/playback-presence/${encodeURIComponent(sessionId)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(data),
+        keepalive: true,
+      },
+    ),
+  clearPlaybackPresence: (sessionId: string) =>
+    fetchApi<{ success: boolean; closed: boolean }>(
+      `/api/playback-presence/${encodeURIComponent(sessionId)}`,
+      {
+        method: "DELETE",
+        keepalive: true,
+      },
+    ),
   getTranscodeSessions: () =>
     fetchApi<TranscodeSessionReport>("/api/settings/transcode-sessions"),
   stopTranscodeSession: (id: string) =>

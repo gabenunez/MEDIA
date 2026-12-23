@@ -80,16 +80,17 @@ Background work pauses while a stream is active and resumes automatically after 
 
 ## Playback activity dashboard
 
-Open **Settings → Playback → Playback sessions** to see active playback across profiles together with live HLS activity. The dashboard polls the server every three seconds and shows:
+Open **Settings → Playback → Playback sessions** to see open playback across profiles together with live HLS activity. The dashboard polls the server every three seconds and shows:
 
-- Playback with watch progress saved in the last 30 seconds across configured profiles, newest activity first, including the profile badge when profiles exist. Older Continue Watching entries remain on Home but are omitted here.
-- Watch percentage, time left, next-episode state, poster artwork, and last activity for each title.
+- Browser and Android TV watch pages that are open across configured profiles, including paused playback, newest heartbeat first, with an explicit Playing or Paused label and the profile badge when profiles exist. Open titles appear even before their first saved progress row.
+- Watch percentage, time left, next-episode state, poster artwork, and last heartbeat for each title. Titles without saved progress start at 0%.
+- Recent progress-only activity from older clients for 30 seconds, so compatibility is kept during a rolling update.
 - An explicit `Transcoding`, `Remuxing · not transcoding`, or `Not transcoding` label on every watching row.
 - Matching encoder details for active work, including quality, CPU or hardware encoder, selected audio track, burned bitmap subtitle, encoding progress, elapsed time, and fallback details.
 - Standalone active transcode/remux rows when an encoder session has no saved watch progress yet.
 - A Stop action for one session or all active sessions, plus a short in-memory history of recently completed, failed, or stopped sessions.
 
-The combined view is restricted to Owner and Adult profiles. Kids profiles receive no dashboard view and the server rejects the API request with HTTP 403. Direct play and native in-place audio switching do not start an encoder, so current titles without a matching HLS job are labeled `Not transcoding`. Session history is kept in memory and resets when the MEDIA! server restarts.
+The combined view is restricted to Owner and Adult profiles. Kids profiles receive no dashboard view and the server rejects the API request with HTTP 403. Direct play and native in-place audio switching do not start an encoder, so current titles without a matching HLS job are labeled `Not transcoding`. Device presence closes immediately when a watch page exits and expires after two minutes without a heartbeat so an abandoned device cannot stay listed. Session history and presence are kept in memory and reset when the MEDIA! server restarts.
 
 
 ## Server restarts and TV reconnects

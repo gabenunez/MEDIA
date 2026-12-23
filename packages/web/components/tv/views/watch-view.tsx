@@ -46,6 +46,7 @@ import { detectClientCapabilities } from "@/lib/client-capabilities";
 import { reportServerUnreachable } from "@/lib/server-connection";
 import { usePlaybackVisibility } from "@/lib/use-playback-visibility";
 import { usePlaybackActivity } from "@/lib/use-playback-activity";
+import { usePlaybackPresence } from "@/lib/use-playback-presence";
 import { useVideoPlaybackEvents } from "@/lib/use-video-playback-events";
 import { useSubtitleTracks } from "@/lib/use-subtitle-tracks";
 import { resolveWebSubtitlePlaybackSeconds } from "@/lib/subtitle-timeline";
@@ -2499,6 +2500,18 @@ export function TvWatchView() {
   }, [absoluteCurrentTime, optimisticAbsoluteSeconds, usesNativePlayer, currentTime, updateOptimisticSeek]);
 
   usePlaybackActivity(Boolean(streamInfo && !error && isPlaying));
+  usePlaybackPresence({
+    enabled: Boolean(
+      fileId &&
+      Number.isFinite(fileId) &&
+      streamInfo?.id === fileId &&
+      streamInfo.type === (type === "movie" ? "movie" : "episode") &&
+      !error,
+    ),
+    itemType: type === "movie" ? "movie" : "episode",
+    itemId: fileId,
+    state: isPlaying ? "playing" : "paused",
+  });
 
   usePlaybackVisibility({
     enabled: Boolean(fileId && !Number.isNaN(fileId)),

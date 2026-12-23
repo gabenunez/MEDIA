@@ -13,13 +13,30 @@ import {
   mediaItems,
   movieFiles,
   profiles,
+  tvEpisodes,
+  tvSeasons,
   watchProgress,
 } from "../db/schema.js";
 import type { MetadataService } from "../services/metadata.js";
 import type { ScannerService } from "../services/scanner.js";
 import type { ThemeService } from "../services/themes.js";
 import { transcodeSessionTracker } from "../utils/transcode-session-tracker.js";
+import {
+  PLAYBACK_PRESENCE_TTL_MS,
+  playbackPresenceTracker,
+} from "../services/playback-presence.js";
 import { settingsRoutes } from "./settings.js";
+
+function configurePlaybackProfiles(db: DatabaseInstance) {
+  db.update(profiles)
+    .set({ isConfigured: true, name: "Gabe" })
+    .where(eq(profiles.id, 1))
+    .run();
+  db.insert(profiles).values([
+    { id: 2, name: "Sam", avatarColor: "amber", isChild: false },
+    { id: 3, name: "Maya", avatarColor: "violet", isChild: true },
+  ]).run();
+}
 
 describe("playback activity settings route", () => {
   let app: FastifyInstance;
@@ -29,6 +46,7 @@ describe("playback activity settings route", () => {
 
   beforeEach(async () => {
     transcodeSessionTracker.clear();
+    playbackPresenceTracker.clear();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-playback-activity-"));
     const migrated = runMigrations(
       ":memory:",
@@ -78,6 +96,7 @@ describe("playback activity settings route", () => {
 
   afterEach(async () => {
     transcodeSessionTracker.clear();
+    playbackPresenceTracker.clear();
     await app.close();
     sqlite.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -110,6 +129,164 @@ describe("playback activity settings route", () => {
         ],
       },
     });
+  });
+
+  it("includes open playing and paused devices even without fresh saved progress", async () => {
+    configurePlaybackProfiles(db);
+    db.insert(mediaItems).values([
+      { id: 4, libraryId: 1, type: "movie", title: "Old Movie" },
+      { id: 5, libraryId: 1, type: "movie", title: "Fresh Pause" },
+    ]).run();
+    db.insert(movieFiles).values([
+      {
+        id: 40,
+        mediaItemId: 4,
+        filePath: path.join(dir, "old.mkv"),
+        durationMs: 60_000,
+      },
+      {
+        id: 50,
+        mediaItemId: 5,
+        filePath: path.join(dir, "fresh-pause.mkv"),
+        durationMs: 90_000,
+      },
+    ]).run();
+    const now = Date.now();
+    db.insert(watchProgress).values({
+      profileId: 1,
+      itemType: "movie",
+      itemId: 40,
+      positionMs: 15_000,
+      durationMs: 60_000,
+      updatedAt: new Date(now - 2 * 60 * 60_000),
+    }).run();
+
+    playbackPresenceTracker.heartbeat({
+      sessionId: "paused-old-progress",
+      profileId: 1,
+      itemType: "movie",
+      itemId: 40,
+      state: "paused",
+      nowMs: now,
+    });
+    playbackPresenceTracker.heartbeat({
+      sessionId: "paused-without-progress",
+      profileId: 1,
+      itemType: "movie",
+      itemId: 50,
+      state: "paused",
+      nowMs: now - 1_000,
+    });
+    playbackPresenceTracker.heartbeat({
+      sessionId: "playing-without-progress",
+      profileId: 2,
+      itemType: "movie",
+      itemId: 20,
+      state: "playing",
+      nowMs: now - 500,
+    });
+    playbackPresenceTracker.heartbeat({
+      sessionId: "expired-paused",
+      profileId: 1,
+      itemType: "movie",
+      itemId: 10,
+      state: "paused",
+      nowMs: now - PLAYBACK_PRESENCE_TTL_MS - 1_000,
+    });
+
+    const response = await app.inject("/api/settings/playback-activity");
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().watchStatus.items).toEqual([
+      expect.objectContaining({
+        title: "Old Movie",
+        playbackState: "paused",
+        presenceUpdatedAt: new Date(now).toISOString(),
+        positionMs: 15_000,
+      }),
+      expect.objectContaining({
+        title: "Adult Movie",
+        playbackState: "playing",
+        presenceUpdatedAt: new Date(now - 500).toISOString(),
+        positionMs: 0,
+      }),
+      expect.objectContaining({
+        title: "Fresh Pause",
+        playbackState: "paused",
+        presenceUpdatedAt: new Date(now - 1_000).toISOString(),
+        positionMs: 0,
+        percent: 0,
+      }),
+    ]);
+  });
+
+  it("resolves a paused episode even before it has a watch progress row", async () => {
+    configurePlaybackProfiles(db);
+    db.insert(mediaItems).values({
+      id: 6,
+      libraryId: 1,
+      type: "tv",
+      title: "Paused Series",
+      backdropPath: "/api/images/series-backdrop.jpg",
+    }).run();
+    db.insert(tvSeasons).values({
+      id: 7,
+      mediaItemId: 6,
+      seasonNumber: 2,
+    }).run();
+    db.insert(tvEpisodes).values({
+      id: 70,
+      seasonId: 7,
+      episodeNumber: 4,
+      title: "Open on the TV",
+      filePath: path.join(dir, "paused-episode.mkv"),
+      durationMs: 120_000,
+      stillPath: "/api/images/episode-still.jpg",
+    }).run();
+    playbackPresenceTracker.heartbeat({
+      sessionId: "paused-episode-session",
+      profileId: 1,
+      itemType: "episode",
+      itemId: 70,
+      state: "paused",
+    });
+
+    const response = await app.inject("/api/settings/playback-activity");
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().watchStatus.items).toEqual([
+      expect.objectContaining({
+        itemType: "episode",
+        itemId: 70,
+        title: "Paused Series",
+        subtitle: "S2E4 · Open on the TV",
+        posterPath: "/api/images/episode-still.jpg",
+        durationMs: 120_000,
+        positionMs: 0,
+        percent: 0,
+        playbackState: "paused",
+      }),
+    ]);
+  });
+
+  it("omits an open session as soon as its device closes it", async () => {
+    configurePlaybackProfiles(db);
+    playbackPresenceTracker.heartbeat({
+      sessionId: "closed-session",
+      profileId: 1,
+      itemType: "movie",
+      itemId: 10,
+      state: "paused",
+    });
+
+    const open = await app.inject("/api/settings/playback-activity");
+    expect(open.json().watchStatus.items).toEqual([
+      expect.objectContaining({ title: "Owner Movie", playbackState: "paused" }),
+    ]);
+
+    playbackPresenceTracker.close("closed-session", 1);
+    const closed = await app.inject("/api/settings/playback-activity");
+    expect(closed.json().watchStatus.items).toEqual([]);
   });
 
   it("lists every profile for owners and adults but rejects kids profiles", async () => {

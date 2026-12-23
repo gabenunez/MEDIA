@@ -2,6 +2,26 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.14 - 2026-12-23
+
+> **Beta release.** Kept paused playback visible on open devices and fixed the Settings bar while scrolling.
+
+### Playback sessions
+
+- Added explicit Playing and Paused states with separate counts for open playback across profiles.
+- Included paused playback that remains open on a browser or Android TV device, even when its saved progress is older than 30 seconds or has not been saved yet.
+- Added short-lived device heartbeats from web and TV watch pages, with immediate cleanup when a page closes and automatic expiry after two minutes if a device disappears.
+- Kept profile ownership and media access checks on device presence updates.
+
+### Settings
+
+- Positioned the sticky Settings tab bar directly below the responsive desktop and mobile header so its top edge no longer slides behind the navbar.
+- Updated Jump to setting scroll spacing so the selected section clears the pinned navigation on every viewport size.
+
+### Documentation
+
+- Updated README, playback guide, and website FAQ for Playing and Paused session tracking and open-device presence.
+
 ## 1.1.1-beta.13 - 2026-12-23
 
 > **Beta release.** Limited Playback sessions to playback that is actively updating.

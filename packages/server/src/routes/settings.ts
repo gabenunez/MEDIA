@@ -22,6 +22,7 @@ import {
 import { getLibraryItemCounts } from "../services/library-stats.js";
 import { ProfileService } from "../services/profiles.js";
 import { listWatchStatus } from "../services/watch-status.js";
+import { playbackPresenceTracker } from "../services/playback-presence.js";
 import { libraries, scanJobs } from "../db/schema.js";
 import { eq, inArray, max } from "drizzle-orm";
 import {
@@ -249,6 +250,7 @@ export async function settingsRoutes(
     const watchStatus = await listWatchStatus(db, profilesToList, {
       profilesIncluded,
       activeWithinMs: 30_000,
+      openSessions: playbackPresenceTracker.list(),
     });
 
     return {

@@ -65,6 +65,7 @@ import {
 import { notifyWebPlaybackSourceReady } from "@/lib/web-subtitle-attach";
 import { usePlaybackVisibility } from "@/lib/use-playback-visibility";
 import { usePlaybackActivity } from "@/lib/use-playback-activity";
+import { usePlaybackPresence } from "@/lib/use-playback-presence";
 import { useMediaSession } from "@/lib/use-media-session";
 import { useVideoPlaybackEvents } from "@/lib/use-video-playback-events";
 import { useSeekThumbnails } from "@/lib/use-seek-thumbnails";
@@ -1552,6 +1553,19 @@ function WatchDesktopClient() {
   seekToAbsoluteRef.current = seekToAbsolute;
 
   usePlaybackActivity(Boolean(streamInfo && !offlineObjectUrl && !error && isPlaying));
+  usePlaybackPresence({
+    enabled: Boolean(
+      fileId &&
+      Number.isFinite(fileId) &&
+      streamInfo?.id === fileId &&
+      streamInfo.type === (type === "movie" ? "movie" : "episode") &&
+      !offlineObjectUrl &&
+      !error,
+    ),
+    itemType: type === "movie" ? "movie" : "episode",
+    itemId: fileId,
+    state: isPlaying ? "playing" : "paused",
+  });
 
   usePlaybackVisibility({
     enabled: Boolean(fileId && !Number.isNaN(fileId)),

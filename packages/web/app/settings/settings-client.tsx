@@ -423,7 +423,7 @@ export function SettingsClient({
         </div>
       </header>
 
-      <div className="sticky top-16 z-20 flex items-center gap-2 rounded-2xl bg-card/90 p-1.5 shadow-[0_18px_46px_rgba(0,0,0,0.22)] ring-1 ring-border/50 backdrop-blur-xl">
+      <div className="settings-studio-sticky z-20 flex items-center gap-2 rounded-2xl bg-card/90 p-1.5 shadow-[0_18px_46px_rgba(0,0,0,0.22)] ring-1 ring-border/50 backdrop-blur-xl">
         <nav
           role="tablist"
           aria-label="Settings sections"
@@ -505,7 +505,7 @@ export function SettingsClient({
         hidden={activeStudioTab !== "libraries"}
       >
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.82fr)]">
-          <div id="media-libraries" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+          <div id="media-libraries" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
             <Card className="min-h-[10rem]">
               <CardContent className="p-4 sm:p-5">
                 {initialLoad ? (
@@ -519,7 +519,7 @@ export function SettingsClient({
               </CardContent>
             </Card>
           </div>
-          <div id="library-decks" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+          <div id="library-decks" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
             <Card className="min-h-[8rem]">
               <CardContent className="p-4 sm:p-5">
                 {initialLoad ? (
@@ -545,7 +545,7 @@ export function SettingsClient({
         hidden={activeStudioTab !== "playback"}
       >
         <div className="space-y-4">
-            <div id="video-encoding" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            <div id="video-encoding" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={3} />
               ) : settings ? (
@@ -643,7 +643,7 @@ export function SettingsClient({
       </SettingsSection>
               ) : null}
             </div>
-            <div id="missing-download-aliases" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            <div id="missing-download-aliases" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               <AliasManager
                 initialPath={settings?.downloadsDir ?? ""}
                 onPathChange={(next) =>
@@ -653,19 +653,19 @@ export function SettingsClient({
                 }
               />
             </div>
-            <div id="device-downloads" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            <div id="device-downloads" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               {!initialLoad && settings ? (
                 <PhoneDownloadsSettings />
               ) : null}
             </div>
-            <div id="playback-sessions" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            <div id="playback-sessions" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={3} />
               ) : settings ? (
                 <PlaybackActivitySettings />
               ) : null}
             </div>
-            <div id="background-jobs" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            <div id="background-jobs" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={2} />
               ) : settings ? (
@@ -684,14 +684,14 @@ export function SettingsClient({
       >
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.82fr)]">
           <div className="space-y-4">
-            <div className="scroll-mt-32">
+            <div className="settings-studio-jump-target">
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={4} />
               ) : settings ? (
                 <ApiKeysSettings settings={settings} onChange={() => loadSettings()} />
               ) : null}
             </div>
-            <div id="reverse-proxy" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            <div id="reverse-proxy" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={2} />
               ) : settings ? (
@@ -743,7 +743,7 @@ export function SettingsClient({
               ) : null}
             </div>
           </div>
-          <div id="import-from-plex" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+          <div id="import-from-plex" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
             <SettingsSection
               icon={History}
               title="Import from Plex"
@@ -901,10 +901,10 @@ export function SettingsClient({
       >
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.48fr)_minmax(300px,0.8fr)]">
           <div className="space-y-4">
-            <div id="updates" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            <div id="updates" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               {initialLoad ? <SettingsStudioLoadingCard lines={3} /> : <UpdateManager />}
             </div>
-            <div id="password" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            <div id="password" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               <SettingsSection
                 icon={Lock}
                 title="Password"
@@ -994,7 +994,7 @@ export function SettingsClient({
               </SettingsSection>
             </div>
           </div>
-          <div id="system-status" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+          <div id="system-status" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
             {initialLoad ? (
               <SettingsStudioLoadingCard lines={3} />
             ) : settings ? (

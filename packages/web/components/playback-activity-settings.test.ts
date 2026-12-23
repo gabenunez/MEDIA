@@ -82,6 +82,8 @@ const snapshot: PlaybackActivitySnapshot = {
         durationMs: 60 * 60_000,
         percent: 50,
         updatedAt: new Date(now - 5_000).toISOString(),
+        playbackState: "playing",
+        presenceUpdatedAt: new Date(now - 5_000).toISOString(),
       },
       {
         id: 2,
@@ -103,6 +105,8 @@ const snapshot: PlaybackActivitySnapshot = {
         durationMs: 60 * 60_000,
         percent: 75,
         updatedAt: new Date(now - 2_000).toISOString(),
+        playbackState: "paused",
+        presenceUpdatedAt: new Date(now - 2_000).toISOString(),
       },
       {
         id: 3,
@@ -124,6 +128,8 @@ const snapshot: PlaybackActivitySnapshot = {
         durationMs: 45 * 60_000,
         percent: 0,
         updatedAt: new Date(now - 1_000).toISOString(),
+        playbackState: null,
+        presenceUpdatedAt: null,
       },
     ],
   },
@@ -174,14 +180,19 @@ describe("PlaybackActivitySettings", () => {
   it("combines watch progress with profile and explicit transcoding status", async () => {
     const { container, root } = await renderPlaybackActivity();
     try {
-      expect(container.textContent).toContain("Active watching");
-      expect(container.textContent).toContain("3 active watching");
+      expect(container.textContent).toContain("Open playback");
+      expect(container.textContent).toContain("3 open");
+      expect(container.textContent).toContain("1 playing");
+      expect(container.textContent).toContain("1 paused");
       expect(container.textContent).toContain("Gabe");
       expect(container.textContent).toContain("Maya");
       expect(container.textContent).toContain("Sam");
       expect(container.textContent).toContain("Transcoding");
       expect(container.textContent).toContain("Remuxing · not transcoding");
       expect(container.textContent).toContain("Not transcoding");
+      expect(container.textContent).toContain("Playing");
+      expect(container.textContent).toContain("Paused");
+      expect(container.textContent).toContain("Seen just now");
       expect(container.textContent).toContain("50% watched · 30 min left");
       expect(container.textContent).toContain("75% watched · 15 min left");
       expect(container.textContent).toContain("Next episode ready");
