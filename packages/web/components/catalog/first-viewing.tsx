@@ -49,24 +49,24 @@ type FirstViewingProps = (
 );
 
 const CONFETTI_PIECES = [
-  { x: -228, y: -142, rotate: 220, delay: 0, duration: 1500, color: "#2fffe5", width: 6, height: 11, round: false },
-  { x: -188, y: -206, rotate: 380, delay: 40, duration: 1600, color: "#d9ff5c", width: 6, height: 12, round: false },
-  { x: -144, y: -164, rotate: 540, delay: 90, duration: 1450, color: "#eafffb", width: 5, height: 10, round: true },
-  { x: -108, y: -224, rotate: 300, delay: 20, duration: 1700, color: "#f6d98b", width: 6, height: 11, round: false },
-  { x: -68, y: -178, rotate: 420, delay: 70, duration: 1500, color: "#c7b8f6", width: 7, height: 13, round: false },
-  { x: -26, y: -232, rotate: 600, delay: 10, duration: 1650, color: "#2fffe5", width: 6, height: 12, round: false },
-  { x: 20, y: -190, rotate: 260, delay: 100, duration: 1480, color: "#d9ff5c", width: 5, height: 10, round: true },
-  { x: 62, y: -228, rotate: 460, delay: 30, duration: 1680, color: "#eafffb", width: 6, height: 11, round: false },
-  { x: 104, y: -172, rotate: 340, delay: 80, duration: 1550, color: "#f6d98b", width: 6, height: 12, round: false },
-  { x: 148, y: -218, rotate: 560, delay: 0, duration: 1620, color: "#2fffe5", width: 7, height: 12, round: false },
-  { x: 192, y: -156, rotate: 280, delay: 60, duration: 1500, color: "#c7b8f6", width: 5, height: 10, round: true },
-  { x: 232, y: -120, rotate: 500, delay: 120, duration: 1580, color: "#d9ff5c", width: 6, height: 11, round: false },
-  { x: -206, y: -72, rotate: 400, delay: 130, duration: 1560, color: "#eafffb", width: 5, height: 9, round: true },
-  { x: -52, y: -96, rotate: 320, delay: 50, duration: 1460, color: "#2fffe5", width: 6, height: 11, round: false },
-  { x: 96, y: -88, rotate: 520, delay: 110, duration: 1520, color: "#f6d98b", width: 6, height: 11, round: false },
-  { x: 214, y: -64, rotate: 260, delay: 35, duration: 1490, color: "#c7b8f6", width: 5, height: 10, round: true },
-  { x: -162, y: -118, rotate: 620, delay: 155, duration: 1640, color: "#d9ff5c", width: 6, height: 12, round: false },
-  { x: 168, y: -112, rotate: 440, delay: 140, duration: 1600, color: "#2fffe5", width: 6, height: 11, round: false },
+  { x: -42, y: -16, rotate: 220, delay: 0, duration: 1500, color: "#2fffe5", width: 6, height: 11, round: false },
+  { x: -37, y: -21, rotate: 380, delay: 40, duration: 1600, color: "#d9ff5c", width: 6, height: 12, round: false },
+  { x: -32, y: -15, rotate: 540, delay: 90, duration: 1450, color: "#eafffb", width: 5, height: 10, round: true },
+  { x: -27, y: -24, rotate: 300, delay: 20, duration: 1700, color: "#f6d98b", width: 6, height: 11, round: false },
+  { x: -22, y: -18, rotate: 420, delay: 70, duration: 1500, color: "#c7b8f6", width: 7, height: 13, round: false },
+  { x: -17, y: -22, rotate: 600, delay: 10, duration: 1650, color: "#2fffe5", width: 6, height: 12, round: false },
+  { x: -12, y: -19, rotate: 260, delay: 100, duration: 1480, color: "#d9ff5c", width: 5, height: 10, round: true },
+  { x: -7, y: -23, rotate: 460, delay: 30, duration: 1680, color: "#eafffb", width: 6, height: 11, round: false },
+  { x: -2, y: -17, rotate: 340, delay: 80, duration: 1550, color: "#f6d98b", width: 6, height: 12, round: false },
+  { x: 3, y: -21, rotate: 560, delay: 0, duration: 1620, color: "#2fffe5", width: 7, height: 12, round: false },
+  { x: 8, y: -15, rotate: 280, delay: 60, duration: 1500, color: "#c7b8f6", width: 5, height: 10, round: true },
+  { x: 13, y: -14, rotate: 500, delay: 120, duration: 1580, color: "#d9ff5c", width: 6, height: 11, round: false },
+  { x: 18, y: -8, rotate: 400, delay: 130, duration: 1560, color: "#eafffb", width: 5, height: 9, round: true },
+  { x: 23, y: -10, rotate: 320, delay: 50, duration: 1460, color: "#2fffe5", width: 6, height: 11, round: false },
+  { x: 28, y: -9, rotate: 520, delay: 110, duration: 1520, color: "#f6d98b", width: 6, height: 11, round: false },
+  { x: 33, y: -7, rotate: 260, delay: 35, duration: 1490, color: "#c7b8f6", width: 5, height: 10, round: true },
+  { x: 38, y: -12, rotate: 620, delay: 155, duration: 1640, color: "#d9ff5c", width: 6, height: 12, round: false },
+  { x: 42, y: -11, rotate: 440, delay: 140, duration: 1600, color: "#2fffe5", width: 6, height: 11, round: false },
 ] as const;
 
 function ReadyConfetti() {
@@ -77,8 +77,8 @@ function ReadyConfetti() {
           key={index}
           className={styles.confettiPiece}
           style={{
-            "--confetti-x": `${piece.x}px`,
-            "--confetti-y": `${piece.y}px`,
+            "--confetti-x": `${piece.x}vw`,
+            "--confetti-y": `${piece.y}vh`,
             "--confetti-rotate": `${piece.rotate}deg`,
             "--confetti-delay": `${piece.delay}ms`,
             "--confetti-duration": `${piece.duration}ms`,
@@ -127,13 +127,64 @@ export function FirstViewing(props: FirstViewingProps) {
     return <WelcomeStage headingRef={heading} onContinue={props.onContinue} />;
   }
 
+  if (props.stage === "ready") {
+    return (
+      <section
+        className={`${styles.frame} ${styles.readyFrame}`}
+        aria-labelledby="first-viewing-title"
+        data-testid="ready-frame"
+        data-ready-leaving={readyLeaving ? "true" : undefined}
+      >
+        <ReadyConfetti />
+        <div className={styles.readyTop}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={props.onBack}
+            className="-ml-2 h-8 px-2 text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </Button>
+          <p className={styles.step}>05 <span>·</span> Now showing</p>
+        </div>
+        <div className={styles.readyMain}>
+          <div className={styles.readyCopy}>
+            <h1 ref={heading} id="first-viewing-title" tabIndex={-1} className={styles.readyHeading}>
+              You're ready to go!
+            </h1>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground md:mx-0">
+              Your library is set up and ready to browse.
+            </p>
+          </div>
+          <div className={styles.readyArt} aria-hidden="true">
+            <div className={`${styles.poster} ${styles.left}`}><Film /></div>
+            <div className={`${styles.poster} ${styles.right}`}><Sparkles /></div>
+            <div className={`${styles.poster} ${styles.center}`}><Play /></div>
+          </div>
+        </div>
+        <div className={styles.readyFooter}>
+          <div className="min-w-0">
+            <h2 className="break-words text-xl font-semibold">{props.title}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">First up in your library.</p>
+          </div>
+          <Button
+            type="button"
+            onClick={handleGoToLibrary}
+            disabled={readyLeaving}
+            className="min-h-11 shrink-0 px-5"
+          >
+            Go to your library
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section
-      className={styles.frame}
-      aria-labelledby="first-viewing-title"
-      data-ready-leaving={stage === "ready" && readyLeaving ? "true" : undefined}
-    >
-      {stage === "ready" ? <ReadyConfetti /> : null}
+    <section className={styles.frame} aria-labelledby="first-viewing-title">
       <div className={styles.marquee} data-stage={stage}>
         <div className={styles.copy}>
           <h1
@@ -151,8 +202,6 @@ export function FirstViewing(props: FirstViewingProps) {
               </>
             ) : stage === "keys" ? (
               "Make it yours."
-            ) : stage === "ready" ? (
-              "You're ready to go!"
             ) : props.empty ? (
               "No videos found yet."
             ) : (
@@ -166,8 +215,6 @@ export function FirstViewing(props: FirstViewingProps) {
                 ? "Give your movies and shows a home. Add one or more folders."
                 : stage === "keys"
                   ? "Add posters, online subtitles, or TV theme music. Every key is optional."
-                  : stage === "ready"
-                    ? "Your library is set up and ready to browse."
                   : props.empty
                     ? "Check that your folder contains video files and that MEDIA! can read them."
                     : "MEDIA! is looking for videos in your folder. You can start watching as soon as a title appears."}
@@ -177,7 +224,7 @@ export function FirstViewing(props: FirstViewingProps) {
           <div className={`${styles.poster} ${styles.left}`}><Film /></div>
           <div className={`${styles.poster} ${styles.right}`}><Sparkles /></div>
           <div className={`${styles.poster} ${styles.center}`}>
-            {stage === "profiles" ? <Users /> : stage === "library" ? <FolderOpen /> : stage === "keys" ? <KeyRound /> : stage === "ready" ? <Play /> : <Film />}
+            {stage === "profiles" ? <Users /> : stage === "library" ? <FolderOpen /> : stage === "keys" ? <KeyRound /> : <Film />}
           </div>
         </div>
       </div>
@@ -238,7 +285,7 @@ export function FirstViewing(props: FirstViewingProps) {
               <Button type="button" variant="ghost" size="sm" onClick={exitSetup}>Leave setup</Button>
             </div>
           </>
-        ) : stage === "keys" ? (
+        ) : (
           <>
             <div className="flex items-center justify-between gap-3">
               <Button
@@ -266,30 +313,6 @@ export function FirstViewing(props: FirstViewingProps) {
               onContinue={props.onContinue}
               onKeySaved={props.onKeySaved}
             />
-          </>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-3">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={props.onBack}
-                className="-ml-2 h-8 px-2 text-muted-foreground hover:text-foreground"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Back
-              </Button>
-              <p className={styles.step}>05 <span>·</span> Now showing</p>
-            </div>
-            <h2 className="mt-2 break-words text-xl font-semibold">{props.title}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">First up in your library.</p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Button type="button" onClick={handleGoToLibrary} disabled={readyLeaving} className="min-h-11 px-5">
-                Go to your library
-                <ArrowRight aria-hidden="true" className="h-4 w-4" />
-              </Button>
-            </div>
           </>
         )}
       </div>

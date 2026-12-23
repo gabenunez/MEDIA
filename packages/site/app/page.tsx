@@ -64,7 +64,7 @@ export default async function HomePage() {
       <section className="container home-highlights" aria-label="What you can do with MEDIA!">
         <div>
           <h2>Use the files you have</h2>
-          <p>Guided first-run setup adds one or more folders without moving them, lets you revisit steps without losing entries, offers optional tested API keys, shows shared Docker drives automatically, and celebrates the ready screen into your library.</p>
+          <p>Guided first-run setup adds one or more folders without moving them, lets you revisit steps without losing entries, offers optional tested API keys, shows shared Docker drives automatically, and finishes with a full-width ready celebration that fades into your library.</p>
         </div>
         <div>
           <h2>Download anywhere</h2>

@@ -2,6 +2,17 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.34 - 2026-12-22
+
+> **Beta release.** Expanded the final ready celebration to the full width of the setup card.
+
+### Onboarding
+
+- Made the ready step a full-width finale card with the "You're ready to go!" heading, large poster artwork, stronger glow, and confetti across the full card.
+- Moved the first title and "Go to your library" action into a full-width footer while keeping Back at the top-left.
+- Kept the fade into the library, reduced-motion behavior, and zero-overflow layout on desktop and mobile.
+- Updated README and site copy for the full-width ready card.
+
 ## 1.0.3-beta.33 - 2026-12-22
 
 > **Beta release.** Added a final setup celebration and verified the no-key and key-added library flows.
