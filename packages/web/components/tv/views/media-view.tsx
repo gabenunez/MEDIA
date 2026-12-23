@@ -512,7 +512,7 @@ function TvMediaViewContent({
     ? { percent: moviePosition / movieDuration * 100, label: episodeStatusLabel(moviePosition, movieDuration, true) }
     : null;
   const artwork = (
-    <div className="tv-media-hero" data-tv-media-poster-art={!backdropUrl && backdrop ? "" : undefined} aria-hidden="true">
+    <div className="tv-media-hero" data-tv-media-poster-art={!backdropUrl && backdrop ? "" : undefined} data-tv-media-art-fallback={!backdrop ? "" : undefined} aria-hidden="true">
       {backdrop && originalBackdrop && originalBackdrop !== backdrop ? (
         <picture>
           <source media={nativeUhd ? undefined : TV_UHD_HERO_MEDIA} srcSet={originalBackdrop} />

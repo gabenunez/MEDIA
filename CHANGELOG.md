@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.36 - 2026-12-22
+
+> **Beta release.** Refined the generated fallback artwork to match the shared Home reference.
+
+### Artwork
+
+- Matched the hero grid density, translucent panel, and softly shaded pale orb to the reference.
+- Rebuilt the card artwork with stronger orange, lime, teal, and moss palettes, bold concentric rings, large planets, and sweeping stems.
+- Kept the lightweight inline SVG renderer lazily loaded and improved its tall-page framing.
+
 ## 1.0.3-beta.35 - 2026-12-22
 
 > **Beta release.** Added generated fallback artwork and cleaned up the Home notice area.

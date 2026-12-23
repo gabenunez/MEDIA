@@ -4877,83 +4877,113 @@
 
 /* Generated fallback artwork for missing or failed posters, backdrops, and stills. */
 .media-art-placeholder {
-  --art-from: #0d3438;
-  --art-to: #061619;
-  --art-glow: #2fffe5;
-  --art-accent: #7ff6e6;
-  --art-ink: #b6efe8;
-  --art-orb: #d7efe9;
-  --art-orb-light: rgb(255 255 255 / .94);
-  --art-panel: rgb(116 233 224 / .06);
-  --art-grid: rgb(128 239 230 / .26);
+  --art-from: #17434d;
+  --art-bg-to: #0d2b32;
+  --art-to: #07161b;
+  --art-glow: #67d9df;
+  --art-accent: #a9e7de;
+  --art-ink: #c9f2ed;
+  --art-orb: #cbd1cc;
+  --art-orb-light: #edeae2;
+  --art-orb-edge: #cac8c1;
+  --art-orb-edge-opacity: 1;
+  --art-orb-shade: #4a4f46;
+  --art-orb-shade-opacity: .11;
+  --art-panel: rgb(208 237 244 / .09);
+  --art-grid: rgb(102 148 165 / .44);
+  --art-wash: rgb(65 153 166 / .32);
   position: absolute;
   inset: 0;
   isolation: isolate;
   overflow: hidden;
   border-radius: inherit;
   background:
-    radial-gradient(circle at 78% 22%, rgb(255 255 255 / .12), transparent 36%),
-    linear-gradient(140deg, var(--art-from) 0%, var(--art-to) 100%);
+    radial-gradient(circle at 66% 34%, var(--art-wash), transparent 64%),
+    linear-gradient(155deg, var(--art-from) 0%, var(--art-bg-to) 100%);
   pointer-events: none;
 }
 
 .media-art-placeholder[data-art-palette="1"] {
-  --art-from: #4a2816;
-  --art-to: #190d09;
-  --art-glow: #ff9a3c;
-  --art-accent: #f3a447;
-  --art-ink: #f6c07b;
-  --art-orb: #f1b866;
+  --art-from: #875630;
+  --art-bg-to: #58321d;
+  --art-to: #321e12;
+  --art-glow: #ffb266;
+  --art-accent: #e89a58;
+  --art-ink: #ffd09a;
+  --art-orb: #e89f60;
+  --art-wash: rgb(236 156 82 / .34);
 }
 
 .media-art-placeholder[data-art-palette="2"] {
-  --art-from: #243f25;
-  --art-to: #0e1c15;
-  --art-glow: #8fbc48;
-  --art-accent: #b6d45c;
-  --art-ink: #c5de96;
-  --art-orb: #d0d89a;
+  --art-from: #2b5147;
+  --art-bg-to: #142c27;
+  --art-to: #0b1816;
+  --art-glow: #83d4b8;
+  --art-accent: #a8dec5;
+  --art-ink: #c9efdd;
+  --art-orb: #c5d3c8;
+  --art-wash: rgb(94 169 147 / .28);
 }
 
 .media-art-placeholder[data-art-palette="3"] {
-  --art-from: #3d2a52;
-  --art-to: #160f1e;
-  --art-glow: #9b86ff;
-  --art-accent: #b9a0ff;
-  --art-ink: #cbc0f5;
-  --art-orb: #ded4ff;
+  --art-from: #83512c;
+  --art-bg-to: #58321c;
+  --art-to: #2f1b10;
+  --art-glow: #f18b5e;
+  --art-accent: #c2dc56;
+  --art-ink: #ffc08a;
+  --art-orb: #e6a066;
+  --art-wash: rgb(232 132 76 / .32);
 }
 
 .media-art-placeholder[data-art-palette="4"] {
-  --art-from: #4a2531;
-  --art-to: #190d12;
-  --art-glow: #ff7c9c;
-  --art-accent: #f39ab0;
-  --art-ink: #f2bfcb;
-  --art-orb: #f4cbd5;
+  --art-from: #1c3124;
+  --art-bg-to: #102018;
+  --art-to: #0c1710;
+  --art-glow: #a2bc68;
+  --art-accent: #b7c777;
+  --art-ink: #d3dfa4;
+  --art-orb: #afa678;
+  --art-wash: rgb(92 115 65 / .5);
 }
 
 .media-art-placeholder[data-art-palette="5"] {
-  --art-from: #17384f;
-  --art-to: #08131d;
-  --art-glow: #4aa8ff;
-  --art-accent: #77c8ff;
-  --art-ink: #abd8ff;
-  --art-orb: #cbe5ff;
+  --art-from: #745527;
+  --art-bg-to: #49351b;
+  --art-to: #20170a;
+  --art-glow: #f1b865;
+  --art-accent: #ffd07a;
+  --art-ink: #ffe0a8;
+  --art-orb: #edc67f;
+  --art-wash: rgb(218 171 87 / .26);
 }
 
-.media-art-placeholder-hero {
+.media-art-placeholder.media-art-placeholder-hero {
+  --art-panel: rgb(208 237 244 / .09);
+  --art-grid: rgb(102 148 165 / .44);
+  --art-orb-light: #edeae2;
+  --art-orb: #d8d6cf;
+  --art-orb-edge: #cac8c1;
+  --art-orb-edge-opacity: 1;
+  --art-orb-shade: #4a4f46;
+  --art-orb-shade-opacity: .11;
   background:
-    radial-gradient(circle at 74% 28%, rgb(82 203 196 / .18), transparent 36%),
-    linear-gradient(120deg, #061517 0%, #0d3235 48%, #092126 100%);
+    radial-gradient(ellipse at 78% 32%, rgb(67 124 137 / .44), transparent 48%),
+    linear-gradient(100deg, #0e1417 0%, #1d2b2f 22%, #2d4046 46%, #28505b 72%, #263e47 100%);
 }
 
 .media-art-placeholder::before {
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: radial-gradient(ellipse at 16% 94%, rgb(0 0 0 / .24), transparent 56%);
+  background: radial-gradient(ellipse at 20% 96%, rgb(0 0 0 / .28), transparent 58%);
   content: "";
+}
+
+.media-art-placeholder.media-art-placeholder-hero::before {
+  background:
+    radial-gradient(ellipse at 7% 96%, rgb(0 0 0 / .48), transparent 46%),
+    linear-gradient(0deg, rgb(0 0 0 / .12), transparent 38%);
 }
 
 .media-art-placeholder-svg {
@@ -4977,4 +5007,34 @@
 .media-art-placeholder .art-stroke-grid { stroke: var(--art-grid); }
 .media-art-placeholder .art-stop-orb-light { stop-color: var(--art-orb-light); }
 .media-art-placeholder .art-stop-orb { stop-color: var(--art-orb); }
-.media-art-placeholder .art-stop-orb-edge { stop-color: var(--art-orb); stop-opacity: .24; }
+.media-art-placeholder .art-stop-orb-edge {
+  stop-color: var(--art-orb-edge);
+  stop-opacity: var(--art-orb-edge-opacity);
+}
+.media-art-placeholder .art-stop-orb-shade {
+  stop-color: var(--art-orb-shade);
+  stop-opacity: var(--art-orb-shade-opacity);
+}
+.media-art-placeholder .art-stop-orb-shade-clear {
+  stop-color: var(--art-orb-shade);
+  stop-opacity: 0;
+}
+
+:is(.tv-ui, .catalog-ui) .tv-home-spotlight[data-tv-spotlight-no-art] .tv-home-spotlight-art::after {
+  background:
+    linear-gradient(90deg, hsl(var(--background)) 0%, hsl(var(--background) / .64) 15%, hsl(var(--background) / .24) 30%, transparent 52%),
+    linear-gradient(0deg, hsl(var(--background) / .88), transparent 46%),
+    linear-gradient(180deg, hsl(var(--background) / .12), transparent 24%);
+}
+
+:is(.tv-ui, .catalog-ui) .tv-media-cinema .tv-media-hero[data-tv-media-art-fallback] .tv-media-scrim {
+  background:
+    linear-gradient(90deg, hsl(var(--background)) 0%, hsl(var(--background) / .82) 20%, hsl(var(--background) / .26) 45%, transparent 72%),
+    linear-gradient(0deg, hsl(var(--background)), transparent 48%);
+}
+
+:is(.tv-ui, .catalog-ui) .tv-media-split .tv-media-hero[data-tv-media-art-fallback] .tv-media-scrim {
+  background:
+    linear-gradient(90deg, hsl(var(--background)) 0%, hsl(var(--background) / .8) 20%, hsl(var(--background) / .2) 43%, transparent 62%, hsl(var(--background) / .68) 84%, hsl(var(--background) / .92) 100%),
+    linear-gradient(0deg, hsl(var(--background)), transparent 48%);
+}
