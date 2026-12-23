@@ -97,7 +97,14 @@ import path from "node:path";
 const version = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8")).version;
 if (fs.existsSync(path.resolve(process.cwd(), ".stub-fail"))) process.exit(1);
 const port = Number(process.env.PORT);
+const transientMarker = path.resolve(process.cwd(), ".stub-once");
 const server = http.createServer((req, res) => {
+  if (fs.existsSync(transientMarker)) {
+    fs.rmSync(transientMarker, { force: true });
+    res.writeHead(503, { "Content-Type": "text/plain" });
+    res.end("transient");
+    return;
+  }
   res.writeHead(200, { "Content-Type": "text/plain" });
   res.end("web:" + version + ":" + req.url);
 });
@@ -620,6 +627,15 @@ describe("release manager blue/green flow", () => {
           install,
         ),
       );
+      const transientMarker = path.join(before.state.slots.green.releaseDir, ".stub-once");
+      fs.writeFileSync(transientMarker, "");
+      for (let attempt = 0; attempt < 100 && fs.existsSync(transientMarker); attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      expect(fs.existsSync(transientMarker)).toBe(false);
+      await new Promise((resolve) => setTimeout(resolve, 4_000));
+      expect((await waitForHealth(publicPort, 5_000, "2.0.0")).version).toBe("2.0.0");
+
       fs.writeFileSync(path.join(before.state.slots.green.releaseDir, ".stub-fail"), "");
       await stopPid(before.slots.green.pid);
       await waitForHealth(publicPort, 20_000, null, "root-v1.0.0");

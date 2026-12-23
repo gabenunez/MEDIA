@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.12 - 2026-12-23
+
+> **Beta release.** Fixed release failover so updates keep the new staged build instead of rolling back to stale root artifacts.
+
+### Updates
+
+- Made runtime health checks retry a transient web timeout before treating the active slot as unhealthy.
+- Preferred healthy staged releases over the synced root checkout during failover so old compiled artifacts cannot silently replace a new build.
+- Restored the 80rem web content max width by keeping the current web build active through updates.
+- Preserved profile pictures in the durable `profile-avatars` directory, with legacy cache compatibility restored on the live server.
+
+### Documentation
+
+- Documented the staged-release failover behavior in the upgrade guide.
+
 ## 1.1.1-beta.11 - 2026-12-23
 
 > **Beta release.** Streamlined Settings, combined playback activity, and kept 4K artwork and carousels crisp.

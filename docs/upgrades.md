@@ -42,5 +42,7 @@ In-app updates trigger the same flow. Changing `server.public_prefix` from Setti
 - Release retention defaults to four builds and can be adjusted with `MEDIA_KEEP_RELEASES`.
 - Active request/stream draining defaults to 120 seconds and can be adjusted with `MEDIA_DRAIN_TIMEOUT_SECONDS`.
 - Automatic release failover defaults to 30 seconds of sustained unhealthiness and can be adjusted with `MEDIA_FAILOVER_TIMEOUT_SECONDS`.
+- Transient web health timeouts are retried before a slot is marked unhealthy, protecting healthy releases from short render or proxy stalls.
+- Automatic failover prefers healthy staged releases over the synced install checkout, whose compiled artifacts can lag behind synced source files.
 
 For installs that predate staged releases, the first transition adopts the stable gateway once. Subsequent upgrades do not restart the service.
