@@ -36,6 +36,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **A living-room Home** | Opens on a featured title with Continue Watching and Fresh from your library ready nearby. The TV sidebar stays hidden until you press Left. |
 | **Remote-first Android TV** | D-pad navigation moves one predictable step at a time, keeps whole rows and controls visible, and remembers the current season or setting separately from focus. |
 | **A web app that feels the same** | The browser uses the same borderless visual system, media pages, search, settings, skeletons, and live activity notices as TV. |
+| **Finished artwork everywhere** | Missing or failed posters, backdrops, and episode stills fall back to generated artwork that matches the app's dark visual style while real artwork always loads first. |
 | **Guided first run** | A full-screen welcome transition leads into centered, reversible owner and library setup. Add one or more folders, name each anything, keep drafts across Back, scan Docker shared folders automatically, finish with an optional tested API keys step, and a full-width ready celebration that fades into your library. |
 | **Playback built for real libraries** | FFmpeg handles HLS remuxing and CPU or hardware-accelerated transcoding, with direct play, quality selection, multiple audio tracks, embedded subtitles, online subtitle search, chapters, and timeline previews. |
 | **Libraries and custom Decks** | Scan existing movie and TV folders, combine selected libraries into custom Decks, mark favorites, and move between titles without reorganizing your files. |
@@ -112,7 +113,7 @@ See [docs/upgrades.md](docs/upgrades.md) for the staged release, health check, d
 5. Press **Go to your library** on the ready screen to fade into your library. You can change API keys later under **Settings → API keys**.
 6. Use **Settings → Media Libraries** to rescan, review the latest result, or create custom Decks.
 
-Playback works without any API keys. Adding a valid TMDB key searches for matching titles and fills in posters, overviews, genres, ratings, and backdrops while keeping existing files and watch progress. To separate same-name titles, include the release or premiere year in folder or file names, such as `Little Women (1994).mkv`, `Little Women (2019).mkv`, and `Little Women (2017)/Season 01/`.
+Playback works without any API keys. Adding a valid TMDB key searches for matching titles and fills in posters, overviews, genres, ratings, and backdrops while keeping existing files and watch progress. When artwork is unavailable or fails to load, generated placeholders fill posters, backdrops, and episode stills. To separate same-name titles, include the release or premiere year in folder or file names, such as `Little Women (1994).mkv`, `Little Women (2019).mkv`, and `Little Women (2017)/Season 01/`.
 
 ## Switching from Plex
 

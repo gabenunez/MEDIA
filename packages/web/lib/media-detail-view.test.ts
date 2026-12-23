@@ -40,7 +40,7 @@ describe("shared web and TV media detail", () => {
     const actionsAt = mediaView.indexOf("<TvEpisodeActions", linkEnd);
     expect(playAt).toBeGreaterThan(-1);
     expect(mediaView.slice(linkAt, linkEnd)).toContain("ep.stillPath");
-    expect(mediaView.slice(linkAt, linkEnd)).toContain("<EpisodeSpriteArtwork");
+    expect(mediaView.slice(linkAt, linkEnd)).toContain("<EpisodeStillArtwork");
     expect(mediaView.slice(linkAt, linkEnd)).toContain("episodeId={ep.id}");
     expect(mediaView.slice(linkAt, linkEnd)).toContain("{ep.title");
     expect(mediaView.slice(linkAt, linkEnd)).toContain("tv-media-episode-progress");

@@ -392,16 +392,18 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
 
   return (
     <div className="tv-home-page" data-home-enter={homeEntering ? "true" : undefined}>
-      {spotlight && <TvHomeSpotlight featured={spotlight} tv={isTv} />}
-      {!spotlight && <h1 className="sr-only">MEDIA!</h1>}
-
       {!isTv && showMetadataTip && (
-        <div className="catalog-home-notices mb-5 space-y-3">
-          <p className="max-w-2xl rounded-xl bg-card/70 p-4 text-sm text-muted-foreground">
-            Want posters and descriptions? Add a TMDB key in <TvFocusLink href={routes.apiKeys()} className="font-semibold text-foreground underline">API key settings</TvFocusLink>.
-          </p>
+        <div data-home-tmdb-notice className="border-b border-border/50 bg-card/80 py-3">
+          <div className="web-page-container web-page-gutter">
+            <p className="text-sm text-muted-foreground">
+              Want posters and descriptions? Add a TMDB key in{" "}
+              <TvFocusLink href={routes.apiKeys()} className="font-semibold text-foreground underline">API key settings</TvFocusLink>.
+            </p>
+          </div>
         </div>
       )}
+      {spotlight && <TvHomeSpotlight featured={spotlight} tv={isTv} />}
+      {!spotlight && <h1 className="sr-only">MEDIA!</h1>}
 
       {continueFirst
         ? [continueShelf, freshShelf]

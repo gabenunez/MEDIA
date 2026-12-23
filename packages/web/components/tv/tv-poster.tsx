@@ -9,9 +9,9 @@ import Link from "next/link";
 import { tvPosterLinkClassName } from "@/components/tv/tv-focus-link";
 import { prefetchPosterFocus } from "@/lib/prefetch-artwork";
 import { cn } from "@/lib/utils";
-import { Clapperboard, Tv } from "lucide-react";
 import { useTvMode } from "@/lib/tv-mode";
 import { MediaImage } from "@/components/media-image";
+import { MediaArtPlaceholder } from "@/components/lazy-media-art-placeholder";
 import { measurePosterTitleMarquee, PosterTitle } from "@/components/poster-title";
 import { measureTvMarqueeShift } from "@/lib/tv-marquee";
 import { hasAndroidUhdDisplay } from "@/lib/android-bridge";
@@ -52,6 +52,8 @@ export const TvPoster = memo(function TvPoster({
   const hd = onTvHome && (hasAndroidUhdDisplay() || isTv4KClient() ||
     (landscape && (!item.backdropPath || item.backdropPath === item.posterPath)));
   const imageUrl = tvImageUrl(landscape ? item.backdropPath ?? item.posterPath : item.posterPath, { hd });
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const showImage = Boolean(imageUrl && failedImageUrl !== imageUrl);
   const inGrid = layout === "grid";
   const useTitleMarquee = onTv || item.type === "movie";
   const detail = subtitle ?? (inGrid
@@ -111,7 +113,7 @@ export const TvPoster = memo(function TvPoster({
           "tv-poster-art poster-shadow relative overflow-hidden bg-muted",
           inGrid ? "rounded-xl" : "rounded-lg",
         )}>
-          {imageUrl ? (
+          {showImage ? (
             <MediaImage
               src={imageUrl}
               alt=""
@@ -133,15 +135,14 @@ export const TvPoster = memo(function TvPoster({
                   : "(min-width: 3200px) and (min-height: 1600px) 11rem, (min-width: 1920px) 7.5rem, 7rem"
               }
               className={cn("object-cover", landscape && !item.backdropPath && "object-[center_30%]")}
+              onError={() => setFailedImageUrl(imageUrl ?? null)}
             />
           ) : (
-            <div className="signal-grid absolute inset-0 flex items-center justify-center text-primary/70" aria-hidden="true">
-              {item.type === "movie" ? (
-                <Clapperboard className="h-8 w-8" />
-              ) : (
-                <Tv className="h-8 w-8" />
-              )}
-            </div>
+            <MediaArtPlaceholder
+              variant={landscape ? "landscape" : "poster"}
+              seed={item.id}
+              mediaType={item.type}
+            />
           )}
 
           {progress !== undefined && progress > 0 && (

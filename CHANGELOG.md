@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.0.3-beta.35 - 2026-12-22
+
+> **Beta release.** Added generated fallback artwork and cleaned up the Home notice area.
+
+### Artwork
+
+- Added inline SVG placeholders for missing or failed posters, backdrops, episode stills, search results, profile titles, and countdown previews.
+- Seeded artwork by title or episode so cards vary while matching the dark Home hero treatment.
+- Lazy-loaded the placeholder renderer so pages with real artwork do not download it until a fallback appears.
+
+### Home
+
+- Removed the phone installation callout and its unused install-offer helpers.
+- Moved the optional TMDB key notice into the full-width strip directly below the navigation bar.
+
 ## 1.0.3-beta.34 - 2026-12-22
 
 > **Beta release.** Expanded the final ready celebration to the full width of the setup card.

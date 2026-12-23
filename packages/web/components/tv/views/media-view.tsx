@@ -35,6 +35,7 @@ import {
 } from "@/lib/tv-episode-list";
 import { cn } from "@/lib/utils";
 import { MediaImage } from "@/components/media-image";
+import { MediaArtPlaceholder } from "@/components/lazy-media-art-placeholder";
 import { MediaTitle } from "@/components/media-title";
 import { invalidateApiCache } from "@/lib/api-cache";
 import { api } from "@/lib/api";
@@ -71,8 +72,11 @@ function EpisodeSpriteArtwork({
 
   if (!style) {
     return (
-      <div className="flex h-full items-center justify-center font-mono text-base font-bold text-muted-foreground">
-        {String(episodeNumber).padStart(2, "0")}
+      <div className="relative h-full w-full">
+        <MediaArtPlaceholder variant="landscape" seed={episodeId} mediaType="tv" />
+        <span className="absolute inset-0 z-[3] flex items-center justify-center font-mono text-base font-bold text-white/80 drop-shadow">
+          {String(episodeNumber).padStart(2, "0")}
+        </span>
       </div>
     );
   }
@@ -82,6 +86,40 @@ function EpisodeSpriteArtwork({
       aria-hidden="true"
       className="h-full w-full bg-no-repeat"
       style={style}
+    />
+  );
+}
+
+function EpisodeStillArtwork({
+  episodeId,
+  episodeNumber,
+  stillPath,
+  priority,
+}: {
+  episodeId: number;
+  episodeNumber: number;
+  stillPath?: string | null;
+  priority: boolean;
+}) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = stillPath ? tvImageUrl(stillPath) : null;
+  if (!src || failed === src) {
+    return <EpisodeSpriteArtwork episodeId={episodeId} episodeNumber={episodeNumber} />;
+  }
+  return (
+    <MediaImage
+      src={src}
+      alt=""
+      fill
+      // Only eagerly load the handful above the fold; lazy-load
+      // the rest so navigating to a long season doesn't decode
+      // every still at once (slow on TV WebViews).
+      priority={priority}
+      loading={priority ? "eager" : "lazy"}
+      quality={TV_LIST_IMAGE_QUALITY}
+      sizes="(min-width: 1200px) and (min-height: 675px) clamp(8rem, 22vh, 10rem), clamp(5.5rem, 29vh, 8rem)"
+      className="object-cover"
+      onError={() => setFailed(src)}
     />
   );
 }
@@ -254,7 +292,20 @@ function TvMediaViewContent({
   const episodeSectionRef = useRef<HTMLElement>(null);
   const seasonSwitchRef = useRef<HTMLButtonElement | null>(null);
   const [nativeUhd, setNativeUhd] = useState(false);
+  const [failedArtwork, setFailedArtwork] = useState<Set<string>>(() => new Set());
+  const markArtworkFailed = useCallback((url: string | null) => {
+    if (!url) return;
+    setFailedArtwork((current) => {
+      if (current.has(url)) return current;
+      const next = new Set(current);
+      next.add(url);
+      return next;
+    });
+  }, []);
   useLayoutEffect(() => setNativeUhd(hasAndroidUhdDisplay()), []);
+  useEffect(() => {
+    setFailedArtwork(new Set());
+  }, [media.id]);
   const [titleMenu, setTitleMenu] = useState<"more" | "match" | null>(null);
   const [episodeActionMenuId, setEpisodeActionMenuId] = useState<number | null>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -406,7 +457,9 @@ function TvMediaViewContent({
 
   const backdropUrl = tvImageUrl(media.backdropPath, { hd: true });
   const posterUrl = tvImageUrl(media.posterPath, { hd: true });
-  const backdrop = backdropUrl ?? (showSeasons ? posterUrl : null);
+  const rawBackdrop = backdropUrl ?? (showSeasons ? posterUrl : null);
+  const backdrop = rawBackdrop && !failedArtwork.has(rawBackdrop) ? rawBackdrop : null;
+  const posterAvailable = posterUrl && !failedArtwork.has(posterUrl) ? posterUrl : null;
   const originalBackdrop = api.imageUrl(media.backdropPath, { hd: "original" });
   const watchedEpisodeCount = episodes.filter((ep) =>
     episodeWatchedOverrides[ep.id] ?? isWatchCompleted(
@@ -465,7 +518,7 @@ function TvMediaViewContent({
           <source media={nativeUhd ? undefined : TV_UHD_HERO_MEDIA} srcSet={originalBackdrop} />
           {/* The artwork endpoint serves the original without resizing. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={backdrop} alt="" fetchPriority="high" className="tv-media-background absolute inset-0 h-full w-full object-cover" />
+          <img src={backdrop} alt="" fetchPriority="high" className="tv-media-background absolute inset-0 h-full w-full object-cover" onError={() => markArtworkFailed(backdrop)} />
         </picture>
       ) : backdrop ? (
         <MediaImage
@@ -476,8 +529,11 @@ function TvMediaViewContent({
           quality={TV_HERO_IMAGE_QUALITY}
           sizes={backdropUrl ? "100vw" : "48vw"}
           className="tv-media-background object-cover"
+          onError={() => markArtworkFailed(backdrop)}
         />
-      ) : null}
+      ) : (
+        <MediaArtPlaceholder variant="hero" seed={media.id} mediaType={media.type} />
+      )}
       <div className="tv-media-scrim absolute inset-0" />
     </div>
   );
@@ -503,16 +559,23 @@ function TvMediaViewContent({
             <div className="tv-media-identity flex items-start gap-4">
               {!backdrop && posterUrl && (
                 <div className="tv-media-poster shrink-0">
-                  <MediaImage
-                    src={posterUrl}
-                    alt=""
-                    width={112}
-                    height={168}
-                    priority
-                    quality={TV_HERO_IMAGE_QUALITY}
-                    sizes="7rem"
-                    className="aspect-[2/3] w-full rounded-xl poster-shadow"
-                  />
+                  {posterAvailable ? (
+                    <MediaImage
+                      src={posterAvailable}
+                      alt=""
+                      width={112}
+                      height={168}
+                      priority
+                      quality={TV_HERO_IMAGE_QUALITY}
+                      sizes="7rem"
+                      className="aspect-[2/3] w-full rounded-xl poster-shadow"
+                      onError={() => markArtworkFailed(posterUrl)}
+                    />
+                  ) : (
+                    <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl poster-shadow">
+                      <MediaArtPlaceholder variant="poster" seed={media.id} mediaType={media.type} />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -696,26 +759,12 @@ function TvMediaViewContent({
                         className="tv-media-episode flex min-w-0 flex-1 items-center"
                       >
                       <div className="tv-episode-still relative shrink-0 overflow-hidden rounded-lg bg-muted">
-                        {ep.stillPath ? (
-                          <MediaImage
-                            src={tvImageUrl(ep.stillPath)}
-                            alt=""
-                            fill
-                            // Only eagerly load the handful above the fold; lazy-load
-                            // the rest so navigating to a long season doesn't decode
-                            // every still at once (slow on TV WebViews).
-                            priority={episodeIndex < 5}
-                            loading={episodeIndex < 5 ? "eager" : "lazy"}
-                            quality={TV_LIST_IMAGE_QUALITY}
-                            sizes="(min-width: 1200px) and (min-height: 675px) clamp(8rem, 22vh, 10rem), clamp(5.5rem, 29vh, 8rem)"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <EpisodeSpriteArtwork
-                            episodeId={ep.id}
-                            episodeNumber={ep.episodeNumber}
-                          />
-                        )}
+                        <EpisodeStillArtwork
+                          episodeId={ep.id}
+                          episodeNumber={ep.episodeNumber}
+                          stillPath={ep.stillPath}
+                          priority={episodeIndex < 5}
+                        />
                         {!episodeWatched && progressPct > 0 && (
                           <div className="absolute inset-x-0 bottom-0 h-1 bg-black/55" aria-hidden="true">
                             <div className="h-full bg-primary" style={{ width: `${progressPct}%` }} />

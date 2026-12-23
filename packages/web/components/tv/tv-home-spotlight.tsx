@@ -1,6 +1,7 @@
 import { Info, Play } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 import { MediaImage } from "@/components/media-image";
+import { MediaArtPlaceholder } from "@/components/lazy-media-art-placeholder";
 import { MediaTitle } from "@/components/media-title";
 import { TvFocusLink } from "@/components/tv/tv-focus-link";
 import type { TvHomeSpotlightData } from "@/lib/tv-home-spotlight";
@@ -12,38 +13,43 @@ import { rememberMediaType } from "@/lib/media-type-hints";
 
 export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightData; tv: boolean }) {
   const [nativeUhd, setNativeUhd] = useState(false);
+  const [failedArt, setFailedArt] = useState<string | null>(null);
   useLayoutEffect(() => setNativeUhd(tv && hasAndroidUhdDisplay()), [tv]);
 
   const backdropPath = (tv && featured.seriesBackdropPath) || featured.backdropPath;
   const path = backdropPath || featured.posterPath;
   const art = api.imageUrl(path, { hd: tv });
+  const displayedArt = art && failedArt !== art ? art : null;
   const original = tv ? api.imageUrl(path, { hd: "original" }) : null;
   const ActionIcon = featured.detailsHref ? Play : Info;
   const rememberType = () => rememberMediaType(featured.mediaId, featured.mediaType);
 
   return (
-    <section className="tv-home-spotlight" data-tv-spotlight-no-art={art ? undefined : ""} aria-labelledby="tv-home-spotlight-title">
+    <section className="tv-home-spotlight" data-tv-spotlight-no-art={displayedArt ? undefined : ""} aria-labelledby="tv-home-spotlight-title">
       <div className="tv-home-spotlight-art" aria-hidden="true">
-        {art && (
+        {displayedArt ? (
           <div className={cn("tv-home-spotlight-image", !backdropPath && "tv-home-spotlight-poster")}>
             {tv ? (
               <picture>
-                {original !== art && original && <source media={nativeUhd ? undefined : TV_UHD_HERO_MEDIA} srcSet={original} />}
+                {original !== displayedArt && original && <source media={nativeUhd ? undefined : TV_UHD_HERO_MEDIA} srcSet={original} />}
                 {/* The local artwork route supplies the requested resolution directly. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={art} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
+                <img src={displayedArt} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" onError={() => setFailedArt(displayedArt)} />
               </picture>
             ) : (
               <MediaImage
-                src={art}
+                src={displayedArt}
                 fill
                 priority
                 quality={TV_HERO_IMAGE_QUALITY}
                 sizes={backdropPath ? "100vw" : "43vw"}
                 className="object-cover"
+                onError={() => setFailedArt(displayedArt)}
               />
             )}
           </div>
+        ) : (
+          <MediaArtPlaceholder variant="hero" seed={featured.mediaId} mediaType={featured.mediaType} />
         )}
       </div>
       <div data-tv-whole-row="" className="tv-home-spotlight-copy">

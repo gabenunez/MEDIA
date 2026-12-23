@@ -6,7 +6,6 @@ import { ProfileProvider, useProfiles } from "@/components/profile-provider";
 import { ProfileChooser } from "@/components/profile-chooser";
 import { AudioUnlock } from "@/components/audio-unlock";
 import { PwaRegister } from "@/components/pwa-register";
-import { PwaInstallBanner } from "@/components/pwa-install-banner";
 import { ThemeMusicSettingsProvider } from "@/components/theme-music-settings";
 import { SubtitleStylesProvider } from "@/components/subtitle-style-settings";
 import { ScanStatusProvider } from "@/components/scan-status-provider";
@@ -97,7 +96,6 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                           </a>
                           <PwaRegister />
                           <Navbar />
-                          <PwaInstallBanner />
                           <main id="main-content" tabIndex={-1} className="catalog-ui">{children}</main>
                         </div>
                       )}

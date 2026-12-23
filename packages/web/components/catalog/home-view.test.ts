@@ -203,7 +203,10 @@ it("uses the same spotlight on web and exposes shelf and setup links without scr
         .map((card) => card.getAttribute("data-tv-poster-layout")),
     ).toEqual(["landscape", "row", "row"]);
     expect(container.querySelector('a[aria-label="View all: Continue Watching"]')?.getAttribute("href")).toMatch(/^\/continue\/?$/);
-    expect(container.querySelector(".catalog-home-notices a")?.getAttribute("href")).toMatch(/^\/settings\/?#api-keys$/);
+    expect(container.querySelector("[data-home-tmdb-notice] a")?.getAttribute("href")).toMatch(/^\/settings\/?#api-keys$/);
+    expect(container.querySelector(".tv-home-page")?.firstElementChild?.hasAttribute("data-home-tmdb-notice")).toBe(true);
+    expect(container.querySelector("[data-pwa-install-banner]")).toBeNull();
+    expect(container.textContent).not.toContain("Install MEDIA!");
     expect([...container.querySelectorAll("a")].some((link) => /^\/browse\/?$/.test(link.getAttribute("href") ?? ""))).toBe(true);
   } finally {
     mode.tv = true;

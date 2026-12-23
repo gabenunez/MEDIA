@@ -28,6 +28,7 @@ import { useProfiles } from "@/components/profile-provider";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ProfileAvatarPicker } from "@/components/profile-avatar-picker";
 import { MediaImage } from "@/components/media-image";
+import { MediaArtPlaceholder } from "@/components/lazy-media-art-placeholder";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -203,21 +204,23 @@ function ProfileTitleRow({
   };
   action?: React.ReactNode;
 }) {
+  const [posterFailed, setPosterFailed] = useState(false);
+  const posterUrl = api.imageUrl(item.posterPath, { hd: false });
   return (
     <div className="flex items-center gap-2.5 rounded-xl bg-muted/25 px-2 py-1.5">
       <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-muted/70">
-        <MediaImage
-          src={api.imageUrl(item.posterPath, { hd: false })}
-          alt=""
-          width={36}
-          height={36}
-          className="h-9 w-9 object-cover"
-        />
-        {!item.posterPath ? (
-          <span className="absolute inset-0 grid place-items-center text-xs font-bold text-muted-foreground">
-            {item.title.slice(0, 1)}
-          </span>
-        ) : null}
+        {posterUrl && !posterFailed ? (
+          <MediaImage
+            src={posterUrl}
+            alt=""
+            width={36}
+            height={36}
+            className="h-9 w-9 object-cover"
+            onError={() => setPosterFailed(true)}
+          />
+        ) : (
+          <MediaArtPlaceholder variant="poster" seed={item.id} mediaType={item.type} />
+        )}
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-semibold">{item.title}</p>

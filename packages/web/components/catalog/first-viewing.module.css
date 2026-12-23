@@ -25,11 +25,6 @@
   overflow: clip;
 }
 
-:global([data-web-only]):has(.frame) :global([data-pwa-install-banner]),
-:global([data-web-only]):has(.welcome) :global([data-pwa-install-banner]) {
-  display: none;
-}
-
 :global([data-web-only]):has(.frame) > :global(header),
 :global([data-web-only]):has(.welcome) > :global(header) {
   display: none;

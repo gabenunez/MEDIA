@@ -12,9 +12,38 @@ import { Input } from "@/components/ui/input";
 import { TvFocusButton, tvFocusRingClassName } from "@/components/tv/tv-focus-link";
 import { TvWatchSideSheet } from "@/components/tv/tv-watch-settings-menu";
 import { MediaImage } from "@/components/media-image";
+import { MediaArtPlaceholder } from "@/components/lazy-media-art-placeholder";
 import { cn } from "@/lib/utils";
 import { focusFirstWatchMenuItem, focusTvItem } from "@/lib/tv-focus";
 import { registerTvCatalogDialogBack } from "@/lib/tv-back";
+
+function FixMatchPoster({
+  poster,
+  seed,
+  mediaType,
+}: {
+  poster: string | null;
+  seed: number;
+  mediaType: "movie" | "tv";
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="relative h-[4.5rem] w-[3rem] shrink-0 overflow-hidden rounded-lg bg-muted">
+      {poster && !failed ? (
+        <MediaImage
+          src={poster}
+          alt=""
+          width={48}
+          height={72}
+          className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <MediaArtPlaceholder variant="poster" seed={seed} mediaType={mediaType} />
+      )}
+    </div>
+  );
+}
 
 interface FixMatchDialogProps {
   open: boolean;
@@ -289,19 +318,7 @@ export function FixMatchDialog({
               const applying = applyingId === result.tmdbId;
               const body = (
                 <>
-                  <div className="h-[4.5rem] w-[3rem] shrink-0 overflow-hidden rounded-lg bg-muted">
-                    {poster ? (
-                      <MediaImage
-                        src={poster}
-                        alt=""
-                        width={48}
-                        height={72}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="signal-grid h-full w-full" />
-                    )}
-                  </div>
+                  <FixMatchPoster poster={poster} seed={result.tmdbId} mediaType={result.type} />
                   <div className="min-w-0 flex-1 text-left">
                     <p className={cn("font-medium text-foreground", tv ? "break-words whitespace-normal" : "truncate")}>
                       {result.title}

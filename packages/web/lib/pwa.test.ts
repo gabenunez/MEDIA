@@ -5,9 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   cacheAuthStatus,
   isIosDevice,
-  isStandalonePwa,
   readCachedAuthStatus,
-  shouldOfferPwaInstall,
   supportsOfflineDownloads,
 } from "./pwa";
 
@@ -85,26 +83,6 @@ describe("supportsOfflineDownloads", () => {
       configurable: true,
       value: original,
     });
-  });
-});
-
-describe("standalone / install offer", () => {
-  it("does not offer install when already standalone", () => {
-    const matchMedia = window.matchMedia;
-    window.matchMedia = ((query: string) =>
-      ({
-        matches: query.includes("standalone"),
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        addListener: () => {},
-        removeListener: () => {},
-        dispatchEvent: () => false,
-        onchange: null,
-      })) as unknown as typeof window.matchMedia;
-    expect(isStandalonePwa()).toBe(true);
-    expect(shouldOfferPwaInstall()).toBe(false);
-    window.matchMedia = matchMedia;
   });
 });
 
