@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.16 - 2026-12-23
+
+> **Beta release.** Poster cards now fill their full rounded frames without inset borders.
+
+### Artwork
+
+- Removed the 1px inset wrapper, inner corner radius, and shadow ring from poster cards so artwork fills the card area.
+- Kept `object-contain` so the full poster image remains visible while the outer rounded corners clip slightly.
+- Applied the shared fix to web, mobile, and Android TV catalog cards.
+
+### Documentation
+
+- Updated README and website feature copy for borderless, full-frame poster cards.
+
 ## 1.1.1-beta.15 - 2026-12-23
 
 > **Beta release.** Hardened web, server, and Android TV security, removed compressed offline downloads, and changed the default port to 1818.

@@ -227,12 +227,15 @@ describe("web desktop max-width container", () => {
     expect(row).not.toMatch(/mask-image:/);
   });
 
-  it("keeps poster artwork rounded, uncropped, inset, and HD on 4K displays", () => {
+  it("fills the rounded poster frame without an inset border while keeping artwork uncropped and HD", () => {
     const poster = readFileSync(path.join(webRoot, "components/tv/tv-poster.tsx"), "utf8");
     expect(poster).toContain("useHighResolutionArtwork()");
     expect(poster).not.toContain("onTvHome && (hasAndroidUhdDisplay()");
-    expect(poster).toContain('"absolute inset-[1px] overflow-hidden"');
-    expect(poster).toContain('inGrid ? "rounded-[11px]" : "rounded-[7px]"');
+    expect(poster).toContain("tv-poster-art relative overflow-hidden bg-muted");
+    expect(poster).not.toContain("inset-[1px]");
+    expect(poster).not.toContain("rounded-[11px]");
+    expect(poster).not.toContain("rounded-[7px]");
+    expect(poster).not.toContain("poster-shadow");
     expect(poster).toContain('"object-contain"');
     expect(poster).not.toContain("object-cover");
   });

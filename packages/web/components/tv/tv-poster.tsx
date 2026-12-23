@@ -108,65 +108,55 @@ export const TvPoster = memo(function TvPoster({
         onNavigate={onOpen ? () => onOpen(item.id) : undefined}
       >
         <div className={cn(
-          "tv-poster-art poster-shadow relative overflow-hidden bg-muted",
+          "tv-poster-art relative overflow-hidden bg-muted",
           inGrid ? "rounded-xl" : "rounded-lg",
         )}>
-          <div
-            className={cn(
-              "absolute inset-[1px] overflow-hidden",
-              inGrid ? "rounded-[11px]" : "rounded-[7px]",
-            )}
-          >
-            {showImage ? (
-              <MediaImage
-                src={imageUrl}
-                alt=""
-                fill
-                priority={priority}
-                loading={loading}
-                quality={TV_LIST_IMAGE_QUALITY}
-                sizes={
-                  !onTv
-                    ? landscape
-                      ? "(max-width: 704px) 11rem, (max-width: 1216px) 25vw, 19rem"
-                      : "(max-width: 640px) 42vw, 10rem"
-                    : onTvHome
-                    ? landscape ? "(max-width: 500px) 44vw, 31vw" : "(max-width: 500px) 24vw, 20vw"
-                    : landscape
-                    ? "(min-width: 3570px) 58rem, (min-width: 740px) 26vw, 12rem"
-                    : inGrid
-                    ? "(min-width: 1920px) 11rem, 9rem"
-                    : "(min-width: 3200px) and (min-height: 1600px) 11rem, (min-width: 1920px) 7.5rem, 7rem"
-                }
-                className={cn(
-                  "object-contain",
-                  inGrid ? "rounded-[11px]" : "rounded-[7px]",
-                )}
-                onError={() => setFailedImageUrl(imageUrl ?? null)}
-              />
-            ) : (
-              <MediaArtPlaceholder
-                variant={landscape ? "landscape" : "poster"}
-                seed={item.id}
-                mediaType={item.type}
-              />
-            )}
+          {showImage ? (
+            <MediaImage
+              src={imageUrl}
+              alt=""
+              fill
+              priority={priority}
+              loading={loading}
+              quality={TV_LIST_IMAGE_QUALITY}
+              sizes={
+                !onTv
+                  ? landscape
+                    ? "(max-width: 704px) 11rem, (max-width: 1216px) 25vw, 19rem"
+                    : "(max-width: 640px) 42vw, 10rem"
+                  : onTvHome
+                  ? landscape ? "(max-width: 500px) 44vw, 31vw" : "(max-width: 500px) 24vw, 20vw"
+                  : landscape
+                  ? "(min-width: 3570px) 58rem, (min-width: 740px) 26vw, 12rem"
+                  : inGrid
+                  ? "(min-width: 1920px) 11rem, 9rem"
+                  : "(min-width: 3200px) and (min-height: 1600px) 11rem, (min-width: 1920px) 7.5rem, 7rem"
+              }
+              className="object-contain"
+              onError={() => setFailedImageUrl(imageUrl ?? null)}
+            />
+          ) : (
+            <MediaArtPlaceholder
+              variant={landscape ? "landscape" : "poster"}
+              seed={item.id}
+              mediaType={item.type}
+            />
+          )}
 
-            {progress !== undefined && progress > 0 && (
-              <div className={cn(
-                "pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-white/25",
-                inGrid ? "h-1.5" : "h-1",
-              )}>
-                <div
-                  className={cn(
-                    "h-full bg-accent",
-                    progress >= 99.5 ? "w-full" : "rounded-r-full",
-                  )}
-                  style={{ width: `${Math.min(100, progress)}%` }}
-                />
-              </div>
-            )}
-          </div>
+          {progress !== undefined && progress > 0 && (
+            <div className={cn(
+              "pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-white/25",
+              inGrid ? "h-1.5" : "h-1",
+            )}>
+              <div
+                className={cn(
+                  "h-full bg-accent",
+                  progress >= 99.5 ? "w-full" : "rounded-r-full",
+                )}
+                style={{ width: `${Math.min(100, progress)}%` }}
+              />
+            </div>
+          )}
         </div>
         {useTitleMarquee ? (
           <PosterTitle
