@@ -9,7 +9,7 @@
   <a href="https://github.com/gabenunez/MEDIA/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabenunez/MEDIA/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
 </p>
 
-> **MEDIA! 1.0 is here.** Install the first stable release with Docker, on Linux, or from source.
+> **MEDIA! 1.1 is here.** Install the latest stable release with Docker, on Linux, or from source.
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 

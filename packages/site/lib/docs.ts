@@ -95,7 +95,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Maintenance",
     question: "Is MEDIA! stable?",
     answer:
-      "Yes. MEDIA! 1.0.0 is the first stable release. The earlier 0.1.x releases remain available as beta history in the changelog. Back up your config and data before upgrading.",
+      "Yes. MEDIA! 1.1.0 is the latest stable release, following the first stable 1.0.0 release. The earlier 0.1.x releases remain available as beta history in the changelog. Back up your config and data before upgrading.",
   },
   {
     id: "plex",

@@ -464,9 +464,9 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.0.0", label: "First stable release", color: colors.cyan },
-    { version: "v0.1.409", label: "TV usability and theme music", color: colors.cyanSoft },
-    { version: "v0.1.408", label: "Android TV brand icon", color: colors.lime },
+    { version: "v1.1.0", label: "Profiles, onboarding, and casting", color: colors.cyan },
+    { version: "v1.0.3-beta.37", label: "Dismissible Home notice", color: colors.cyanSoft },
+    { version: "v1.0.2", label: "Direct video downloads", color: colors.lime },
   ];
   return (
     <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 430, height: 388 }}>

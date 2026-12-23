@@ -2,6 +2,54 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.1.0 - 2026-12-22
+
+MEDIA! 1.1 is the latest stable release. It brings the complete 1.0.3 beta line into the default stable channel, adding household profiles, Docker-aware guided onboarding, casting improvements, generated fallback artwork, and stronger update recovery.
+
+### Profiles and household controls
+
+- Added Owner, Adult, and Kids profiles with separate watch progress, favorites, watched history, and Continue Watching across web and Android TV.
+- Added optional PIN checks, owner-controlled adult permissions, Kids maturity limits, hiding unrated titles, and per-profile title exclusions without removing anything from the library.
+- Added custom profile pictures with client-side crop and zoom, lossless uploads, immediate updates across the app, and persistent storage in the data directory across restarts and updates.
+- Added a dedicated Profiles page, profile chooser, and Settings shortcut so switching or editing profiles no longer requires a refresh.
+
+### Guided onboarding and Docker
+
+- Added a full-screen Welcome to MEDIA transition, centered reversible setup cards, Back navigation that keeps drafts, validation that disables incomplete actions, and a full-width ready celebration with reduced-motion support.
+- Added multi-folder library setup with Movies, TV Shows, or custom library names, duplicate path protection, and Docker shared-folder shortcuts in onboarding, Browse, Media Libraries, Decks, and download alias pickers.
+- Added an optional API keys step for TMDB, fanart.tv, OpenSubtitles, and Wyzie with provider validation before keys are saved. Playback and setup still work without any API keys.
+- Moved the TMDB notice directly below the navigation bar, made it dismissible on desktop and mobile, and removed the phone installation callout.
+
+### Artwork and interface
+
+- Added lightweight inline SVG fallback artwork for missing or failed posters, backdrops, episode stills, search results, profile titles, and countdown previews, loaded only when needed.
+- Added episode thumbnail fallback from cached timeline sprites when external still artwork is unavailable.
+- Expanded and centered the desktop Home backdrop, capped desktop typography, contained shelf rows, added overflow edge fades, and hid native shelf scrollbars.
+- Refined web episode actions, moved direct downloads onto movie and series pages, improved TV series episode layout, and refreshed the Android TV vector launcher icons.
+
+### Playback, casting, and downloads
+
+- Added guarded Chromecast controls with reliable HTTPS media loading, subtitles, resume position, explicit connection and no-device states, and a mobile watch layout that keeps cast controls inside the viewport.
+- Added native AirPlay controls on supported Safari and WebKit devices with signed, short-lived media URLs so authenticated playback works on AirPlay receivers.
+- Kept original direct downloads on phones and desktop and compressed offline saving on Android.
+
+### Reliability and updates
+
+- Rebuilt source and Linux updates around staged blue/green releases with a stable gateway, release-aware health checks, SQLite backups, migration preflight, active stream draining, atomic promotion, rollback, and automatic failover.
+- Added runtime and slot supervisors that recover unhealthy or crashed releases and clean up orphaned child processes.
+- Fixed authenticated reverse-proxy rewrites over HTTPS, preserved forwarded public origins, and improved proxy compatibility for Cast and update flows.
+
+### Documentation and website
+
+- Updated the README, Docker and reverse-proxy guides, upgrade documentation, Android TV quality checklist, Play Store listing assets, privacy disclosures, setup copy, FAQ answers, and promotional site release visuals.
+- Updated the stable site metadata and release fallback to report MEDIA! 1.1.0 as the latest stable release.
+
+### Installing or upgrading
+
+- **Docker:** Use `ghcr.io/gabenunez/media:latest`, or pin `ghcr.io/gabenunez/media:v1.1.0` for reproducible deploys.
+- **Docker updates:** Run `docker compose pull && docker compose up -d`. Config, catalog data, profile pictures, and settings remain in the mounted volumes.
+- **Linux and source installs:** Run `./update.sh` or use **Settings → Updates**. Updates stage beside the running server and keep the previous release available for rollback and automatic failover.
+
 ## 1.0.3-beta.37 - 2026-12-22
 
 > **Beta release.** Made the TMDB notice on Home dismissible.
