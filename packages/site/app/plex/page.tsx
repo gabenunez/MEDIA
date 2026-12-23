@@ -22,7 +22,7 @@ export default function PlexPage() {
             then add the movie and TV folders you already use with Plex.
           </li>
           <li>
-            <strong>Stop Plex and find its database.</strong> In MEDIA!, open <strong>Settings → Import from Plex</strong>.
+            <strong>Stop Plex and find its database.</strong> In MEDIA!, open <strong>Settings → Connections → Import from Plex</strong>.
             If the database isn’t detected, enter the path to <code>com.plexapp.plugins.library.db</code> as seen by the MEDIA! server.
             With Docker, mount Plex’s config folder read-only and use the path inside the container.
           </li>

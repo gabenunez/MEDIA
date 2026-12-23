@@ -52,3 +52,30 @@ it("keeps controls and help text hidden until a collapsible section is expanded"
 
   await act(async () => root.unmount());
 });
+
+it("keeps non-collapsible sections open with their status visible", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(createElement(
+      SettingsSection,
+      {
+        icon: KeyRound,
+        title: "API keys",
+        description: "Connect optional services.",
+        status: "2 of 4 configured",
+        statusTone: "positive",
+        children: createElement("button", { type: "button", "aria-label": "Save test key" }, "Save"),
+      },
+    ));
+  });
+
+  expect(container.querySelector("button[aria-expanded]")).toBeNull();
+  expect(container.textContent).toContain("2 of 4 configured");
+  expect(container.textContent).toContain("Connect optional services.");
+  expect(container.querySelector('[aria-label="Save test key"]')).toBeTruthy();
+
+  await act(async () => root.unmount());
+});

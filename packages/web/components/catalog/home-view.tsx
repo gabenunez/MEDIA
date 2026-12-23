@@ -500,7 +500,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
               ? "Check that your library folders contain videos, then scan again in Settings."
               : "Add a movie or TV folder in Settings to start a scan."}
           </p>
-          <TvFocusLink href={routes.settings()} className="inline-flex min-h-11 items-center px-4 font-semibold">
+          <TvFocusLink href={isTv ? routes.settings() : routes.settingsSection("media-libraries")} className="inline-flex min-h-11 items-center px-4 font-semibold">
             Open settings
           </TvFocusLink>
         </div>

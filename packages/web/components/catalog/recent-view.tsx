@@ -16,7 +16,7 @@ export function RecentView({ initialPage }: { initialPage?: PaginatedPageData<Me
       loadPage={api.getRecentlyAdded}
       describe={(total) => total ? `${total} titles` : undefined}
       empty="Nothing here yet."
-      emptyAction={{ href: routes.settings(), label: "Open settings" }}
+      emptyAction={{ href: routes.settingsSection("media-libraries"), label: "Open settings" }}
       renderItem={(item, index) => <TvPoster key={item.id} item={item} layout="grid" priority={index < 8} />}
     />
   );

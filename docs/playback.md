@@ -69,7 +69,7 @@ Analysis runs in the background, one file at a time, at low process priority. It
 
 ## Background job progress
 
-Open **Settings → Background jobs** to see live progress for background media work. The dashboard polls the server every few seconds and shows:
+Open **Settings → Playback → Background jobs** to see live progress for background media work. The dashboard polls the server every few seconds and shows:
 
 - Movie credits, episode credits, and season intro analysis, each with completed and total counts.
 - The title currently being analyzed and its stage, such as checking embedded chapters, sampling audio, analyzing picture, or matching intro music.
@@ -80,7 +80,7 @@ Background work pauses while a stream is active and resumes automatically after 
 
 ## Playback session dashboard
 
-Open **Settings → Playback sessions** to see live HLS activity. The dashboard polls the server every two seconds and shows:
+Open **Settings → Playback → Playback sessions** to see live HLS activity. The dashboard polls the server every two seconds and shows:
 
 - Active and starting transcodes/remuxes, with media title and episode label.
 - Quality tier, CPU or hardware encoder, selected audio track, and burned bitmap subtitle.

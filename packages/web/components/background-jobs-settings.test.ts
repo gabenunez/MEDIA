@@ -64,7 +64,7 @@ afterEach(() => {
 });
 
 describe("BackgroundJobsSettings", () => {
-  it("opens when work is active and shows current jobs with their progress", async () => {
+  it("shows current jobs with their progress while work is active", async () => {
     mocks.getBackgroundJobs.mockResolvedValue(runningSnapshot);
     const container = document.createElement("div");
     document.body.append(container);
@@ -78,8 +78,7 @@ describe("BackgroundJobsSettings", () => {
         expect(container.textContent).toContain("Dune: Part Two (2024)");
       });
 
-      const toggle = container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
-      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      expect(container.querySelector("button[aria-expanded]")).toBeNull();
       expect(container.textContent).toContain("Running");
       expect(container.textContent).toContain("Movie credits");
       expect(container.textContent).toContain("4 of 10");
@@ -98,7 +97,7 @@ describe("BackgroundJobsSettings", () => {
     }
   });
 
-  it("stays collapsed when everything is up to date", async () => {
+  it("stays open with its summary when everything is up to date", async () => {
     mocks.getBackgroundJobs.mockResolvedValue(completeSnapshot);
     const container = document.createElement("div");
     document.body.append(container);
@@ -111,11 +110,7 @@ describe("BackgroundJobsSettings", () => {
       await vi.waitFor(() => {
         expect(container.textContent).toContain("Up to date");
       });
-      const toggle = container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
-      expect(toggle.getAttribute("aria-expanded")).toBe("false");
-
-      await act(async () => toggle.click());
-      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      expect(container.querySelector("button[aria-expanded]")).toBeNull();
       expect(container.textContent).toContain("10 of 10");
       expect(container.textContent).toContain("60 of 60");
     } finally {

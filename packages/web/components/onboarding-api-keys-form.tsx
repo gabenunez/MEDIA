@@ -195,7 +195,7 @@ export function OnboardingApiKeysForm({
         <Button type="button" onClick={onContinue} disabled={saving !== null}>Continue</Button>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Keys are tested before saving. All API keys are optional. You can skip this and change them later in Settings → API keys.
+        Keys are tested before saving. All API keys are optional. You can skip this and change them later in Settings → Connections → API keys.
       </p>
     </div>
   );

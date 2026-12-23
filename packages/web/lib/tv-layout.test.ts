@@ -206,6 +206,23 @@ describe("web desktop max-width container", () => {
     expect(row).not.toMatch(/mask-image:/);
   });
 
+  it("clips web poster artwork to the same rounded corners as its frame", () => {
+    const posterArt = extractCssBlock(css, ".catalog-ui .tv-poster-art {");
+    expect(posterArt).toMatch(/--tv-poster-corner-radius:\s*0\.5rem/);
+    expect(posterArt).toMatch(/border-radius:\s*var\(--tv-poster-corner-radius\)/);
+    expect(posterArt).toMatch(/-webkit-clip-path:\s*inset\(0 round var\(--tv-poster-corner-radius\)\)/);
+    expect(posterArt).toMatch(/clip-path:\s*inset\(0 round var\(--tv-poster-corner-radius\)\)/);
+
+    const gridPoster = extractCssBlock(
+      css,
+      ".catalog-ui [data-tv-poster-layout=\"grid\"] .tv-poster-art {",
+    );
+    expect(gridPoster).toMatch(/--tv-poster-corner-radius:\s*0\.75rem/);
+
+    const poster = readFileSync(path.join(webRoot, "components/tv/tv-poster.tsx"), "utf8");
+    expect(poster).toContain('rounded-[inherit] object-contain');
+  });
+
   it("keeps TV catalog geometry full-width", () => {
     const shared = readCssCustomProps(extractCssBlock(css, ".tv-ui, .catalog-ui {"));
     const catalog = readCssCustomProps(extractCssBlock(css, "\n  .catalog-ui {"));

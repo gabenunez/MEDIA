@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowUpCircle,
   CheckCircle2,
@@ -21,11 +21,9 @@ import { cn } from "@/lib/utils";
 export function UpdateManager() {
   const { status, loading, checking, refresh, setIncludeBetaReleases } = useUpdateStatus();
   const { applying, message, error, applyUpdate } = useApplyUpdate();
-  const [expanded, setExpanded] = useState(false);
   const [savingBetaPreference, setSavingBetaPreference] = useState(false);
   const [optimisticBetaPreference, setOptimisticBetaPreference] = useState<boolean | null>(null);
   const [betaPreferenceMessage, setBetaPreferenceMessage] = useState<string | null>(null);
-  const hadAttention = useRef(false);
 
   const releaseDate = formatReleaseDate(status?.publishedAt ?? null);
   const includeBetaReleases =
@@ -53,11 +51,6 @@ export function UpdateManager() {
               ? "Newer build"
               : "Up to date"
             : "Unknown";
-
-  useEffect(() => {
-    if (needsAttention && !hadAttention.current) setExpanded(true);
-    hadAttention.current = needsAttention;
-  }, [needsAttention]);
 
   useEffect(() => {
     setOptimisticBetaPreference(null);
@@ -94,9 +87,6 @@ export function UpdateManager() {
     <SettingsSection
       icon={ArrowUpCircle}
       title="Updates"
-      collapsible
-      open={expanded}
-      onOpenChange={setExpanded}
       status={updateStatus}
       statusTone={needsAttention ? "attention" : status?.latestVersion ? "positive" : "neutral"}
     >

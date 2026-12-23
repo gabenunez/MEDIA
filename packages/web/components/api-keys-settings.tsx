@@ -15,7 +15,6 @@ type ApiKeysSettingsProps = {
 
 export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
   const section = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState(false);
   const [tmdbKey, setTmdbKey] = useState("");
   const [fanartKey, setFanartKey] = useState("");
   const [osKey, setOsKey] = useState("");
@@ -46,7 +45,6 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
     // Settings loads asynchronously, so the anchor may not exist when navigation runs.
     const revealFromHash = () => {
       if (window.location.hash !== `#${API_KEYS_SECTION_ID}`) return;
-      setExpanded(true);
       section.current?.scrollIntoView({ block: "start", behavior: "instant" });
       section.current?.focus({ preventScroll: true });
     };
@@ -153,9 +151,6 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
       id={API_KEYS_SECTION_ID}
       tabIndex={-1}
       className="scroll-mt-24 focus:outline-none"
-      collapsible
-      open={expanded}
-      onOpenChange={setExpanded}
       status={apiKeyStatus}
       statusTone={configuredCount === 4 ? "positive" : "neutral"}
       icon={KeyRound}

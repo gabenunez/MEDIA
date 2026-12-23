@@ -47,7 +47,7 @@ simple image pull — nothing is lost.
    docker compose up -d
    ```
 
-4. Open **http://localhost:8096**. Under **Add your folders**, MEDIA! detects the container and lists folders already shared under `/media` and `/mnt`. Select one or more folders, choose whether each should scan as Movies or TV Shows, optionally give each a custom name, then select **Add libraries and scan**. You can also enter a custom folder path, or follow the on-screen volume and `docker compose up -d --force-recreate` steps if you need to expose another host drive. The same shared-folder guidance remains available from **Browse** and **Settings → Media Libraries**.
+4. Open **http://localhost:8096**. Under **Add your folders**, MEDIA! detects the container and lists folders already shared under `/media` and `/mnt`. Select one or more folders, choose whether each should scan as Movies or TV Shows, optionally give each a custom name, then select **Add libraries and scan**. You can also enter a custom folder path, or follow the on-screen volume and `docker compose up -d --force-recreate` steps if you need to expose another host drive. The same shared-folder guidance remains available from **Browse** and **Settings → Libraries → Media Libraries**.
 
 After scanning finds titles, MEDIA! offers an optional API keys step before the ready screen; keys are tested before saving and can be changed later in Settings. Press **Go to your library** when ready. Add a [TMDB API key](https://www.themoviedb.org/settings/api) for posters and descriptions, or set `TMDB_API_KEY` before starting the container for the first time.
 
@@ -77,7 +77,7 @@ docker compose up -d
 
 Your config, database, watch history, and artwork are in the `/config` and
 `/data` volumes, so they carry over untouched. The in-app updater is disabled
-inside containers and **Settings → Updates** keeps this command visible instead.
+inside containers and **Settings → System → Updates** keeps this command visible instead.
 
 Docker Compose replaces the container, so expect a brief connection gap while
 the new container starts. Native Linux/systemd and source installs use the
@@ -126,7 +126,7 @@ or use the Settings page.
 
 MEDIA! detects supported encoders and runs a small startup test before using
 them. Streaming and phone offline exports use the selected hardware encoder;
-CPU encoding is the automatic fallback. Configure it in **Settings → Video
+CPU encoding is the automatic fallback. Configure it in **Settings → Playback → Video
 encoding**, or in `config/config.yaml`:
 
 ```yaml

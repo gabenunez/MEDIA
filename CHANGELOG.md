@@ -1,6 +1,27 @@
 # Changelog
 
-> **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
+> **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
+
+## 1.1.1-beta.10 - 2026-12-23
+
+> **Beta release.** Redesigned web Settings as focused Studio tabs and made poster artwork fit cleanly without cropping.
+
+### Settings Studio
+
+- Reorganized `/settings` into Libraries, Playback, Connections, Household, and System tabs.
+- Mapped all existing settings into the new tabs, removed accordion behavior, and kept every setting visible and mounted so drafts survive tab switches.
+- Added a working Jump to setting picker, keyboard tab navigation, responsive mobile tab scrolling, and a Studio-matched loading skeleton.
+- Updated contextual links from notifications, onboarding, and empty states to open the correct Studio tab or section, including legacy `#api-keys` deep links.
+- Updated README, website, Docker, playback, reverse proxy, and Plex instructions to use the new navigation paths.
+
+### Poster artwork
+
+- Switched poster images to `object-contain` so the complete image stays visible inside each card.
+- Added rounded clipping to the artwork frame and inherited image radius so artwork and progress bars stay inside the card corners across browsers.
+
+### Documentation
+
+- Refreshed the web settings screenshot and feature copy for Settings Studio and uncropped poster artwork.
 
 ## 1.1.1-beta.9 - 2026-12-23
 

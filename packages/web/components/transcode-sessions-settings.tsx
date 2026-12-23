@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   Cpu,
@@ -143,8 +143,6 @@ export function TranscodeSessionsSettings() {
   const [stoppingId, setStoppingId] = useState<string | null>(null);
   const [stoppingAll, setStoppingAll] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [expanded, setExpanded] = useState(false);
-  const hadActivity = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -202,13 +200,6 @@ export function TranscodeSessionsSettings() {
     () => (report?.sessions ?? []).filter(transcodeSessionIsActive),
     [report],
   );
-  const needsAttention = active.length > 0 || Boolean(error);
-
-  useEffect(() => {
-    if (needsAttention && !hadActivity.current) setExpanded(true);
-    hadActivity.current = needsAttention;
-  }, [needsAttention]);
-
   const sessionStatus = error
     ? "Connection issue"
     : summary.activeCount > 0
@@ -217,9 +208,6 @@ export function TranscodeSessionsSettings() {
 
   return (
     <SettingsSection
-      collapsible
-      open={expanded}
-      onOpenChange={setExpanded}
       status={sessionStatus}
       statusTone={error ? "attention" : summary.activeCount > 0 ? "positive" : "neutral"}
       icon={Activity}

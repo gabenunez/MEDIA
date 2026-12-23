@@ -1,4 +1,5 @@
 import type { WatchType } from "@media-app/shared";
+import type { SettingsStudioSectionId } from "@/lib/settings-studio";
 
 export const API_KEYS_SECTION_ID = "api-keys";
 
@@ -18,6 +19,7 @@ export const routes = {
   profilesSwitch: () => "/profiles/switch/",
   browse: () => "/browse/",
   settings: () => "/settings/",
+  settingsSection: (section: SettingsStudioSectionId) => `/settings/#${section}`,
   apiKeys: () => `/settings/#${API_KEYS_SECTION_ID}`,
   watch: (type: WatchType, fileId: number, mediaId?: number, options?: { startSeconds: number }) => {
     const path = `/watch/${type}/${fileId}/`;

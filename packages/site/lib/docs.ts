@@ -67,14 +67,14 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "Can I see the progress of background analysis?",
     answer:
-      "Yes. Open Settings → Background jobs to see live progress for movie credits, episode credits, season intros, and timeline preview sprites. Each job shows completed and total counts, the title currently being processed and its stage, and whether work is waiting for playback to finish. Background analysis resumes automatically once streaming stops.",
+      "Yes. Open Settings → Playback → Background jobs to see live progress for movie credits, episode credits, season intros, and timeline preview sprites. Each job shows completed and total counts, the title currently being processed and its stage, and whether work is waiting for playback to finish. Background analysis resumes automatically once streaming stops.",
   },
   {
     id: "playback-sessions",
     category: "Playback",
     question: "Can I see what is currently transcoding?",
     answer:
-      "Open Settings → Playback sessions to see active HLS transcodes and remuxes, including quality, audio selection, burned subtitles, CPU or hardware encoder, progress, elapsed time, and recent errors or fallbacks. You can stop one session or all active sessions there. Direct-play streams do not need an encoder and are not listed.",
+      "Open Settings → Playback → Playback sessions to see active HLS transcodes and remuxes, including quality, audio selection, burned subtitles, CPU or hardware encoder, progress, elapsed time, and recent errors or fallbacks. You can stop one session or all active sessions there. Direct-play streams do not need an encoder and are not listed.",
   },
   {
     id: "naming",
@@ -88,7 +88,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Libraries",
     question: "Why has a new file not appeared in my library yet?",
     answer:
-      "Open Settings → Media Libraries and check the latest scan result. Files may still be downloading, the configured path may not match the folder inside Docker, or the scanner may still be fetching metadata or artwork. Inside Docker, onboarding, Browse, and Settings → Media Libraries list folders already shared under /media and /mnt, and show the volume plus docker compose up -d --force-recreate steps needed to add a host drive. MEDIA! keeps incomplete downloads out of the library until they finish. If a title has no poster, backdrop, or episode still, or an image fails to load, MEDIA! fills the space with generated artwork so cards remain readable.",
+      "Open Settings → Libraries → Media Libraries and check the latest scan result. Files may still be downloading, the configured path may not match the folder inside Docker, or the scanner may still be fetching metadata or artwork. Inside Docker, onboarding, Browse, and Settings → Libraries → Media Libraries list folders already shared under /media and /mnt, and show the volume plus docker compose up -d --force-recreate steps needed to add a host drive. MEDIA! keeps incomplete downloads out of the library until they finish. If a title has no poster, backdrop, or episode still, or an image fails to load, MEDIA! fills the space with generated artwork so cards remain readable.",
   },
   {
     id: "backups",
@@ -102,7 +102,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Maintenance",
     question: "How do updates work?",
     answer:
-      "Docker installs update with docker compose pull followed by docker compose up -d, which briefly replaces the container. Source and Linux installations upgrade from Settings → Updates or ./update.sh: MEDIA! builds an isolated release, preflights database migrations, starts the candidate beside the live server, switches traffic after release-level health checks pass, drains active streams, and keeps the previous release for rollback and automatic failover if a release later becomes unhealthy. The in-app updater is disabled inside containers; Settings → Updates keeps the Docker pull and recreate command visible. Enable Beta releases in Settings → Updates to include prerelease builds. Update checks use the cached release feed on projectmedia.app, which reads public releases from GitHub every five minutes. Releases and an Atom feed are also published on GitHub.",
+      "Docker installs update with docker compose pull followed by docker compose up -d, which briefly replaces the container. Source and Linux installations upgrade from Settings → System → Updates or ./update.sh: MEDIA! builds an isolated release, preflights database migrations, starts the candidate beside the live server, switches traffic after release-level health checks pass, drains active streams, and keeps the previous release for rollback and automatic failover if a release later becomes unhealthy. The in-app updater is disabled inside containers; Settings → System → Updates keeps the Docker pull and recreate command visible. Enable Beta releases in Settings → System → Updates to include prerelease builds. Update checks use the cached release feed on projectmedia.app, which reads public releases from GitHub every five minutes. Releases and an Atom feed are also published on GitHub.",
   },
   {
     id: "release-status",

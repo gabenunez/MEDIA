@@ -338,9 +338,7 @@ export function BackgroundJobsSettings() {
   const [snapshot, setSnapshot] = useState<BackgroundJobsSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState(false);
   const latestRequest = useRef(0);
-  const hadActivity = useRef(false);
 
   const refresh = useCallback(async () => {
     const request = ++latestRequest.current;
@@ -380,13 +378,6 @@ export function BackgroundJobsSettings() {
     ...(snapshot ? [snapshot.playbackMarkers.status] : []),
     ...(snapshot ? [snapshot.timelinePreviews.status] : []),
   ]);
-  const active = overallStatus === "running" || overallStatus === "waiting";
-
-  useEffect(() => {
-    if (active && !hadActivity.current) setExpanded(true);
-    hadActivity.current = active;
-  }, [active]);
-
   const statusLabel = error && !snapshot
     ? "Unavailable"
     : overallStatus
@@ -404,9 +395,6 @@ export function BackgroundJobsSettings() {
     <SettingsSection
       icon={ListChecks}
       title="Background jobs"
-      collapsible
-      open={expanded}
-      onOpenChange={setExpanded}
       status={statusLabel}
       statusTone={statusTone}
       description="Credits, intros, and timeline previews are prepared in the background while playback is idle."

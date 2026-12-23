@@ -282,7 +282,7 @@ export function FirstViewing(props: FirstViewingProps) {
               <p role="status" className="mt-3 text-sm text-muted-foreground">Waiting for the first titles to appear…</p>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button asChild variant="outline" size="sm"><Link href={routes.settings()}>Check library settings</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link href={routes.settingsSection("media-libraries")}>Check library settings</Link></Button>
               <Button type="button" variant="ghost" size="sm" onClick={exitSetup}>Leave setup</Button>
             </div>
           </>
@@ -615,7 +615,7 @@ function ProfileSetupForm({
           ) : null}
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          You can set this up later under Settings → Profiles.
+          You can set this up later under Settings → Household → Profiles.
         </p>
       </form>
     </>

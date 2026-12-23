@@ -70,5 +70,5 @@ export function SettingsPageClient() {
   const { currentProfile } = useProfiles();
   if (currentProfile?.isChild) return <ChildSettingsLock />;
   if (isTv) return <TvSettingsView />;
-  return <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8"><SettingsClient /></div>;
+  return <div className="mx-auto max-w-[72rem] px-4 py-6 sm:px-6 sm:py-8"><SettingsClient /></div>;
 }

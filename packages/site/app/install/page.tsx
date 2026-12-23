@@ -58,7 +58,7 @@ export default function InstallPage() {
             <li>Save the example as <code>docker-compose.yml</code>.</li>
             <li>Replace the two <code>/path/to/…</code> placeholders with your own folders. Remove a mount if you only have movies or TV.</li>
             <li>Run <code>docker compose up -d</code> and open <a href="http://localhost:8096">http://localhost:8096</a>. From another device, use your server’s address.</li>
-            <li>Open MEDIA! and press <strong>Continue</strong> on the full-screen welcome. Docker installs show shared folders in onboarding, Browse, and <strong>Settings → Media Libraries</strong>; choose one or more folders, review the optional API keys step, then press <strong>Go to your library</strong>. Follow the on-screen volume and recreate steps if you need to add another host drive.</li>
+            <li>Open MEDIA! and press <strong>Continue</strong> on the full-screen welcome. Docker installs show shared folders in onboarding, Browse, and <strong>Settings → Libraries → Media Libraries</strong>; choose one or more folders, review the optional API keys step, then press <strong>Go to your library</strong>. Follow the on-screen volume and recreate steps if you need to add another host drive.</li>
           </ol>
           <p><a href={`${GITHUB_REPO}/blob/main/docs/docker.md`}>Docker guide and updates</a></p>
         </div>
@@ -85,7 +85,7 @@ export default function InstallPage() {
           <summary>Update an existing server</summary>
           <div className="disclosure-body prose">
             <p>
-              Linux and source installs update from <strong>Settings → Updates</strong> or by running <code>./update.sh</code>. MEDIA! stages the release beside the running server, verifies the exact release through the gateway, switches traffic without restarting the public listener, and keeps the previous release for rollback and automatic failover.
+              Linux and source installs update from <strong>Settings → System → Updates</strong> or by running <code>./update.sh</code>. MEDIA! stages the release beside the running server, verifies the exact release through the gateway, switches traffic without restarting the public listener, and keeps the previous release for rollback and automatic failover.
             </p>
             <p>Docker Compose installs update with <code>docker compose pull &amp;&amp; docker compose up -d</code>.</p>
           </div>

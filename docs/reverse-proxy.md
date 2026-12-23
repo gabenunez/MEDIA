@@ -2,7 +2,7 @@
 
 MEDIA! can be served under a public path prefix (for example `/reel`) when your reverse proxy forwards **all** paths under that prefix to the app.
 
-Set the prefix in **Settings → Reverse proxy**, or in `config.yaml`:
+Set the prefix in **Settings → Connections → Reverse proxy**, or in `config.yaml`:
 
 ```yaml
 server:

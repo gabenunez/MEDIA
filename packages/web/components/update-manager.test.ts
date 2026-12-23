@@ -82,8 +82,7 @@ describe("UpdateManager beta releases setting", () => {
       await act(async () => {
         root.render(createElement(UpdateManager));
       });
-      const sectionToggle = container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
-      await act(async () => sectionToggle.click());
+      expect(container.querySelector("button[aria-expanded]")).toBeNull();
       const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
 
       await act(async () => {
@@ -117,9 +116,7 @@ describe("UpdateManager beta releases setting", () => {
     await act(async () => {
       root.render(createElement(UpdateManager));
     });
-    const sectionToggle = container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
-    await act(async () => sectionToggle.click());
-
+    expect(container.querySelector("button[aria-expanded]")).toBeNull();
     expect(container.textContent).toContain("Running in Docker");
     expect(container.textContent).toContain("docker compose pull && docker compose up -d");
     expect(container.querySelector("[data-docker-update-note]")).toBeTruthy();
@@ -136,9 +133,7 @@ describe("UpdateManager beta releases setting", () => {
       root.render(createElement(UpdateManager));
     });
 
-    const sectionToggle = container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
-    await act(async () => sectionToggle.click());
-
+    expect(container.querySelector("button[aria-expanded]")).toBeNull();
     const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     const label = checkbox.closest("label");
     expect(label?.textContent).toContain("Beta releases");

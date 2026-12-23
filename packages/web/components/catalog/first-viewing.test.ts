@@ -174,7 +174,7 @@ describe("first-run profile setup", () => {
     const { container, cleanup } = await renderProfileStep();
     try {
       expect(container.textContent).toContain("Set up your first profile");
-      expect(container.textContent).toContain("You can set this up later under Settings → Profiles.");
+      expect(container.textContent).toContain("You can set this up later under Settings → Household → Profiles.");
       const skip = Array.from(container.querySelectorAll("button"))
         .find((button) => button.textContent?.trim() === "Skip for now");
       expect(skip).toBeTruthy();
@@ -295,6 +295,7 @@ describe("onboarding navigation", () => {
         .find((action) => action.textContent?.includes("Check library settings"));
       expect(scanBack).toBeTruthy();
       expect(scanAction?.parentElement?.textContent).not.toContain("Back");
+      expect(scanAction?.getAttribute("href")).toMatch(/^\/settings\/?#media-libraries$/);
       await act(async () => scanBack?.click());
       expect(onBack).toHaveBeenCalledTimes(1);
 

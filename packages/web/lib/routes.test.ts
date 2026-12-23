@@ -11,5 +11,8 @@ describe("routes", () => {
     expect(routes.downloads()).toBe("/downloads/");
     expect(routes.profiles()).toBe("/profiles/");
     expect(routes.profilesSwitch()).toBe("/profiles/switch/");
+    expect(routes.settings()).toBe("/settings/");
+    expect(routes.settingsSection("media-libraries")).toBe("/settings/#media-libraries");
+    expect(routes.apiKeys()).toBe("/settings/#api-keys");
   });
 });

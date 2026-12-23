@@ -118,6 +118,9 @@ describe("AppNotifications", () => {
     expect(container.querySelector("[data-app-notifications-panel]")).toBeTruthy();
     expect(container.querySelector('[data-notification-task="update"]')).toBeTruthy();
     expect(container.querySelector('[data-notification-task="tmdb"]')).toBeTruthy();
+    expect(
+      container.querySelector('[data-notification-task="tmdb"] a')?.getAttribute("href"),
+    ).toMatch(/^\/settings\/?#api-keys$/);
     expect(container.querySelector('[data-notification-task="update"] [aria-label^="Dismiss"]')).toBeNull();
 
     const dismiss = container.querySelector<HTMLButtonElement>('[aria-label="Dismiss TMDB key task"]');

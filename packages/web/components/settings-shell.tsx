@@ -46,10 +46,22 @@ export function SettingsSection({
         <CardContent className="p-4 sm:p-5">
           <div className="mb-4 flex items-start gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              <Icon className="h-4 w-4" />
+              <Icon className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="text-base font-semibold">{title}</h2>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold">{title}</h2>
+                {status ? (
+                  <span
+                    className={cn(
+                      "max-w-full truncate rounded-full px-2 py-0.5 text-xs font-medium",
+                      STATUS_TONE_CLASSES[statusTone],
+                    )}
+                  >
+                    {status}
+                  </span>
+                ) : null}
+              </div>
               {description ? (
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
               ) : null}

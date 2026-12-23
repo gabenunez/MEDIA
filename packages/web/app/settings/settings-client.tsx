@@ -1,17 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import {
   CheckCircle2,
+  ChevronDown,
   Cpu,
   Database,
+  Folder,
   Globe,
   History,
+  KeyRound,
   Loader2,
   Lock,
   LogOut,
-  XCircle,
+  Play,
+  Search,
+  SlidersHorizontal,
   Subtitles,
+  Users,
+  XCircle,
 } from "lucide-react";
 import {
   HARDWARE_ACCELERATION_OPTIONS,
@@ -35,6 +48,22 @@ import { TranscodeSessionsSettings } from "@/components/transcode-sessions-setti
 import { BackgroundJobsSettings } from "@/components/background-jobs-settings";
 import { SettingsProfileEntry } from "@/components/settings-profile-entry";
 import { useDocumentTitle } from "@/lib/use-document-title";
+import { cn } from "@/lib/utils";
+import {
+  SETTINGS_STUDIO_SECTIONS,
+  SETTINGS_STUDIO_TABS,
+  settingsStudioSection,
+  settingsStudioTabForHash,
+  type SettingsStudioTabId,
+} from "@/lib/settings-studio";
+
+const SETTINGS_STUDIO_ICONS = {
+  libraries: Folder,
+  playback: Play,
+  connections: KeyRound,
+  household: Users,
+  system: SlidersHorizontal,
+} as const;
 
 export function SettingsClient() {
   useDocumentTitle("Settings");
@@ -61,6 +90,8 @@ export function SettingsClient() {
   const [savingHardware, setSavingHardware] = useState(false);
   const [hardwareMessage, setHardwareMessage] = useState<string | null>(null);
   const hardwareDirty = useRef(false);
+  const [activeStudioTab, setActiveStudioTab] = useState<SettingsStudioTabId>("libraries");
+  const [pendingStudioJump, setPendingStudioJump] = useState<string | null>(null);
 
   const loadSettings = useCallback((options?: { silent?: boolean }) => {
     if (!options?.silent) {
@@ -89,6 +120,38 @@ export function SettingsClient() {
     const interval = setInterval(() => loadSettings({ silent: true }), 5000);
     return () => clearInterval(interval);
   }, [loadSettings]);
+
+  useEffect(() => {
+    const syncStudioFromHash = () => {
+      const tab = settingsStudioTabForHash(window.location.hash);
+      if (!tab) return;
+      setActiveStudioTab(tab);
+      const sectionId = window.location.hash.replace(/^#/, "");
+      if (settingsStudioSection(sectionId)) setPendingStudioJump(sectionId);
+    };
+    syncStudioFromHash();
+    window.addEventListener("hashchange", syncStudioFromHash);
+    return () => window.removeEventListener("hashchange", syncStudioFromHash);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingStudioJump) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(pendingStudioJump);
+      if (!target) return;
+      if (typeof target.scrollIntoView === "function") {
+        target.scrollIntoView({
+          block: "start",
+          behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+            ? "auto"
+            : "smooth",
+        });
+      }
+      if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+      setPendingStudioJump(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeStudioTab, pendingStudioJump]);
 
   const loadPlexPreview = useCallback(async (path?: string) => {
     setPlexLoading(true);
@@ -260,482 +323,713 @@ export function SettingsClient() {
     : initialLoad || plexLoading
       ? "Checking…"
       : "Optional";
+  const activeStudioMeta =
+    SETTINGS_STUDIO_TABS.find((tab) => tab.id === activeStudioTab) ?? SETTINGS_STUDIO_TABS[0];
+  const studioStatusLabel = initialLoad
+    ? "Checking server"
+    : settings
+      ? `${settings.libraries.length} ${settings.libraries.length === 1 ? "library" : "libraries"} · ${ffmpegReady ? "FFmpeg ready" : "FFmpeg missing"}`
+      : "Status unavailable";
+  const studioStatusHealthy = !initialLoad && ffmpegReady;
+
+  function jumpToStudioSection(sectionId: string) {
+    const section = settingsStudioSection(sectionId);
+    if (!section) return;
+    setActiveStudioTab(section.tab);
+    setPendingStudioJump(section.id);
+  }
+
+  function handleStudioTabKeyDown(
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    tabId: SettingsStudioTabId,
+  ) {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    const currentIndex = SETTINGS_STUDIO_TABS.findIndex((tab) => tab.id === tabId);
+    let nextIndex = currentIndex;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % SETTINGS_STUDIO_TABS.length;
+    if (event.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + SETTINGS_STUDIO_TABS.length) % SETTINGS_STUDIO_TABS.length;
+    }
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = SETTINGS_STUDIO_TABS.length - 1;
+    event.preventDefault();
+    const nextTab = SETTINGS_STUDIO_TABS[nextIndex];
+    setActiveStudioTab(nextTab.id);
+    requestAnimationFrame(() => document.getElementById(`settings-tab-${nextTab.id}`)?.focus());
+  }
 
   return (
-    <div className="space-y-4">
-      <SettingsProfileEntry />
+    <div className="space-y-5" data-settings-studio="" data-settings-tab={activeStudioTab}>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">
+            Preferences
+          </p>
+          <h1 className="mt-1.5 text-3xl font-extrabold tracking-[-0.055em] sm:text-[2.35rem]">
+            Settings
+          </h1>
+        </div>
+        <span className="inline-flex items-center gap-2 rounded-full bg-muted/45 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground ring-1 ring-border/50">
+          <span
+            className={cn(
+              "h-1.5 w-1.5 rounded-full",
+              initialLoad
+                ? "bg-muted-foreground/50"
+                : studioStatusHealthy
+                  ? "bg-accent shadow-[0_0_10px_hsl(var(--accent)/0.55)]"
+                  : "bg-red-400",
+            )}
+          />
+          {studioStatusLabel}
+        </span>
+      </header>
 
-      <Card className="min-h-[10rem]">
-        <CardContent className="p-4 sm:p-5">
-          {initialLoad ? (
-            <SettingsCardSkeleton lines={4} />
-          ) : (
-            <LibraryManager
-              libraries={settings?.libraries ?? []}
-              onChange={() => loadSettings()}
-            />
-          )}
-        </CardContent>
-      </Card>
+      <div className="sticky top-16 z-20 flex items-center gap-2 rounded-2xl bg-card/90 p-1.5 shadow-[0_18px_46px_rgba(0,0,0,0.22)] ring-1 ring-border/50 backdrop-blur-xl">
+        <nav
+          role="tablist"
+          aria-label="Settings sections"
+          className="scrollbar-hide flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+        >
+          {SETTINGS_STUDIO_TABS.map((tab) => {
+            const Icon = SETTINGS_STUDIO_ICONS[tab.id];
+            const active = activeStudioTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                id={`settings-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`settings-panel-${tab.id}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => setActiveStudioTab(tab.id)}
+                onKeyDown={(event) => handleStudioTabKeyDown(event, tab.id)}
+                className={cn(
+                  "inline-flex h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                  active
+                    ? "bg-primary text-primary-foreground shadow-[0_10px_26px_hsl(var(--primary)/0.18)]"
+                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                )}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+        <label className="relative hidden h-9 w-[205px] shrink-0 items-center md:flex">
+          <Search
+            className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <select
+            aria-label="Jump to setting"
+            value=""
+            onChange={(event) => {
+              const sectionId = event.target.value;
+              if (sectionId) jumpToStudioSection(sectionId);
+            }}
+            className="h-full w-full appearance-none rounded-xl bg-muted/35 py-0 pl-8 pr-8 text-xs text-muted-foreground outline-none transition-colors hover:bg-muted/50 focus:bg-muted/55 focus:ring-2 focus:ring-primary/55"
+          >
+            <option value="">Jump to setting</option>
+            {SETTINGS_STUDIO_TABS.map((tab) => (
+              <optgroup key={tab.id} label={tab.label}>
+                {SETTINGS_STUDIO_SECTIONS.filter((section) => section.tab === tab.id).map((section) => (
+                  <option key={section.id} value={section.id}>
+                    {section.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </label>
+      </div>
 
-      <Card className="min-h-[8rem]">
-        <CardContent className="p-4 sm:p-5">
-          {initialLoad ? (
-            <SettingsCardSkeleton lines={3} />
-          ) : (
-            <DeckManager
-              libraries={settings?.libraries ?? []}
-              decks={settings?.decks ?? []}
-              onChange={() => loadSettings()}
-            />
-          )}
-        </CardContent>
-      </Card>
+      <div>
+        <h2 className="text-xl font-bold tracking-[-0.035em] sm:text-2xl">
+          {activeStudioMeta.label}
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          {activeStudioMeta.description}
+        </p>
+      </div>
 
-      <AliasManager
-        initialPath={settings?.downloadsDir ?? ""}
-        onPathChange={(next) =>
-          setSettings((current) =>
-            current ? { ...current, downloadsDir: next } : current,
-          )
-        }
-      />
-
-      <SettingsSection
-        icon={History}
-        title="Import from Plex"
-        collapsible
-        defaultOpen={false}
-        status={plexStatus}
-        statusTone={plexPreview?.detected ? "positive" : "neutral"}
-        description="Detect a local Plex Media Server library database and copy resume points and watched state into MEDIA!."
+      <section
+        id="settings-panel-libraries"
+        role="tabpanel"
+        aria-labelledby="settings-tab-libraries"
+        data-settings-panel="libraries"
+        hidden={activeStudioTab !== "libraries"}
       >
-        {initialLoad ? (
-          <SettingsCardSkeleton lines={4} />
-        ) : (
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.82fr)]">
+          <div id="media-libraries" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            <Card className="min-h-[10rem]">
+              <CardContent className="p-4 sm:p-5">
+                {initialLoad ? (
+                  <SettingsCardSkeleton lines={4} />
+                ) : (
+                  <LibraryManager
+                    libraries={settings?.libraries ?? []}
+                    onChange={() => loadSettings()}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          </div>
+          <div id="library-decks" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            <Card className="min-h-[8rem]">
+              <CardContent className="p-4 sm:p-5">
+                {initialLoad ? (
+                  <SettingsCardSkeleton lines={3} />
+                ) : (
+                  <DeckManager
+                    libraries={settings?.libraries ?? []}
+                    decks={settings?.decks ?? []}
+                    onChange={() => loadSettings()}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="settings-panel-playback"
+        role="tabpanel"
+        aria-labelledby="settings-tab-playback"
+        data-settings-panel="playback"
+        hidden={activeStudioTab !== "playback"}
+      >
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.48fr)_minmax(300px,0.8fr)]">
           <div className="space-y-4">
-            <div className="rounded-xl bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-              {plexPreview?.detected ? (
-                <>
-                  <p className="font-medium text-foreground">Plex library database detected</p>
-                  <p className="mt-1 break-all font-mono text-xs">{plexPreview.dbPath}</p>
-                </>
-              ) : (
-                <>
-                  <p>{plexPreview?.warning ?? "Scanning for Plex…"}</p>
-                  {plexPreview?.candidates?.length ? (
-                    <details className="mt-2 text-xs">
-                      <summary className="cursor-pointer text-foreground/80">
-                        Paths checked
-                      </summary>
-                      <ul className="mt-2 space-y-1 break-all font-mono text-muted-foreground">
-                        {plexPreview.candidates.map((candidate) => (
-                          <li key={candidate}>{candidate}</li>
-                        ))}
-                      </ul>
-                    </details>
-                  ) : null}
-                </>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="plex-db-path">
-                Plex database path
-              </label>
-              <Input
-                id="plex-db-path"
-                value={plexPath}
-                onChange={(e) => setPlexPath(e.target.value)}
-                placeholder="Optional (auto-detect when empty)"
-                className="font-mono text-xs"
-              />
-              <p className="text-xs text-muted-foreground">
-                Usually{" "}
-                <span className="font-mono">
-                  …/Plex Media Server/Plug-in Support/Databases/com.plexapp.plugins.library.db
-                </span>
-                . For Docker, mount Plex’s config directory and set <span className="font-mono">PLEX_DB_PATH</span> on the MEDIA! server. Stop Plex before importing.
-              </p>
-            </div>
-
-            {plexLoading ? (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Checking Plex database…
-              </div>
-            ) : plexPreview?.detected ? (
-              <div className="grid gap-2 sm:grid-cols-2">
-                <StatusRow
-                  label="Plex entries"
-                  ok
-                  okText={`${plexPreview.plexEntries} with play history`}
-                  failText=""
-                />
-                <StatusRow
-                  label="Can import"
-                  ok={plexPreview.matchableEntries > 0}
-                  okText={`${plexPreview.matchableEntries} matched in MEDIA!`}
-                  failText="No matching files yet. Scan libraries first"
-                />
-                <StatusRow
-                  label="Resume points"
-                  ok={plexPreview.resumeEntries > 0}
-                  okText={`${plexPreview.resumeEntries} in Plex`}
-                  failText="None found"
-                />
-                <StatusRow
-                  label="MEDIA! library"
-                  ok={plexPreview.reelMovieFiles + plexPreview.reelEpisodes > 0}
-                  okText={`${plexPreview.reelMovieFiles} movies / ${plexPreview.reelEpisodes} episodes`}
-                  failText="No scanned media yet"
-                />
-              </div>
-            ) : null}
-
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={plexOverwrite}
-                onChange={(e) => setPlexOverwrite(e.target.checked)}
-                className="accent-primary"
-              />
-              Overwrite existing MEDIA! progress when Plex is newer or further along
+            <div id="video-encoding" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+              {initialLoad ? (
+                <SettingsStudioLoadingCard lines={3} />
+              ) : settings ? (
+      <SettingsSection
+        icon={Cpu}
+        title="Video encoding"
+        status={hardwareStatus}
+        statusTone={hardwareStatusTone}
+        description="Hardware encoding speeds up browser, cast, and offline transcodes. Compatible input video is always copied without re-encoding, and CPU encoding remains the automatic fallback."
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1">
+            <label
+              className="mb-1.5 block text-sm font-medium"
+              htmlFor="hardware-acceleration"
+            >
+              Accelerated encoder
             </label>
-
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={plexLoading}
-                onClick={() => void loadPlexPreview(plexPath.trim() || undefined)}
-              >
-                {plexLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  "Refresh detection"
-                )}
-              </Button>
-              <Button
-                type="button"
-                disabled={
-                  plexImporting ||
-                  plexLoading ||
-                  !plexPreview?.detected ||
-                  plexPreview.matchableEntries === 0
-                }
-                onClick={() => void handleImportPlex()}
-              >
-                {plexImporting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Importing…
-                  </>
-                ) : (
-                  "Import watch history"
-                )}
-              </Button>
-            </div>
-
-            {plexPreview?.warning && plexPreview.detected && (
-              <p className="text-xs text-muted-foreground">{plexPreview.warning}</p>
+            <select
+              id="hardware-acceleration"
+              value={hardwareAcceleration}
+              onChange={(event) => {
+                hardwareDirty.current = true;
+                setHardwareAcceleration(event.target.value as HardwareAccelerationBackend);
+              }}
+              className="flex h-11 w-full rounded-xl bg-muted/45 px-3.5 py-2 text-sm text-foreground outline-none focus:bg-muted/60 focus:ring-2 focus:ring-primary/55"
+            >
+              {HARDWARE_ACCELERATION_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button
+            onClick={() => void handleSaveHardwareAcceleration()}
+            disabled={savingHardware}
+          >
+            {savingHardware ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Testing...
+              </>
+            ) : (
+              "Save encoding"
             )}
-
-            {plexMessage && (
-              <p className="text-sm text-muted-foreground">{plexMessage}</p>
-            )}
+          </Button>
+        </div>
+        {hardwareAcceleration === "vaapi" && (
+          <div className="mt-3">
+            <label className="mb-1.5 block text-sm font-medium" htmlFor="hardware-device">
+              VAAPI render device
+            </label>
+            <Input
+              id="hardware-device"
+              value={hardwareDevice}
+              onChange={(event) => {
+                hardwareDirty.current = true;
+                setHardwareDevice(event.target.value);
+              }}
+              placeholder="/dev/dri/renderD128"
+              autoComplete="off"
+              spellCheck={false}
+            />
           </div>
         )}
-      </SettingsSection>
-
-      <SettingsSection
-        icon={Lock}
-        title="Password"
-        description="Protect MEDIA! with a password. When enabled, all pages and API routes require sign-in."
-      >
-          {initialLoad ? (
-            <SettingsCardSkeleton lines={4} />
-          ) : (
-            <>
-            {settings?.passwordConfigured ? (
-              <p className="mb-3 text-sm text-muted-foreground">
-                Status:{" "}
-                <span className="font-medium text-accent">Enabled</span>
-              </p>
+        {settings?.hardwareAcceleration && (
+          <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-muted/25 px-3 py-2 text-sm">
+            {settings.hardwareAcceleration.active === "none" ? (
+              <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             ) : (
-              <p className="mb-3 text-sm text-muted-foreground">
-                No password set. Open to anyone on this network.
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            )}
+            <div className="min-w-0">
+              <p className="font-medium">
+                {settings.hardwareAcceleration.active === "none"
+                  ? "Using CPU encoding"
+                  : `${hardwareAccelerationLabel(settings.hardwareAcceleration.active)} active`}
+                <span className="font-normal text-muted-foreground">
+                  {" "}· {settings.hardwareAcceleration.encoder}
+                </span>
               </p>
-            )}
-
-            {settings?.passwordConfigured && (
-              <Input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Current password"
-                className="mb-2"
-                autoComplete="current-password"
-              />
-            )}
-
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={settings?.passwordConfigured ? "New password" : "Password"}
-                autoComplete="new-password"
-              />
-              <Input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Confirm password"
-                autoComplete="new-password"
-              />
+              <p className="mt-0.5 text-muted-foreground">
+                {settings.hardwareAcceleration.reason
+                  ?? (settings.hardwareAcceleration.hevcEncoder
+                    ? `H.264 and HEVC hardware encoding available (${settings.hardwareAcceleration.hevcEncoder}).`
+                    : "H.264 hardware encoding available.")}
+              </p>
             </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                onClick={handleSavePassword}
-                disabled={
-                  savingPassword ||
-                  !password.trim() ||
-                  !confirmPassword.trim() ||
-                  (settings?.passwordConfigured && !currentPassword.trim())
-                }
-              >
-                {savingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {settings?.passwordConfigured ? "Change password" : "Set password"}
-              </Button>
-
-              {settings?.passwordConfigured && (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleRemovePassword}
-                    disabled={savingPassword || !currentPassword.trim()}
-                  >
-                    Remove password
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={handleLogout}>
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Sign out
-                  </Button>
-                </>
-              )}
-            </div>
-
-            {passwordMessage && (
-              <p className="mt-2 text-sm text-muted-foreground">{passwordMessage}</p>
-            )}
-            </>
-          )}
+          </div>
+        )}
+        {hardwareMessage ? (
+          <p className="mt-2 text-sm text-muted-foreground">{hardwareMessage}</p>
+        ) : null}
       </SettingsSection>
-
-        {!initialLoad && settings && (
-          <>
-            <ApiKeysSettings settings={settings} onChange={() => loadSettings()} />
-
-            <SettingsSection
-              icon={Globe}
-              title="Reverse proxy"
-              collapsible
-              defaultOpen={false}
-              status={settings.publicPrefix?.trim() || "Direct URL"}
-              statusTone={settings.publicPrefix?.trim() ? "positive" : "neutral"}
-              description={
-                <>
-                  Public URL prefix when MEDIA! is served behind Apache or nginx (for example{" "}
-                  <code className="text-foreground">/reel</code>). Leave empty when using the direct
-                  port URL.
-                </>
-              }
-            >
-              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-                <div className="flex-1">
-                  <label className="mb-1.5 block text-sm font-medium" htmlFor="public-prefix">
-                    Public prefix
-                  </label>
-                  <Input
-                    id="public-prefix"
-                    value={publicPrefix}
-                    onChange={(event) => setPublicPrefix(event.target.value)}
-                    placeholder="/reel"
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                </div>
-                <Button
-                  onClick={() => void handleSavePublicPrefix()}
-                  disabled={savingPrefix}
-                >
-                  {savingPrefix ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    "Save and restart"
-                  )}
-                </Button>
-              </div>
-              {prefixMessage ? (
-                <p className="mt-2 text-sm text-muted-foreground">{prefixMessage}</p>
               ) : null}
-            </SettingsSection>
+            </div>
+            <div id="missing-download-aliases" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+              <AliasManager
+                initialPath={settings?.downloadsDir ?? ""}
+                onPathChange={(next) =>
+                  setSettings((current) =>
+                    current ? { ...current, downloadsDir: next } : current,
+                  )
+                }
+              />
+            </div>
+            <div id="device-downloads" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+              {!initialLoad && settings ? (
+                <PhoneDownloadsSettings />
+              ) : null}
+            </div>
+          </div>
+          <div className="space-y-4">
+            <div id="playback-sessions" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+              {initialLoad ? (
+                <SettingsStudioLoadingCard lines={3} />
+              ) : settings ? (
+                <TranscodeSessionsSettings />
+              ) : null}
+            </div>
+            <div id="background-jobs" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+              {initialLoad ? (
+                <SettingsStudioLoadingCard lines={2} />
+              ) : settings ? (
+                <BackgroundJobsSettings />
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </section>
 
-            <UpdateManager />
-
-            <SettingsSection
-              icon={Cpu}
-              title="Video encoding"
-              collapsible
-              defaultOpen={hardwareRequestedFailed}
-              status={hardwareStatus}
-              statusTone={hardwareStatusTone}
-              description="Hardware encoding speeds up browser, cast, and offline transcodes. Compatible input video is always copied without re-encoding, and CPU encoding remains the automatic fallback."
-            >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <div className="flex-1">
-                  <label
-                    className="mb-1.5 block text-sm font-medium"
-                    htmlFor="hardware-acceleration"
-                  >
-                    Accelerated encoder
-                  </label>
-                  <select
-                    id="hardware-acceleration"
-                    value={hardwareAcceleration}
-                    onChange={(event) => {
-                      hardwareDirty.current = true;
-                      setHardwareAcceleration(event.target.value as HardwareAccelerationBackend);
-                    }}
-                    className="flex h-11 w-full rounded-xl bg-muted/45 px-3.5 py-2 text-sm text-foreground outline-none focus:bg-muted/60 focus:ring-2 focus:ring-primary/55"
-                  >
-                    {HARDWARE_ACCELERATION_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <Button
-                  onClick={() => void handleSaveHardwareAcceleration()}
-                  disabled={savingHardware}
-                >
-                  {savingHardware ? (
+      <section
+        id="settings-panel-connections"
+        role="tabpanel"
+        aria-labelledby="settings-tab-connections"
+        data-settings-panel="connections"
+        hidden={activeStudioTab !== "connections"}
+      >
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.82fr)]">
+          <div className="space-y-4">
+            <div className="scroll-mt-32">
+              {initialLoad ? (
+                <SettingsStudioLoadingCard lines={4} />
+              ) : settings ? (
+                <ApiKeysSettings settings={settings} onChange={() => loadSettings()} />
+              ) : null}
+            </div>
+            <div id="reverse-proxy" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+              {initialLoad ? (
+                <SettingsStudioLoadingCard lines={2} />
+              ) : settings ? (
+                <SettingsSection
+                  icon={Globe}
+                  title="Reverse proxy"
+                  status={settings.publicPrefix?.trim() || "Direct URL"}
+                  statusTone={settings.publicPrefix?.trim() ? "positive" : "neutral"}
+                  description={
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Testing...
+                      Public URL prefix when MEDIA! is served behind Apache or nginx (for example{" "}
+                      <code className="text-foreground">/reel</code>). Leave empty when using the direct
+                      port URL.
                     </>
-                  ) : (
-                    "Save encoding"
-                  )}
-                </Button>
-              </div>
-              {hardwareAcceleration === "vaapi" && (
-                <div className="mt-3">
-                  <label className="mb-1.5 block text-sm font-medium" htmlFor="hardware-device">
-                    VAAPI render device
-                  </label>
-                  <Input
-                    id="hardware-device"
-                    value={hardwareDevice}
-                    onChange={(event) => {
-                      hardwareDirty.current = true;
-                      setHardwareDevice(event.target.value);
-                    }}
-                    placeholder="/dev/dri/renderD128"
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                </div>
-              )}
-              {settings?.hardwareAcceleration && (
-                <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-muted/25 px-3 py-2 text-sm">
-                  {settings.hardwareAcceleration.active === "none" ? (
-                    <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                  ) : (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="font-medium">
-                      {settings.hardwareAcceleration.active === "none"
-                        ? "Using CPU encoding"
-                        : `${hardwareAccelerationLabel(settings.hardwareAcceleration.active)} active`}
-                      <span className="font-normal text-muted-foreground">
-                        {" "}· {settings.hardwareAcceleration.encoder}
+                  }
+                >
+                  <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div className="flex-1">
+                      <label className="mb-1.5 block text-sm font-medium" htmlFor="public-prefix">
+                        Public prefix
+                      </label>
+                      <Input
+                        id="public-prefix"
+                        value={publicPrefix}
+                        onChange={(event) => setPublicPrefix(event.target.value)}
+                        placeholder="/reel"
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                    </div>
+                    <Button
+                      onClick={() => void handleSavePublicPrefix()}
+                      disabled={savingPrefix}
+                    >
+                      {savingPrefix ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        "Save and restart"
+                      )}
+                    </Button>
+                  </div>
+                  {prefixMessage ? (
+                    <p className="mt-2 text-sm text-muted-foreground">{prefixMessage}</p>
+                  ) : null}
+                </SettingsSection>
+              ) : null}
+            </div>
+          </div>
+          <div id="import-from-plex" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            <SettingsSection
+              icon={History}
+              title="Import from Plex"
+              status={plexStatus}
+              statusTone={plexPreview?.detected ? "positive" : "neutral"}
+              description="Detect a local Plex Media Server library database and copy resume points and watched state into MEDIA!."
+            >
+              {initialLoad ? (
+                <SettingsCardSkeleton lines={4} />
+              ) : (
+                <div className="space-y-4">
+                  <div className="rounded-xl bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+                    {plexPreview?.detected ? (
+                      <>
+                        <p className="font-medium text-foreground">Plex library database detected</p>
+                        <p className="mt-1 break-all font-mono text-xs">{plexPreview.dbPath}</p>
+                      </>
+                    ) : (
+                      <>
+                        <p>{plexPreview?.warning ?? "Scanning for Plex…"}</p>
+                        {plexPreview?.candidates?.length ? (
+                          <details className="mt-2 text-xs">
+                            <summary className="cursor-pointer text-foreground/80">
+                              Paths checked
+                            </summary>
+                            <ul className="mt-2 space-y-1 break-all font-mono text-muted-foreground">
+                              {plexPreview.candidates.map((candidate) => (
+                                <li key={candidate}>{candidate}</li>
+                              ))}
+                            </ul>
+                          </details>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium" htmlFor="plex-db-path">
+                      Plex database path
+                    </label>
+                    <Input
+                      id="plex-db-path"
+                      value={plexPath}
+                      onChange={(e) => setPlexPath(e.target.value)}
+                      placeholder="Optional (auto-detect when empty)"
+                      className="font-mono text-xs"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Usually{" "}
+                      <span className="font-mono">
+                        …/Plex Media Server/Plug-in Support/Databases/com.plexapp.plugins.library.db
                       </span>
-                    </p>
-                    <p className="mt-0.5 text-muted-foreground">
-                      {settings.hardwareAcceleration.reason
-                        ?? (settings.hardwareAcceleration.hevcEncoder
-                          ? `H.264 and HEVC hardware encoding available (${settings.hardwareAcceleration.hevcEncoder}).`
-                          : "H.264 hardware encoding available.")}
+                      . For Docker, mount Plex’s config directory and set <span className="font-mono">PLEX_DB_PATH</span> on the MEDIA! server. Stop Plex before importing.
                     </p>
                   </div>
+
+                  {plexLoading ? (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Checking Plex database…
+                    </div>
+                  ) : plexPreview?.detected ? (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <StatusRow
+                        label="Plex entries"
+                        ok
+                        okText={`${plexPreview.plexEntries} with play history`}
+                        failText=""
+                      />
+                      <StatusRow
+                        label="Can import"
+                        ok={plexPreview.matchableEntries > 0}
+                        okText={`${plexPreview.matchableEntries} matched in MEDIA!`}
+                        failText="No matching files yet. Scan libraries first"
+                      />
+                      <StatusRow
+                        label="Resume points"
+                        ok={plexPreview.resumeEntries > 0}
+                        okText={`${plexPreview.resumeEntries} in Plex`}
+                        failText="None found"
+                      />
+                      <StatusRow
+                        label="MEDIA! library"
+                        ok={plexPreview.reelMovieFiles + plexPreview.reelEpisodes > 0}
+                        okText={`${plexPreview.reelMovieFiles} movies / ${plexPreview.reelEpisodes} episodes`}
+                        failText="No scanned media yet"
+                      />
+                    </div>
+                  ) : null}
+
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={plexOverwrite}
+                      onChange={(e) => setPlexOverwrite(e.target.checked)}
+                      className="accent-primary"
+                    />
+                    Overwrite existing MEDIA! progress when Plex is newer or further along
+                  </label>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={plexLoading}
+                      onClick={() => void loadPlexPreview(plexPath.trim() || undefined)}
+                    >
+                      {plexLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        "Refresh detection"
+                      )}
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={
+                        plexImporting ||
+                        plexLoading ||
+                        !plexPreview?.detected ||
+                        plexPreview.matchableEntries === 0
+                      }
+                      onClick={() => void handleImportPlex()}
+                    >
+                      {plexImporting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Importing…
+                        </>
+                      ) : (
+                        "Import watch history"
+                      )}
+                    </Button>
+                  </div>
+
+                  {plexPreview?.warning && plexPreview.detected && (
+                    <p className="text-xs text-muted-foreground">{plexPreview.warning}</p>
+                  )}
+
+                  {plexMessage && (
+                    <p className="text-sm text-muted-foreground">{plexMessage}</p>
+                  )}
                 </div>
               )}
-              {hardwareMessage ? (
-                <p className="mt-2 text-sm text-muted-foreground">{hardwareMessage}</p>
-              ) : null}
             </SettingsSection>
+          </div>
+        </div>
+      </section>
 
-            <PhoneDownloadsSettings />
+      <section
+        id="settings-panel-household"
+        role="tabpanel"
+        aria-labelledby="settings-tab-household"
+        data-settings-panel="household"
+        hidden={activeStudioTab !== "household"}
+      >
+        <div id="profiles" tabIndex={-1} className="max-w-3xl scroll-mt-32 focus:outline-none">
+          <SettingsProfileEntry />
+        </div>
+      </section>
 
-            <TranscodeSessionsSettings />
+      <section
+        id="settings-panel-system"
+        role="tabpanel"
+        aria-labelledby="settings-tab-system"
+        data-settings-panel="system"
+        hidden={activeStudioTab !== "system"}
+      >
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.48fr)_minmax(300px,0.8fr)]">
+          <div className="space-y-4">
+            <div id="updates" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+              {initialLoad ? <SettingsStudioLoadingCard lines={3} /> : <UpdateManager />}
+            </div>
+            <div id="password" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+              <SettingsSection
+                icon={Lock}
+                title="Password"
+                description="Protect MEDIA! with a password. When enabled, all pages and API routes require sign-in."
+              >
+                  {initialLoad ? (
+                    <SettingsCardSkeleton lines={4} />
+                  ) : (
+                    <>
+                    {settings?.passwordConfigured ? (
+                      <p className="mb-3 text-sm text-muted-foreground">
+                        Status:{" "}
+                        <span className="font-medium text-accent">Enabled</span>
+                      </p>
+                    ) : (
+                      <p className="mb-3 text-sm text-muted-foreground">
+                        No password set. Open to anyone on this network.
+                      </p>
+                    )}
 
-            <BackgroundJobsSettings />
+                    {settings?.passwordConfigured && (
+                      <Input
+                        type="password"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="Current password"
+                        className="mb-2"
+                        autoComplete="current-password"
+                      />
+                    )}
 
-            <SettingsSection
-              icon={Database}
-              title="System status"
-              collapsible
-              defaultOpen={!ffmpegReady}
-              status={ffmpegReady ? "FFmpeg ready" : "FFmpeg missing"}
-              statusTone={ffmpegReady ? "positive" : "attention"}
-              description="Check FFmpeg and your connected metadata and subtitle services."
-            >
-              <div className="space-y-1">
-                <StatusRow
-                  label="FFmpeg"
-                  ok={settings?.ffmpegAvailable ?? false}
-                  okText="Available"
-                  failText="Not found. Install ffmpeg"
-                />
-                <StatusRow
-                  label="TMDB API"
-                  ok={settings?.metadata.tmdbConfigured ?? false}
-                  okText="Configured"
-                  failText="Not configured"
-                />
-                <StatusRow
-                  label="Fanart.tv"
-                  ok={settings?.metadata.fanartConfigured ?? false}
-                  okText="Configured"
-                  failText="Not configured"
-                />
-                <StatusRow
-                  label="OpenSubtitles"
-                  ok={settings?.subtitles.opensubtitlesConfigured ?? false}
-                  okText="Configured"
-                  failText="Not configured"
-                />
-                <StatusRow
-                  label="Wyzie"
-                  ok={settings?.subtitles.wyzieConfigured ?? false}
-                  okText="Configured"
-                  failText="Not configured"
-                />
-              </div>
-            </SettingsSection>
-          </>
-        )}
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={settings?.passwordConfigured ? "New password" : "Password"}
+                        autoComplete="new-password"
+                      />
+                      <Input
+                        type="password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Confirm password"
+                        autoComplete="new-password"
+                      />
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        onClick={handleSavePassword}
+                        disabled={
+                          savingPassword ||
+                          !password.trim() ||
+                          !confirmPassword.trim() ||
+                          (settings?.passwordConfigured && !currentPassword.trim())
+                        }
+                      >
+                        {savingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                        {settings?.passwordConfigured ? "Change password" : "Set password"}
+                      </Button>
+
+                      {settings?.passwordConfigured && (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleRemovePassword}
+                            disabled={savingPassword || !currentPassword.trim()}
+                          >
+                            Remove password
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={handleLogout}>
+                            <LogOut className="mr-2 h-4 w-4" />
+                            Sign out
+                          </Button>
+                        </>
+                      )}
+                    </div>
+
+                    {passwordMessage && (
+                      <p className="mt-2 text-sm text-muted-foreground">{passwordMessage}</p>
+                    )}
+                    </>
+                  )}
+              </SettingsSection>
+            </div>
+          </div>
+          <div id="system-status" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
+            {initialLoad ? (
+              <SettingsStudioLoadingCard lines={3} />
+            ) : settings ? (
+              <SettingsSection
+                icon={Database}
+                title="System status"
+                status={ffmpegReady ? "FFmpeg ready" : "FFmpeg missing"}
+                statusTone={ffmpegReady ? "positive" : "attention"}
+                description="Check FFmpeg and your connected metadata and subtitle services."
+              >
+                <div className="space-y-1">
+                  <StatusRow
+                    label="FFmpeg"
+                    ok={settings?.ffmpegAvailable ?? false}
+                    okText="Available"
+                    failText="Not found. Install ffmpeg"
+                  />
+                  <StatusRow
+                    label="TMDB API"
+                    ok={settings?.metadata.tmdbConfigured ?? false}
+                    okText="Configured"
+                    failText="Not configured"
+                  />
+                  <StatusRow
+                    label="Fanart.tv"
+                    ok={settings?.metadata.fanartConfigured ?? false}
+                    okText="Configured"
+                    failText="Not configured"
+                  />
+                  <StatusRow
+                    label="OpenSubtitles"
+                    ok={settings?.subtitles.opensubtitlesConfigured ?? false}
+                    okText="Configured"
+                    failText="Not configured"
+                  />
+                  <StatusRow
+                    label="Wyzie"
+                    ok={settings?.subtitles.wyzieConfigured ?? false}
+                    okText="Configured"
+                    failText="Not configured"
+                  />
+                </div>
+              </SettingsSection>
+            ) : null}
+          </div>
+        </div>
+      </section>
     </div>
+  );
+}
+
+function SettingsStudioLoadingCard({ lines }: { lines: number }) {
+  return (
+    <Card>
+      <CardContent className="p-4 sm:p-5">
+        <SettingsCardSkeleton lines={lines} />
+      </CardContent>
+    </Card>
   );
 }
 
