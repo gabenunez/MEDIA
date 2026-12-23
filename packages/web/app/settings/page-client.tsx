@@ -10,6 +10,7 @@ import { useProfiles } from "@/components/profile-provider";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { routes } from "@/lib/routes";
+import type { SettingsStudioTabId } from "@/lib/settings-studio";
 
 const SettingsClient = dynamic(
   () => import("./settings-client").then((mod) => mod.SettingsClient),
@@ -65,10 +66,10 @@ function ChildSettingsLock() {
   );
 }
 
-export function SettingsPageClient() {
+export function SettingsPageClient({ initialTab = "libraries" }: { initialTab?: SettingsStudioTabId }) {
   const isTv = useTvMode();
   const { currentProfile } = useProfiles();
   if (currentProfile?.isChild) return <ChildSettingsLock />;
   if (isTv) return <TvSettingsView />;
-  return <div className="mx-auto max-w-[72rem] px-4 py-6 sm:px-6 sm:py-8"><SettingsClient /></div>;
+  return <div className="mx-auto max-w-[72rem] px-4 py-6 sm:px-6 sm:py-8"><SettingsClient initialTab={initialTab} /></div>;
 }

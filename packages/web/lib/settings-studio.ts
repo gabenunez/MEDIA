@@ -15,11 +15,6 @@ export const SETTINGS_STUDIO_TABS = [
     description: "Metadata and subtitle services, Plex imports, and reverse proxy access.",
   },
   {
-    id: "household",
-    label: "Household",
-    description: "Profiles, PINs, maturity limits, and viewing rules for everyone at home.",
-  },
-  {
     id: "system",
     label: "System",
     description: "Updates, password protection, and the health of your MEDIA! server.",
@@ -39,7 +34,6 @@ export const SETTINGS_STUDIO_SECTIONS = [
   { id: "api-keys", label: "API keys", tab: "connections" },
   { id: "import-from-plex", label: "Import from Plex", tab: "connections" },
   { id: "reverse-proxy", label: "Reverse proxy", tab: "connections" },
-  { id: "profiles", label: "Profiles", tab: "household" },
   { id: "updates", label: "Updates", tab: "system" },
   { id: "password", label: "Password", tab: "system" },
   { id: "system-status", label: "System status", tab: "system" },
@@ -57,6 +51,21 @@ export function settingsStudioSectionIndex(sectionId: string) {
 
 export function settingsStudioSection(sectionId: string) {
   return SETTINGS_STUDIO_SECTIONS.find((section) => section.id === sectionId) ?? null;
+}
+
+export function isSettingsStudioTabId(value: string): value is SettingsStudioTabId {
+  return SETTINGS_STUDIO_TABS.some((tab) => tab.id === value);
+}
+
+export function settingsStudioTabForPath(pathname: string): SettingsStudioTabId | null {
+  const segments = pathname.replace(/\/+$/, "").split("/").filter(Boolean);
+  if (segments.length < 2 || segments.at(-2) !== "settings") return null;
+  const candidate = segments.at(-1) ?? "";
+  return isSettingsStudioTabId(candidate) ? candidate : null;
+}
+
+export function settingsStudioTabPath(tab: SettingsStudioTabId): string {
+  return `/settings/${tab}/`;
 }
 
 export function settingsStudioTabForHash(hash: string): SettingsStudioTabId | null {

@@ -12,7 +12,11 @@ describe("routes", () => {
     expect(routes.profiles()).toBe("/profiles/");
     expect(routes.profilesSwitch()).toBe("/profiles/switch/");
     expect(routes.settings()).toBe("/settings/");
-    expect(routes.settingsSection("media-libraries")).toBe("/settings/#media-libraries");
-    expect(routes.apiKeys()).toBe("/settings/#api-keys");
+    expect(routes.settingsTab("playback")).toBe("/settings/playback/");
+    expect(routes.settingsSection("media-libraries")).toBe(
+      "/settings/libraries/#media-libraries",
+    );
+    expect(routes.settingsSection("system-status")).toBe("/settings/system/#system-status");
+    expect(routes.apiKeys()).toBe("/settings/connections/#api-keys");
   });
 });

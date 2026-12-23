@@ -78,17 +78,18 @@ Open **Settings → Playback → Background jobs** to see live progress for back
 
 Background work pauses while a stream is active and resumes automatically after playback finishes.
 
-## Playback session dashboard
+## Playback activity dashboard
 
-Open **Settings → Playback → Playback sessions** to see live HLS activity. The dashboard polls the server every two seconds and shows:
+Open **Settings → Playback → Playback sessions** to see current watch progress across profiles together with live HLS activity. The dashboard polls the server every three seconds and shows:
 
-- Active and starting transcodes/remuxes, with media title and episode label.
-- Quality tier, CPU or hardware encoder, selected audio track, and burned bitmap subtitle.
-- Encoded duration, progress, segment count, elapsed time, and hardware fallback details.
-- A Stop action for one session or all active sessions.
-- A short in-memory history of recently completed, failed, or stopped sessions.
+- Current Continue Watching rows across configured profiles, newest activity first, including the profile badge when profiles exist.
+- Watch percentage, time left, next-episode state, poster artwork, and last activity for each title.
+- An explicit `Transcoding`, `Remuxing · not transcoding`, or `Not transcoding` label on every watching row.
+- Matching encoder details for active work, including quality, CPU or hardware encoder, selected audio track, burned bitmap subtitle, encoding progress, elapsed time, and fallback details.
+- Standalone active transcode/remux rows when an encoder session has no saved watch progress yet.
+- A Stop action for one session or all active sessions, plus a short in-memory history of recently completed, failed, or stopped sessions.
 
-The list is intentionally limited to HLS work because direct play and native in-place audio switching do not start an encoder. Session history is kept in memory and resets when the MEDIA! server restarts.
+The combined view is restricted to Owner and Adult profiles. Kids profiles receive no dashboard view and the server rejects the API request with HTTP 403. Direct play and native in-place audio switching do not start an encoder, so current titles without a matching HLS job are labeled `Not transcoding`. Session history is kept in memory and resets when the MEDIA! server restarts.
 
 
 ## Server restarts and TV reconnects

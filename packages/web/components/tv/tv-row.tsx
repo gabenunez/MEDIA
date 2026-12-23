@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { MediaItem } from "@/lib/api";
@@ -9,9 +9,81 @@ import { cn } from "@/lib/utils";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvSeeAllTile } from "@/components/tv/tv-see-all-tile";
 import { useTvMode } from "@/lib/tv-mode";
+import { carouselFitLayout, carouselPageScrollLeft } from "@/lib/tv-carousel";
 
 const tvScrollRowClassName =
   "tv-scroll-row scrollbar-hide flex overflow-x-auto";
+
+function carouselItems(row: HTMLElement): HTMLElement[] {
+  return Array.from(row.children).filter(
+    (child): child is HTMLElement =>
+      child instanceof HTMLElement && child.getBoundingClientRect().width > 0,
+  );
+}
+
+function hostContentWidth(row: HTMLElement): number {
+  const host = row.parentElement;
+  const rowStyle = getComputedStyle(row);
+  if (!host) return row.getBoundingClientRect().width;
+  const style = getComputedStyle(host);
+  return Math.max(
+    0,
+    host.getBoundingClientRect().width -
+      (parseFloat(style.paddingLeft) || 0) -
+      (parseFloat(style.paddingRight) || 0) -
+      (parseFloat(rowStyle.marginLeft) || 0) -
+      (parseFloat(rowStyle.marginRight) || 0),
+  );
+}
+
+function carouselMeasurements(row: HTMLElement) {
+  const items = carouselItems(row);
+  if (!items.length) return null;
+  const style = getComputedStyle(row);
+  const paddingStart = parseFloat(style.paddingLeft) || 0;
+  const paddingEnd = parseFloat(style.paddingRight) || 0;
+  const gap = parseFloat(style.columnGap) || parseFloat(style.gap) || 0;
+  const first = items[0]!.getBoundingClientRect();
+  const second = items[1]?.getBoundingClientRect();
+  const cardWidth = Math.max(1, first.width);
+  const stride = second ? Math.max(1, second.left - first.left) : cardWidth + gap;
+  return { items, paddingStart, paddingEnd, gap, cardWidth, stride };
+}
+
+function fitCarouselRow(row: HTMLElement): void {
+  const measurements = carouselMeasurements(row);
+  if (!measurements) return;
+  const layout = carouselFitLayout({
+    availableWidth: hostContentWidth(row),
+    paddingStart: measurements.paddingStart,
+    paddingEnd: measurements.paddingEnd,
+    cardWidth: measurements.cardWidth,
+    gap: measurements.gap,
+    itemCount: measurements.items.length,
+    fitCards: true,
+  });
+
+  for (const item of measurements.items) {
+    const fillTarget = item.matches("a")
+      ? item
+      : item.querySelector<HTMLElement>(":scope > a");
+    item.style.removeProperty("width");
+    if (layout.fittedCardWidth != null) {
+      if (fillTarget) fillTarget.style.width = `${layout.fittedCardWidth}px`;
+      else item.style.width = `${layout.fittedCardWidth}px`;
+    } else {
+      fillTarget?.style.removeProperty("width");
+    }
+  }
+
+  const currentWidth = row.getBoundingClientRect().width;
+  if (Math.abs(currentWidth - layout.rowWidth) > 0.5) {
+    if (layout.rowWidth >= hostContentWidth(row) - 0.5) row.style.removeProperty("width");
+    else row.style.width = `${layout.rowWidth}px`;
+  } else if (layout.rowWidth >= hostContentWidth(row) - 0.5) {
+    row.style.removeProperty("width");
+  }
+}
 
 interface TvRowProps {
   title: string;
@@ -44,6 +116,24 @@ export function TvRow({
   const isTv = useTvMode();
   const rowRef = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState({ before: false, after: false });
+
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const fit = () => fitCarouselRow(row);
+    fit();
+
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", fit);
+      return () => window.removeEventListener("resize", fit);
+    }
+    const observer = new ResizeObserver(fit);
+    if (row.parentElement) observer.observe(row.parentElement);
+    observer.observe(row);
+    if (row.firstElementChild instanceof HTMLElement) observer.observe(row.firstElementChild);
+    if (row.lastElementChild instanceof HTMLElement) observer.observe(row.lastElementChild);
+    return () => observer.disconnect();
+  }, [children, isTv]);
 
   useEffect(() => {
     const row = rowRef.current;
@@ -82,10 +172,29 @@ export function TvRow({
   function scrollShelf(direction: -1 | 1) {
     const row = rowRef.current;
     if (!row || !(direction < 0 ? overflow.before : overflow.after)) return;
-    row.scrollBy({
-      left: direction * row.clientWidth * 0.8,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    const measurements = carouselMeasurements(row);
+    if (!measurements) return;
+    const innerWidth = Math.max(
+      0,
+      row.clientWidth - measurements.paddingStart - measurements.paddingEnd,
+    );
+    const visibleCount = Math.max(
+      1,
+      Math.round((innerWidth + measurements.gap) / measurements.stride),
+    );
+    const left = carouselPageScrollLeft({
+      scrollLeft: row.scrollLeft,
+      stride: measurements.stride,
+      visibleCount,
+      itemCount: measurements.items.length,
+      maxScroll: Math.max(0, row.scrollWidth - row.clientWidth),
+      direction,
     });
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
+    if (typeof row.scrollTo === "function") row.scrollTo({ left, behavior });
+    else row.scrollLeft = left;
   }
 
   const scrollRow = (

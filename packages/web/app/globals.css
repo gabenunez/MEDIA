@@ -691,6 +691,20 @@
     overflow-y: hidden;
   }
 
+  /* Stop carousels on whole artwork boundaries so no card is left half-visible.
+     Inset with margins instead of padding so overflow clips cleanly at both edges. */
+  :is(.tv-ui, .catalog-ui) .tv-row-section .tv-scroll-row {
+    margin-inline: var(--tv-page-gutter);
+    padding-inline: 0;
+    scroll-padding-inline: 0;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-inline: contain;
+  }
+
+  :is(.tv-ui, .catalog-ui) .tv-row-section .tv-scroll-row > * {
+    scroll-snap-align: start;
+  }
+
   :is(.tv-ui, .catalog-ui) .tv-page {
     padding-inline: var(--tv-page-gutter);
     padding-block: 1.5rem 2.25rem;
@@ -959,7 +973,7 @@
   .catalog-ui .tv-home-page > .tv-row-section > .catalog-shelf-scroll-shell > .tv-scroll-row {
     margin-inline: 0;
     padding-inline: 0;
-    scroll-padding-inline: var(--tv-page-gutter);
+    scroll-padding-inline: 0;
   }
 
   .catalog-ui .tv-section-heading {
@@ -1879,19 +1893,6 @@
     display: block;
     padding-top: 56.25%;
   }
-
-  /* Keep artwork and progress overlays inside the same rounded silhouette on web. */
-  .catalog-ui .tv-poster-art {
-    --tv-poster-corner-radius: 0.5rem;
-    border-radius: var(--tv-poster-corner-radius);
-    -webkit-clip-path: inset(0 round var(--tv-poster-corner-radius));
-    clip-path: inset(0 round var(--tv-poster-corner-radius));
-  }
-
-  .catalog-ui [data-tv-poster-layout="grid"] .tv-poster-art {
-    --tv-poster-corner-radius: 0.75rem;
-  }
-
   :is(.tv-ui, .catalog-ui) [data-tv-poster-layout="landscape"] .tv-poster-title {
     font-size: clamp(0.95rem, calc(1.15 * var(--tv-font-vw)), 2rem);
   }

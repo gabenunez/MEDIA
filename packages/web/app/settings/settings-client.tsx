@@ -23,7 +23,6 @@ import {
   Search,
   SlidersHorizontal,
   Subtitles,
-  Users,
   XCircle,
 } from "lucide-react";
 import {
@@ -44,16 +43,20 @@ import { UpdateManager } from "@/components/update-manager";
 import { SettingsSection } from "@/components/settings-shell";
 import { AliasManager } from "@/components/alias-manager";
 import { PhoneDownloadsSettings } from "@/components/phone-downloads-settings";
-import { TranscodeSessionsSettings } from "@/components/transcode-sessions-settings";
+import { PlaybackActivitySettings } from "@/components/playback-activity-settings";
 import { BackgroundJobsSettings } from "@/components/background-jobs-settings";
 import { SettingsProfileEntry } from "@/components/settings-profile-entry";
 import { useDocumentTitle } from "@/lib/use-document-title";
+import { useBrowserPathname } from "@/lib/use-browser-pathname";
+import { withBasePath } from "@/lib/base-path";
+import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import {
   SETTINGS_STUDIO_SECTIONS,
   SETTINGS_STUDIO_TABS,
   settingsStudioSection,
   settingsStudioTabForHash,
+  settingsStudioTabForPath,
   type SettingsStudioTabId,
 } from "@/lib/settings-studio";
 
@@ -61,13 +64,16 @@ const SETTINGS_STUDIO_ICONS = {
   libraries: Folder,
   playback: Play,
   connections: KeyRound,
-  household: Users,
   system: SlidersHorizontal,
 } as const;
 
-export function SettingsClient() {
-  useDocumentTitle("Settings");
+export function SettingsClient({
+  initialTab = "libraries",
+}: {
+  initialTab?: SettingsStudioTabId;
+}) {
   const { logout, refresh: refreshAuth } = useAuth();
+  const browserPathname = useBrowserPathname();
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [password, setPassword] = useState("");
@@ -90,7 +96,7 @@ export function SettingsClient() {
   const [savingHardware, setSavingHardware] = useState(false);
   const [hardwareMessage, setHardwareMessage] = useState<string | null>(null);
   const hardwareDirty = useRef(false);
-  const [activeStudioTab, setActiveStudioTab] = useState<SettingsStudioTabId>("libraries");
+  const [activeStudioTab, setActiveStudioTab] = useState<SettingsStudioTabId>(initialTab);
   const [pendingStudioJump, setPendingStudioJump] = useState<string | null>(null);
 
   const loadSettings = useCallback((options?: { silent?: boolean }) => {
@@ -122,17 +128,32 @@ export function SettingsClient() {
   }, [loadSettings]);
 
   useEffect(() => {
-    const syncStudioFromHash = () => {
-      const tab = settingsStudioTabForHash(window.location.hash);
-      if (!tab) return;
-      setActiveStudioTab(tab);
-      const sectionId = window.location.hash.replace(/^#/, "");
-      if (settingsStudioSection(sectionId)) setPendingStudioJump(sectionId);
+    setActiveStudioTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    const syncStudioFromLocation = () => {
+      const hash = window.location.hash;
+      const sectionId = hash.replace(/^#/, "");
+      const section = settingsStudioSection(sectionId);
+      const nextTab =
+        settingsStudioTabForHash(hash) ??
+        settingsStudioTabForPath(browserPathname) ??
+        initialTab;
+      setActiveStudioTab(nextTab);
+      const canonicalPath = section
+        ? routes.settingsSection(section.id)
+        : routes.settingsTab(nextTab);
+      const canonicalUrl = withBasePath(canonicalPath);
+      if (`${window.location.pathname}${window.location.hash}` !== canonicalUrl) {
+        window.history.replaceState(window.history.state, "", canonicalUrl);
+      }
+      setPendingStudioJump(section ? section.id : null);
     };
-    syncStudioFromHash();
-    window.addEventListener("hashchange", syncStudioFromHash);
-    return () => window.removeEventListener("hashchange", syncStudioFromHash);
-  }, []);
+    syncStudioFromLocation();
+    window.addEventListener("hashchange", syncStudioFromLocation);
+    return () => window.removeEventListener("hashchange", syncStudioFromLocation);
+  }, [browserPathname, initialTab]);
 
   useEffect(() => {
     if (!pendingStudioJump) return;
@@ -325,6 +346,7 @@ export function SettingsClient() {
       : "Optional";
   const activeStudioMeta =
     SETTINGS_STUDIO_TABS.find((tab) => tab.id === activeStudioTab) ?? SETTINGS_STUDIO_TABS[0];
+  useDocumentTitle(`${activeStudioMeta.label} settings`);
   const studioStatusLabel = initialLoad
     ? "Checking server"
     : settings
@@ -332,11 +354,25 @@ export function SettingsClient() {
       : "Status unavailable";
   const studioStatusHealthy = !initialLoad && ffmpegReady;
 
+  function navigateStudio(path: string) {
+    if (typeof window === "undefined") return;
+    const target = withBasePath(path);
+    if (`${window.location.pathname}${window.location.hash}` !== target) {
+      window.history.pushState(window.history.state, "", target);
+    }
+  }
+
+  function selectStudioTab(tabId: SettingsStudioTabId) {
+    setActiveStudioTab(tabId);
+    navigateStudio(routes.settingsTab(tabId));
+  }
+
   function jumpToStudioSection(sectionId: string) {
     const section = settingsStudioSection(sectionId);
     if (!section) return;
     setActiveStudioTab(section.tab);
     setPendingStudioJump(section.id);
+    navigateStudio(routes.settingsSection(section.id));
   }
 
   function handleStudioTabKeyDown(
@@ -354,7 +390,7 @@ export function SettingsClient() {
     if (event.key === "End") nextIndex = SETTINGS_STUDIO_TABS.length - 1;
     event.preventDefault();
     const nextTab = SETTINGS_STUDIO_TABS[nextIndex];
-    setActiveStudioTab(nextTab.id);
+    selectStudioTab(nextTab.id);
     requestAnimationFrame(() => document.getElementById(`settings-tab-${nextTab.id}`)?.focus());
   }
 
@@ -369,19 +405,22 @@ export function SettingsClient() {
             Settings
           </h1>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full bg-muted/45 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground ring-1 ring-border/50">
-          <span
-            className={cn(
-              "h-1.5 w-1.5 rounded-full",
-              initialLoad
-                ? "bg-muted-foreground/50"
-                : studioStatusHealthy
-                  ? "bg-accent shadow-[0_0_10px_hsl(var(--accent)/0.55)]"
-                  : "bg-red-400",
-            )}
-          />
-          {studioStatusLabel}
-        </span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <SettingsProfileEntry />
+          <span className="inline-flex items-center gap-2 rounded-full bg-muted/45 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground ring-1 ring-border/50">
+            <span
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                initialLoad
+                  ? "bg-muted-foreground/50"
+                  : studioStatusHealthy
+                    ? "bg-accent shadow-[0_0_10px_hsl(var(--accent)/0.55)]"
+                    : "bg-red-400",
+              )}
+            />
+            {studioStatusLabel}
+          </span>
+        </div>
       </header>
 
       <div className="sticky top-16 z-20 flex items-center gap-2 rounded-2xl bg-card/90 p-1.5 shadow-[0_18px_46px_rgba(0,0,0,0.22)] ring-1 ring-border/50 backdrop-blur-xl">
@@ -402,7 +441,7 @@ export function SettingsClient() {
                 aria-selected={active}
                 aria-controls={`settings-panel-${tab.id}`}
                 tabIndex={active ? 0 : -1}
-                onClick={() => setActiveStudioTab(tab.id)}
+                onClick={() => selectStudioTab(tab.id)}
                 onKeyDown={(event) => handleStudioTabKeyDown(event, tab.id)}
                 className={cn(
                   "inline-flex h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
@@ -505,8 +544,7 @@ export function SettingsClient() {
         data-settings-panel="playback"
         hidden={activeStudioTab !== "playback"}
       >
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.48fr)_minmax(300px,0.8fr)]">
-          <div className="space-y-4">
+        <div className="space-y-4">
             <div id="video-encoding" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={3} />
@@ -620,13 +658,11 @@ export function SettingsClient() {
                 <PhoneDownloadsSettings />
               ) : null}
             </div>
-          </div>
-          <div className="space-y-4">
             <div id="playback-sessions" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={3} />
               ) : settings ? (
-                <TranscodeSessionsSettings />
+                <PlaybackActivitySettings />
               ) : null}
             </div>
             <div id="background-jobs" tabIndex={-1} className="scroll-mt-32 focus:outline-none">
@@ -636,7 +672,6 @@ export function SettingsClient() {
                 <BackgroundJobsSettings />
               ) : null}
             </div>
-          </div>
         </div>
       </section>
 
@@ -854,18 +889,6 @@ export function SettingsClient() {
               )}
             </SettingsSection>
           </div>
-        </div>
-      </section>
-
-      <section
-        id="settings-panel-household"
-        role="tabpanel"
-        aria-labelledby="settings-tab-household"
-        data-settings-panel="household"
-        hidden={activeStudioTab !== "household"}
-      >
-        <div id="profiles" tabIndex={-1} className="max-w-3xl scroll-mt-32 focus:outline-none">
-          <SettingsProfileEntry />
         </div>
       </section>
 

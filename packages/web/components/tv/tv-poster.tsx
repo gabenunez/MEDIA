@@ -14,8 +14,7 @@ import { MediaImage } from "@/components/media-image";
 import { MediaArtPlaceholder } from "@/components/lazy-media-art-placeholder";
 import { measurePosterTitleMarquee, PosterTitle } from "@/components/poster-title";
 import { measureTvMarqueeShift } from "@/lib/tv-marquee";
-import { hasAndroidUhdDisplay } from "@/lib/android-bridge";
-import { isTv4KClient } from "@/lib/tv-mode-detect";
+import { useHighResolutionArtwork } from "@/lib/use-web-hd-artwork";
 
 interface TvPosterProps {
   item: MediaItem;
@@ -47,10 +46,9 @@ export const TvPoster = memo(function TvPoster({
   const linkHref = href ?? routes.media(item.id);
   const onTv = useTvMode();
   const onTvHome = onTv && homeShelf;
-  // On UHD, even a 1080p WebView surface is enlarged by the display. Wide
-  // cards that use a poster or still also need more pixels for the crop.
-  const hd = onTvHome && (hasAndroidUhdDisplay() || isTv4KClient() ||
-    (landscape && (!item.backdropPath || item.backdropPath === item.posterPath)));
+  // Every card uses the larger cache tier on UHD so browser/WebView scaling
+  // never enlarges a 500px poster to the physical size of its rendered tile.
+  const hd = useHighResolutionArtwork();
   const imageUrl = tvImageUrl(landscape ? item.backdropPath ?? item.posterPath : item.posterPath, { hd });
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const showImage = Boolean(imageUrl && failedImageUrl !== imageUrl);
@@ -113,52 +111,62 @@ export const TvPoster = memo(function TvPoster({
           "tv-poster-art poster-shadow relative overflow-hidden bg-muted",
           inGrid ? "rounded-xl" : "rounded-lg",
         )}>
-          {showImage ? (
-            <MediaImage
-              src={imageUrl}
-              alt=""
-              fill
-              priority={priority}
-              loading={loading}
-              quality={TV_LIST_IMAGE_QUALITY}
-              sizes={
-                !onTv
-                  ? landscape
-                    ? "(max-width: 704px) 11rem, (max-width: 1216px) 25vw, 19rem"
-                    : "(max-width: 640px) 42vw, 10rem"
-                  : onTvHome
-                  ? landscape ? "(max-width: 500px) 44vw, 31vw" : "(max-width: 500px) 24vw, 20vw"
-                  : landscape
-                  ? "(min-width: 3570px) 58rem, (min-width: 740px) 26vw, 12rem"
-                  : inGrid
-                  ? "(min-width: 1920px) 11rem, 9rem"
-                  : "(min-width: 3200px) and (min-height: 1600px) 11rem, (min-width: 1920px) 7.5rem, 7rem"
-              }
-              className="rounded-[inherit] object-contain"
-              onError={() => setFailedImageUrl(imageUrl ?? null)}
-            />
-          ) : (
-            <MediaArtPlaceholder
-              variant={landscape ? "landscape" : "poster"}
-              seed={item.id}
-              mediaType={item.type}
-            />
-          )}
-
-          {progress !== undefined && progress > 0 && (
-            <div className={cn(
-              "absolute inset-x-0 bottom-0 z-10 bg-white/25",
-              inGrid ? "h-1.5" : "h-1",
-            )}>
-              <div
+          <div
+            className={cn(
+              "absolute inset-[1px] overflow-hidden",
+              inGrid ? "rounded-[11px]" : "rounded-[7px]",
+            )}
+          >
+            {showImage ? (
+              <MediaImage
+                src={imageUrl}
+                alt=""
+                fill
+                priority={priority}
+                loading={loading}
+                quality={TV_LIST_IMAGE_QUALITY}
+                sizes={
+                  !onTv
+                    ? landscape
+                      ? "(max-width: 704px) 11rem, (max-width: 1216px) 25vw, 19rem"
+                      : "(max-width: 640px) 42vw, 10rem"
+                    : onTvHome
+                    ? landscape ? "(max-width: 500px) 44vw, 31vw" : "(max-width: 500px) 24vw, 20vw"
+                    : landscape
+                    ? "(min-width: 3570px) 58rem, (min-width: 740px) 26vw, 12rem"
+                    : inGrid
+                    ? "(min-width: 1920px) 11rem, 9rem"
+                    : "(min-width: 3200px) and (min-height: 1600px) 11rem, (min-width: 1920px) 7.5rem, 7rem"
+                }
                 className={cn(
-                  "h-full bg-accent",
-                  progress >= 99.5 ? "w-full" : "rounded-r-full",
+                  "object-contain",
+                  inGrid ? "rounded-[11px]" : "rounded-[7px]",
                 )}
-                style={{ width: `${Math.min(100, progress)}%` }}
+                onError={() => setFailedImageUrl(imageUrl ?? null)}
               />
-            </div>
-          )}
+            ) : (
+              <MediaArtPlaceholder
+                variant={landscape ? "landscape" : "poster"}
+                seed={item.id}
+                mediaType={item.type}
+              />
+            )}
+
+            {progress !== undefined && progress > 0 && (
+              <div className={cn(
+                "pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-white/25",
+                inGrid ? "h-1.5" : "h-1",
+              )}>
+                <div
+                  className={cn(
+                    "h-full bg-accent",
+                    progress >= 99.5 ? "w-full" : "rounded-r-full",
+                  )}
+                  style={{ width: `${Math.min(100, progress)}%` }}
+                />
+              </div>
+            )}
+          </div>
         </div>
         {useTitleMarquee ? (
           <PosterTitle

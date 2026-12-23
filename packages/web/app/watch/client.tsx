@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, type MouseEvent as ReactMouseEvent, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useWatchRouteParams } from "@/lib/use-route-params";
+import { useWebHdArtwork } from "@/lib/use-web-hd-artwork";
 import { useIsClient } from "@/lib/use-browser-pathname";
 import Link from "next/link";
 import type Hls from "hls.js";
@@ -156,6 +157,7 @@ function WatchDesktopClient() {
   const isClient = useIsClient();
   const router = useRouter();
   const { type, fileId, mediaId, routeStartSeconds, fromStart } = useWatchRouteParams();
+  const webHd = useWebHdArtwork();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playbackRequestedRef = useRef(true);
@@ -372,10 +374,11 @@ function WatchDesktopClient() {
     prefetchMenuTracks();
   }, [subtitleMenuOpen, prefetchMenuTracks]);
 
-  const posterUrl = api.imageUrl(posterPath);
+  const playbackArtworkHd = webHd ? "original" : true;
+  const posterUrl = api.imageUrl(posterPath, { hd: playbackArtworkHd });
   const previewUrl = api.imageUrl(streamInfo?.previewPath ?? previewPathForWatchItem(
     mediaDetail?.id === Number(mediaId) ? mediaDetail : null, type, fileId,
-  ));
+  ), { hd: playbackArtworkHd });
   const { thumbnails, lookupCue } = useSeekThumbnails(
     fileId,
     type === "movie" ? "movie" : "episode",

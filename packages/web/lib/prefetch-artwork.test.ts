@@ -37,7 +37,7 @@ afterEach(() => {
 
 function expectedStillUrl(path: string): string {
   return nextOptimizedImageUrl(
-    api.imageUrl(path)!,
+    api.imageUrl(path, { hd: true })!,
     PLAYBACK_IMAGE_WIDTH,
     PLAYBACK_IMAGE_QUALITY,
   );

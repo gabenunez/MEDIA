@@ -136,6 +136,27 @@ describe("web catalog shelf scrollbars", () => {
     expect(webkitBlock).toMatch(/height:\s*0/);
   });
 
+  it("snaps every carousel to whole cards and pages by exact visible counts", () => {
+    const snap = extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-row-section .tv-scroll-row {");
+    expect(snap).toMatch(/margin-inline:\s*var\(--tv-page-gutter\)/);
+    expect(snap).toMatch(/padding-inline:\s*0/);
+    expect(snap).toMatch(/scroll-padding-inline:\s*0/);
+    expect(snap).toMatch(/scroll-snap-type:\s*x mandatory/);
+    expect(snap).toMatch(/overscroll-behavior-inline:\s*contain/);
+
+    const items = extractCssBlock(
+      css,
+      ":is(.tv-ui, .catalog-ui) .tv-row-section .tv-scroll-row > * {",
+    );
+    expect(items).toMatch(/scroll-snap-align:\s*start/);
+
+    expect(tvRow).toContain("carouselFitLayout");
+    expect(tvRow).toContain("carouselPageScrollLeft");
+    expect(tvRow).toMatch(/fitCards:\s*true/);
+    expect(tvRow).not.toContain("row.clientWidth * 0.8");
+    expect(tvRow).not.toContain("row.scrollBy");
+  });
+
   it("keeps overflowing desktop shelves clear on Home while preserving the edge fade elsewhere", () => {
     expect(tvRow).toContain('data-overflow-after={overflow.after ? "" : undefined}');
 
@@ -202,25 +223,18 @@ describe("web desktop max-width container", () => {
     );
     expect(row).toMatch(/margin-inline:\s*0/);
     expect(row).toMatch(/padding-inline:\s*0/);
-    expect(row).toMatch(/scroll-padding-inline:\s*var\(--tv-page-gutter\)/);
+    expect(row).toMatch(/scroll-padding-inline:\s*0/);
     expect(row).not.toMatch(/mask-image:/);
   });
 
-  it("clips web poster artwork to the same rounded corners as its frame", () => {
-    const posterArt = extractCssBlock(css, ".catalog-ui .tv-poster-art {");
-    expect(posterArt).toMatch(/--tv-poster-corner-radius:\s*0\.5rem/);
-    expect(posterArt).toMatch(/border-radius:\s*var\(--tv-poster-corner-radius\)/);
-    expect(posterArt).toMatch(/-webkit-clip-path:\s*inset\(0 round var\(--tv-poster-corner-radius\)\)/);
-    expect(posterArt).toMatch(/clip-path:\s*inset\(0 round var\(--tv-poster-corner-radius\)\)/);
-
-    const gridPoster = extractCssBlock(
-      css,
-      ".catalog-ui [data-tv-poster-layout=\"grid\"] .tv-poster-art {",
-    );
-    expect(gridPoster).toMatch(/--tv-poster-corner-radius:\s*0\.75rem/);
-
+  it("keeps poster artwork rounded, uncropped, inset, and HD on 4K displays", () => {
     const poster = readFileSync(path.join(webRoot, "components/tv/tv-poster.tsx"), "utf8");
-    expect(poster).toContain('rounded-[inherit] object-contain');
+    expect(poster).toContain("useHighResolutionArtwork()");
+    expect(poster).not.toContain("onTvHome && (hasAndroidUhdDisplay()");
+    expect(poster).toContain('"absolute inset-[1px] overflow-hidden"');
+    expect(poster).toContain('inGrid ? "rounded-[11px]" : "rounded-[7px]"');
+    expect(poster).toContain('"object-contain"');
+    expect(poster).not.toContain("object-cover");
   });
 
   it("keeps TV catalog geometry full-width", () => {

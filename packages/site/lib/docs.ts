@@ -25,7 +25,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Access",
     question: "Does MEDIA! support separate user accounts?",
     answer:
-      "MEDIA! supports household profiles rather than separate sign-in accounts. Each profile keeps its own watch progress, favorites, watched history, and hidden titles. The Owner controls adult permissions, adults can update their own name and picture and manage Kids profiles, and Kids profiles can filter by movie and TV ratings or hide unrated titles. Profiles can use optional PINs and custom cropped pictures, which are stored in your data directory and survive restarts and updates. The profile chooser stays focused on profile cards, and PIN prompts keep keyboard and remote navigation inside the dialog. Server access still uses one optional shared password, and per-person libraries are not supported.",
+      "MEDIA! supports household profiles rather than separate sign-in accounts. Each profile keeps its own watch progress, favorites, watched history, and hidden titles. The Owner controls adult permissions, adults can update their own name and picture and manage Kids profiles, and Kids profiles can filter by movie and TV ratings or hide unrated titles. Profiles can use optional PINs and custom cropped pictures, which are stored in your data directory and survive restarts and updates. The profile chooser stays focused on profile cards, and PIN prompts keep keyboard and remote navigation inside the dialog. Owners and adults can open Profiles from the Settings header or the profile menu. Server access still uses one optional shared password, and per-person libraries are not supported.",
   },
   {
     id: "transcoding",
@@ -72,9 +72,9 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: "playback-sessions",
     category: "Playback",
-    question: "Can I see what is currently transcoding?",
+    question: "Can I see what is currently being watched or transcoding?",
     answer:
-      "Open Settings → Playback → Playback sessions to see active HLS transcodes and remuxes, including quality, audio selection, burned subtitles, CPU or hardware encoder, progress, elapsed time, and recent errors or fallbacks. You can stop one session or all active sessions there. Direct-play streams do not need an encoder and are not listed.",
+      "Open Settings → Playback → Playback sessions to see current watch progress across profiles together with live HLS encoding. Each watching row shows its profile when profiles are configured, watch percentage, time left, last activity, and whether it is Transcoding, Remuxing · not transcoding, or Not transcoding. Active encodes also show quality, audio selection, burned subtitles, CPU or hardware encoder, progress, elapsed time, and fallback details, with Stop controls for one session or all active sessions. Only Owner and Adult profiles can open this view.",
   },
   {
     id: "naming",

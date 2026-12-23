@@ -6,6 +6,10 @@ import { SettingsClient } from "./settings-client";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
+vi.mock("@/lib/use-browser-pathname", () => ({
+  useBrowserPathname: () => window.location.pathname.replace(/\/+$/, "") || "/",
+}));
+
 vi.mock("@/components/auth-gate", () => ({
   useAuth: () => ({
     logout: vi.fn().mockResolvedValue(undefined),
@@ -31,8 +35,8 @@ vi.mock("@/components/alias-manager", () => ({
 vi.mock("@/components/phone-downloads-settings", () => ({
   PhoneDownloadsSettings: () => "PHONE_DOWNLOADS_COMPONENT",
 }));
-vi.mock("@/components/transcode-sessions-settings", () => ({
-  TranscodeSessionsSettings: () => "TRANSCODE_SESSIONS_COMPONENT",
+vi.mock("@/components/playback-activity-settings", () => ({
+  PlaybackActivitySettings: () => "PLAYBACK_ACTIVITY_COMPONENT",
 }));
 vi.mock("@/components/background-jobs-settings", () => ({
   BackgroundJobsSettings: () => "BACKGROUND_JOBS_COMPONENT",
@@ -73,12 +77,12 @@ const settingsFixture: AppSettings = {
   downloadsDir: "",
 };
 
-async function renderSettings() {
+async function renderSettings(initialTab?: "libraries" | "playback" | "connections" | "system") {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
   await act(async () => {
-    root.render(createElement(SettingsClient));
+    root.render(createElement(SettingsClient, initialTab ? { initialTab } : {}));
     await Promise.resolve();
     await new Promise((resolve) => setTimeout(resolve, 25));
   });
@@ -109,7 +113,7 @@ afterEach(() => {
 });
 
 describe("SettingsClient Studio", () => {
-  it("keeps every existing setting mounted across the five Studio tabs", async () => {
+  it("keeps every existing setting mounted across the four Studio tabs", async () => {
     const { container, root } = await renderSettings();
     try {
       const tabs = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
@@ -117,21 +121,20 @@ describe("SettingsClient Studio", () => {
         "Libraries",
         "Playback",
         "Connections",
-        "Household",
         "System",
       ]);
 
       expect(container.querySelectorAll("button[aria-expanded]")).toHaveLength(0);
+      expect(container.querySelector("header")?.textContent).toContain("PROFILE_ENTRY_COMPONENT");
 
       const panels = [...container.querySelectorAll<HTMLElement>("[data-settings-panel]")];
       expect(panels.map((panel) => panel.dataset.settingsPanel)).toEqual([
         "libraries",
         "playback",
         "connections",
-        "household",
         "system",
       ]);
-      expect(panels.map((panel) => panel.hidden)).toEqual([false, true, true, true, true]);
+      expect(panels.map((panel) => panel.hidden)).toEqual([false, true, true, true]);
 
       for (const marker of [
         "LIBRARY_MANAGER_COMPONENT",
@@ -139,7 +142,7 @@ describe("SettingsClient Studio", () => {
         "Video encoding",
         "ALIAS_MANAGER_COMPONENT",
         "PHONE_DOWNLOADS_COMPONENT",
-        "TRANSCODE_SESSIONS_COMPONENT",
+        "PLAYBACK_ACTIVITY_COMPONENT",
         "BACKGROUND_JOBS_COMPONENT",
         "API_KEYS_COMPONENT",
         "Import from Plex",
@@ -159,6 +162,27 @@ describe("SettingsClient Studio", () => {
       expect(panels[1]!.hidden).toBe(false);
       expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim())
         .toBe("Playback");
+      expect(window.location.pathname).toBe("/settings/playback/");
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+
+  it("stacks every Playback section in one column", async () => {
+    const { container, root } = await renderSettings("playback");
+    try {
+      const panel = container.querySelector<HTMLElement>('[data-settings-panel="playback"]')!;
+      const column = panel.firstElementChild;
+      expect(column?.className).toContain("space-y-4");
+      expect(column?.className).not.toContain("grid");
+      expect([...column?.children ?? []].map((child) => child.id)).toEqual([
+        "video-encoding",
+        "missing-download-aliases",
+        "device-downloads",
+        "playback-sessions",
+        "background-jobs",
+      ]);
     } finally {
       await act(async () => root.unmount());
       container.remove();
@@ -169,6 +193,7 @@ describe("SettingsClient Studio", () => {
     window.history.replaceState(null, "", "/settings/#api-keys");
     const { container, root } = await renderSettings();
     try {
+      expect(window.location.pathname).toBe("/settings/connections/");
       expect(container.querySelector("#settings-tab-connections")?.getAttribute("aria-selected"))
         .toBe("true");
       expect(container.querySelector<HTMLElement>('[data-settings-panel="connections"]')?.hidden)
@@ -185,6 +210,8 @@ describe("SettingsClient Studio", () => {
         .toBe("true");
       expect(container.querySelector<HTMLElement>('[data-settings-panel="playback"]')?.hidden)
         .toBe(false);
+      expect(window.location.pathname).toBe("/settings/playback/");
+      expect(window.location.hash).toBe("");
     } finally {
       await act(async () => root.unmount());
       container.remove();
@@ -208,6 +235,30 @@ describe("SettingsClient Studio", () => {
       expect(container.querySelector<HTMLElement>('[data-settings-panel="system"]')?.hidden)
         .toBe(false);
       expect(container.querySelector("#system-status")).toBeTruthy();
+      expect(window.location.pathname).toBe("/settings/system/");
+      expect(window.location.hash).toBe("#system-status");
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+
+  it.each([
+    ["libraries", "Libraries"],
+    ["playback", "Playback"],
+    ["connections", "Connections"],
+    ["system", "System"],
+  ] as const)("opens the %s page directly from its own URL", async (tab, label) => {
+    window.history.replaceState(null, "", `/settings/${tab}/`);
+    const { container, root } = await renderSettings(tab);
+    try {
+      expect(window.location.pathname).toBe(`/settings/${tab}/`);
+      expect(container.querySelector(`#settings-tab-${tab}`)?.getAttribute("aria-selected"))
+        .toBe("true");
+      expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim())
+        .toBe(label);
+      expect(container.querySelector<HTMLElement>(`[data-settings-panel="${tab}"]`)?.hidden)
+        .toBe(false);
     } finally {
       await act(async () => root.unmount());
       container.remove();

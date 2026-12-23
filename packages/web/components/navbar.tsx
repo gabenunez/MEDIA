@@ -112,7 +112,7 @@ export function Navbar() {
               compact
             />
             <NavTab
-              href={routes.settings()}
+              href={routes.settingsTab("libraries")}
               icon={Settings}
               label="Settings"
               active={settingsActive}

@@ -129,7 +129,7 @@ export function NextEpisodeCountdownOverlay({
   const previewPath = countdown.episode.stillPath ?? fallbackArt ?? null;
   const previewUrl = tv
     ? tvImageUrl(previewPath, { hd: true })
-    : api.imageUrl(previewPath);
+    : api.imageUrl(previewPath, { hd: true });
   const showPreview = Boolean(previewUrl && failedPreview !== previewUrl);
   const previewReady = usePreloadedImage(
     previewUrl,

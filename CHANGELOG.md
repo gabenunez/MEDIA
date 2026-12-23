@@ -2,6 +2,32 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.11 - 2026-12-23
+
+> **Beta release.** Streamlined Settings, combined playback activity, and kept 4K artwork and carousels crisp.
+
+### Settings
+
+- Removed the Household tab and `/settings/household/` route, and added a Profiles link to the Settings header on every tab.
+- Added direct URLs for Libraries, Playback, Connections, and System settings while preserving legacy hash deep links and browser Back and Forward behavior.
+- Stacked every Playback setting into one full-width column.
+
+### Playback activity
+
+- Combined current watch progress with playback sessions, including the profile when profiles exist, watch percentage, time left, last activity, and recent encoder sessions.
+- Added explicit Transcoding, Remuxing · not transcoding, and Not transcoding labels, with active encoder details and existing Stop controls.
+- Restricted the combined watch and encoding view to Owner and Adult profiles.
+
+### Artwork and carousels
+
+- Upgraded web poster requests to the 780 px cache tier on 4K and high-density displays, with original hero artwork on 4K displays and lighter sources preserved for ordinary 1080p screens.
+- Refined 4K poster request sizing on TV catalog rows and episode stills so cards stay sharp when scaled.
+- Kept carousel gutters outside the scroll viewport, resized cards to complete rows, added mandatory card snapping, and changed arrows to page by exact visible-card counts so partial cards never appear.
+
+### Documentation
+
+- Refreshed the web Settings screenshot and updated README, playback guide, and website copy for Settings, combined playback activity, 4K artwork, and whole-card carousels.
+
 ## 1.1.1-beta.10 - 2026-12-23
 
 > **Beta release.** Redesigned web Settings as focused Studio tabs and made poster artwork fit cleanly without cropping.

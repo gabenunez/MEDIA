@@ -615,7 +615,7 @@ function ProfileSetupForm({
           ) : null}
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          You can set this up later under Settings → Household → Profiles.
+          You can set this up later from the Profiles link in Settings.
         </p>
       </form>
     </>

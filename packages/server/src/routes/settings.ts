@@ -20,6 +20,8 @@ import {
   stopHlsSession,
 } from "../utils/ffmpeg.js";
 import { getLibraryItemCounts } from "../services/library-stats.js";
+import { ProfileService } from "../services/profiles.js";
+import { listWatchStatus } from "../services/watch-status.js";
 import { libraries, scanJobs } from "../db/schema.js";
 import { eq, inArray, max } from "drizzle-orm";
 import {
@@ -80,6 +82,7 @@ export async function settingsRoutes(
   metadata: MetadataService,
   themes: ThemeService,
 ) {
+  const profileService = new ProfileService(db);
   const aliases = new AliasService(configManager, scanner, async () => {
     const rows = await db.query.libraries.findMany();
     return rows.map((lib) => ({
@@ -231,6 +234,27 @@ export async function settingsRoutes(
   app.get("/api/settings/transcode-sessions", async () => {
     return getTranscodeSessionReport();
   });
+
+  app.get("/api/settings/playback-activity", async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    const actor = await profileService.current(request);
+    if (actor.isChild) {
+      return reply.status(403).send({ error: "Adult profile required" });
+    }
+
+    const configuredProfiles = await profileService.listRecords();
+    const profilesIncluded = configuredProfiles.length > 0;
+    const profilesToList = profilesIncluded ? configuredProfiles : [actor];
+    const watchStatus = await listWatchStatus(db, profilesToList, {
+      profilesIncluded,
+    });
+
+    return {
+      watchStatus,
+      transcodeSessions: getTranscodeSessionReport(),
+    };
+  });
+
 
   app.delete<{ Params: { id: string } }>(
     "/api/settings/transcode-sessions/:id",

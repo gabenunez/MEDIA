@@ -22,21 +22,19 @@ describe("SettingsProfileEntry", () => {
     const html = renderToStaticMarkup(createElement(SettingsProfileEntry));
 
     expect(html).toContain('href="/profiles/"');
-    expect(html).toContain("Profiles");
-    expect(html).toContain("Not set up");
     expect(html).toContain("Set up profiles");
+    expect(html).not.toContain(">Profiles<");
   });
 
-  it("replaces profile details with an Edit profile link once configured", () => {
+  it("shows the Profiles link once configured", () => {
     state.profiles = [{ id: 1, name: "Gabe", avatarPath: "/api/images/profile-avatar-1.webp" }];
     const html = renderToStaticMarkup(createElement(SettingsProfileEntry));
 
     expect(html).toContain('href="/profiles/"');
     expect(html).toContain("Profiles");
-    expect(html).toContain("Edit profile");
-    expect(html).not.toContain("Not set up");
+    expect(html).toContain('aria-label="Manage profiles"');
+    expect(html).not.toContain("Set up profiles");
     expect(html).not.toContain("Gabe");
-    expect(html).not.toContain("profile picture");
     expect(html).not.toContain("<img");
   });
 });

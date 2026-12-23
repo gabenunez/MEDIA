@@ -1,0 +1,188 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import Fastify, { type FastifyInstance } from "fastify";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { AppConfig } from "@media-app/shared";
+import type { ConfigManager } from "../config.js";
+import { runMigrations, type DatabaseInstance } from "../db/index.js";
+import {
+  libraries,
+  mediaItems,
+  movieFiles,
+  profiles,
+  watchProgress,
+} from "../db/schema.js";
+import type { MetadataService } from "../services/metadata.js";
+import type { ScannerService } from "../services/scanner.js";
+import type { ThemeService } from "../services/themes.js";
+import { transcodeSessionTracker } from "../utils/transcode-session-tracker.js";
+import { settingsRoutes } from "./settings.js";
+
+describe("playback activity settings route", () => {
+  let app: FastifyInstance;
+  let db: DatabaseInstance;
+  let sqlite: ReturnType<typeof runMigrations>["sqlite"];
+  let dir: string;
+
+  beforeEach(async () => {
+    transcodeSessionTracker.clear();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-playback-activity-"));
+    const migrated = runMigrations(
+      ":memory:",
+      fileURLToPath(new URL("../../drizzle", import.meta.url)),
+    );
+    db = migrated.db;
+    sqlite = migrated.sqlite;
+
+    const config: AppConfig = {
+      server: { port: 8096, host: "0.0.0.0" },
+      libraries: [],
+      metadata: { tmdb_api_key: "", language: "en-US" },
+      transcoding: {
+        enabled: true,
+        hls_segment_duration: 6,
+        cache_dir: path.join(dir, "cache"),
+        hardware_acceleration: "auto",
+      },
+      data_dir: dir,
+      subtitles: {},
+      updates: { include_beta: false },
+    };
+    const manager = { get: () => config } as unknown as ConfigManager;
+
+    db.insert(libraries).values({ id: 1, name: "Movies", path: dir, type: "movies" }).run();
+    db.insert(mediaItems).values([
+      { id: 1, libraryId: 1, type: "movie", title: "Owner Movie" },
+      { id: 2, libraryId: 1, type: "movie", title: "Adult Movie" },
+      { id: 3, libraryId: 1, type: "movie", title: "Kids Movie" },
+    ]).run();
+    db.insert(movieFiles).values([
+      { id: 10, mediaItemId: 1, filePath: path.join(dir, "owner.mkv"), durationMs: 60_000 },
+      { id: 20, mediaItemId: 2, filePath: path.join(dir, "adult.mkv"), durationMs: 60_000 },
+      { id: 30, mediaItemId: 3, filePath: path.join(dir, "kids.mkv"), durationMs: 60_000 },
+    ]).run();
+
+    app = Fastify();
+    await settingsRoutes(
+      app,
+      db,
+      manager,
+      {} as ScannerService,
+      {} as MetadataService,
+      {} as ThemeService,
+    );
+  });
+
+  afterEach(async () => {
+    transcodeSessionTracker.clear();
+    await app.close();
+    sqlite.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("hides profile labels when profiles have not been configured", async () => {
+    db.insert(watchProgress).values({
+      profileId: 1,
+      itemType: "movie",
+      itemId: 10,
+      positionMs: 30_000,
+      durationMs: 60_000,
+      updatedAt: new Date("2026-12-23T12:00:00.000Z"),
+    }).run();
+
+    const response = await app.inject("/api/settings/playback-activity");
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.json()).toMatchObject({
+      watchStatus: {
+        profilesIncluded: false,
+        items: [
+          expect.objectContaining({
+            title: "Owner Movie",
+            percent: 50,
+            updatedAt: "2026-12-23T12:00:00.000Z",
+          }),
+        ],
+      },
+    });
+  });
+
+  it("lists every profile for owners and adults but rejects kids profiles", async () => {
+    db.update(profiles)
+      .set({ isConfigured: true, name: "Gabe" })
+      .where(eq(profiles.id, 1))
+      .run();
+    db.insert(profiles).values([
+      { id: 2, name: "Sam", avatarColor: "amber", isChild: false },
+      { id: 3, name: "Maya", avatarColor: "violet", isChild: true },
+    ]).run();
+    db.insert(watchProgress).values([
+      {
+        profileId: 1,
+        itemType: "movie",
+        itemId: 10,
+        positionMs: 30_000,
+        durationMs: 60_000,
+        updatedAt: new Date("2026-12-23T12:00:00.000Z"),
+      },
+      {
+        profileId: 2,
+        itemType: "movie",
+        itemId: 20,
+        positionMs: 15_000,
+        durationMs: 60_000,
+        updatedAt: new Date("2026-12-23T12:02:00.000Z"),
+      },
+      {
+        profileId: 3,
+        itemType: "movie",
+        itemId: 30,
+        positionMs: 45_000,
+        durationMs: 60_000,
+        updatedAt: new Date("2026-12-23T12:01:00.000Z"),
+      },
+    ]).run();
+
+    transcodeSessionTracker.start("movie-10-720p-0", {
+      kind: "transcode",
+      quality: "720p",
+      encoder: "libx264",
+      mediaType: "movie",
+      fileId: 10,
+      title: "Owner Movie",
+    });
+    transcodeSessionTracker.markActive("movie-10-720p-0");
+
+    const owner = await app.inject("/api/settings/playback-activity");
+    expect(owner.statusCode).toBe(200);
+    const ownerBody = owner.json();
+    expect(ownerBody.watchStatus.profilesIncluded).toBe(true);
+    expect(ownerBody.watchStatus.items.map((item: { profile: { name: string } }) => item.profile.name))
+      .toEqual(["Sam", "Maya", "Gabe"]);
+    expect(ownerBody.transcodeSessions.sessions[0]).toMatchObject({
+      id: "movie-10-720p-0",
+      kind: "transcode",
+      mediaType: "movie",
+      fileId: 10,
+    });
+
+    const adult = await app.inject({
+      method: "GET",
+      url: "/api/settings/playback-activity",
+      headers: { cookie: "media_profile=2" },
+    });
+    expect(adult.statusCode).toBe(200);
+
+    const child = await app.inject({
+      method: "GET",
+      url: "/api/settings/playback-activity",
+      headers: { cookie: "media_profile=3" },
+    });
+    expect(child.statusCode).toBe(403);
+    expect(child.json()).toEqual({ error: "Adult profile required" });
+  });
+});

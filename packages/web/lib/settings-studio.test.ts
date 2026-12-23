@@ -5,9 +5,12 @@ import { describe, expect, it } from "vitest";
 import {
   SETTINGS_STUDIO_SECTIONS,
   SETTINGS_STUDIO_TABS,
+  isSettingsStudioTabId,
   settingsStudioSection,
   settingsStudioSectionIndex,
   settingsStudioTabForHash,
+  settingsStudioTabForPath,
+  settingsStudioTabPath,
 } from "./settings-studio";
 
 describe("Settings Studio navigation", () => {
@@ -16,7 +19,6 @@ describe("Settings Studio navigation", () => {
       "Libraries",
       "Playback",
       "Connections",
-      "Household",
       "System",
     ]);
     expect(SETTINGS_STUDIO_SECTIONS.map((section) => section.label)).toEqual([
@@ -30,7 +32,6 @@ describe("Settings Studio navigation", () => {
       "API keys",
       "Import from Plex",
       "Reverse proxy",
-      "Profiles",
       "Updates",
       "Password",
       "System status",
@@ -48,10 +49,18 @@ describe("Settings Studio navigation", () => {
       label: "API keys",
       tab: "connections",
     });
+    expect(settingsStudioSection("profiles")).toBeNull();
     expect(settingsStudioSectionIndex("background-jobs")).toBe(5);
     expect(settingsStudioTabForHash("#api-keys")).toBe("connections");
     expect(settingsStudioTabForHash("#system-status")).toBe("system");
     expect(settingsStudioTabForHash("#unknown")).toBeNull();
+    expect(settingsStudioTabPath("connections")).toBe("/settings/connections/");
+    expect(settingsStudioTabForPath("/settings/playback/")).toBe("playback");
+    expect(settingsStudioTabForPath("/reel/settings/system")).toBe("system");
+    expect(settingsStudioTabForPath("/settings/")).toBeNull();
+    expect(settingsStudioTabForPath("/settings/unknown/")).toBeNull();
+    expect(isSettingsStudioTabId("household")).toBe(false);
+    expect(isSettingsStudioTabId("unknown")).toBe(false);
   });
 
   it("renders every settings section expanded inside its Studio tab", () => {
@@ -61,7 +70,7 @@ describe("Settings Studio navigation", () => {
       "api-keys-settings.tsx",
       "alias-manager.tsx",
       "update-manager.tsx",
-      "transcode-sessions-settings.tsx",
+      "playback-activity-settings.tsx",
       "background-jobs-settings.tsx",
     ]) {
       expect(readFileSync(path.join(componentsRoot, file), "utf8")).not.toMatch(/\bcollapsible\b/);
@@ -69,5 +78,9 @@ describe("Settings Studio navigation", () => {
     expect(readFileSync(path.join(appRoot, "settings-client.tsx"), "utf8")).not.toMatch(
       /\bcollapsible\b|defaultOpen=/,
     );
+    for (const tab of SETTINGS_STUDIO_TABS) {
+      const page = readFileSync(path.join(appRoot, tab.id, "page.tsx"), "utf8");
+      expect(page).toContain(`initialTab="${tab.id}"`);
+    }
   });
 });

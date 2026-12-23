@@ -8,26 +8,20 @@ import { routes } from "@/lib/routes";
 export function SettingsProfileEntry() {
   const { profiles } = useProfiles();
   const configured = profiles.length > 0;
+  const label = configured ? "Profiles" : "Set up profiles";
 
   return (
     <Link
       href={routes.profiles()}
-      className="group flex min-h-16 items-center gap-3 rounded-2xl bg-card/82 px-4 py-3 shadow-[0_18px_46px_rgba(0,0,0,0.16)] transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+      aria-label={configured ? "Manage profiles" : "Set up profiles"}
+      className="group inline-flex h-9 items-center gap-2 rounded-full bg-muted/45 px-3 text-[11px] font-semibold text-muted-foreground ring-1 ring-border/50 transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-        <Users className="h-4 w-4" aria-hidden="true" />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-        <span className="text-[15px] font-semibold">Profiles</span>
-        {!configured ? (
-          <span className="text-[11px] text-muted-foreground">Not set up</span>
-        ) : null}
-      </span>
-      <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-muted/75 px-3 text-xs font-semibold text-foreground transition-colors group-hover:bg-muted">
-        <span className="hidden sm:inline">{configured ? "Edit profile" : "Set up profiles"}</span>
-        <span className="sm:hidden">{configured ? "Edit" : "Set up"}</span>
-        <ChevronRight className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-      </span>
+      <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+      {label}
+      <ChevronRight
+        className="h-3.5 w-3.5 text-primary transition-transform group-hover:translate-x-0.5"
+        aria-hidden="true"
+      />
     </Link>
   );
 }

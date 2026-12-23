@@ -374,6 +374,30 @@ export interface ContinueWatchingItem {
   percent: number;
 }
 
+export interface WatchStatusProfile {
+  id: number;
+  name: string;
+  avatarColor: string;
+  avatarPath: string | null;
+  isChild: boolean;
+}
+
+export interface WatchStatusItem extends Omit<ContinueWatchingItem, "durationMs"> {
+  durationMs: number;
+  profile: WatchStatusProfile;
+  updatedAt: string | null;
+}
+
+export interface WatchStatusSnapshot {
+  profilesIncluded: boolean;
+  items: WatchStatusItem[];
+}
+
+export interface PlaybackActivitySnapshot {
+  watchStatus: WatchStatusSnapshot;
+  transcodeSessions: TranscodeSessionReport;
+}
+
 export interface CastPrepareResponse {
   contentUrl: string;
   contentType: string;
@@ -888,6 +912,10 @@ export const api = {
     }>("/api/settings/fanart", {
       method: "PUT",
       body: JSON.stringify({ fanart_api_key }),
+    }),
+  getPlaybackActivity: () =>
+    fetchApi<PlaybackActivitySnapshot>("/api/settings/playback-activity", {
+      cache: "no-store",
     }),
   getTranscodeSessions: () =>
     fetchApi<TranscodeSessionReport>("/api/settings/transcode-sessions"),

@@ -35,6 +35,7 @@ export function isAppRoute(pathname: string): boolean {
   if (/^\/deck\/\d+\/$/.test(path)) return true;
   if (/^\/media\/[1-9]\d*\/$/.test(path)) return true;
   if (/^\/watch\/(movie|episode)\/[1-9]\d*\/$/.test(path)) return true;
+  if (/^\/settings\/(?:libraries|playback|connections|system)\/$/.test(path)) return true;
   return false;
 }
 
