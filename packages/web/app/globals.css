@@ -922,6 +922,11 @@
         hsl(var(--background)) 100%
       );
     }
+
+    /* Home shelves keep the last artwork unobscured; the arrows signal more. */
+    .catalog-ui .tv-home-page .catalog-shelf-scroll-shell[data-overflow-after]::after {
+      content: none;
+    }
   }
 
   .catalog-ui .tv-row-section > .tv-scroll-row {

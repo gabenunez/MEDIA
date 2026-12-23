@@ -136,7 +136,7 @@ describe("web catalog shelf scrollbars", () => {
     expect(webkitBlock).toMatch(/height:\s*0/);
   });
 
-  it("fades the right edge of overflowing desktop shelves", () => {
+  it("keeps overflowing desktop shelves clear on Home while preserving the edge fade elsewhere", () => {
     expect(tvRow).toContain('data-overflow-after={overflow.after ? "" : undefined}');
 
     const fadeBlock = extractCssBlock(
@@ -148,6 +148,12 @@ describe("web catalog shelf scrollbars", () => {
     expect(fadeBlock).toMatch(/pointer-events:\s*none/);
     expect(fadeBlock).toMatch(/background:\s*linear-gradient\(/);
     expect(fadeBlock).not.toMatch(/backdrop-filter/);
+
+    const homeOverride = extractCssBlock(
+      css,
+      ".catalog-ui .tv-home-page .catalog-shelf-scroll-shell[data-overflow-after]::after {",
+    );
+    expect(homeOverride).toMatch(/content:\s*none/);
   });
 });
 

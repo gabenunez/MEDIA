@@ -2,6 +2,19 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.1.1-beta.8 - 2026-12-23
+
+> **Beta release.** Kept desktop Home shelf artwork unobscured while the arrows show there are more titles.
+
+### Desktop Home
+
+- Removed the right-edge fade from Continue Watching, Fresh from your library, Favorites, and Browse shelves on desktop.
+- Kept arrow controls for horizontal navigation and preserved the edge fade on other catalog pages.
+
+### Documentation
+
+- Updated the README web experience description for full-artwork Home shelves and arrow navigation.
+
 ## 1.1.1-beta.7 - 2026-12-23
 
 > **Beta release.** Refined profile picker focus behavior and added easier season navigation on web.
