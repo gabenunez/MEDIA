@@ -852,6 +852,9 @@ export const api = {
     }>("/api/settings/metadata", {
       method: "PUT",
       body: JSON.stringify({ tmdb_api_key }),
+    }).then((result) => {
+      invalidateApiCache("home");
+      return result;
     }),
   updateOpenSubtitlesKey: (opensubtitles_api_key: string) =>
     fetchApi<{

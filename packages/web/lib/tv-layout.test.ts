@@ -212,6 +212,8 @@ describe("web desktop max-width container", () => {
   it("aligns the navbar and media copy to the container without squeezing backdrops", () => {
     const navbar = readFileSync(path.join(webRoot, "components/navbar.tsx"), "utf8");
     expect(navbar).toContain('web-page-container web-page-gutter flex h-16');
+    expect(navbar).toContain('<MediaWordmark className="hidden text-[1.7rem] sm:inline-block lg:text-[1.85rem]" />');
+    expect(navbar).toContain('<MediaIcon background={false} className="h-11 w-auto sm:hidden" />');
 
     const movieCopy = extractCssBlock(css, ".catalog-ui .tv-media-cinema .tv-media-header-copy {");
     expect(movieCopy).toMatch(/width:\s*min\(100%,\s*var\(--web-page-max-width\)\)/);

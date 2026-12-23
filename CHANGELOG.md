@@ -2,6 +2,28 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.1.1-beta.1 - 2026-12-22
+
+> **Beta release.** Added the Up next notification stack and aligned app branding.
+
+### Notifications
+
+- Replaced the Home TMDB banner and bright header Update button with a compact dot-and-count signal pill that appears only when setup or update tasks need attention.
+- Opened the signal pill into an Up next card stack with a persistent update card, release actions, and a separate setup card.
+- Kept update tasks visible until the update is resolved, while setup tasks can be dismissed and stay dismissed across reloads.
+- Refreshed notification tasks immediately after metadata settings change and preserved the in-progress update control while an upgrade is running.
+
+### Branding
+
+- Matched the full desktop wordmark to the compact system-font M! mark and kept the compact mark at phone widths.
+- Applied the shared wordmark and icon treatment to the login gate, Android TV sidebar, and first-run welcome tile.
+- Removed the obsolete MediaBang helper.
+
+### Documentation and website
+
+- Documented the Up next notification stack in the README and website FAQ.
+- Updated the website highlight copy for task notifications.
+
 ## 1.1.0 - 2026-12-22
 
 MEDIA! 1.1 is the latest stable release. It brings the complete 1.0.3 beta line into the default stable channel, adding household profiles, Docker-aware guided onboarding, casting improvements, generated fallback artwork, and stronger update recovery.

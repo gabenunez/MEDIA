@@ -1,3 +1,5 @@
+export const HOME_CACHE_INVALIDATED_EVENT = "media:home-cache-invalidated";
+
 interface CacheEntry<T> {
   data: T;
   expiresAt: number;
@@ -89,22 +91,26 @@ export function seedApiCache<T>(key: string, data: T, ttlMs = 30_000): boolean {
 }
 
 export function invalidateApiCache(prefix?: string) {
+  const invalidatesHome = !prefix || prefix === "home" || prefix.startsWith("home:");
   if (!prefix) {
     cache.clear();
     inflight.clear();
     seedBlockedUntil.clear();
-    return;
-  }
+  } else {
 
-  for (const key of cache.keys()) {
-    if (key.startsWith(prefix)) {
-      cache.delete(key);
+    for (const key of cache.keys()) {
+      if (key.startsWith(prefix)) {
+        cache.delete(key);
+      }
     }
+    for (const key of inflight.keys()) {
+      if (key.startsWith(prefix)) inflight.delete(key);
+    }
+    seedBlockedUntil.set(prefix, Date.now() + SEED_BLOCK_MS);
   }
-  for (const key of inflight.keys()) {
-    if (key.startsWith(prefix)) inflight.delete(key);
+  if (invalidatesHome && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(HOME_CACHE_INVALIDATED_EVENT));
   }
-  seedBlockedUntil.set(prefix, Date.now() + SEED_BLOCK_MS);
 }
 
 /** Mark cached entries stale while keeping their data available for first paint. */

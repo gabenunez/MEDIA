@@ -146,8 +146,11 @@ describe("welcome transition", () => {
         .find((entry) => entry.textContent?.includes("Continue"));
       expect(heading?.textContent).toContain("Welcome to MEDIA!");
       expect(
-        Array.from(container.querySelectorAll('[data-testid="welcome-stage"] svg path[fill]'), (path) => path.getAttribute("fill")),
-      ).toEqual(["#2FFFE5", "#D9FF5C"]);
+        container.querySelector('[data-testid="welcome-stage"] svg text')?.textContent,
+      ).toBe("M");
+      expect(
+        container.querySelector('[data-testid="welcome-stage"] svg text[fill="#D9FF5C"]')?.textContent,
+      ).toBe("!");
       expect(container.textContent).not.toContain("Your private cinema");
       expect(stage?.getAttribute("data-leaving")).toBe("false");
       expect(button).toBeTruthy();

@@ -8,8 +8,22 @@ const markProps = {
   fontFamily: "system-ui, sans-serif",
 };
 
-export function MediaBang({ className }: { className?: string }) {
-  return <span className={className} style={{ color: MEDIA_BANG_COLOR }}>!</span>;
+export function MediaWordmark({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn("whitespace-nowrap", className)}
+      style={{
+        color: "var(--media-brand-cyan, #2fffe5)",
+        fontFamily: "system-ui, sans-serif",
+        fontWeight: 900,
+        letterSpacing: "-0.055em",
+        lineHeight: 1,
+      }}
+      aria-hidden
+    >
+      MEDIA<span style={{ color: MEDIA_BANG_COLOR }}>!</span>
+    </span>
+  );
 }
 
 export function MediaIcon({

@@ -203,46 +203,12 @@ it("uses the same spotlight on web and exposes shelf and setup links without scr
         .map((card) => card.getAttribute("data-tv-poster-layout")),
     ).toEqual(["landscape", "row", "row"]);
     expect(container.querySelector('a[aria-label="View all: Continue Watching"]')?.getAttribute("href")).toMatch(/^\/continue\/?$/);
-    expect(container.querySelector("[data-home-tmdb-notice] a")?.getAttribute("href")).toMatch(/^\/settings\/?#api-keys$/);
-    expect(container.querySelector('[aria-label="Dismiss TMDB key notice"]')).toBeTruthy();
-    expect(container.querySelector(".tv-home-page")?.firstElementChild?.hasAttribute("data-home-tmdb-notice")).toBe(true);
+    expect(container.querySelector("[data-home-tmdb-notice]")).toBeNull();
+    expect(container.querySelector('[aria-label="Dismiss TMDB key notice"]')).toBeNull();
     expect(container.querySelector("[data-pwa-install-banner]")).toBeNull();
     expect(container.textContent).not.toContain("Install MEDIA!");
     expect([...container.querySelectorAll("a")].some((link) => /^\/browse\/?$/.test(link.getAttribute("href") ?? ""))).toBe(true);
   } finally {
-    mode.tv = true;
-  }
-});
-
-it("dismisses the TMDB notice and remembers it across reloads", async () => {
-  mode.tv = false;
-  live.isScanning = false;
-  localStorage.clear();
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const container = document.createElement("div");
-  document.body.append(container);
-  let root = createRoot(container);
-  try {
-    await act(async () => root.render(createElement(HomeView, { initialData: home })));
-    const dismissButton = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Dismiss TMDB key notice"]',
-    );
-    expect(dismissButton).toBeTruthy();
-    await act(async () => dismissButton?.click());
-    expect(container.querySelector("[data-home-tmdb-notice]")).toBeNull();
-    expect(localStorage.getItem("media:tmdb-tip-dismissed:/")).toBe("1");
-
-    await act(async () => root.unmount());
-    container.replaceChildren();
-    root = createRoot(container);
-    await act(async () => root.render(createElement(HomeView, { initialData: home })));
-    expect(container.querySelector("[data-home-tmdb-notice]")).toBeNull();
-  } finally {
-    await act(async () => root.unmount());
-    container.remove();
-    localStorage.clear();
-    vi.unstubAllGlobals();
-    live.isScanning = false;
     mode.tv = true;
   }
 });

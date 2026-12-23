@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Clapperboard, Film, FolderOpen, KeyRound, Loader2, Play, Sparkles, Tv, Users } from "lucide-react";
 import { PROFILE_AVATAR_COLORS } from "@media-app/shared";
-import { MEDIA_BANG_COLOR } from "@/lib/media-brand";
+import { MediaIcon } from "@/components/media-icon";
 import { OnboardingApiKeysForm } from "@/components/onboarding-api-keys-form";
 import { OnboardingLibrariesForm } from "@/components/onboarding-libraries-form";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -370,16 +370,7 @@ function WelcomeStage({
 
       <div className={styles.welcomeContent}>
         <div className={styles.welcomeMark} aria-hidden="true">
-          <svg viewBox="0 0 108 108" focusable="false">
-            <path
-              fill="#2FFFE5"
-              d="M27.05,36.27 H38.03 Q42.7,48.4 46.34,63.12 Q49.59,49 54.49,36.27 H65.47 V71.24 H58.31 V52.48 Q58.31,47.38 58.55,42.29 Q54.1,58.16 49.39,71.24 H43.32 Q38.03,57.18 33.93,42.29 Q34.18,47.38 34.18,52.48 V71.24 H27.05 Z"
-            />
-            <path
-              fill={MEDIA_BANG_COLOR}
-              d="M72.95,36.27 H80.56 L79.98,60.18 H73.53 Z M81.01,67.73 A4.25,4.02 0,1 1,72.51 67.73 A4.25,4.02 0,1 1,81.01 67.73 Z"
-            />
-          </svg>
+          <MediaIcon background={false} />
         </div>
         <h1 ref={headingRef} id="welcome-title" tabIndex={-1} className={styles.welcomeTitle}>
           <span>Welcome to</span>{" "}

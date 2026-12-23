@@ -6,10 +6,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, Download, Film, Heart, Home, Lock, Settings, ShieldCheck, Tv, Users } from "lucide-react";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { useProfiles } from "@/components/profile-provider";
-import { MediaIcon } from "@/components/media-icon";
+import { MediaIcon, MediaWordmark } from "@/components/media-icon";
 import { mainNavGroupClassName, NavTab } from "@/components/nav-tabs";
 import { SearchPopover } from "@/components/search-popover";
 import { UpdateAvailableButton } from "@/components/update-available-button";
+import { AppNotifications } from "@/components/app-notifications";
 import { isNavActive } from "@/lib/nav-utils";
 import { prefetchCatalogHref, prefetchTvRoute } from "@/lib/prefetch-artwork";
 import { routes } from "@/lib/routes";
@@ -81,7 +82,8 @@ export function Navbar() {
           onPointerDown={() => prefetchCatalogHref(routes.home())}
           className="group flex h-10 shrink-0 items-center justify-center rounded-lg outline-none ring-primary/40 focus-visible:ring-2"
         >
-          <MediaIcon background={false} className="h-[2.75rem] w-auto" />
+          <MediaWordmark className="hidden text-[1.7rem] sm:inline-block lg:text-[1.85rem]" />
+          <MediaIcon background={false} className="h-11 w-auto sm:hidden" />
         </Link>
 
         <div className="hidden min-w-0 flex-1 md:block md:max-w-md lg:max-w-xl">
@@ -121,6 +123,8 @@ export function Navbar() {
           <div className="min-h-9">
             <UpdateAvailableButton />
           </div>
+
+          <AppNotifications />
 
           {currentProfile ? (
             <div ref={profileMenuRef} className="relative">

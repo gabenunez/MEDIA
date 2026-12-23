@@ -67,7 +67,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Libraries",
     question: "How should I name movies and TV folders?",
     answer:
-      "Keep movies as files or folders and include the release year when titles could be ambiguous, such as Little Women (1994).mkv and Little Women (2019). Organize TV shows under a show folder and season folders such as Season 01. A TMDB key improves matching, and Fix match in the app handles exceptions. If you skip TMDB, the Home prompt for adding a key can be dismissed.",
+      "Keep movies as files or folders and include the release year when titles could be ambiguous, such as Little Women (1994).mkv and Little Women (2019). Organize TV shows under a show folder and season folders such as Season 01. A TMDB key improves matching, and Fix match in the app handles exceptions. If you skip TMDB, the setup task can be dismissed from the notification menu.",
   },
   {
     id: "scanning",

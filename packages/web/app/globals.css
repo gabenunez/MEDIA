@@ -1071,11 +1071,7 @@
 
   .tv-ui .tv-rail-brand {
     margin: 0 0 clamp(0.75rem, 3.4vh, 3rem) 0.5em;
-    color: var(--media-brand-cyan);
     font-size: clamp(1.25rem, 2.2vw, 3.5rem);
-    font-weight: 900;
-    line-height: 1.1;
-    letter-spacing: -0.075em;
   }
 
   .tv-ui [data-tv-rail] [data-tv-nav-row] {
@@ -5037,4 +5033,16 @@
   background:
     linear-gradient(90deg, hsl(var(--background)) 0%, hsl(var(--background) / .8) 20%, hsl(var(--background) / .2) 43%, transparent 62%, hsl(var(--background) / .68) 84%, hsl(var(--background) / .92) 100%),
     linear-gradient(0deg, hsl(var(--background)), transparent 48%);
+}
+
+
+@media (max-width: 767px) {
+  .app-notifications-panel {
+    position: fixed !important;
+    top: 7.75rem !important;
+    right: 0.875rem !important;
+    left: 0.875rem !important;
+    width: auto !important;
+    max-width: none !important;
+  }
 }
