@@ -100,4 +100,14 @@ describe("shared web and TV media detail", () => {
     expect(watchClient).not.toContain("DirectDownloadButton");
     expect(watchClient).not.toContain("Download original video");
   });
+
+  it("uses arrow-driven season navigation on web while keeping the TV row", () => {
+    expect(mediaView).toContain("<WebSeasonPicker");
+    expect(mediaView).toContain('data-tv-media-seasons=""');
+    const css = readFileSync(path.join(webRoot, "app/globals.css"), "utf8");
+    expect(css).toContain(".catalog-ui [data-tv-episode-row]:hover .tv-media-episode");
+    expect(css).not.toMatch(
+      /\[data-tv-episode-row\]:is\(:hover,\s*:focus-within\)\s+\.tv-media-episode\s*\{/,
+    );
+  });
 });

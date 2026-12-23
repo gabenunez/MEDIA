@@ -34,8 +34,8 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | Capability | What it does |
 | --- | --- |
 | **A living-room Home** | Opens on a featured title with Continue Watching and Fresh from your library ready nearby. The TV sidebar stays hidden until you press Left. |
-| **Remote-first Android TV** | D-pad navigation moves one predictable step at a time, keeps whole rows and controls visible, and remembers the current season or setting separately from focus. |
-| **A web app that feels the same** | The browser uses the same borderless visual system, media pages, search, settings, skeletons, and live activity notices as TV. |
+| **Remote-first Android TV** | D-pad navigation moves one predictable step at a time, keeps whole rows and controls visible, traps focus inside open pickers and PIN prompts, and remembers the current season or setting separately from focus. |
+| **A web app that feels the same** | The browser uses the same borderless visual system, media pages with arrow-driven season controls and keyboard navigation, search, settings, skeletons, and live activity notices as TV. |
 | **Finished artwork everywhere** | Missing or failed posters, backdrops, and episode stills fall back to generated artwork that matches the app's dark visual style while real artwork always loads first. |
 | **Up next notifications** | A compact dot-and-count signal appears in the header only when setup or update tasks need action. It opens a card stack with persistent update alerts and dismissible setup tasks. |
 | **Guided first run** | A full-screen welcome transition leads into centered, reversible owner and library setup. Add one or more folders, name each anything, keep drafts across Back, scan Docker shared folders automatically, finish with an optional tested API keys step, and a full-width ready celebration that fades into your library. |

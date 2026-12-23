@@ -2,6 +2,25 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
 
+## 1.1.1-beta.7 - 2026-12-23
+
+> **Beta release.** Refined profile picker focus behavior and added easier season navigation on web.
+
+### Profiles
+
+- Removed the extra Close button and TV instruction footer from the profile picker.
+- Switched TV profile cards to grid-aware D-pad movement and trapped focus inside the picker.
+- Kept focus inside the PIN dialog and made covered profile controls inert while it is open.
+
+### Web library
+
+- Added Previous and Next controls when a season list overflows and supports Left, Right, Home, and End keyboard navigation across seasons.
+- Limited episode row highlighting to the hovered row or the control receiving keyboard focus so idle rows stay borderless.
+
+### Documentation
+
+- Updated the README and website profile copy for focused switching and documented browser season navigation.
+
 ## 1.1.1-beta.6 - 2026-12-23
 
 > **Beta release.** Reworked intro detection for variable cold opens and added OCR detection for Previously On recaps.

@@ -25,7 +25,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Access",
     question: "Does MEDIA! support separate user accounts?",
     answer:
-      "MEDIA! supports household profiles rather than separate sign-in accounts. Each profile keeps its own watch progress, favorites, watched history, and hidden titles. The Owner controls adult permissions, adults can update their own name and picture and manage Kids profiles, and Kids profiles can filter by movie and TV ratings or hide unrated titles. Profiles can use optional PINs and custom cropped pictures, which are stored in your data directory and survive restarts and updates. Server access still uses one optional shared password, and per-person libraries are not supported.",
+      "MEDIA! supports household profiles rather than separate sign-in accounts. Each profile keeps its own watch progress, favorites, watched history, and hidden titles. The Owner controls adult permissions, adults can update their own name and picture and manage Kids profiles, and Kids profiles can filter by movie and TV ratings or hide unrated titles. Profiles can use optional PINs and custom cropped pictures, which are stored in your data directory and survive restarts and updates. The profile chooser stays focused on profile cards, and PIN prompts keep keyboard and remote navigation inside the dialog. Server access still uses one optional shared password, and per-person libraries are not supported.",
   },
   {
     id: "transcoding",

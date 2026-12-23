@@ -17,6 +17,7 @@ import { TvPlaybackOptions } from "@/components/tv/tv-playback-options";
 import { TvEpisodeActions } from "@/components/tv/tv-episode-actions";
 import { DirectDownloadButton } from "@/components/direct-download-button";
 import { WebEpisodeActionSheet } from "@/components/web-episode-action-sheet";
+import { WebSeasonPicker } from "@/components/web-season-picker";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow, tvScrollRowClassName } from "@/components/tv/tv-row";
@@ -687,31 +688,43 @@ function TvMediaViewContent({
               >
                 Episodes
               </TvSectionHeading>
-              <div
-                data-tv-row=""
-                data-tv-content-row=""
-                data-tv-scroll-row=""
-                data-tv-media-seasons=""
-                role="group"
-                aria-label="Seasons"
-                className={cn(tvScrollRowClassName, "tv-media-season-row")}
-              >
-                {seasons.map((option) => (
-                  <TvFocusButton
-                    key={option.id}
-                    variant="chip"
-                    selected={season?.id === option.id}
-                    onClick={(event) => {
-                      if (option.id === season?.id) return;
-                      seasonSwitchRef.current = event.currentTarget;
-                      setSelectedSeasonId(option.id);
-                    }}
-                    className="px-4 py-2 text-sm"
-                  >
-                    <span className="block truncate">{option.name ?? `Season ${option.seasonNumber}`}</span>
-                  </TvFocusButton>
-                ))}
-              </div>
+              {web ? (
+                <WebSeasonPicker
+                  seasons={seasons}
+                  selectedSeasonId={season?.id ?? null}
+                  onSelect={(option, button) => {
+                    if (option.id === season?.id) return;
+                    seasonSwitchRef.current = button;
+                    setSelectedSeasonId(option.id);
+                  }}
+                />
+              ) : (
+                <div
+                  data-tv-row=""
+                  data-tv-content-row=""
+                  data-tv-scroll-row=""
+                  data-tv-media-seasons=""
+                  role="group"
+                  aria-label="Seasons"
+                  className={cn(tvScrollRowClassName, "tv-media-season-row")}
+                >
+                  {seasons.map((option) => (
+                    <TvFocusButton
+                      key={option.id}
+                      variant="chip"
+                      selected={season?.id === option.id}
+                      onClick={(event) => {
+                        if (option.id === season?.id) return;
+                        seasonSwitchRef.current = event.currentTarget;
+                        setSelectedSeasonId(option.id);
+                      }}
+                      className="px-4 py-2 text-sm"
+                    >
+                      <span className="block truncate">{option.name ?? `Season ${option.seasonNumber}`}</span>
+                    </TvFocusButton>
+                  ))}
+                </div>
+              )}
             </header>
 
             {episodes.length ? (
