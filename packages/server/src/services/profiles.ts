@@ -404,12 +404,10 @@ export class ProfileService {
     return this.isMediaVisible(profile, item);
   }
 
-  async canAccessFile(
-    profile: ProfileRecord,
+  async getFileMediaId(
     fileId: number,
     type: "movie" | "episode",
-  ): Promise<boolean> {
-    let mediaId: number | null = null;
+  ): Promise<number | null> {
     if (type === "movie") {
       const row = await this.db
         .select({ mediaId: movieFiles.mediaItemId })
@@ -417,7 +415,7 @@ export class ProfileService {
         .where(eq(movieFiles.id, fileId))
         .limit(1)
         .then((rows) => rows[0]);
-      mediaId = row?.mediaId ?? null;
+      return row?.mediaId ?? null;
     } else {
       const row = await this.db
         .select({ mediaId: tvSeasons.mediaItemId })
@@ -426,8 +424,16 @@ export class ProfileService {
         .where(eq(tvEpisodes.id, fileId))
         .limit(1)
         .then((rows) => rows[0]);
-      mediaId = row?.mediaId ?? null;
+      return row?.mediaId ?? null;
     }
+  }
+
+  async canAccessFile(
+    profile: ProfileRecord,
+    fileId: number,
+    type: "movie" | "episode",
+  ): Promise<boolean> {
+    const mediaId = await this.getFileMediaId(fileId, type);
     return mediaId != null ? this.canAccessMedia(profile, mediaId) : false;
   }
 }

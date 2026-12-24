@@ -2,6 +2,13 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.3-beta.1 - 2026-12-24
+
+> **Beta release.** Optional prerelease build.
+
+- Added watch parties for movies and episodes in the web player. Share an invite so guests on the same server can join and follow the host’s play, pause, and seeks.
+- Guests use their existing server access and profile, and can choose their own volume, subtitles, and quality.
+
 ## 1.1.2 - 2026-12-24
 
 MEDIA! 1.1.2 is the latest stable release. It brings the complete 1.1.2 beta line into the default stable channel, adding IntroDB playback markers, resumable background analysis, more reliable playback and subtitles, sharper artwork, and a clearer web season picker.

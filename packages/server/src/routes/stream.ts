@@ -147,6 +147,7 @@ export async function streamRoutes(
   fanart: FanartArtworkService,
   auth?: AuthService,
   markerDetector?: PlaybackMarkerDetector,
+  hasWatchParty?: (type: "movie" | "episode", fileId: number) => boolean,
 ) {
   const profiles = new ProfileService(db);
   async function canAccessRequestFile(
@@ -577,11 +578,10 @@ export async function streamRoutes(
       if (!(await canAccessRequestFile(request, fileId, type))) {
         return reply.status(404).send({ error: "File not found" });
       }
-      scheduleStopTranscodeSessionsForFile(
-        config.transcoding.cache_dir,
-        type,
-        fileId,
-      );
+      // A file-wide close can otherwise stop an encoder another viewer needs.
+      if (!hasWatchParty?.(type, fileId)) {
+        scheduleStopTranscodeSessionsForFile(config.transcoding.cache_dir, type, fileId);
+      }
       return { success: true };
     },
   );

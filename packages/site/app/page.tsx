@@ -71,6 +71,11 @@ export default async function HomePage() {
           <p>Save original movies and episodes directly to your phone or computer.</p>
         </div>
         <div>
+          <h2>Watch together in the web beta</h2>
+          <p>Share a link for a movie or episode. Friends with access to your server can join in their browsers and follow your play, pause, and seeks.</p>
+          <Link className="text-link" href="/docs/#watch-parties">Watch party setup <ArrowRight aria-hidden="true" /></Link>
+        </div>
+        <div>
           <h2>Keep your Plex progress</h2>
           <p>Bring over watched titles and resume points.</p>
           <Link className="text-link" href="/plex/">Switch from Plex <ArrowRight aria-hidden="true" /></Link>

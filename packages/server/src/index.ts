@@ -24,6 +24,7 @@ import { AuthService, isCastMediaPath, isInternalMediaApiRequest, isPublicPath }
 import { authRoutes } from "./routes/auth.js";
 import { updateRoutes } from "./routes/updates.js";
 import { backgroundJobRoutes } from "./routes/background-jobs.js";
+import { watchPartyRoutes } from "./routes/watch-parties.js";
 import { resolveLegacyRouteRedirect, resolveSpaIndexFile } from "@media-app/shared";
 import {
   pruneStaleTranscodeCache,
@@ -186,12 +187,13 @@ async function main() {
   });
 
   await authRoutes(app, auth, configManager);
+  const hasWatchParty = await watchPartyRoutes(app, db);
   await apiRoutes(app, db, config, scanner, metadata, themes, fanart, pendingDownloads);
   await settingsRoutes(app, db, configManager, scanner, metadata, themes);
   await updateRoutes(app, configManager);
   await backgroundJobRoutes(app, markerDetector, thumbnailBackfill);
   await castRoutes(app, db, config, auth);
-  await streamRoutes(app, db, config, thumbnailBackfill, fanart, auth, markerDetector);
+  await streamRoutes(app, db, config, thumbnailBackfill, fanart, auth, markerDetector, hasWatchParty);
   await subtitleSearchRoutes(app, db, configManager, subtitles);
   await subtitleRoutes(app, db, subtitles, auth);
 

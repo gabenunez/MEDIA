@@ -57,14 +57,16 @@ export function destroyHlsInstance(hls: Hls | null): void {
 export function observeWebPlaybackStartup(options: {
   video: HTMLVideoElement;
   timeoutMs: number;
+  allowPausedReady?: boolean;
   onReady: () => void;
   onTimeout: () => void;
 }): () => void {
-  const { video, timeoutMs, onReady, onTimeout } = options;
+  const { video, timeoutMs, allowPausedReady, onReady, onTimeout } = options;
   let lastTime = video.currentTime;
   const stop = () => {
     clearTimeout(deadline);
     video.removeEventListener("playing", ready);
+    video.removeEventListener("canplay", onCanPlay);
     video.removeEventListener("timeupdate", onTimeUpdate);
   };
   const ready = () => {
@@ -77,6 +79,9 @@ export function observeWebPlaybackStartup(options: {
     lastTime = currentTime;
     if (advanced && !video.paused && !video.seeking) ready();
   };
+  const onCanPlay = () => {
+    if (allowPausedReady && video.paused) ready();
+  };
   const deadline = setTimeout(() => {
     // A paused video that can play may be waiting for a user gesture.
     if (video.paused && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
@@ -87,6 +92,7 @@ export function observeWebPlaybackStartup(options: {
     onTimeout();
   }, timeoutMs);
   video.addEventListener("playing", ready);
+  if (allowPausedReady) video.addEventListener("canplay", onCanPlay);
   video.addEventListener("timeupdate", onTimeUpdate);
   return stop;
 }

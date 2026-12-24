@@ -1,0 +1,112 @@
+import { performance } from "node:perf_hooks";
+import { fileURLToPath } from "node:url";
+import Fastify from "fastify";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PROFILE_COOKIE } from "@media-app/shared";
+import { runMigrations } from "../db/index.js";
+import { libraries, mediaItems, movieFiles, profiles, tvEpisodes, tvSeasons } from "../db/schema.js";
+import { isPublicPath } from "../services/auth.js";
+import { watchPartyRoutes } from "./watch-parties.js";
+
+describe("watch party routes", () => {
+  let app: ReturnType<typeof Fastify>;
+  let sqlite: ReturnType<typeof runMigrations>["sqlite"];
+
+  beforeEach(async () => {
+    const fixture = runMigrations(":memory:", fileURLToPath(new URL("../../drizzle", import.meta.url)));
+    sqlite = fixture.sqlite;
+    const { db } = fixture;
+    db.insert(libraries).values([
+      { id: 1, type: "movies", name: "Movies", path: "/movies" },
+      { id: 2, type: "tv", name: "TV", path: "/tv" },
+    ]).run();
+    db.insert(mediaItems).values([
+      { id: 1, libraryId: 1, type: "movie", title: "Test movie", contentRating: "R" },
+      { id: 2, libraryId: 2, type: "tv", title: "Test show", contentRating: "TV-G" },
+    ]).run();
+    db.insert(movieFiles).values({ id: 10, mediaItemId: 1, filePath: "/movies/test.mp4" }).run();
+    db.insert(tvSeasons).values({ id: 1, mediaItemId: 2, seasonNumber: 1 }).run();
+    db.insert(tvEpisodes).values({ id: 10, seasonId: 1, episodeNumber: 1, filePath: "/tv/test.mp4" }).run();
+    db.update(profiles).set({ isConfigured: true }).where(eq(profiles.id, 1)).run();
+    db.insert(profiles).values({ id: 2, name: "Kids", isConfigured: true, isChild: true, movieRatingLimit: "G" }).run();
+
+    app = Fastify();
+    await watchPartyRoutes(app, db);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await app.close();
+    sqlite.close();
+  });
+
+  async function create(type: "movie" | "episode" = "movie", playing = false) {
+    const response = await app.inject({
+      method: "POST", url: "/api/watch-parties",
+      payload: { type, fileId: 10, playback: { positionSeconds: 45, playing } },
+    });
+    expect(response.statusCode).toBe(201);
+    return response.json() as { id: string; hostKey: string };
+  }
+
+  it("keeps the invite and host authority separate, and makes closed links unusable", async () => {
+    const { id, hostKey } = await create();
+    const url = `/api/watch-parties/${id}`;
+    const first = await app.inject({ method: "GET", url });
+    expect(first.headers["cache-control"]).toBe("private, no-store");
+    expect(first.json()).toEqual({
+      id, fileId: 10, mediaId: 1, title: "Test movie", type: "movie",
+      playing: false, positionSeconds: 45, hostConnected: true,
+    });
+    const payload = { positionSeconds: 80, playing: false };
+    expect((await app.inject({ method: "PUT", url, payload, headers: { "x-media-party-host": id } })).statusCode).toBe(403);
+    expect((await app.inject({ method: "DELETE", url })).statusCode).toBe(403);
+    const headers = { "x-media-party-host": hostKey };
+    expect((await app.inject({ method: "PUT", url, headers, payload })).statusCode).toBe(204);
+    expect((await app.inject({ method: "GET", url })).json()).toMatchObject(payload);
+    expect((await app.inject({ method: "DELETE", url, headers })).statusCode).toBe(204);
+    expect((await app.inject({ method: "GET", url })).statusCode).toBe(404);
+  });
+
+  it("preserves sign-in and profile restrictions and resolves an episode independently of a movie", async () => {
+    const movie = await create();
+    const episode = await create("episode");
+    const headers = { cookie: `${PROFILE_COOKIE}=2` };
+    const url = `/api/watch-parties/${movie.id}`;
+    expect(isPublicPath(url, true)).toBe(false);
+    expect((await app.inject({ method: "GET", url, headers })).statusCode).toBe(404);
+    expect((await app.inject({ method: "POST", url: "/api/watch-parties", headers,
+      payload: { type: "movie", fileId: 10, playback: { positionSeconds: 0, playing: false } },
+    })).statusCode).toBe(404);
+    const episodeUrl = `/api/watch-parties/${episode.id}`;
+    expect((await app.inject({ method: "GET", url: episodeUrl, headers })).json())
+      .toMatchObject({ mediaId: 2, type: "episode", title: "Test show" });
+    expect((await app.inject({ method: "DELETE", url: episodeUrl,
+      headers: { ...headers, "x-media-party-host": episode.hostKey },
+    })).statusCode).toBe(404);
+  });
+
+  it("advances a playing snapshot and holds it when the host disconnects", async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const { id, hostKey } = await create("movie", true);
+    const url = `/api/watch-parties/${id}`;
+    clock.mockReturnValue(4000);
+    expect((await app.inject({ method: "GET", url })).json()).toMatchObject({
+      positionSeconds: 48, playing: true, hostConnected: true,
+    });
+    clock.mockReturnValue(11_000);
+    expect((await app.inject({ method: "GET", url })).json()).toMatchObject({
+      positionSeconds: 53, playing: false, hostConnected: false,
+    });
+    const payload = { positionSeconds: 55, playing: false };
+    expect((await app.inject({ method: "PUT", url, payload,
+      headers: { "x-media-party-host": hostKey },
+    })).statusCode).toBe(204);
+    expect((await app.inject({ method: "GET", url })).json()).toMatchObject({
+      ...payload, hostConnected: true,
+    });
+    clock.mockReturnValue(131_001);
+    expect((await app.inject({ method: "GET", url })).statusCode).toBe(404);
+  });
+});

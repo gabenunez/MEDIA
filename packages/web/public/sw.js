@@ -44,6 +44,7 @@ function shouldBypass(request, url) {
   if (/\/api\/media\/\d+(?:\/logo)?\/?$/.test(url.pathname)) return true;
   if (url.pathname.includes("/api/stream/")) return true;
   if (url.pathname.includes("/api/watch-progress")) return true;
+  if (/\/api\/watch-parties(?:\/|$)/.test(url.pathname)) return true;
   if (url.pathname.endsWith("/sw.js")) return true;
   const dest = request.destination;
   if (dest === "video" || dest === "audioworklet") return true;
