@@ -15,6 +15,11 @@ The result is serialized as a versioned capability report and sent with `GET /ap
 
 Native Android TV playback continues to use ExoPlayer's native codec path, which can decode formats a WebView cannot.
 
+
+### Native Android TV buffering
+
+Android TV sizes ExoPlayer's buffer from available heap and system memory. UHD playback keeps a 160 MB allocator floor and an 8 second minimum buffer when memory allows, so multiple keyframe-aligned 4K HLS segments can load even when an individual segment is roughly 50 MB. Low-RAM devices remain capped at 24 MB. When native recovery restarts an HLS stream at the current position, MEDIA! stops the superseded remux session first so old encoders do not compete with the replacement.
+
 ## Watch parties (web beta)
 
 1. Play a movie or episode in the web player and select **Watch party → Start watch party**. The video pauses at your current spot.

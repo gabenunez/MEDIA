@@ -671,6 +671,7 @@ Ten seconds
 Ten minutes`;
   window.sessionStorage.setItem("media:active-subtitle:movie:42", "1");
   window.localStorage.setItem("media:playback-quality:choice:movie:42", "1080p");
+  const stopStream = vi.spyOn(api, "stopStream").mockResolvedValue({ success: true });
   const { mount, dispose, play, report, advance, setSubtitleVtt } = nativeWatchHarness(undefined, {
     forceNativeHls: true,
     durationMs: 1_200_000,
@@ -693,6 +694,7 @@ Ten minutes`;
     await advance(100);
     const restarted = JSON.parse(play.mock.lastCall?.[0] ?? "{}");
     expect(new URL(restarted.url).searchParams.get("start")).toBe("3");
+    expect(stopStream).toHaveBeenCalledWith(42, "movie");
 
     await report(0, false, 600, { playbackEpoch: 3 });
     await advance(100);

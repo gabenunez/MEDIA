@@ -740,8 +740,13 @@ export function TvWatchView() {
 
   /** HLS transcode/remux sessions expire server-side after idle — restart at current position. */
   const restartNativeHlsAtCurrentPosition = useCallback(() => {
+    if (usingHlsRef.current && Number.isSafeInteger(fileId)) {
+      // Superseded remux sessions otherwise stay active for minutes and
+      // compete with the replacement during a 4K recovery cascade.
+      void api.stopStream(fileId, type).catch(() => {});
+    }
     requestStreamRestartAt(captureStreamRestartPosition());
-  }, [captureStreamRestartPosition, requestStreamRestartAt]);
+  }, [captureStreamRestartPosition, fileId, requestStreamRestartAt, type]);
 
   const resumeNativeWithRecovery = useCallback(() => {
     const pausedMs = nativePausedAtRef.current

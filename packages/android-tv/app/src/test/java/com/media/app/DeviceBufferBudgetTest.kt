@@ -111,12 +111,35 @@ class DeviceBufferBudgetTest {
                 hls = true,
                 uhd = true,
             )
-        assertEquals(DeviceBufferBudget.MIN_TARGET_BYTES.toInt(), profile.targetBufferBytes)
+        assertEquals(DeviceBufferBudget.UHD_MIN_TARGET_BYTES.toInt(), profile.targetBufferBytes)
         val capacity =
             DeviceBufferBudget.durationMsForBytes(profile.targetBufferBytes.toLong(), 100.0)
         assertTrue(profile.minBufferMs < capacity)
         assertEquals(0L, profile.progressiveChunkBytes)
         assertExoPlayerLoadControlInvariants(profile)
+    }
+
+    @Test
+    fun uhdKeepsRoomForLargeKeyframeAlignedHlsSegments() {
+        for (lowMemory in listOf(false, true)) {
+            val profile =
+                DeviceBufferBudget.resolve(
+                    maxHeapBytes = 256L * 1024L * 1024L,
+                    usedHeapBytes = 200L * 1024L * 1024L,
+                    availSystemBytes = 180L * 1024L * 1024L,
+                    lowMemory = lowMemory,
+                    hls = true,
+                    uhd = true,
+                )
+            assertTrue(profile.targetBufferBytes >= DeviceBufferBudget.UHD_MIN_TARGET_BYTES.toInt())
+            assertTrue(
+                "target=${profile.targetBufferBytes} must hold multiple ~50 MB segments",
+                profile.targetBufferBytes >= 150 * 1024 * 1024,
+            )
+            assertTrue("min=${profile.minBufferMs}", profile.minBufferMs >= 8_000)
+            assertTrue("max=${profile.maxBufferMs}", profile.maxBufferMs >= 20_000)
+            assertExoPlayerLoadControlInvariants(profile)
+        }
     }
 
     @Test

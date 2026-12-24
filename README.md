@@ -33,9 +33,9 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 
 | Capability | What it does |
 | --- | --- |
-| **Living-room ready** | Home opens with a featured title, Continue Watching, and your library nearby. Android TV uses predictable D-pad focus, whole rows, and a sidebar hidden until you press Left. |
+| **Living-room ready** | Home opens with a featured title, Continue Watching, and your library nearby. Android TV uses predictable D-pad focus, whole rows, a sidebar hidden until you press Left, and a larger native buffer for 4K keyframe-sized segments. |
 | **Polished web app** | Shares the same visual system with full-artwork shelves, whole-card carousels, keyboard navigation, selected and watched season states, scrollable episode lists, and Studio settings with per-tab URLs. |
-| **Complete artwork** | Posters fill their frames while keeping the full image visible. 4K displays receive sharper artwork, timeline sprites load immediately, and generated placeholders cover missing images. |
+| **Complete artwork** | Posters and episode stills expand to fill their frames on TV focus and web hover while keeping the full image visible. 4K displays receive sharper artwork, timeline sprites load immediately, and generated placeholders cover missing images. |
 | **Guided setup** | A welcome transition leads through reversible multi-folder setup, Docker shared-folder shortcuts, optional tested API keys, and a ready celebration that fades into your library. |
 | **Full playback** | Direct play, HLS remuxing, hardware transcoding, quality selection, multiple audio tracks, styled and bitmap subtitles, chapters, previews, and per-device theme music controls. |
 | **Intro and credits** | IntroDB timestamps are checked first for intros, recaps, outros, and post-credits scenes. Local detection provides fallback, with seek-bar regions, skip controls, and next-episode prompts. |

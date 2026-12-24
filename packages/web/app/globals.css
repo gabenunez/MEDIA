@@ -4942,10 +4942,11 @@
     filter: blur(0.45px) contrast(1.03);
   }
 
-  /* TV focus: keep the full artwork frame in flow and animate only its paint.
-     Focus fills that frame, so the remote target and its caption stay put. */
+  /* TV focus: keep the artwork frame in flow and animate only its paint.
+     Artwork rests slightly inset so focus visibly expands to fill the frame
+     without moving the remote target, caption, or neighboring cards. */
   .tv-ui {
-    --tv-art-rest-scale: 1;
+    --tv-art-rest-scale: 0.96;
     --tv-control-rest-scale: 0.96;
     --tv-scrub-focus-growth: 1.5;
     --tv-art-transition: scale 140ms ease-out, filter 140ms ease-out;
@@ -5021,7 +5022,7 @@
 
   /* Web uses the same artwork lift as TV, triggered by pointer or keyboard focus. */
   .catalog-ui {
-    --tv-art-rest-scale: 1;
+    --tv-art-rest-scale: 0.96;
     --tv-art-transition: scale 140ms ease-out, filter 140ms ease-out;
     --tv-control-transition: background-color 100ms ease-out, color 100ms ease-out;
     --tv-control-focus-bg: hsl(190 8% 29%);
