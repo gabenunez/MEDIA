@@ -2,6 +2,31 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.7 - 2026-12-24
+
+> **Beta release.** Added IntroDB timestamp lookup, removed the episode-artwork placeholder flash, and made overflowing web episode lists visibly scrollable.
+
+### Playback
+
+- Added anonymous IntroDB segment lookups as the first check before embedded chapters or local audio, visual, and OCR analysis.
+- Mapped IntroDB intros and recaps to Skip intro, outros to Skip credits, and movie post-credits scenes to the correct credits stop point. Manual marker overrides remain highest priority.
+- Kept local chapter and detection fallbacks for missing submissions, missing IMDb IDs, network failures, and rate limits. IntroDB reads are cached briefly with a short failure backoff.
+- Bumped the credits and intro analyzer versions so existing libraries are rechecked during the next background marker pass.
+
+### Artwork
+
+- Calculated the generated episode-still sprite cell from episode duration during the first render, so cached timeline artwork no longer flashes a placeholder first.
+- Added a format-neutral sprite endpoint that serves either WebP or JPEG cache files, while confirming the sprite before keeping it visible.
+- Preserved generated SVG placeholders for episodes whose artwork is genuinely unavailable.
+
+### Web app
+
+- Added a thin themed scrollbar to overflowing web episode lists. TV mode keeps its scrollbar hidden, and the web indicator appears only when the list can scroll.
+
+### Documentation and website
+
+- Updated the README, playback guide, FAQ, privacy page, promotional copy, release metadata, and web series screenshot for IntroDB, immediate episode artwork, and the visible web scrollbar.
+
 ## 1.1.2-beta.6 - 2026-12-24
 
 > **Beta release.** Made poster artwork fill its rounded frame at rest instead of shrinking away from the card edges.
