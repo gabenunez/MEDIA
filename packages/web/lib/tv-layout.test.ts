@@ -242,6 +242,8 @@ describe("web desktop max-width container", () => {
     expect(poster).toContain('artworkFit === "cover" ? "object-cover" : "object-contain"');
     expect(continuePoster).toContain('artworkFit={fillArtwork ? "cover" : "contain"}');
     expect(continueView).toContain("fillArtwork");
+    expect(css.match(/--tv-art-rest-scale:\s*1;/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(css).not.toContain("--tv-art-rest-scale: 0.935");
   });
 
   it("keeps TV catalog geometry full-width", () => {
