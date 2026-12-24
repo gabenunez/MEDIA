@@ -21,6 +21,8 @@ Native Android TV playback continues to use ExoPlayer's native codec path, which
 2. Copy the invite link and send it to your guests. They open it in a browser, sign in if your server requires it, and select **Join party**. A browser may ask them to select **Play to join the host** before it can start video with sound.
 3. Check the guest count in the invite dialog or player toolbar, then press Play when you’re ready. Guests follow your play, pause, and seeks, including if they join after you start. Everyone can choose their own volume, subtitles, and quality.
 
+![The host sees two guests connected under the invite link; a guest sees the Join party screen.](../packages/site/public/screenshots/web-watch-party.webp)
+
 Guests need to be able to reach your MEDIA! server at the address in the invite. The link does not grant login or bypass profile restrictions. Everyone streams the video from your server, so make sure it has enough upload bandwidth and encoding capacity.
 
 A party covers one movie or episode at a time and is available in the browser. The count shows guest players connected now, excluding the host and anyone who has only opened the invite. An unexpected disconnect can take about 30 seconds to clear. Keep the host tab open to stay in sync. **End party** closes the invite for everyone. Closing the host tab or restarting the server also ends the party.

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Captions, KeyRound, LifeBuoy, Server, ShieldCheck } from "lucide-react";
 import { JsonLd } from "@/components/json-ld";
@@ -8,7 +9,7 @@ import { faqPageSchema } from "@/lib/structured-data";
 export const metadata = {
   title: "Documentation & FAQ",
   description:
-    "Learn how MEDIA! handles playback, codec detection, audio and subtitle tracks, remote access, HTTPS, transcoding, backups, updates, Plex migration, and privacy.",
+    "Learn how MEDIA! handles playback, web watch parties, audio and subtitle tracks, remote access, HTTPS, transcoding, backups, updates, Plex migration, and privacy.",
   alternates: { canonical: "/docs/" },
 };
 
@@ -103,6 +104,16 @@ export default function DocsPage() {
               </summary>
               <div className="disclosure-body prose">
                 <p>{item.answer}</p>
+                {item.id === "watch-parties" && (
+                  <Image
+                    className="faq-screenshot"
+                    src="/screenshots/web-watch-party.webp"
+                    alt="The host sees two guests connected under the invite link, and a guest sees the Join party screen."
+                    width={1600}
+                    height={842}
+                    sizes="(max-width: 800px) 92vw, 760px"
+                  />
+                )}
               </div>
             </details>
           ))}

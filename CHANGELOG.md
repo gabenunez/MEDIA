@@ -10,6 +10,11 @@
 - Guests use their existing server access and profile, and can choose their own volume, subtitles, and quality.
 - Hosts see how many guests are connected in the invite dialog and player toolbar.
 
+To try it, open a movie or episode in the web player and select **Watch party**. Guests need access to the same MEDIA! server.
+
+- **Linux and source installs:** Enable **Beta releases** under **Settings → System → Updates**, or run `MEDIA_RELEASE_TAG=v1.1.3-beta.1 bash scripts/update.sh`.
+- **Docker:** Set the image to `ghcr.io/gabenunez/media:v1.1.3-beta.1`, then run `docker compose pull && docker compose up -d`.
+
 ## 1.1.2 - 2026-12-24
 
 MEDIA! 1.1.2 is the latest stable release. It brings the complete 1.1.2 beta line into the default stable channel, adding IntroDB playback markers, resumable background analysis, more reliable playback and subtitles, sharper artwork, and a clearer web season picker.
