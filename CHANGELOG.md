@@ -2,6 +2,22 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.12 - 2026-12-24
+
+> **Beta release.** Separated selected and watched season states in the web series picker so they no longer share the same checkmark.
+
+### Web app
+
+- Gave the currently selected web season pill a cyan tint and outline.
+- Reserved the lime checkmark for fully watched seasons, while a season that is both selected and fully watched shows both cues.
+- Kept TV season controls and other selected controls unchanged.
+- Refreshed the web series screenshot to show selected Season 6 and fully watched Season 7.
+
+### Documentation and website
+
+- Updated the README and promotional feature copy with the distinct selected-season and watched-season styling.
+- Updated the website release card for the new beta.
+
 ## 1.1.2-beta.11 - 2026-12-24
 
 > **Beta release.** Marked every fully watched season in the web series picker and kept season pills from clipping between pages.

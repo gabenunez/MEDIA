@@ -464,7 +464,7 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.2-beta.11", label: "Completed-season checks and whole-pill paging", color: colors.cyan },
+    { version: "v1.1.2-beta.12", label: "Selected and watched season states", color: colors.cyan },
     { version: "v1.1.1", label: "Intro skipping, Studio settings, and security", color: colors.cyan },
     { version: "v1.1.0", label: "Profiles, onboarding, and casting", color: colors.cyanSoft },
   ];
