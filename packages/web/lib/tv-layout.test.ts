@@ -199,6 +199,34 @@ describe("web episode list scrollbar", () => {
     expect(webTrack).toMatch(/border-radius:\s*999px/);
     expect(webTrack).toMatch(/background:\s*hsl\(var\(--foreground\)/);
   });
+
+  it("places season arrows outside the full-width season strip", () => {
+    const picker = extractCssBlock(css, ".web-season-picker {");
+    expect(picker).toMatch(/position:\s*relative/);
+    expect(picker).toMatch(/width:\s*100%/);
+    expect(picker).toMatch(/max-width:\s*none/);
+    expect(picker).toMatch(/overflow:\s*visible/);
+
+    const row = extractCssBlock(css, ".web-season-row {");
+    expect(row).toMatch(/width:\s*100%/);
+
+    expect(extractCssBlock(
+      css,
+      ".web-season-arrow[aria-label=\"Previous seasons\"] {",
+    )).toMatch(/left:\s*-2\.5rem/);
+    expect(extractCssBlock(
+      css,
+      ".web-season-arrow[aria-label=\"Next seasons\"] {",
+    )).toMatch(/right:\s*-2\.5rem/);
+  });
+
+  it("keeps a clear gutter between episode rows and the web scrollbar", () => {
+    const splitList = extractCssBlock(
+      css,
+      ".catalog-ui .tv-media-split .tv-media-episode-list {",
+    );
+    expect(splitList).toMatch(/padding-right:\s*1rem/);
+  });
 });
 
 describe("web desktop max-width container", () => {

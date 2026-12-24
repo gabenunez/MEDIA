@@ -15,6 +15,7 @@ function createEpisodeTables(sqlite: Database.Database): DatabaseInstance {
       library_id integer NOT NULL,
       tmdb_id integer,
       imdb_id text,
+      imdb_id_checked_at integer,
       title text NOT NULL,
       original_title text,
       overview text,

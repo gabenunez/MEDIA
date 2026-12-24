@@ -35,6 +35,9 @@ describe.each([
         return Response.json({ results: [remake, target] });
       }
       expect(url.pathname).toBe(`/3/${type}/2`);
+      expect(url.searchParams.get("append_to_response")).toBe(
+        type === "movie" ? "release_dates,external_ids" : "content_ratings,external_ids",
+      );
       return Response.json(target);
     });
     vi.stubGlobal("fetch", fetch);

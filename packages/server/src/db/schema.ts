@@ -49,6 +49,8 @@ export const mediaItems = sqliteTable(
     tmdbId: integer("tmdb_id"),
     /** IMDb id with tt prefix when known (e.g. tt0094715). */
     imdbId: text("imdb_id"),
+    /** When TMDB was last checked to populate a missing IMDb id. */
+    imdbIdCheckedAt: integer("imdb_id_checked_at", { mode: "timestamp" }),
     title: text("title").notNull(),
     originalTitle: text("original_title"),
     overview: text("overview"),

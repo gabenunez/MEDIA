@@ -20,6 +20,7 @@ import {
   libraries,
   mediaItems,
   movieFiles,
+  playbackMarkers,
   tvSeasons,
   tvEpisodes,
   scanJobs,
@@ -663,6 +664,11 @@ export class ScannerService {
           isNull(mediaItems.contentRating),
           isNull(mediaItems.contentRatingCheckedAt),
         ),
+        and(
+          isNotNull(mediaItems.tmdbId),
+          isNull(mediaItems.imdbIdCheckedAt),
+          or(isNull(mediaItems.imdbId), eq(mediaItems.imdbId, "")),
+        ),
       ),
     ];
     if (libraryId !== undefined) {
@@ -718,6 +724,7 @@ export class ScannerService {
         .set({
           tmdbId: match.id,
           imdbId: imdbId ? imdbId.toLowerCase() : null,
+          imdbIdCheckedAt: new Date(),
           title: match.title,
           originalTitle: match.original_title ?? null,
           overview: match.overview ?? null,
@@ -737,6 +744,9 @@ export class ScannerService {
         .where(eq(mediaItems.id, item.id))
         .returning();
 
+      if (imdbId && imdbId.toLowerCase() !== item.imdbId) {
+        this.resetIntroDbPassForMedia(item.id, "movie");
+      }
       await this.fanart.syncArtwork(updated);
       await revalidateMediaPage(item.id);
       void this.themes.syncForMediaItem(updated);
@@ -755,6 +765,7 @@ export class ScannerService {
       .set({
         tmdbId: match.id,
         imdbId: imdbId ? imdbId.toLowerCase() : null,
+        imdbIdCheckedAt: new Date(),
         title: match.name,
         originalTitle: match.original_name ?? null,
         overview: match.overview ?? null,
@@ -774,11 +785,48 @@ export class ScannerService {
       .where(eq(mediaItems.id, item.id))
       .returning();
 
+    if (imdbId && imdbId.toLowerCase() !== item.imdbId) {
+      this.resetIntroDbPassForMedia(item.id, "tv");
+    }
     await this.refreshTvEpisodes(item.id, match.id);
     await this.fanart.syncArtwork(updated);
     await revalidateMediaPage(item.id);
     void this.themes.syncForMediaItem(updated);
     return updated;
+  }
+
+  private resetIntroDbPassForMedia(mediaItemId: number, type: "movie" | "tv"): void {
+    if (type === "movie") {
+      const fileIds = this.db.select({ id: movieFiles.id }).from(movieFiles)
+        .where(eq(movieFiles.mediaItemId, mediaItemId)).all().map((file) => file.id);
+      if (!fileIds.length) return;
+      this.db.delete(playbackMarkers).where(and(
+        eq(playbackMarkers.fileType, "movie"),
+        eq(playbackMarkers.source, "introdb"),
+        inArray(playbackMarkers.fileId, fileIds),
+      )).run();
+      this.db.update(movieFiles).set({
+        markersIntroDbAnalyzedMtimeMs: null,
+        markersIntroDbAnalyzerVersion: null,
+      }).where(inArray(movieFiles.id, fileIds)).run();
+      return;
+    }
+
+    const seasonIds = this.db.select({ id: tvSeasons.id }).from(tvSeasons)
+      .where(eq(tvSeasons.mediaItemId, mediaItemId)).all().map((season) => season.id);
+    if (!seasonIds.length) return;
+    const fileIds = this.db.select({ id: tvEpisodes.id }).from(tvEpisodes)
+      .where(inArray(tvEpisodes.seasonId, seasonIds)).all().map((episode) => episode.id);
+    if (!fileIds.length) return;
+    this.db.delete(playbackMarkers).where(and(
+      eq(playbackMarkers.fileType, "episode"),
+      eq(playbackMarkers.source, "introdb"),
+      inArray(playbackMarkers.fileId, fileIds),
+    )).run();
+    this.db.update(tvEpisodes).set({
+      markersIntroDbAnalyzedMtimeMs: null,
+      markersIntroDbAnalyzerVersion: null,
+    }).where(inArray(tvEpisodes.id, fileIds)).run();
   }
 
   private async refreshMovieItem(
@@ -787,14 +835,20 @@ export class ScannerService {
     if (item.tmdbId != null && !item.needsMatch) {
       const details = await this.metadata.getMovieDetails(item.tmdbId);
       if (!details) return false;
+      const imdbId = (details.external_ids?.imdb_id ?? details.imdb_id)
+        ?.trim().toLowerCase() || null;
+      const imdbChanged = Boolean(imdbId && imdbId !== item.imdbId);
 
       await this.db
         .update(mediaItems)
         .set({
           contentRating: extractMovieContentRating(details),
           contentRatingCheckedAt: new Date(),
+          imdbIdCheckedAt: new Date(),
+          ...(imdbId ? { imdbId } : {}),
         })
         .where(eq(mediaItems.id, item.id));
+      if (imdbChanged) this.resetIntroDbPassForMedia(item.id, "movie");
       return true;
     }
 
@@ -815,12 +869,15 @@ export class ScannerService {
 
     const posterPath = await this.metadata.cachePoster(match.poster_path);
     const backdropPath = await this.metadata.cacheBackdrop(match.backdrop_path);
+    const imdbId = (match.external_ids?.imdb_id ?? match.imdb_id)
+      ?.trim().toLowerCase() || null;
 
     await this.db
       .update(mediaItems)
       .set({
         tmdbId: match.id,
-        imdbId: match.imdb_id?.toLowerCase() ?? null,
+        imdbId,
+        imdbIdCheckedAt: new Date(),
         title: match.title,
         originalTitle: match.original_title ?? null,
         overview: match.overview ?? null,
@@ -839,6 +896,8 @@ export class ScannerService {
       })
       .where(eq(mediaItems.id, item.id));
 
+    if (imdbId && imdbId !== item.imdbId) this.resetIntroDbPassForMedia(item.id, "movie");
+
     return true;
   }
 
@@ -848,14 +907,19 @@ export class ScannerService {
     if (item.tmdbId != null && !item.needsMatch) {
       const details = await this.metadata.getTvDetails(item.tmdbId);
       if (!details) return false;
+      const imdbId = details.external_ids?.imdb_id?.trim().toLowerCase() || null;
+      const imdbChanged = Boolean(imdbId && imdbId !== item.imdbId);
 
       await this.db
         .update(mediaItems)
         .set({
           contentRating: extractTvContentRating(details),
           contentRatingCheckedAt: new Date(),
+          imdbIdCheckedAt: new Date(),
+          ...(imdbId ? { imdbId } : {}),
         })
         .where(eq(mediaItems.id, item.id));
+      if (imdbChanged) this.resetIntroDbPassForMedia(item.id, "tv");
       return true;
     }
 
@@ -890,11 +954,14 @@ export class ScannerService {
 
     const posterPath = await this.metadata.cachePoster(match.poster_path);
     const backdropPath = await this.metadata.cacheBackdrop(match.backdrop_path);
+    const imdbId = match.external_ids?.imdb_id?.trim().toLowerCase() || null;
 
     await this.db
       .update(mediaItems)
       .set({
         tmdbId: match.id,
+        imdbId,
+        imdbIdCheckedAt: new Date(),
         title: match.name,
         originalTitle: match.original_name ?? null,
         overview: match.overview ?? null,
@@ -912,6 +979,8 @@ export class ScannerService {
         updatedAt: new Date(),
       })
       .where(eq(mediaItems.id, item.id));
+
+    if (imdbId && imdbId !== item.imdbId) this.resetIntroDbPassForMedia(item.id, "tv");
 
     await this.refreshTvEpisodes(item.id, match.id);
     return true;
@@ -1233,7 +1302,8 @@ export class ScannerService {
         .values({
           libraryId,
           tmdbId: match?.id ?? null,
-          imdbId: match?.imdb_id?.toLowerCase() ?? null,
+          imdbId: (match?.external_ids?.imdb_id ?? match?.imdb_id)?.toLowerCase() ?? null,
+          imdbIdCheckedAt: match ? new Date() : null,
           title: match?.title ?? parsed.title,
           originalTitle: match?.original_title ?? null,
           overview: match?.overview ?? null,
@@ -1321,6 +1391,8 @@ export class ScannerService {
           .values({
             libraryId,
             tmdbId: match?.id ?? null,
+            imdbId: match?.external_ids?.imdb_id?.toLowerCase() ?? null,
+            imdbIdCheckedAt: match ? new Date() : null,
             title: match?.name ?? showName,
             originalTitle: match?.original_name ?? null,
             overview: match?.overview ?? null,

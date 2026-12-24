@@ -6,7 +6,14 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfigManager } from "../config.js";
 import { runMigrations, type DatabaseInstance } from "../db/index.js";
-import { libraries, mediaItems, profiles } from "../db/schema.js";
+import {
+  libraries,
+  mediaItems,
+  playbackMarkers,
+  profiles,
+  tvEpisodes,
+  tvSeasons,
+} from "../db/schema.js";
 import type { FanartArtworkService } from "./fanart-artwork.js";
 import type { MetadataService } from "./metadata.js";
 import { ProfileService } from "./profiles.js";
@@ -75,7 +82,17 @@ describe("Scanner maturity rating backfill", () => {
       { id: 1, libraryId: 1, type: "movie", title: "Family Movie", tmdbId: 101, needsMatch: false },
       { id: 2, libraryId: 1, type: "movie", title: "Unrated Movie", tmdbId: 102, needsMatch: false },
       { id: 3, libraryId: 2, type: "tv", title: "Family Show", tmdbId: 201, needsMatch: false },
-      { id: 4, libraryId: 1, type: "movie", title: "Already Rated", tmdbId: 103, needsMatch: false, contentRating: "G" },
+      {
+        id: 4,
+        libraryId: 1,
+        type: "movie",
+        title: "Already Rated",
+        tmdbId: 103,
+        imdbId: "tt0000103",
+        imdbIdCheckedAt: new Date(),
+        needsMatch: false,
+        contentRating: "G",
+      },
     ]).run();
     db.insert(profiles).values({
       id: 2,
@@ -167,5 +184,63 @@ describe("Scanner maturity rating backfill", () => {
     const updated = await db.query.mediaItems.findFirst({ where: eq(mediaItems.id, 1) });
     expect(updated).toMatchObject({ contentRating: "PG" });
     expect(updated?.contentRatingCheckedAt).toBeInstanceOf(Date);
+  });
+
+  it("backfills a missing TV IMDb id and resets only the IntroDB pass", async () => {
+    const mtime = 123_456;
+    db.insert(mediaItems).values({
+      id: 1,
+      libraryId: 2,
+      type: "tv",
+      title: "House",
+      tmdbId: 1408,
+      needsMatch: false,
+    }).run();
+    db.insert(tvSeasons).values({
+      id: 1,
+      mediaItemId: 1,
+      seasonNumber: 1,
+    }).run();
+    db.insert(tvEpisodes).values({
+      id: 1,
+      seasonId: 1,
+      episodeNumber: 1,
+      filePath: path.join(dir, "House.S01E01.mkv"),
+      fileMtimeMs: mtime,
+      markersAnalyzedMtimeMs: mtime,
+      markersAnalyzerVersion: 3,
+      markersIntroAnalyzedMtimeMs: mtime,
+      markersIntroAnalyzerVersion: 4,
+      markersIntroDbAnalyzedMtimeMs: mtime,
+      markersIntroDbAnalyzerVersion: 1,
+    }).run();
+    db.insert(playbackMarkers).values({
+      fileType: "episode",
+      fileId: 1,
+      kind: "intro",
+      startMs: 10_000,
+      endMs: 20_000,
+      skipToMs: 20_000,
+      confidence: 0.8,
+      source: "introdb",
+      algorithmVersion: 4,
+    }).run();
+    getTvDetails.mockResolvedValue({
+      external_ids: { imdb_id: "tt0412142" },
+      content_ratings: { results: [{ iso_3166_1: "US", rating: "TV-14" }] },
+    });
+
+    expect(await scanner.refreshMetadata(2)).toEqual({ updated: 1, skipped: 0 });
+
+    expect(await db.query.mediaItems.findFirst({ where: eq(mediaItems.id, 1) })).toMatchObject({
+      imdbId: "tt0412142",
+    });
+    expect(await db.query.tvEpisodes.findFirst({ where: eq(tvEpisodes.id, 1) })).toMatchObject({
+      markersAnalyzerVersion: 3,
+      markersIntroAnalyzerVersion: 4,
+      markersIntroDbAnalyzerVersion: null,
+      markersIntroDbAnalyzedMtimeMs: null,
+    });
+    expect(await db.query.playbackMarkers.findMany()).toEqual([]);
   });
 });

@@ -56,7 +56,7 @@ Bitmap burn-in has intentional limitations:
 
 ## Intro and credits detection
 
-MEDIA! checks IntroDB before local analysis when a title has an IMDb ID. The anonymous lookup sends only the IMDb ID and, for TV, the season and episode number. IntroDB timestamps take priority over embedded chapters and local detection. A submitted intro or recap becomes Skip intro, an outro becomes Skip credits, and a movie's credits stop at the submitted post-credits scene. Manual marker overrides remain highest priority. Missing submissions or an unavailable API fall through to the local logic below.
+MEDIA! checks IntroDB before local analysis when a title has an IMDb ID. TMDB details persist that external ID for movies and shows, and library scans backfill IDs missing from previously matched titles. The anonymous IntroDB lookup sends only the IMDb ID and, for TV, the season and episode number. IntroDB timestamps take priority over embedded chapters and local detection. A submitted intro or recap becomes Skip intro, an outro becomes Skip credits, and a movie's credits stop at the submitted post-credits scene. Manual marker overrides remain highest priority. Missing submissions or an unavailable API fall through to the local logic below.
 
 MEDIA! learns intros locally from each TV season separately. Shows that change their theme music or opening length between seasons keep an independent intro match for each season. Embedded chapter names such as Intro, Opening Credits, and End Credits are checked when IntroDB does not provide a timestamp for that segment.
 
