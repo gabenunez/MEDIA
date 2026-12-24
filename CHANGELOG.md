@@ -2,6 +2,18 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.4 - 2026-12-24
+
+> **Beta release.** Hardened the Android TV seekbar against stale native player snapshots and stream-restart timeline lag.
+
+### TV playback
+
+- Live playback logs showed an HLS restart near the end credits while saved progress advanced ahead of the displayed bar. The seekbar is now repainted from the live native position every 250 ms whenever controls are visible.
+- Rejected late `onState` callbacks from an outgoing ExoPlayer by waiting for the replacement player's higher playback epoch and ignoring older epochs.
+- Applied pending HLS offset and quality-handoff timeline changes before calculating absolute progress, optimistic-seek clearance, or next-episode prompts.
+- Cleared optimistic seek state from the same visible seekbar sync loop so a replacement player cannot leave the playhead pinned to an old target.
+- Reset per-play playback paint tracking and added regression coverage for out-of-order native epochs and visible progress updates.
+
 ## 1.1.2-beta.3 - 2026-12-24
 
 > **Beta release.** Made Skip intro and Skip credits first-class remote actions on TV and auto-selected them when playback chrome is hidden.
