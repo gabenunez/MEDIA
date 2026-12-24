@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.9 - 2026-12-24
+
+> **Beta release.** Accelerated the IntroDB pass with up to five concurrent lookups while keeping local fallback work sequential.
+
+### Playback
+
+- Batched up to five pending movie or episode IntroDB requests per scheduler tick instead of waiting for each lookup to finish before starting the next.
+- Kept local chapter, audio, visual, and OCR analysis sequential and queued only unresolved titles.
+- Shared one abort signal across the active batch so playback start or shutdown cancels in-flight requests and re-queues their jobs cleanly.
+- Updated lookup progress as each parallel request completes while preserving restart and upgrade persistence.
+
+### Documentation and website
+
+- Updated the README, playback guide, and FAQ to document the five-request IntroDB batching behavior.
+
 ## 1.1.2-beta.8 - 2026-12-24
 
 > **Beta release.** Split playback marker work into a persisted IntroDB pass followed by local analysis, and preserved completed results across updates and restarts.
