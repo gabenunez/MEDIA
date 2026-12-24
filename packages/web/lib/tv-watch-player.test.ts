@@ -236,6 +236,31 @@ describe("watchChromeVerticalArrowIntent", () => {
     ).toBe("consume");
   });
 
+  it("moves Up from the scrubber to a visible skip action", () => {
+    expect(
+      watchChromeVerticalArrowIntent({
+        key: "ArrowUp",
+        controlsVisible: true,
+        focusOnScrub: true,
+        focusOnTransport: false,
+        skipPromptVisible: true,
+      }),
+    ).toBe("focus-skip");
+  });
+
+  it("moves Down from a skip action back to the scrubber", () => {
+    expect(
+      watchChromeVerticalArrowIntent({
+        key: "ArrowDown",
+        controlsVisible: true,
+        focusOnScrub: false,
+        focusOnTransport: false,
+        focusOnSkip: true,
+        skipPromptVisible: true,
+      }),
+    ).toBe("focus-scrub");
+  });
+
   it("reveals and focuses Play on Down when chrome is hidden", () => {
     expect(
       watchChromeVerticalArrowIntent({

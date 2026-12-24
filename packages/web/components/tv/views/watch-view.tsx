@@ -2671,16 +2671,6 @@ export function TvWatchView() {
   });
 
   useEffect(() => {
-    if (!countdown) return;
-    requestAnimationFrame(() => {
-      const playNow = document.querySelector<HTMLElement>(
-        "[data-tv-watch-next-episode] [data-tv-next-play]",
-      );
-      if (playNow) focusTvItem(playNow);
-    });
-  }, [countdown?.episode.id]);
-
-  useEffect(() => {
     if (!audioMenuOpen && !subtitleMenuOpen && !subtitleAppearanceOpen && !qualityMenuOpen) return;
     const frame = requestAnimationFrame(() => focusFirstWatchMenuItem());
     return () => cancelAnimationFrame(frame);
@@ -2714,6 +2704,7 @@ export function TvWatchView() {
     !controlsVisible && showTransportControls && totalDurationSeconds > 0;
 
   const activeMarkerKind = activeMarker && !skipPromptFaded ? activeMarker.kind : null;
+  const seekBarVisible = showTransportControls && controlsVisible;
   const previousMarkerKindRef = useRef<string | null>(null);
   useEffect(() => {
     if (previousMarkerKindRef.current && !activeMarkerKind && !controlsVisible) {
@@ -2721,6 +2712,31 @@ export function TvWatchView() {
     }
     previousMarkerKindRef.current = activeMarkerKind;
   }, [activeMarkerKind, controlsVisible, releaseWatchFocus]);
+
+  useEffect(() => {
+    if (error || connectionUnreachable || subtitleSearchOpen || seekBarVisible || showHoldScrub) {
+      return;
+    }
+    const targetSelector = activeMarkerKind
+      ? '[data-tv-skip-prompt]:not([data-faded="true"]) [data-tv-skip-marker]'
+      : countdown
+        ? "[data-tv-watch-next-episode] [data-tv-next-play]"
+        : null;
+    if (!targetSelector) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(targetSelector);
+      if (target) focusTvItem(target);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    activeMarkerKind,
+    connectionUnreachable,
+    countdown?.episode.id,
+    error,
+    seekBarVisible,
+    showHoldScrub,
+    subtitleSearchOpen,
+  ]);
 
   useEffect(() => {
     if (!blockingOverlayVisible) return;
@@ -2903,6 +2919,31 @@ export function TvWatchView() {
       }
 
       const active = getWatchPlayerFocusedItem();
+      const activeSkipPrompt = active?.closest<HTMLElement>("[data-tv-skip-prompt]");
+
+      if (activeSkipPrompt) {
+        if (isWatchConfirmKey(e.key)) {
+          e.preventDefault();
+          activeSkipPrompt.querySelector<HTMLButtonElement>("[data-tv-skip-marker]")?.click();
+          return;
+        }
+        if (countdown && e.key === "ArrowDown") {
+          e.preventDefault();
+          const playNow = document.querySelector<HTMLElement>(
+            "[data-tv-watch-next-episode] [data-tv-next-play]",
+          );
+          if (playNow) focusTvItem(playNow);
+          return;
+        }
+        if (
+          e.key === "ArrowLeft" ||
+          e.key === "ArrowRight" ||
+          (e.key === "ArrowUp" && (controlsVisible || Boolean(countdown)))
+        ) {
+          e.preventDefault();
+          return;
+        }
+      }
 
       if (isWatchBackKey(e.key)) {
         e.preventDefault();
@@ -2950,6 +2991,14 @@ export function TvWatchView() {
             e.key === "ArrowLeft" ? "left" : "right",
           );
           if (next) focusTvItem(next);
+        } else if (e.key === "ArrowUp") {
+          const skip = document.querySelector<HTMLElement>(
+            '[data-tv-skip-prompt]:not([data-faded="true"]) [data-tv-skip-marker="credits"]',
+          );
+          if (skip) {
+            e.preventDefault();
+            focusTvItem(skip);
+          }
         }
         return;
       }
@@ -3064,6 +3113,8 @@ export function TvWatchView() {
         controlsVisible,
         focusOnScrub: Boolean(active?.hasAttribute("data-tv-watch-scrub")),
         focusOnTransport: Boolean(active?.closest("[data-tv-watch-transport-row]")),
+        focusOnSkip: Boolean(activeSkipPrompt),
+        skipPromptVisible: Boolean(activeMarkerKind),
       });
       if (verticalIntent === "focus-play") {
         e.preventDefault();
@@ -3089,6 +3140,17 @@ export function TvWatchView() {
         const scrub = document.querySelector<HTMLElement>("[data-tv-watch-scrub]");
         if (scrub) {
           focusTvItem(scrub);
+        }
+        return;
+      }
+      if (verticalIntent === "focus-skip") {
+        e.preventDefault();
+        revealControls(false, false);
+        const skip = document.querySelector<HTMLElement>(
+          '[data-tv-skip-prompt]:not([data-faded="true"]) [data-tv-skip-marker]',
+        );
+        if (skip) {
+          focusTvItem(skip);
         }
         return;
       }

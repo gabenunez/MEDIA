@@ -3209,12 +3209,14 @@
     background: rgb(10 40 42 / 0.96);
   }
 
-  .watch-skip-button:focus-visible {
+  .watch-skip-button:focus-visible,
+  .watch-skip-button[data-tv-focused] {
     outline: 2px solid hsl(var(--accent));
     outline-offset: 2px;
   }
 
-  .watch-skip-button[data-kind="credits"]:focus-visible {
+  .watch-skip-button[data-kind="credits"]:focus-visible,
+  .watch-skip-button[data-kind="credits"][data-tv-focused] {
     outline-color: hsl(var(--primary));
   }
 

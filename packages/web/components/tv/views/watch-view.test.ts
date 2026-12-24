@@ -119,6 +119,93 @@ function nativeWatchHarness(
   return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setAudioTrack, setWebOverlayAlpha, raiseWebOverlay, mount, dispose };
 }
 
+it("auto-focuses TV skip actions when chrome is hidden and keeps them reachable from the scrubber", async () => {
+  const markers: PlaybackMarker[] = [{
+    kind: "intro",
+    startMs: 60_000,
+    endMs: 90_000,
+    skipToMs: 90_000,
+    confidence: 0.95,
+    source: "hybrid",
+  }];
+  const { mount, dispose, container, press, report, advance, seekTo } = nativeWatchHarness(undefined, {
+    type: "episode",
+    markers,
+  });
+  window.history.replaceState(null, "", "/watch/episode/42/?media=37");
+  try {
+    await mount();
+    await report(61);
+    await advance(60);
+    const skip = () => container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="intro"]');
+    const focused = () => container.querySelector<HTMLElement>("[data-tv-focused]");
+    expect(skip()).not.toBeNull();
+    // Chrome is visible, so the skip prompt must not steal focus from Play.
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(false);
+
+    await press("Escape");
+    await advance(60);
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(true);
+
+    await press("ArrowUp");
+    await advance(60);
+    expect(focused()?.closest("[data-tv-watch-transport-row]")).not.toBeNull();
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(false);
+
+    await press("ArrowUp");
+    expect(focused()?.getAttribute("aria-label")).toBe("Progress");
+    await press("ArrowUp");
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(true);
+
+    await press("Enter");
+    expect(seekTo).toHaveBeenLastCalledWith(90_000);
+  } finally {
+    await dispose();
+  }
+});
+
+it("auto-focuses Skip credits and moves between it and the next episode actions", async () => {
+  const markers: PlaybackMarker[] = [{
+    kind: "credits",
+    startMs: 480_000,
+    endMs: 600_000,
+    skipToMs: 600_000,
+    confidence: 0.92,
+    source: "hybrid",
+  }];
+  const { mount, dispose, container, press, report, advance, seekTo } = nativeWatchHarness(undefined, {
+    type: "episode",
+    markers,
+  });
+  vi.spyOn(api, "getMedia").mockResolvedValue({
+    id: 37,
+    title: "Dance Moms",
+    seasons: [{ seasonNumber: 5, episodes: [
+      { id: 42, episodeNumber: 1, title: "Opening" },
+      { id: 43, episodeNumber: 2, title: "Next" },
+    ] }],
+  });
+  window.history.replaceState(null, "", "/watch/episode/42/?media=37");
+  try {
+    await mount();
+    await report(481);
+    await advance(60);
+    const skip = () => container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="credits"]');
+    const focused = () => container.querySelector<HTMLElement>("[data-tv-focused]");
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(true);
+
+    await press("ArrowDown");
+    expect(focused()?.hasAttribute("data-tv-next-play")).toBe(true);
+    await press("ArrowUp");
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(true);
+
+    await press("Enter");
+    expect(seekTo).toHaveBeenLastCalledWith(599_850);
+  } finally {
+    await dispose();
+  }
+});
+
 it("shows marker spans, skip controls, and the next episode card when credits begin", async () => {
   const markers: PlaybackMarker[] = [
     {

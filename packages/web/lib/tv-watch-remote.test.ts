@@ -56,6 +56,19 @@ describe("TV watch remote — hidden chrome", () => {
     document.body.innerHTML = "";
   });
 
+  it("treats the skip action as player chrome, not catalog content", () => {
+    document.body.innerHTML = `
+      <div data-tv-watch-player>
+        <div data-tv-skip-prompt>
+          <button id="skip" data-tv-item data-tv-skip-marker="intro"></button>
+        </div>
+      </div>
+    `;
+    const skip = document.getElementById("skip");
+    expect(isWatchChromeFocusTarget(skip)).toBe(true);
+    document.body.innerHTML = "";
+  });
+
   it("lets spatial nav move inside subtitle/quality menus", () => {
     expect(
       spatialNavShouldDeferToWatchPlayer({

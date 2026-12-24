@@ -32,7 +32,7 @@ export function dispatchWatchRemoteKey(key: string, event?: KeyboardEvent): void
 }
 
 export const WATCH_CHROME_FOCUS_SELECTOR =
-  "[data-tv-watch-controls], [data-tv-watch-menu], [data-tv-watch-next-episode], [data-tv-watch-error]";
+  "[data-tv-watch-controls], [data-tv-watch-menu], [data-tv-skip-prompt], [data-tv-watch-next-episode], [data-tv-watch-error]";
 
 export function isWatchChromeFocusTarget(el: Element | null): boolean {
   return Boolean(el?.closest(WATCH_CHROME_FOCUS_SELECTOR));

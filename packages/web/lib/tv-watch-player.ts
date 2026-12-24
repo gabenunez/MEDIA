@@ -134,6 +134,7 @@ export function resolveScrubCommitDecision(options: {
 export type WatchChromeVerticalIntent =
   | "focus-play"
   | "focus-scrub"
+  | "focus-skip"
   | "reveal-and-focus-play"
   | "consume";
 
@@ -142,19 +143,23 @@ export function watchChromeVerticalArrowIntent(state: {
   controlsVisible: boolean;
   focusOnScrub: boolean;
   focusOnTransport: boolean;
+  focusOnSkip?: boolean;
+  skipPromptVisible?: boolean;
 }): WatchChromeVerticalIntent | null {
   if (state.key === "ArrowDown") {
+    if (state.controlsVisible && state.focusOnSkip) return "focus-scrub";
     if (state.controlsVisible && state.focusOnScrub) return "focus-play";
     return "reveal-and-focus-play";
   }
   if (state.key === "ArrowUp") {
     if (!state.controlsVisible) return "reveal-and-focus-play";
+    if (state.focusOnSkip) return "consume";
     if (state.focusOnTransport && !state.focusOnScrub) {
       return "focus-scrub";
     }
-    // Scrub is the top focusable chrome — consume so WebView native nav
-    // cannot jump to leftover catalog tiles.
-    if (state.focusOnScrub) return "consume";
+    if (state.focusOnScrub) {
+      return state.skipPromptVisible ? "focus-skip" : "consume";
+    }
     return "reveal-and-focus-play";
   }
   return null;
