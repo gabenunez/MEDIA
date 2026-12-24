@@ -2,6 +2,17 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.1 - 2026-12-23
+
+> **Beta release.** Stopped HLS remux sessions after playback closes while protecting quick returns and resumed playback.
+
+### Playback
+
+- Scheduled closed-player HLS sessions to stop after a short three-second grace period instead of leaving active remuxes running or killing them immediately.
+- Canceled a pending stop when a player requested the same playlist again, so returning within the grace period keeps the existing session. Returning later starts a fresh remux at the saved position.
+- Kept back-forward cache pages from stopping playback on `pagehide`, while normal tab closes send a keepalive stop request.
+- Added regression coverage for delayed close stops, playlist reclamation, replacement sessions, and stop requests sent from page unload.
+
 ## 1.1.1 - 2026-12-23
 
 MEDIA! 1.1.1 is the latest stable release. It brings the complete 1.1.1 beta line into the default stable channel, adding local intro and credits skipping, redesigned Studio settings, sharper artwork, security hardening, and playback and update reliability fixes.
