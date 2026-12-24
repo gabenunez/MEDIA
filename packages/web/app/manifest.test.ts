@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 describe("web app manifest", () => {
   it("keeps root paths when no public prefix is set", async () => {
@@ -28,5 +28,19 @@ describe("web app manifest", () => {
       "/media-app/icons/icon-512-maskable.png",
     ]);
     vi.unstubAllEnvs();
+  });
+});
+
+
+describe("Apple touch icon path", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("prefixes the touch icon under the configured public path", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/reel");
+    vi.resetModules();
+    const { appleTouchIconPath } = await import("@/lib/metadata-icons");
+    expect(appleTouchIconPath()).toBe("/reel/icons/icon-192.png");
   });
 });

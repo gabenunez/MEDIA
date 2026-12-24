@@ -2,6 +2,24 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.20 - 2026-12-23
+
+> **Beta release.** Fixed invalid stream stop requests, service-worker navigation failures, and prefixed the Apple touch icon.
+
+### Playback
+
+- Guarded desktop and Android TV watch-page cleanup effects so an invalid numeric file ID cannot call the stop endpoint during hydration.
+- Made `api.stopStream` a no-op for non-positive or non-integer file IDs, preventing `/api/stream/NaN/stop` 400 responses.
+
+### Offline app shell
+
+- Made service-worker cache initialization and writes non-fatal so cache quota or storage failures cannot reject a watch-page `FetchEvent`.
+- Kept navigation on the network fallback even when the Cache API cannot open.
+
+### Icons
+
+- Replaced the unprefixed generated Apple icon route with an explicit static touch icon that honors reverse-proxy public prefixes such as `/reel`.
+
 ## 1.1.1-beta.19 - 2026-12-23
 
 > **Beta release.** Fixed playback writes behind reverse proxies and made failed upgrades report copyable reasons.

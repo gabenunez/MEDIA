@@ -33,3 +33,35 @@ it("leaves live scan, update, and background job status to the network, even wit
     expect(respondWith).not.toHaveBeenCalled();
   }
 });
+
+
+it("serves watch navigations from the network even when the Cache API cannot open", async () => {
+  const events = new Map<string, (event: unknown) => void>();
+  const source = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/sw.js"), "utf8");
+  const networkResponse = new Response("watch page", { status: 200 });
+  vm.runInNewContext(source, {
+    URL,
+    Headers,
+    Response,
+    caches: { open: async () => { throw new Error("cache unavailable"); } },
+    fetch: async () => networkResponse.clone(),
+    self: {
+      location: new URL("https://media.example/reel/sw.js"),
+      addEventListener: (name: string, listener: (event: unknown) => void) => events.set(name, listener),
+    },
+  });
+  let responsePromise: Promise<Response> | undefined;
+  events.get("fetch")!({
+    request: {
+      url: "https://media.example/reel/watch/movie/51/?media=49",
+      method: "GET",
+      mode: "navigate",
+      headers: new Headers(),
+    },
+    respondWith: (promise: Promise<Response>) => { responsePromise = promise; },
+  });
+  expect(responsePromise).toBeTruthy();
+  const response = await responsePromise;
+  expect(response?.status).toBe(200);
+  expect(await response?.text()).toBe("watch page");
+});

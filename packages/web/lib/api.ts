@@ -1125,10 +1125,12 @@ export const api = {
     return fetchApi<StreamInfo>(`/api/stream/${fileId}/info?${params.toString()}`);
   },
   stopStream: (fileId: number, type: "movie" | "episode") =>
-    fetchApi<{ success: boolean }>(`/api/stream/${fileId}/stop`, {
-      method: "POST",
-      body: JSON.stringify({ type }),
-    }),
+    Number.isSafeInteger(fileId) && fileId > 0
+      ? fetchApi<{ success: boolean }>(`/api/stream/${fileId}/stop`, {
+          method: "POST",
+          body: JSON.stringify({ type }),
+        })
+      : Promise.resolve({ success: true }),
   setPlaybackActive: (sessionId: string, active: boolean) =>
     fetchApi<void>("/api/stream/activity", {
       method: "POST",

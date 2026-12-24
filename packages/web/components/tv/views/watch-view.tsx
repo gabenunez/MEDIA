@@ -2119,6 +2119,7 @@ export function TvWatchView() {
   ]);
 
   useEffect(() => {
+    if (!Number.isSafeInteger(fileId) || fileId <= 0) return;
     return () => {
       void api.stopStream(fileId, type).catch(() => {});
     };
