@@ -49,6 +49,8 @@ export const mediaItems = sqliteTable(
     tmdbId: integer("tmdb_id"),
     /** IMDb id with tt prefix when known (e.g. tt0094715). */
     imdbId: text("imdb_id"),
+    /** When TMDB was last checked to populate a missing IMDb id. */
+    imdbIdCheckedAt: integer("imdb_id_checked_at", { mode: "timestamp" }),
     title: text("title").notNull(),
     originalTitle: text("original_title"),
     overview: text("overview"),
@@ -146,6 +148,8 @@ export const tvEpisodes = sqliteTable(
     stillPath: text("still_path"),
     markersAnalyzedMtimeMs: integer("markers_analyzed_mtime_ms"),
     markersAnalyzerVersion: integer("markers_analyzer_version"),
+    markersIntroDbAnalyzedMtimeMs: integer("markers_introdb_analyzed_mtime_ms"),
+    markersIntroDbAnalyzerVersion: integer("markers_introdb_analyzer_version"),
     markersIntroAnalyzedMtimeMs: integer("markers_intro_analyzed_mtime_ms"),
     markersIntroAnalyzerVersion: integer("markers_intro_analyzer_version"),
     airDate: text("air_date"),
@@ -179,6 +183,8 @@ export const movieFiles = sqliteTable(
     height: integer("height"),
     markersAnalyzedMtimeMs: integer("markers_analyzed_mtime_ms"),
     markersAnalyzerVersion: integer("markers_analyzer_version"),
+    markersIntroDbAnalyzedMtimeMs: integer("markers_introdb_analyzed_mtime_ms"),
+    markersIntroDbAnalyzerVersion: integer("markers_introdb_analyzer_version"),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
       .$defaultFn(() => new Date()),
@@ -199,7 +205,7 @@ export const playbackMarkers = sqliteTable(
     endMs: integer("end_ms").notNull(),
     skipToMs: integer("skip_to_ms").notNull(),
     confidence: real("confidence").notNull(),
-    source: text("source", { enum: ["chapters", "hybrid", "manual"] }).notNull(),
+    source: text("source", { enum: ["chapters", "hybrid", "introdb", "manual"] }).notNull(),
     algorithmVersion: integer("algorithm_version").notNull(),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()

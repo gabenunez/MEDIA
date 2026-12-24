@@ -380,6 +380,8 @@ export interface HlsSession {
   outputDir: string;
   playlistPath: string;
   lastAccess: number;
+  /** Last time a player requested the master playlist. */
+  lastPlaylistAccess: number;
   /** Highest segment index the client has actually requested — segments below
    * this (minus the retention window) are safe to prune. Encoding can outrun
    * playback (no `-re` throttling), so pruning must track consumption, not
@@ -388,6 +390,12 @@ export interface HlsSession {
 }
 
 const activeSessions = new Map<string, HlsSession>();
+/** Closed-player stops wait briefly so an immediate return can reclaim the session. */
+const PLAYBACK_CLOSE_STOP_GRACE_MS = 3_000;
+const pendingSessionStops = new Map<
+  string,
+  { timer: NodeJS.Timeout; session: HlsSession }
+>();
 
 export function readStartOffset(outputDir: string): number {
   try {
@@ -732,6 +740,7 @@ function startHlsProcess(
     outputDir,
     playlistPath,
     lastAccess: Date.now(),
+    lastPlaylistAccess: Date.now(),
     lastServedSegmentIndex: -1,
   };
   activeSessions.set(sessionId, session);
@@ -745,6 +754,7 @@ function startHlsProcess(
     closeLog();
     writeExitCode(outputDir, code);
     removeProcessOwner(outputDir);
+    cancelScheduledHlsSessionStop(sessionId);
     activeSessions.delete(sessionId);
     transcodeSessionTracker.finish(
       sessionId,
@@ -759,6 +769,7 @@ function startHlsProcess(
     closeLog();
     writeExitCode(outputDir, -1);
     removeProcessOwner(outputDir);
+    cancelScheduledHlsSessionStop(sessionId);
     activeSessions.delete(sessionId);
     transcodeSessionTracker.finish(sessionId, -1, err.message);
     console.warn(`HLS ${label} failed for session ${sessionId}:`, err.message);
@@ -1172,6 +1183,7 @@ export function resolveHlsSession(
     outputDir,
     playlistPath: path.join(outputDir, "master.m3u8"),
     lastAccess: Date.now(),
+    lastPlaylistAccess: Date.now(),
     lastServedSegmentIndex: readServedSegmentIndex(outputDir),
   };
 }
@@ -1529,6 +1541,16 @@ export function touchHlsSession(sessionId: string): void {
   transcodeSessionTracker.touch(sessionId);
 }
 
+/** Mark a playlist request so a pending close-stop yields to resumed playback. */
+export function touchHlsSessionPlaylist(sessionId: string): void {
+  cancelScheduledHlsSessionStop(sessionId);
+  const session = activeSessions.get(sessionId);
+  if (!session) return;
+  session.lastPlaylistAccess = Date.now();
+  session.lastAccess = session.lastPlaylistAccess;
+  transcodeSessionTracker.touch(sessionId);
+}
+
 export function getTranscodeSessionReport(): TranscodeSessionReport {
   const sessions = transcodeSessionTracker.snapshots((snapshot) => {
     const active = activeSessions.get(snapshot.id);
@@ -1570,6 +1592,7 @@ export function stopHlsSession(
   reason = "Stopped",
   options: { preserveOutput?: boolean } = {},
 ): void {
+  cancelScheduledHlsSessionStop(sessionId);
   const session = activeSessions.get(sessionId);
   if (!session) return;
   if (isOwnedByOtherLiveProcess(session.outputDir)) return;
@@ -1601,6 +1624,14 @@ export function stopAllHlsSessions(
   }
 }
 
+/** Whether a session may be reaped by automatic cleanup or capacity limits. */
+export function shouldStopTranscodeSession(
+  lastAccess: number,
+  now = Date.now(),
+): boolean {
+  return now - lastAccess > ACTIVELY_SERVING_MS;
+}
+
 export function stopTranscodeSessionsForMedia(
   cacheDir: string,
   sessionPrefix: string,
@@ -1617,7 +1648,7 @@ export function stopTranscodeSessionsForMedia(
     // reap genuinely stale sessions. This runs on every playlist poll, so
     // killing an in-use session here is what freezes playback mid-movie.
     const active = activeSessions.get(entry);
-    if (active && now - active.lastAccess <= ACTIVELY_SERVING_MS) continue;
+    if (active && !shouldStopTranscodeSession(active.lastAccess, now)) continue;
     stopHlsSession(entry);
   }
 }
@@ -1635,6 +1666,53 @@ export function stopTranscodeSessionsForFile(
   );
 }
 
+export function cancelScheduledHlsSessionStop(sessionId: string): void {
+  const pending = pendingSessionStops.get(sessionId);
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pendingSessionStops.delete(sessionId);
+}
+
+/** A scheduled close-stop only wins when no newer playlist access reclaimed it. */
+export function shouldCompletePlaybackCloseStop(
+  current: HlsSession | undefined,
+  expected: HlsSession,
+  scheduledAt: number,
+): boolean {
+  return current === expected && current.lastPlaylistAccess <= scheduledAt;
+}
+
+/** Stop the sessions serving a closed player after a brief return grace period. */
+export function scheduleStopTranscodeSessionsForFile(
+  cacheDir: string,
+  type: "movie" | "episode",
+  fileId: number,
+  graceMs = PLAYBACK_CLOSE_STOP_GRACE_MS,
+): void {
+  if (!fs.existsSync(cacheDir)) return;
+  const sessionPrefix = createStreamFilePrefix(type, fileId);
+
+  for (const [sessionId, session] of activeSessions) {
+    if (!sessionId.startsWith(sessionPrefix)) continue;
+    if (graceMs <= 0) {
+      stopHlsSession(sessionId, "Playback closed");
+      continue;
+    }
+    if (isOwnedByOtherLiveProcess(session.outputDir)) continue;
+    const scheduledAt = Date.now();
+    const existing = pendingSessionStops.get(sessionId);
+    if (existing?.session === session) clearTimeout(existing.timer);
+    const timer = setTimeout(() => {
+      pendingSessionStops.delete(sessionId);
+      const current = activeSessions.get(sessionId);
+      if (!shouldCompletePlaybackCloseStop(current, session, scheduledAt)) return;
+      stopHlsSession(sessionId, "Playback closed");
+    }, graceMs);
+    timer.unref?.();
+    pendingSessionStops.set(sessionId, { timer, session });
+  }
+}
+
 export function enforceTranscodeCapacity(keepSessionId?: string): void {
   if (activeSessions.size < MAX_CONCURRENT_TRANSCODES) return;
 
@@ -1642,7 +1720,7 @@ export function enforceTranscodeCapacity(keepSessionId?: string): void {
   const sessions = [...activeSessions.entries()]
     .filter(([id]) => id !== keepSessionId)
     // Never evict a session a client is actively pulling from.
-    .filter(([, s]) => now - s.lastAccess > ACTIVELY_SERVING_MS)
+    .filter(([, session]) => shouldStopTranscodeSession(session.lastAccess, now))
     .sort(([, a], [, b]) => a.lastAccess - b.lastAccess);
 
   for (const [id] of sessions) {

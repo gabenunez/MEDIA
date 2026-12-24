@@ -22,6 +22,7 @@ const runningSnapshot: BackgroundJobsSnapshot = {
       label: "Dune: Part Two (2024)",
       stage: "Analyzing audio",
     },
+    introDbLookups: { completed: 6, total: 40 },
     movieCredits: { completed: 4, total: 10 },
     episodeCredits: { completed: 20, total: 30 },
     seasonIntros: { completed: 18, total: 30 },
@@ -43,6 +44,7 @@ const completeSnapshot: BackgroundJobsSnapshot = {
   playbackMarkers: {
     status: "complete",
     current: null,
+    introDbLookups: { completed: 40, total: 40 },
     movieCredits: { completed: 10, total: 10 },
     episodeCredits: { completed: 30, total: 30 },
     seasonIntros: { completed: 30, total: 30 },
@@ -80,6 +82,8 @@ describe("BackgroundJobsSettings", () => {
 
       expect(container.querySelector("button[aria-expanded]")).toBeNull();
       expect(container.textContent).toContain("Running");
+      expect(container.textContent).toContain("IntroDB lookups");
+      expect(container.textContent).toContain("6 of 40");
       expect(container.textContent).toContain("Movie credits");
       expect(container.textContent).toContain("4 of 10");
       expect(container.textContent).toContain("Episode credits");
@@ -91,7 +95,7 @@ describe("BackgroundJobsSettings", () => {
       expect(container.textContent).toContain("Extracting preview frames");
       expect(container.textContent).toContain("12 of 40 frames");
       expect(container.textContent).toContain("40 of 60");
-      expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(5);
+      expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(6);
     } finally {
       await act(async () => root.unmount());
     }
@@ -113,6 +117,38 @@ describe("BackgroundJobsSettings", () => {
       expect(container.querySelector("button[aria-expanded]")).toBeNull();
       expect(container.textContent).toContain("10 of 10");
       expect(container.textContent).toContain("60 of 60");
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("labels an active IntroDB lookup separately from local analysis", async () => {
+    mocks.getBackgroundJobs.mockResolvedValue({
+      ...runningSnapshot,
+      playbackMarkers: {
+        ...runningSnapshot.playbackMarkers,
+        current: {
+          job: "episode-introdb",
+          label: "Dance Moms: S01E03",
+          stage: "Checking IntroDB",
+        },
+        introDbLookups: { completed: 12, total: 40 },
+      },
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(BackgroundJobsSettings));
+        await Promise.resolve();
+      });
+      await vi.waitFor(() => {
+        expect(container.textContent).toContain("IntroDB episode lookup");
+      });
+      expect(container.textContent).toContain("Dance Moms: S01E03");
+      expect(container.textContent).toContain("Checking IntroDB");
+      expect(container.textContent).toContain("12 of 40");
     } finally {
       await act(async () => root.unmount());
     }

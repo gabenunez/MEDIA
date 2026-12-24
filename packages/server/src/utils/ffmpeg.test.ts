@@ -13,11 +13,45 @@ import {
   prepareHlsResume,
   pruneOldHlsSegments,
   pruneStaleTranscodeCache,
+  shouldCompletePlaybackCloseStop,
+  shouldStopTranscodeSession,
   waitForFirstSegment,
   startHlsTranscode,
   startHlsTranscodeWithFallback,
   type HlsSession,
 } from "./ffmpeg.js";
+
+describe("active transcode stop policy", () => {
+  const now = 1_800_000_000_000;
+
+  it("keeps recently accessed sessions alive for automatic cleanup", () => {
+    expect(shouldStopTranscodeSession(now - 60_000, now)).toBe(false);
+  });
+
+  it("reaps sessions after the active-serving window", () => {
+    expect(shouldStopTranscodeSession(now - 5 * 60_000 - 1, now)).toBe(true);
+  });
+
+});
+
+describe("playback close stop grace", () => {
+  const scheduledAt = 1_800_000_000_000;
+  const session = { lastPlaylistAccess: scheduledAt - 1_000 } as unknown as HlsSession;
+
+  it("stops the original session when nothing reclaims it", () => {
+    expect(shouldCompletePlaybackCloseStop(session, session, scheduledAt)).toBe(true);
+  });
+
+  it("keeps a session that a returning player touched after close", () => {
+    const resumed = { lastPlaylistAccess: scheduledAt + 500 } as unknown as HlsSession;
+    expect(shouldCompletePlaybackCloseStop(resumed, session, scheduledAt)).toBe(false);
+  });
+
+  it("does not kill a replacement session with the same id", () => {
+    const replacement = { lastPlaylistAccess: scheduledAt - 1_000 } as unknown as HlsSession;
+    expect(shouldCompletePlaybackCloseStop(replacement, session, scheduledAt)).toBe(false);
+  });
+});
 
 describe("HLS transcode command arguments", () => {
   const base = {
@@ -227,6 +261,7 @@ describe("hardware transcode startup fallback", () => {
       outputDir: dir,
       playlistPath: path.join(dir, "master.m3u8"),
       lastAccess: Date.now(),
+      lastPlaylistAccess: Date.now(),
       lastServedSegmentIndex: -1,
     } satisfies HlsSession;
     const startTranscode = vi.fn(

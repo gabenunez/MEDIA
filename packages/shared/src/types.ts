@@ -167,12 +167,18 @@ export interface BackgroundJobCount {
   total: number;
 }
 
-export type PlaybackMarkerJobType = "movie-credits" | "episode-credits" | "season-intros";
+export type PlaybackMarkerJobType =
+  | "movie-introdb"
+  | "episode-introdb"
+  | "movie-credits"
+  | "episode-credits"
+  | "season-intros";
 
 export interface PlaybackMarkersBackgroundProgress {
   status: BackgroundJobStatus;
   waitingFor?: BackgroundJobWaitReason | null;
   current: (BackgroundJobActivity & { job: PlaybackMarkerJobType }) | null;
+  introDbLookups: BackgroundJobCount;
   movieCredits: BackgroundJobCount;
   episodeCredits: BackgroundJobCount;
   seasonIntros: BackgroundJobCount;
@@ -213,7 +219,7 @@ export interface PlaybackMarker {
   skipToMs: number;
   /** Detection confidence from 0 to 1. */
   confidence: number;
-  source: "chapters" | "hybrid" | "manual";
+  source: "chapters" | "hybrid" | "introdb" | "manual";
 }
 
 /** One selectable audio stream reported by ffprobe. */

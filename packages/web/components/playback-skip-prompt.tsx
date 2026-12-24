@@ -48,6 +48,7 @@ export function PlaybackSkipPrompt({
     <div
       ref={promptRef}
       className={cn("watch-skip-prompt", tv && "watch-skip-prompt--tv")}
+      data-tv-skip-prompt={tv ? "" : undefined}
       data-raised={raised ? "true" : undefined}
       data-beside-next-episode={besideNextEpisode ? "true" : undefined}
       data-faded={faded ? "true" : undefined}
@@ -58,7 +59,6 @@ export function PlaybackSkipPrompt({
           data-skip-marker={marker.kind}
           data-tv-skip-marker={marker.kind}
           data-kind={marker.kind}
-          autoFocus={!faded}
           data-tv-item={faded ? undefined : ""}
           tabIndex={faded ? -1 : 0}
           onClick={() => onSkip(marker)}

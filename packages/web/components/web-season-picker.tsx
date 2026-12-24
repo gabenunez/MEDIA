@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { MediaSeason } from "@/app/media/types";
 import { TvFocusButton } from "@/components/tv/tv-focus-link";
 import { tvScrollRowClassName } from "@/components/tv/tv-row";
+import { carouselFitLayout, carouselPageScrollLeft } from "@/lib/tv-carousel";
 import { cn } from "@/lib/utils";
 
 function prefersReducedMotion(): boolean {
@@ -34,19 +35,73 @@ function clamp(value: number, min: number, max: number): number {
 export function WebSeasonPicker({
   seasons,
   selectedSeasonId,
+  completedSeasonIds,
   onSelect,
   className,
 }: {
   seasons: readonly MediaSeason[];
   selectedSeasonId: number | null;
+  completedSeasonIds?: ReadonlySet<number>;
   onSelect: (season: MediaSeason, button: HTMLButtonElement) => void;
   className?: string;
 }) {
   const rowId = useId();
   const rowRef = useRef<HTMLDivElement>(null);
+  const pageLayoutRef = useRef<{ visibleCount: number; stride: number } | null>(null);
   const [overflow, setOverflow] = useState({ before: false, after: false });
   const activeSeasonId = selectedSeasonId ?? seasons[0]?.id ?? null;
   const hasOverflow = overflow.before || overflow.after;
+
+  // Size season pills to an exact number of whole pills per page. This keeps
+  // the rightmost pill from appearing cut off between the navigation arrows.
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const fit = () => {
+      const buttons = Array.from(
+        row.querySelectorAll<HTMLElement>("[data-web-season-option]"),
+      );
+      if (!buttons.length) return;
+      for (const button of buttons) button.style.removeProperty("width");
+      const rowWidth = row.clientWidth;
+      const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
+      const widest = Math.max(...buttons.map((button) => button.getBoundingClientRect().width));
+      if (rowWidth <= 0 || widest <= 0) {
+        pageLayoutRef.current = null;
+        return;
+      }
+      const layout = carouselFitLayout({
+        availableWidth: rowWidth,
+        paddingStart: 0,
+        paddingEnd: 0,
+        cardWidth: widest,
+        gap,
+        itemCount: buttons.length,
+        fitCards: true,
+      });
+      if (layout.fittedCardWidth != null) {
+        for (const button of buttons) button.style.width = `${layout.fittedCardWidth}px`;
+      }
+      pageLayoutRef.current = {
+        visibleCount: layout.visibleCount,
+        stride: (layout.fittedCardWidth ?? widest) + gap,
+      };
+      const selectedIndex = buttons.findIndex((button) => button.hasAttribute("data-tv-selected"));
+      if (selectedIndex >= 0) {
+        const maxStart = Math.max(0, buttons.length - layout.visibleCount);
+        const pageStart = Math.floor(selectedIndex / layout.visibleCount) * layout.visibleCount;
+        row.scrollLeft = Math.min(pageStart, maxStart) * pageLayoutRef.current.stride;
+      }
+    };
+    fit();
+    const resize = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
+    resize?.observe(row);
+    window.addEventListener("resize", fit);
+    return () => {
+      resize?.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [seasons]);
 
   useEffect(() => {
     const row = rowRef.current;
@@ -86,6 +141,16 @@ export function WebSeasonPicker({
     const frame = requestAnimationFrame(() => {
       const selected = row.querySelector<HTMLElement>("[data-tv-selected]");
       if (!selected) return;
+      const buttons = Array.from(row.querySelectorAll<HTMLElement>("[data-web-season-option]"));
+      const selectedIndex = buttons.indexOf(selected);
+      const layout = pageLayoutRef.current;
+      if (layout && selectedIndex >= 0) {
+        const maxStart = Math.max(0, buttons.length - layout.visibleCount);
+        const pageStart = Math.floor(selectedIndex / layout.visibleCount) * layout.visibleCount;
+        const target = Math.min(pageStart, maxStart) * layout.stride;
+        scrollElementTo(row, target, prefersReducedMotion() ? "auto" : "smooth");
+        return;
+      }
       const rowRect = row.getBoundingClientRect();
       const itemRect = selected.getBoundingClientRect();
       if (rowRect.width <= 0 || itemRect.width <= 0) return;
@@ -111,10 +176,20 @@ export function WebSeasonPicker({
     const row = rowRef.current;
     if (!row) return;
     if (direction < 0 ? !overflow.before : !overflow.after) return;
-    const amount = Math.round(Math.max(160, row.clientWidth * 0.72));
+    const layout = pageLayoutRef.current;
+    const left = layout
+      ? carouselPageScrollLeft({
+          scrollLeft: row.scrollLeft,
+          stride: layout.stride,
+          visibleCount: layout.visibleCount,
+          itemCount: seasons.length,
+          maxScroll: Math.max(0, row.scrollWidth - row.clientWidth),
+          direction,
+        })
+      : row.scrollLeft + direction * Math.round(Math.max(160, row.clientWidth * 0.72));
     scrollElementTo(
       row,
-      row.scrollLeft + direction * amount,
+      left,
       prefersReducedMotion() ? "auto" : "smooth",
     );
   };
@@ -165,21 +240,27 @@ export function WebSeasonPicker({
         className={cn(tvScrollRowClassName, "tv-media-season-row", "web-season-row")}
         onKeyDown={handleKeyDown}
       >
-        {seasons.map((option) => (
-          <TvFocusButton
-            key={option.id}
-            variant="chip"
-            selected={activeSeasonId === option.id}
-            data-web-season-option=""
-            onClick={(event) => {
-              if (option.id === activeSeasonId) return;
-              onSelect(option, event.currentTarget);
-            }}
-            className="px-4 py-2 text-sm"
-          >
-            <span className="block truncate">{option.name ?? `Season ${option.seasonNumber}`}</span>
-          </TvFocusButton>
-        ))}
+        {seasons.map((option) => {
+          const completed = completedSeasonIds?.has(option.id) ?? false;
+          const label = option.name ?? `Season ${option.seasonNumber}`;
+          return (
+            <TvFocusButton
+              key={option.id}
+              variant="chip"
+              selected={activeSeasonId === option.id}
+              completed={completed}
+              aria-label={completed ? `${label}, fully watched` : undefined}
+              data-web-season-option=""
+              onClick={(event) => {
+                if (option.id === activeSeasonId) return;
+                onSelect(option, event.currentTarget);
+              }}
+              className="px-4 py-2 text-sm"
+            >
+              <span className="block truncate">{label}</span>
+            </TvFocusButton>
+          );
+        })}
       </div>
       {hasOverflow ? (
         <button

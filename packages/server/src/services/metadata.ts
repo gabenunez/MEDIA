@@ -229,7 +229,7 @@ export class MetadataService {
       if (year != null) confidence += 0.1;
 
       const details = await this.fetchTmdb<TmdbMovieDetails>(`/movie/${best.id}`, {
-        append_to_response: "release_dates",
+        append_to_response: "release_dates,external_ids",
       });
       const detailsYear = yearFromDate(details.release_date);
       if (year != null && detailsYear != null && detailsYear !== year) {
@@ -268,7 +268,7 @@ export class MetadataService {
       if (year != null) confidence += 0.1;
 
       const details = await this.fetchTmdb<TmdbTvDetails>(`/tv/${best.id}`, {
-        append_to_response: "content_ratings",
+        append_to_response: "content_ratings,external_ids",
       });
       const detailsYear = yearFromDate(details.first_air_date);
       if (year != null && detailsYear != null && detailsYear !== year) {

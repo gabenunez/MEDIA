@@ -38,6 +38,8 @@ const SECTION_STATUS_LABELS: Record<BackgroundJobStatus, string> = {
 };
 
 const MARKER_JOB_LABELS: Record<PlaybackMarkerJobType, string> = {
+  "movie-introdb": "IntroDB movie lookup",
+  "episode-introdb": "IntroDB episode lookup",
   "movie-credits": "Movie credits",
   "episode-credits": "Episode credits",
   "season-intros": "Season intros",
@@ -248,13 +250,14 @@ function PlaybackMarkerProgress({
 }: {
   markers: PlaybackMarkersBackgroundProgress;
 }) {
+  const hasIntroDb = markers.introDbLookups.total > 0;
   const hasMovies = markers.movieCredits.total > 0;
   const hasEpisodes = markers.episodeCredits.total > 0;
   return (
     <JobGroup
       icon={Clapperboard}
       title="Credits and intros"
-      description="Identifies movie credits and detects episode credits and per-season intros."
+      description="Checks IntroDB first, then finishes unresolved movie credits, episode credits, and per-season intros locally."
       status={markers.status}
       waitingFor={markers.waitingFor}
     >
@@ -266,8 +269,15 @@ function PlaybackMarkerProgress({
       ) : (
         <WaitingNotice status={markers.status} waitingFor={markers.waitingFor} />
       )}
-      {hasMovies || hasEpisodes ? (
+      {hasIntroDb || hasMovies || hasEpisodes ? (
         <div className="mt-3 space-y-3">
+          {hasIntroDb ? (
+            <ProgressRow
+              label="IntroDB lookups"
+              completed={markers.introDbLookups.completed}
+              total={markers.introDbLookups.total}
+            />
+          ) : null}
           {hasMovies ? (
             <ProgressRow
               label="Movie credits"
@@ -397,7 +407,7 @@ export function BackgroundJobsSettings() {
       title="Background jobs"
       status={statusLabel}
       statusTone={statusTone}
-      description="Credits, intros, and timeline previews are prepared in the background while playback is idle."
+      description="IntroDB lookups, credits, intros, and timeline previews are prepared in the background while playback is idle."
     >
       {loading && !snapshot ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">

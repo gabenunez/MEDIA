@@ -178,6 +178,57 @@ describe("web catalog shelf scrollbars", () => {
   });
 });
 
+describe("web episode list scrollbar", () => {
+  const css = readTvGlobalsCss(webRoot);
+
+  it("shows a thin themed scrollbar only for the web episode list", () => {
+    const hiddenBase = extractCssBlock(
+      css,
+      ":is(.tv-ui, .catalog-ui) .tv-media-episode-list {",
+    );
+    expect(hiddenBase).toMatch(/scrollbar-width:\s*none/);
+
+    const webList = extractCssBlock(css, ".catalog-ui .tv-media-episode-list {");
+    expect(webList).toMatch(/scrollbar-width:\s*thin/);
+    expect(webList).toMatch(/scrollbar-color:\s*hsl\(var\(--primary\)/);
+
+    const webTrack = extractCssBlock(
+      css,
+      ".catalog-ui .tv-media-episode-list::-webkit-scrollbar-track {",
+    );
+    expect(webTrack).toMatch(/border-radius:\s*999px/);
+    expect(webTrack).toMatch(/background:\s*hsl\(var\(--foreground\)/);
+  });
+
+  it("places season arrows outside the full-width season strip", () => {
+    const picker = extractCssBlock(css, ".web-season-picker {");
+    expect(picker).toMatch(/position:\s*relative/);
+    expect(picker).toMatch(/width:\s*100%/);
+    expect(picker).toMatch(/max-width:\s*none/);
+    expect(picker).toMatch(/overflow:\s*visible/);
+
+    const row = extractCssBlock(css, ".web-season-row {");
+    expect(row).toMatch(/width:\s*100%/);
+
+    expect(extractCssBlock(
+      css,
+      ".web-season-arrow[aria-label=\"Previous seasons\"] {",
+    )).toMatch(/left:\s*-2\.5rem/);
+    expect(extractCssBlock(
+      css,
+      ".web-season-arrow[aria-label=\"Next seasons\"] {",
+    )).toMatch(/right:\s*-2\.5rem/);
+  });
+
+  it("keeps a clear gutter between episode rows and the web scrollbar", () => {
+    const splitList = extractCssBlock(
+      css,
+      ".catalog-ui .tv-media-split .tv-media-episode-list {",
+    );
+    expect(splitList).toMatch(/padding-right:\s*1rem/);
+  });
+});
+
 describe("web desktop max-width container", () => {
   const css = readTvGlobalsCss(webRoot);
 
@@ -242,6 +293,8 @@ describe("web desktop max-width container", () => {
     expect(poster).toContain('artworkFit === "cover" ? "object-cover" : "object-contain"');
     expect(continuePoster).toContain('artworkFit={fillArtwork ? "cover" : "contain"}');
     expect(continueView).toContain("fillArtwork");
+    expect(css.match(/--tv-art-rest-scale:\s*1;/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(css).not.toContain("--tv-art-rest-scale: 0.935");
   });
 
   it("keeps TV catalog geometry full-width", () => {
@@ -334,7 +387,10 @@ describe("TV media detail layouts", () => {
   it("keeps media detail backdrops free of ambient waveform art", () => {
     expect(mediaView).not.toContain("ThemeMusicWaveform");
     expect(mediaView).not.toContain("tv-media-theme-ambient");
+    expect(mediaView).not.toContain("ThemeMusicPageControl");
+    expect(mediaView).not.toContain("tv-media-theme-control");
     expect(css).not.toContain(".tv-media-theme-ambient");
+    expect(css).not.toContain(".tv-media-theme-control");
     expect(css).not.toContain("tv-theme-music-bar");
   });
 

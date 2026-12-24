@@ -26,6 +26,10 @@ When transcoding is enabled, selecting another track restarts at the current pos
 - Non-copyable video is transcoded at the source-matched quality.
 - On native Android TV direct play, ExoPlayer can switch an embedded track in place when its bridge supports it.
 
+## Theme music
+
+Open **Settings → Playback → Theme music** to enable or disable web theme music and choose its default volume. The preference is stored per browser or device. When enabled, a title with theme music fades in at the chosen volume on its web media page, then fades out automatically. Disabling theme music also skips theme prefetching.
+
 ## Text and styled subtitles
 
 MEDIA! accepts external, embedded, and online text subtitles:
@@ -56,7 +60,9 @@ Bitmap burn-in has intentional limitations:
 
 ## Intro and credits detection
 
-MEDIA! learns intros locally from each TV season separately. Shows that change their theme music or opening length between seasons keep an independent intro match for each season. Embedded chapter names such as Intro, Opening Credits, and End Credits take priority when a file provides them.
+MEDIA! checks IntroDB before local analysis when a title has an IMDb ID. TMDB details persist that external ID for movies and shows, and library scans backfill IDs missing from previously matched titles. The anonymous IntroDB lookup sends only the IMDb ID and, for TV, the season and episode number. IntroDB timestamps take priority over embedded chapters and local detection. A submitted intro or recap becomes Skip intro, an outro becomes Skip credits, and a movie's credits stop at the submitted post-credits scene. Manual marker overrides remain highest priority. Missing submissions or an unavailable API fall through to the local logic below.
+
+MEDIA! learns intros locally from each TV season separately. Shows that change their theme music or opening length between seasons keep an independent intro match for each season. Embedded chapter names such as Intro, Opening Credits, and End Credits are checked when IntroDB does not provide a timestamp for that segment.
 
 Movie credits detection scans the final part of the file for a sustained drop in motion, picture changes, and audio energy. It favors precision: a short quiet scene followed by several minutes of story is ignored. When a recognizable post-credits scene follows the credits, Skip credits jumps to that scene instead of the end of the file. Episodes use embedded credits chapters when they are present and do not run the movie credits scan.
 
@@ -66,12 +72,15 @@ For recap-style shows whose clips change every episode, such as Dance Moms, a se
 
 Analysis runs in the background, one file at a time, at low process priority. It pauses while media is streaming and throttles itself during thumbnail work. The player highlights detected intro and credits regions on the seek bar, offers themed Skip intro or Skip credits controls in the bottom-right while the playhead is inside a region, and opens the next episode card when regular end credits begin. The skip control lifts above the player chrome while controls are visible and shifts beside the next episode card during credits. Skip intro fades after 25% of the title has played and becomes inert and unfocusable, while Skip credits stays available.
 
+Completed IntroDB checks and local marker results are stored per file in the catalog database. Restarts and upgrades resume only unfinished or changed files. Regular staged installs share the original install's data directory, and Docker installs keep the same database in the mounted `/data` volume.
+
 ## Background job progress
 
-Open **Settings → Playback → Background jobs** to see live progress for background media work. The dashboard polls the server every few seconds and shows:
+Open **Settings → Playback → Background jobs** to see live progress for background media work. IntroDB lookups run as the first pass for every title with up to five HTTP lookups in parallel, then unresolved movie credits, episode credits, and season intros enter the sequential local queue. The dashboard polls the server every few seconds and shows:
 
-- Movie credits, episode credits, and season intro analysis, each with completed and total counts.
-- The title currently being analyzed and its stage, such as checking embedded chapters, sampling audio, analyzing picture, or matching intro music.
+- IntroDB lookup progress across movies and episodes, followed by movie credits, episode credits, and season intro counts for the remaining local work.
+- Progress survives restarts and upgrades on both regular installs and Docker volumes, so completed work is not thrown away by application updates.
+- The title currently being analyzed and its stage, such as checking IntroDB, checking embedded chapters, sampling audio, analyzing picture, or matching intro music.
 - Timeline preview sprites, including completed files and frame progress for the sprite currently being built.
 - Whether a job is running, waiting, paused for playback, or up to date.
 

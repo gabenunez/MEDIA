@@ -134,6 +134,7 @@ export function resolveScrubCommitDecision(options: {
 export type WatchChromeVerticalIntent =
   | "focus-play"
   | "focus-scrub"
+  | "focus-skip"
   | "reveal-and-focus-play"
   | "consume";
 
@@ -142,19 +143,23 @@ export function watchChromeVerticalArrowIntent(state: {
   controlsVisible: boolean;
   focusOnScrub: boolean;
   focusOnTransport: boolean;
+  focusOnSkip?: boolean;
+  skipPromptVisible?: boolean;
 }): WatchChromeVerticalIntent | null {
   if (state.key === "ArrowDown") {
+    if (state.controlsVisible && state.focusOnSkip) return "focus-scrub";
     if (state.controlsVisible && state.focusOnScrub) return "focus-play";
     return "reveal-and-focus-play";
   }
   if (state.key === "ArrowUp") {
     if (!state.controlsVisible) return "reveal-and-focus-play";
+    if (state.focusOnSkip) return "consume";
     if (state.focusOnTransport && !state.focusOnScrub) {
       return "focus-scrub";
     }
-    // Scrub is the top focusable chrome — consume so WebView native nav
-    // cannot jump to leftover catalog tiles.
-    if (state.focusOnScrub) return "consume";
+    if (state.focusOnScrub) {
+      return state.skipPromptVisible ? "focus-skip" : "consume";
+    }
     return "reveal-and-focus-play";
   }
   return null;
@@ -273,6 +278,40 @@ export function resolveTvSeekPlan(options: {
     kind: "web-hls-relative",
     absoluteSeconds,
     relativeSeconds: action.relativeSeconds,
+  };
+}
+
+export interface NativePlaybackEpochState {
+  accept: boolean;
+  currentEpoch: number;
+  awaitingFreshEpoch: boolean;
+}
+
+/**
+ * Native player callbacks can arrive after a replacement ExoPlayer has already
+ * started. Wait for the new player's higher epoch and reject late snapshots so
+ * an old timeline cannot overwrite the live playhead or HLS offset.
+ */
+export function resolveNativePlaybackEpochState(options: {
+  incomingEpoch: number | undefined;
+  currentEpoch: number;
+  awaitingFreshEpoch: boolean;
+}): NativePlaybackEpochState {
+  const currentEpoch = Math.max(0, options.currentEpoch);
+  const incoming = options.incomingEpoch;
+  if (typeof incoming !== "number" || !Number.isFinite(incoming)) {
+    return { accept: true, currentEpoch, awaitingFreshEpoch: false };
+  }
+  if (options.awaitingFreshEpoch && incoming <= currentEpoch) {
+    return { accept: false, currentEpoch, awaitingFreshEpoch: true };
+  }
+  if (incoming < currentEpoch) {
+    return { accept: false, currentEpoch, awaitingFreshEpoch: false };
+  }
+  return {
+    accept: true,
+    currentEpoch: incoming,
+    awaitingFreshEpoch: false,
   };
 }
 

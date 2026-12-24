@@ -10,6 +10,8 @@ import { runMigrations, type DatabaseInstance } from "../db/index.js";
 import type { SubtitleService } from "../services/subtitles.js";
 import type { ThumbnailBackfill } from "../services/thumbnail-backfill.js";
 import type { FanartArtworkService } from "../services/fanart-artwork.js";
+import { libraries, mediaItems, tvEpisodes, tvSeasons } from "../db/schema.js";
+import { thumbnailCacheDir } from "../utils/thumbnails.js";
 import { streamRoutes, subtitleRoutes } from "./stream.js";
 
 describe("stream input validation", () => {
@@ -80,5 +82,50 @@ describe("stream input validation", () => {
       url: "/api/stream/10/hls/segment_0.ts?type=movie&castToken=not-valid",
     });
     expect(response.statusCode).toBe(404);
+  });
+
+  it("serves the cached sprite through the format-neutral artwork URL", async () => {
+    const videoPath = path.join(dir, "episode.mkv");
+    fs.writeFileSync(videoPath, "video fixture");
+    db.insert(libraries).values({
+      id: 1,
+      name: "TV",
+      type: "tv",
+      path: path.join(dir, "tv"),
+    }).run();
+    db.insert(mediaItems).values({
+      id: 1,
+      libraryId: 1,
+      type: "tv",
+      title: "Example Show",
+    }).run();
+    db.insert(tvSeasons).values({
+      id: 1,
+      mediaItemId: 1,
+      seasonNumber: 1,
+    }).run();
+    db.insert(tvEpisodes).values({
+      id: 21,
+      seasonId: 1,
+      episodeNumber: 1,
+      filePath: videoPath,
+      durationMs: 42 * 60_000,
+    }).run();
+
+    const cacheDir = thumbnailCacheDir(
+      path.join(dir, "cache"),
+      "episode",
+      21,
+    );
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.writeFileSync(path.join(cacheDir, "thumbs.vtt"), "WEBVTT\n");
+    fs.writeFileSync(path.join(cacheDir, "sprite.webp"), Buffer.from("RIFF----WEBP"));
+
+    const response = await app.inject({
+      url: "/api/stream/21/thumbnails/sprite?type=episode",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toBe("image/webp");
+    expect(response.rawPayload).toEqual(Buffer.from("RIFF----WEBP"));
   });
 });

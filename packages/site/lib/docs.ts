@@ -49,6 +49,13 @@ export const FAQ_ITEMS: FaqItem[] = [
       "Yes. The web player probes the current browser for supported codecs and containers, then direct-plays when possible or remuxes/transcodes only what is needed. Files with multiple audio mixes show an audio selector on desktop web and TV. SRT and ASS/SSA dialogue keep supported emphasis, colors, fonts, and placement, while bitmap tracks such as PGS, DVD/DVB subtitles, SUP, and VobSub pairs are burned into HLS video when transcoding is enabled.",
   },
   {
+    id: "theme-music",
+    category: "Playback",
+    question: "Can I disable theme music or change its default volume?",
+    answer:
+      "Yes. Open Settings → Playback → Theme music to enable or disable web theme music and choose a default volume. These preferences are stored on that browser or device. When enabled, a title with theme music fades in at the chosen volume on its web media page and fades out automatically.",
+  },
+  {
     id: "server-restarting",
     category: "Playback",
     question: "What does the TV app do if MEDIA! is restarting or unreachable?",
@@ -60,14 +67,14 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "Can MEDIA! skip intros and detect credits?",
     answer:
-      "Yes. MEDIA! learns intros per TV season, so shows whose theme changes between seasons keep a separate match. It compares several representative episodes with quarter-second audio alignment, widens the opening scan when cold opens run long, and falls back to reading on-screen Previously on and Coming up lower-thirds for shows whose recap clips change every episode. It also detects a sustained credits transition near the end of a movie, uses embedded credits chapters for episodes, preserves a detected post-credits scene when you choose Skip credits, and highlights both regions on the seek bar. The Skip intro prompt fades after 25% of a title has played while Skip credits stays available. When regular end credits begin, the next episode card opens so you can move on or cancel. Detection runs in the background only while the server is idle.",
+      "Yes. When an IMDb ID is available, MEDIA! checks IntroDB first for intro, recap, outro, and post-credits timestamps. TMDB supplies those IMDb IDs, and library scans backfill missing IDs from previously matched movies and shows. A submitted intro or recap becomes Skip intro, an outro becomes Skip credits, and movie credits stop at a submitted post-credits scene. Missing submissions fall back to embedded chapters and local detection. Locally, MEDIA! learns intros per TV season, compares representative episodes with quarter-second audio alignment, widens the opening scan when cold opens run long, reads on-screen Previously on and Coming up lower-thirds for recap-style shows, and detects sustained credits transitions near the end of movies. Manual overrides stay highest priority, and both regions are highlighted on the seek bar. The Skip intro prompt fades after 25% of a title has played while Skip credits stays available. When regular end credits begin, the next episode card opens so you can move on or cancel. Analysis runs in the background only while the server is idle.",
   },
   {
     id: "background-jobs",
     category: "Playback",
     question: "Can I see the progress of background analysis?",
     answer:
-      "Yes. Open Settings → Playback → Background jobs to see live progress for movie credits, episode credits, season intros, and timeline preview sprites. Each job shows completed and total counts, the title currently being processed and its stage, and whether work is waiting for playback to finish. Background analysis resumes automatically once streaming stops.",
+      "Yes. Open Settings → Playback → Background jobs to see live progress for IntroDB lookups, queued movie credits, episode credits, season intros, and timeline preview sprites. IntroDB runs as the first pass across the library with up to five lookups in parallel, then unresolved titles move into sequential local analysis. Each job shows completed and total counts, the title currently being processed and its stage, and whether work is waiting for playback to finish. Completed work is stored in the catalog database, so regular installs and Docker volumes resume only unfinished or changed files after a restart or upgrade. Background analysis resumes automatically once streaming stops.",
   },
   {
     id: "playback-sessions",
@@ -109,7 +116,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Maintenance",
     question: "Is MEDIA! stable?",
     answer:
-      "Yes. MEDIA! 1.1.1 is the latest stable release, following the first stable 1.0.0 release. The earlier 0.1.x releases remain available as beta history in the changelog. Back up your config and data before upgrading.",
+      "Yes. MEDIA! 1.1.2 is the latest stable release, following the first stable 1.0.0 release. The earlier 0.1.x releases remain available as beta history in the changelog. Back up your config and data before upgrading.",
   },
   {
     id: "plex",
@@ -123,7 +130,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Privacy",
     question: "Which external services can MEDIA! contact?",
     answer:
-      "No cloud account is required, and your library database stays on your server. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, projectmedia.app for cached update checks, and GitHub when you follow project links. API keys remain in your local configuration.",
+      "No cloud account is required, and your library database stays on your server. During playback-marker analysis, MEDIA! makes anonymous IntroDB lookups containing an IMDb ID and, for TV, a season and episode number. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, projectmedia.app for cached update checks, and GitHub when you follow project links. API keys remain in your local configuration.",
   },
 ];
 

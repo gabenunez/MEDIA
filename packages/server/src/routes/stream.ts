@@ -27,6 +27,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import {
   annotateHlsSession,
+  cancelScheduledHlsSessionStop,
   markHlsSessionActive,
   startHlsTranscodeWithFallback,
   startHlsRemux,
@@ -39,7 +40,9 @@ import {
   waitForHlsSegment,
   prepareHlsResume,
   getHlsSession,
+  scheduleStopTranscodeSessionsForFile,
   stopTranscodeSessionsForFile,
+  touchHlsSessionPlaylist,
   probeFile,
   stopHlsSession,
   isHlsSessionOwnedByOtherProcess,
@@ -574,7 +577,11 @@ export async function streamRoutes(
       if (!(await canAccessRequestFile(request, fileId, type))) {
         return reply.status(404).send({ error: "File not found" });
       }
-      stopTranscodeSessionsForFile(config.transcoding.cache_dir, type, fileId);
+      scheduleStopTranscodeSessionsForFile(
+        config.transcoding.cache_dir,
+        type,
+        fileId,
+      );
       return { success: true };
     },
   );
@@ -616,8 +623,9 @@ export async function streamRoutes(
   app.get<{ Params: StreamParams & { sprite: string }; Querystring: StreamQuery }>(
     "/api/stream/:fileId/thumbnails/:sprite",
     async (request, reply) => {
-      // The legacy .jpg URL also serves WebP for older clients that hardcode it.
-      if (request.params.sprite !== "sprite.jpg" && request.params.sprite !== "sprite.webp") {
+      // `sprite` resolves whichever encoded sprite is cached. The explicit
+      // .jpg and .webp URLs remain for playback scrubbers that inspect the VTT.
+      if (!["sprite", "sprite.jpg", "sprite.webp"].includes(request.params.sprite)) {
         return reply.status(404).send({ error: "Unknown thumbnail sprite" });
       }
       const fileId = parseStreamFileId(request.params.fileId);
@@ -826,6 +834,7 @@ export async function streamRoutes(
       );
       const outputDir = path.join(config.transcoding.cache_dir, sessionId);
 
+      cancelScheduledHlsSessionStop(sessionId);
       stopTranscodeSessionsForFile(
         config.transcoding.cache_dir,
         type,
@@ -930,6 +939,7 @@ export async function streamRoutes(
         }
       }
 
+      touchHlsSessionPlaylist(sessionId);
       const playbackTitle = await resolvePlaybackTitle(fileId, type);
       const preferredAudio = selectedAudioStream ??
         probe?.audioTracks.find((track) => track.streamIndex === probe?.audioStreamIndex) ??

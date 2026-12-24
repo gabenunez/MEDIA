@@ -2,6 +2,227 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2 - 2026-12-24
+
+MEDIA! 1.1.2 is the latest stable release. It brings the complete 1.1.2 beta line into the default stable channel, adding IntroDB playback markers, resumable background analysis, more reliable playback and subtitles, sharper artwork, and a clearer web season picker.
+
+### Playback and markers
+
+- Added anonymous IntroDB lookups for intros, recaps, outros, and movie post-credits scenes ahead of embedded chapters and local analysis, with automatic fallback when a submission is missing or unavailable.
+- Split marker work into a durable IntroDB pass followed by local fallback analysis, preserved completed work across restarts and upgrades, and kept compatible existing markers instead of rechecking the whole library.
+- Batched up to five IntroDB requests at a time and showed IntroDB and remaining local queues in **Settings → Playback → Background jobs**, including current title, stage, and progress.
+- Backfilled missing IMDb IDs from TMDB for existing matched movies and shows so IntroDB coverage applies to libraries that were scanned earlier.
+- Stopped closed HLS remux sessions after a short grace period while protecting quick returns and resumed playback.
+- Made Skip intro and Skip credits remote-focusable actions on TV, auto-focused them when playback chrome was hidden, and kept them reachable alongside the seek bar and next episode prompt.
+- Hardened the TV seek bar against stale ExoPlayer callbacks and stream-restart timeline lag.
+- Hardened subtitle timing across player replacements, HLS offset changes, and manual delays, and stored downloaded or extracted subtitles on the durable data volume.
+- Moved web theme music controls out of the media page and into **Settings → Playback → Theme music**, with a device-persisted enable switch and default volume that controls the fade-in level.
+
+### Artwork and web app
+
+- Made posters and episode artwork fill their rounded frames at rest instead of shrinking inward, while keeping the full image visible.
+- Removed the episode-artwork placeholder flash by calculating the timeline-sprite frame on the first render and confirming the cached sprite before keeping it visible.
+- Added a themed scrollbar and gutter to overflowing web episode lists, moved season arrows outside the selector strip, and paged season pills in whole groups without partial controls.
+- Added checkmarks to every fully watched season for the active profile, including unselected seasons, using a cyan selected-season pill and a lime watched check so the two states stay distinct.
+- Added a multi-resolution favicon and cleared stale profile-image references and service-worker cache entries that caused 404s.
+
+### Documentation and website
+
+- Updated the README, playback guide, Docker, FAQ, privacy, promotional copy, structured metadata, release cards, and screenshots for the 1.1.2 release.
+- Updated the stable release fallback to report MEDIA! 1.1.2 and refreshed the web series screenshot with distinct selected and watched season states.
+
+### Installing or upgrading
+
+- **Docker:** Use `ghcr.io/gabenunez/media:latest`, or pin `ghcr.io/gabenunez/media:v1.1.2` for reproducible deploys.
+- **Docker updates:** Run `docker compose pull && docker compose up -d`. Config, catalog data, profile pictures, marker work, and settings remain in the mounted volumes.
+- **Linux and source installs:** Run `./update.sh` or use **Settings -> System -> Updates**. Updates stage beside the running server, preserve durable catalog and profile data, and keep the previous release available for rollback and automatic failover.
+- **Beta releases:** Enable **Beta releases** in **Settings -> System -> Updates** to include prerelease builds.
+
+## 1.1.2-beta.12 - 2026-12-24
+
+> **Beta release.** Separated selected and watched season states in the web series picker so they no longer share the same checkmark.
+
+### Web app
+
+- Gave the currently selected web season pill a cyan tint and outline.
+- Reserved the lime checkmark for fully watched seasons, while a season that is both selected and fully watched shows both cues.
+- Kept TV season controls and other selected controls unchanged.
+- Refreshed the web series screenshot to show selected Season 6 and fully watched Season 7.
+
+### Documentation and website
+
+- Updated the README and promotional feature copy with the distinct selected-season and watched-season styling.
+- Updated the website release card for the new beta.
+
+## 1.1.2-beta.11 - 2026-12-24
+
+> **Beta release.** Marked every fully watched season in the web series picker and kept season pills from clipping between pages.
+
+### Web app
+
+- Added a checkmark to every fully watched season pill, including seasons that are not currently selected, with an accessible fully watched label.
+- Scoped episode watch progress to the active profile so completed-season markers reflect that profile's viewing.
+- Sized season pills to exact whole-pill pages and aligned arrow navigation to those page boundaries so no pill is partially shown.
+
+### Documentation and website
+
+- Updated the README and promotional feature copy with completed-season checks and whole-pill season paging.
+- Updated the website release card for the new beta.
+
+## 1.1.2-beta.10 - 2026-12-24
+
+> **Beta release.** Backfilled missing IMDb IDs from TMDB so IntroDB lookups run reliably for existing movies and TV shows.
+
+### Metadata and IntroDB
+
+- Requested TMDB external IDs for every movie and TV detail or search response and persisted the normalized IMDb ID for new and existing matches.
+- Added a one-time TMDB backfill for matched titles with missing IMDb IDs, including a persisted check timestamp and retry after failed lookups.
+- Reset only the IntroDB pass when a missing IMDb ID is discovered, removing stale IntroDB markers and re-queuing the title without discarding valid local marker analysis.
+- Added migration coverage for the IMDb backfill state and verification that House S01E01 maps IntroDB's `173000ms` to `181000ms` intro and `2606000ms` to `2654000ms` credits spans.
+
+### Documentation and website
+
+- Documented that TMDB supplies and backfills the IMDb IDs used for IntroDB lookups.
+
+### Web app
+
+- Moved the web season navigation arrows outside the selector strip so season pills can use the full row width without sitting underneath the controls.
+- Added a clear 1rem gutter between episode cards and the web scrollbar, with TV keeping its existing hidden-scrollbar spacing.
+- Refreshed the web series screenshot to show the updated episode layout.
+
+## 1.1.2-beta.9 - 2026-12-24
+
+> **Beta release.** Accelerated the IntroDB pass with up to five concurrent lookups while keeping local fallback work sequential.
+
+### Playback
+
+- Batched up to five pending movie or episode IntroDB requests per scheduler tick instead of waiting for each lookup to finish before starting the next.
+- Kept local chapter, audio, visual, and OCR analysis sequential and queued only unresolved titles.
+- Shared one abort signal across the active batch so playback start or shutdown cancels in-flight requests and re-queues their jobs cleanly.
+- Updated lookup progress as each parallel request completes while preserving restart and upgrade persistence.
+
+### Documentation and website
+
+- Updated the README, playback guide, and FAQ to document the five-request IntroDB batching behavior.
+
+## 1.1.2-beta.8 - 2026-12-24
+
+> **Beta release.** Split playback marker work into a persisted IntroDB pass followed by local analysis, and preserved completed results across updates and restarts.
+
+### Playback
+
+- Runs IntroDB as a complete initial pass across movies and episodes before any local fallback jobs begin.
+- Queues only unresolved movie credits, episode credits, and season intros for chapter, audio, visual, and OCR analysis.
+- Stored IntroDB completion separately from local analysis so restarts and future upgrades resume unfinished files instead of starting over.
+- Treated compatible local credits and intro results from earlier analyzer versions as valid and migrated their stored versions forward instead of invalidating the whole library on update.
+
+### Background jobs
+
+- Added IntroDB lookup progress and current IntroDB movie or episode activity to Settings → Playback → Background jobs.
+- Kept local movie credits, episode credits, and season intro counts visible for the remaining queue.
+
+### Persistence
+
+- Verified the catalog database remains shared across regular staged release updates and survives container replacement through Docker's mounted `/data` volume.
+- Added migration coverage that confirms compatible completed marker results survive the IntroDB pass upgrade.
+
+## 1.1.2-beta.7 - 2026-12-24
+
+> **Beta release.** Added IntroDB timestamp lookup, removed the episode-artwork placeholder flash, and made overflowing web episode lists visibly scrollable.
+
+### Playback
+
+- Added anonymous IntroDB segment lookups as the first check before embedded chapters or local audio, visual, and OCR analysis.
+- Mapped IntroDB intros and recaps to Skip intro, outros to Skip credits, and movie post-credits scenes to the correct credits stop point. Manual marker overrides remain highest priority.
+- Kept local chapter and detection fallbacks for missing submissions, missing IMDb IDs, network failures, and rate limits. IntroDB reads are cached briefly with a short failure backoff.
+- Bumped the credits and intro analyzer versions so existing libraries are rechecked during the next background marker pass.
+
+### Artwork
+
+- Calculated the generated episode-still sprite cell from episode duration during the first render, so cached timeline artwork no longer flashes a placeholder first.
+- Added a format-neutral sprite endpoint that serves either WebP or JPEG cache files, while confirming the sprite before keeping it visible.
+- Preserved generated SVG placeholders for episodes whose artwork is genuinely unavailable.
+
+### Web app
+
+- Added a thin themed scrollbar to overflowing web episode lists. TV mode keeps its scrollbar hidden, and the web indicator appears only when the list can scroll.
+
+### Documentation and website
+
+- Updated the README, playback guide, FAQ, privacy page, promotional copy, release metadata, and web series screenshot for IntroDB, immediate episode artwork, and the visible web scrollbar.
+
+## 1.1.2-beta.6 - 2026-12-24
+
+> **Beta release.** Made poster artwork fill its rounded frame at rest instead of shrinking away from the card edges.
+
+### Artwork
+
+- Removed the `93.5%` rest-state scale from shared web and Android TV poster and episode artwork frames.
+- Kept full frame occupancy in every navigation state while preserving the brighter focused state and the uncropped `object-contain` fit.
+- Verified against the Dance Moms and Mickey poster cards from the report: a `223.8px` link now renders a `223.8px` artwork frame instead of `209.3px`.
+
+## 1.1.2-beta.5 - 2026-12-24
+
+> **Beta release.** Hardened subtitle timing across native player replacements, HLS offset changes, and manual subtitle delays.
+
+### Subtitles
+
+- Invalidated pending native subtitle applications whenever a new player session, playback epoch, HLS offset, or sync delay replaces the old timeline.
+- Added a generation guard so a late asynchronous VTT load from an earlier session cannot overwrite the current subtitle timestamps.
+- Added a one-second timing watchdog that reapplies the subtitle overlay when the active session, epoch, HLS offset, track, or sync delay no longer matches what was last sent to ExoPlayer.
+- Verified with a forced native HLS restart that cues are shifted from absolute file time onto the replacement player's relative timeline before being sent through the subtitle bridge.
+- Canonicalized the managed subtitle cache directory before writing database paths so downloaded and extracted subtitles remain on the durable data volume across release updates.
+- Added regression coverage for HLS-relative subtitle replay and durable subtitle cache paths through release-directory symlinks.
+
+## 1.1.2-beta.4 - 2026-12-24
+
+> **Beta release.** Hardened the Android TV seekbar against stale native player snapshots and stream-restart timeline lag.
+
+### TV playback
+
+- Live playback logs showed an HLS restart near the end credits while saved progress advanced ahead of the displayed bar. The seekbar is now repainted from the live native position every 250 ms whenever controls are visible.
+- Rejected late `onState` callbacks from an outgoing ExoPlayer by waiting for the replacement player's higher playback epoch and ignoring older epochs.
+- Applied pending HLS offset and quality-handoff timeline changes before calculating absolute progress, optimistic-seek clearance, or next-episode prompts.
+- Cleared optimistic seek state from the same visible seekbar sync loop so a replacement player cannot leave the playhead pinned to an old target.
+- Reset per-play playback paint tracking and added regression coverage for out-of-order native epochs and visible progress updates.
+
+## 1.1.2-beta.3 - 2026-12-24
+
+> **Beta release.** Made Skip intro and Skip credits first-class remote actions on TV and auto-selected them when playback chrome is hidden.
+
+### TV playback
+
+- Added the TV focus ring to Skip intro and Skip credits buttons and routed Select/OK through the same action click path as transport controls.
+- Automatically focused an appearing skip action when the seek bar was hidden, without stealing focus while playback controls were visible.
+- Added a predictable D-pad path from transport controls up to the seek bar and then to a visible skip action, with Down returning through the seek bar to the transport row.
+- Kept Skip credits and the next-episode card navigable in both directions at end credits, with Play now remaining the fallback focus when no skip action is present.
+
+## 1.1.2-beta.2 - 2026-12-23
+
+> **Beta release.** Added a proper favicon and removed stale cached or deleted profile-image URL 404s.
+
+### Web app
+
+- Added a multi-resolution `16x16`, `32x32`, and `48x48` `favicon.ico` generated from the MEDIA! icon.
+- Declared base-path-aware favicon, SVG, PNG, and Apple touch icon metadata so browsers request `/reel/favicon.ico` instead of a missing origin-root favicon.
+- Stopped the service worker from caching profile lists, settings activity, and profile-avatar image URLs, preventing stale deleted avatar paths from being replayed during navigation.
+
+### Server
+
+- Reconciled profile records on startup and profile-list requests so references to missing avatar files are cleared instead of emitted to clients as guaranteed 404 URLs.
+- Added regression coverage for missing profile pictures and service-worker bypass behavior.
+
+## 1.1.2-beta.1 - 2026-12-23
+
+> **Beta release.** Stopped HLS remux sessions after playback closes while protecting quick returns and resumed playback.
+
+### Playback
+
+- Scheduled closed-player HLS sessions to stop after a short three-second grace period instead of leaving active remuxes running or killing them immediately.
+- Canceled a pending stop when a player requested the same playlist again, so returning within the grace period keeps the existing session. Returning later starts a fresh remux at the saved position.
+- Kept back-forward cache pages from stopping playback on `pagehide`, while normal tab closes send a keepalive stop request.
+- Added regression coverage for delayed close stops, playlist reclamation, replacement sessions, and stop requests sent from page unload.
+
 ## 1.1.1 - 2026-12-23
 
 MEDIA! 1.1.1 is the latest stable release. It brings the complete 1.1.1 beta line into the default stable channel, adding local intro and credits skipping, redesigned Studio settings, sharper artwork, security hardening, and playback and update reliability fixes.

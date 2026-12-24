@@ -1,19 +1,10 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { ensureAudioUnlocked } from "@/lib/audio-unlock";
 import { isThemeMusicEnabled, useThemeMusicSettings } from "@/components/theme-music-settings";
 
-const TARGET_VOLUME = 0.38;
 const FADE_MS = 1800;
 const MAX_PLAY_MS = 42_000;
 
@@ -79,20 +70,6 @@ export function prefetchThemeMusic(mediaId: number): void {
   void loadThemeBlob(mediaId, new AbortController().signal).catch(() => {});
 }
 
-type ThemeMusicContextValue = {
-  isPlaying: boolean;
-  requestPlay: () => void;
-};
-
-const ThemeMusicContext = createContext<ThemeMusicContextValue>({
-  isPlaying: false,
-  requestPlay: () => {},
-});
-
-export function useThemeMusic() {
-  return useContext(ThemeMusicContext);
-}
-
 interface ThemeMusicProviderProps {
   mediaId: number;
   enabled?: boolean;
@@ -104,20 +81,11 @@ export function ThemeMusicProvider({
   enabled = true,
   children,
 }: ThemeMusicProviderProps) {
-  const { enabled: themeMusicEnabled } = useThemeMusicSettings();
+  const { enabled: themeMusicEnabled, volume: themeMusicVolume } = useThemeMusicSettings();
   const playThemeMusic = themeMusicEnabled;
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [sessionNonce, setSessionNonce] = useState(0);
+  const targetVolume = Math.min(1, Math.max(0, themeMusicVolume));
   const stopFadeRef = useRef<(() => void) | null>(null);
   const stopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cleanupRef = useRef<(() => void) | null>(null);
-  const requestPlayRef = useRef<() => void>(() => {});
-
-  useEffect(() => {
-    if (!playThemeMusic) {
-      cleanupRef.current?.();
-    }
-  }, [playThemeMusic]);
 
   useEffect(() => {
     if (!enabled || !mediaId || !playThemeMusic) return;
@@ -136,7 +104,6 @@ export function ThemeMusicProvider({
 
     const cleanup = () => {
       activeSession = null;
-      setIsPlaying(false);
       stopFadeRef.current?.();
       stopFadeRef.current = null;
       if (stopTimerRef.current) {
@@ -161,8 +128,6 @@ export function ThemeMusicProvider({
       }
       abortController.abort();
     };
-
-    cleanupRef.current = cleanup;
 
     const removeRetryListeners = (handler: () => void) => {
       document.removeEventListener("pointerdown", handler, true);
@@ -191,8 +156,7 @@ export function ThemeMusicProvider({
       if (!audio || !isActive()) return;
 
       audio.muted = false;
-      setIsPlaying(true);
-      stopFadeRef.current = fadeVolume(audio, 0, TARGET_VOLUME, FADE_MS);
+      stopFadeRef.current = fadeVolume(audio, 0, targetVolume, FADE_MS);
       scheduleStop();
 
       window.setTimeout(() => {
@@ -247,20 +211,6 @@ export function ThemeMusicProvider({
       });
     };
 
-    requestPlayRef.current = () => {
-      if (!isActive() || !audio) {
-        setSessionNonce((value) => value + 1);
-        return;
-      }
-      if (playbackStarted) return;
-      playbackQueued = false;
-      void attemptPlay().catch(() => {
-        playbackStarted = false;
-        playbackQueued = false;
-        queueGestureRetry();
-      });
-    };
-
     void loadThemeBlob(mediaId, abortController.signal)
       .then((blob) => {
         if (!isActive() || !blob) return;
@@ -296,19 +246,8 @@ export function ThemeMusicProvider({
         if (isActive()) cleanup();
       });
 
-    return () => {
-      cleanup();
-      cleanupRef.current = null;
-    };
-  }, [mediaId, enabled, playThemeMusic, sessionNonce]);
+    return cleanup;
+  }, [mediaId, enabled, playThemeMusic, targetVolume]);
 
-  const requestPlay = useCallback(() => {
-    requestPlayRef.current();
-  }, []);
-
-  return (
-    <ThemeMusicContext.Provider value={{ isPlaying, requestPlay }}>
-      {children}
-    </ThemeMusicContext.Provider>
-  );
+  return <>{children}</>;
 }

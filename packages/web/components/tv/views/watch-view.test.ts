@@ -39,6 +39,8 @@ function nativeWatchHarness(
     durationMs?: number;
     markers?: PlaybackMarker[];
     markersAnalyzed?: boolean;
+    forceNativeHls?: boolean;
+    subtitleContent?: string;
   },
 ) {
   vi.useFakeTimers();
@@ -47,9 +49,28 @@ function nativeWatchHarness(
   const setAudioTrack = vi.fn((index: number) => index >= 0);
   const setWebOverlayAlpha = vi.fn();
   const raiseWebOverlay = vi.fn();
+  const setSubtitleVtt = vi.fn((_vtt: string) => true);
+  const setSubtitles = vi.fn((_url: string) => true);
   const play = vi.fn<(payload: string) => void>();
-  vi.stubGlobal("MediaAndroid", { play, seekTo, setAudioTrack, setWebOverlayAlpha, raiseWebOverlay });
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+  vi.stubGlobal("MediaAndroid", {
+    play,
+    seekTo,
+    setAudioTrack,
+    setWebOverlayAlpha,
+    raiseWebOverlay,
+    setSubtitleVtt,
+    setSubtitles,
+  });
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (overrides?.subtitleContent && url.includes("/api/subtitles/")) {
+      return new Response(overrides.subtitleContent, {
+        status: 200,
+        headers: { "content-type": "text/vtt" },
+      });
+    }
+    return new Response(null, { status: 404 });
+  }));
   vi.spyOn(api, "getStreamInfo").mockResolvedValue({
     id: 42,
     type: overrides?.type ?? "movie",
@@ -59,9 +80,9 @@ function nativeWatchHarness(
     isSymlink: false,
     durationMs: overrides?.durationMs ?? 600_000,
     videoCodec: "h264",
-    audioCodec: "aac",
-    availableQualities: ["original"],
-    transcodingEnabled: overrides?.transcodingEnabled ?? false,
+    audioCodec: overrides?.forceNativeHls ? "dts" : "aac",
+    availableQualities: ["original", "1080p"],
+    transcodingEnabled: overrides?.forceNativeHls || overrides?.transcodingEnabled || false,
     directPlayAudioSupported: true,
     originalPlaybackMode: "direct",
     nativeTvPlaybackMode: "direct",
@@ -94,10 +115,16 @@ function nativeWatchHarness(
         mediaRemoteCanceled: flags.canceled,
       }));
     });
-  const report = (currentTime: number, isBuffering = false, buffered = 600) => act(async () => {
+  const report = (
+    currentTime: number,
+    isBuffering = false,
+    buffered = 600,
+    extra: { playbackEpoch?: number } = {},
+  ) => act(async () => {
     window.__mediaNativePlayer?.onState?.({
       currentTime, duration: overrides?.durationMs ? overrides.durationMs / 1000 : 600, buffered,
       isPlaying: !isBuffering, isBuffering, ready: true,
+      ...extra,
     });
   });
   const advance = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
@@ -116,8 +143,116 @@ function nativeWatchHarness(
     vi.unstubAllGlobals();
     vi.useRealTimers();
   };
-  return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setAudioTrack, setWebOverlayAlpha, raiseWebOverlay, mount, dispose };
+  return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setAudioTrack, setWebOverlayAlpha, raiseWebOverlay, setSubtitleVtt, setSubtitles, mount, dispose };
 }
+
+it("ignores late native snapshots while the visible scrubber tracks the replacement player", async () => {
+  const { mount, dispose, container, report, advance } = nativeWatchHarness(undefined, {
+    durationMs: 600_000,
+  });
+  try {
+    await mount();
+    await report(100, false, 600, { playbackEpoch: 3 });
+    await advance(300);
+    const timeText = () => container.querySelector(".watch-scrub-time")?.textContent ?? "";
+    expect(timeText()).toContain("1:40");
+
+    // A replacement ExoPlayer advances, then the outgoing epoch arrives late.
+    await report(121, false, 600, { playbackEpoch: 4 });
+    await report(101, false, 600, { playbackEpoch: 3 });
+    await advance(300);
+    expect(timeText()).toContain("2:01");
+  } finally {
+    await dispose();
+  }
+});
+
+it("auto-focuses TV skip actions when chrome is hidden and keeps them reachable from the scrubber", async () => {
+  const markers: PlaybackMarker[] = [{
+    kind: "intro",
+    startMs: 60_000,
+    endMs: 90_000,
+    skipToMs: 90_000,
+    confidence: 0.95,
+    source: "hybrid",
+  }];
+  const { mount, dispose, container, press, report, advance, seekTo } = nativeWatchHarness(undefined, {
+    type: "episode",
+    markers,
+  });
+  window.history.replaceState(null, "", "/watch/episode/42/?media=37");
+  try {
+    await mount();
+    await report(61);
+    await advance(60);
+    const skip = () => container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="intro"]');
+    const focused = () => container.querySelector<HTMLElement>("[data-tv-focused]");
+    expect(skip()).not.toBeNull();
+    // Chrome is visible, so the skip prompt must not steal focus from Play.
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(false);
+
+    await press("Escape");
+    await advance(60);
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(true);
+
+    await press("ArrowUp");
+    await advance(60);
+    expect(focused()?.closest("[data-tv-watch-transport-row]")).not.toBeNull();
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(false);
+
+    await press("ArrowUp");
+    expect(focused()?.getAttribute("aria-label")).toBe("Progress");
+    await press("ArrowUp");
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(true);
+
+    await press("Enter");
+    expect(seekTo).toHaveBeenLastCalledWith(90_000);
+  } finally {
+    await dispose();
+  }
+});
+
+it("auto-focuses Skip credits and moves between it and the next episode actions", async () => {
+  const markers: PlaybackMarker[] = [{
+    kind: "credits",
+    startMs: 480_000,
+    endMs: 600_000,
+    skipToMs: 600_000,
+    confidence: 0.92,
+    source: "hybrid",
+  }];
+  const { mount, dispose, container, press, report, advance, seekTo } = nativeWatchHarness(undefined, {
+    type: "episode",
+    markers,
+  });
+  vi.spyOn(api, "getMedia").mockResolvedValue({
+    id: 37,
+    title: "Dance Moms",
+    seasons: [{ seasonNumber: 5, episodes: [
+      { id: 42, episodeNumber: 1, title: "Opening" },
+      { id: 43, episodeNumber: 2, title: "Next" },
+    ] }],
+  });
+  window.history.replaceState(null, "", "/watch/episode/42/?media=37");
+  try {
+    await mount();
+    await report(481);
+    await advance(60);
+    const skip = () => container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="credits"]');
+    const focused = () => container.querySelector<HTMLElement>("[data-tv-focused]");
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(true);
+
+    await press("ArrowDown");
+    expect(focused()?.hasAttribute("data-tv-next-play")).toBe(true);
+    await press("ArrowUp");
+    expect(skip()?.hasAttribute("data-tv-focused")).toBe(true);
+
+    await press("Enter");
+    expect(seekTo).toHaveBeenLastCalledWith(599_850);
+  } finally {
+    await dispose();
+  }
+});
 
 it("shows marker spans, skip controls, and the next episode card when credits begin", async () => {
   const markers: PlaybackMarker[] = [
@@ -522,6 +657,51 @@ it("hides the audio control when the stream only exposes one track", async () =>
     expect(container.querySelector('[aria-label^="Audio:"]')).toBeNull();
     expect(container.querySelector('[aria-label^="Subtitles:"]')).not.toBeNull();
   } finally {
+    await dispose();
+  }
+});
+
+it("reapplies HLS-relative subtitle timestamps after a native stream restart", async () => {
+  const rawVtt = `WEBVTT
+
+00:00:10.000 --> 00:00:12.000
+Ten seconds
+
+00:10:00.000 --> 00:10:02.000
+Ten minutes`;
+  window.sessionStorage.setItem("media:active-subtitle:movie:42", "1");
+  window.localStorage.setItem("media:playback-quality:choice:movie:42", "1080p");
+  const { mount, dispose, play, report, advance, setSubtitleVtt } = nativeWatchHarness(undefined, {
+    forceNativeHls: true,
+    durationMs: 1_200_000,
+    subtitles: [{ id: 1, language: "English", label: "English", source: "external" }],
+    subtitleContent: rawVtt,
+  });
+  try {
+    await mount();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await report(0, false, 600, { playbackEpoch: 2 });
+    await advance(100);
+    const vttCalls = () => setSubtitleVtt.mock.calls.map(([value]) => String(value));
+    expect(vttCalls().at(-1)).toContain("0:10:00.000");
+
+    await report(3, false, 1200, { playbackEpoch: 2 });
+    await act(async () => { window.__mediaNativePlayer?.onEnded?.(); });
+    await advance(100);
+    const restarted = JSON.parse(play.mock.lastCall?.[0] ?? "{}");
+    expect(new URL(restarted.url).searchParams.get("start")).toBe("3");
+
+    await report(0, false, 600, { playbackEpoch: 3 });
+    await advance(100);
+    const shiftedVtt = vttCalls().at(-1) ?? "";
+    expect(shiftedVtt).toContain("0:07.000 --> 0:09.000");
+    expect(shiftedVtt).not.toContain("0:00:10.000");
+  } finally {
+    window.sessionStorage.removeItem("media:active-subtitle:movie:42");
+    window.localStorage.removeItem("media:playback-quality:choice:movie:42");
     await dispose();
   }
 });

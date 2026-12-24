@@ -23,14 +23,12 @@ describe("shared web and TV media detail", () => {
     expect(mediaView).toContain("export function MediaDetailView");
   });
 
-  it("places the theme music control directly beneath More", () => {
-    const moreAt = mediaView.indexOf("ref={moreButton}");
-    const themeAt = mediaView.indexOf("<ThemeMusicPageControl />");
-    expect(moreAt).toBeGreaterThan(-1);
-    expect(themeAt).toBeGreaterThan(moreAt);
-    expect(mediaView.slice(moreAt, themeAt)).toContain("</TvFocusButton>");
-    expect(mediaView).toContain("tv-media-more-stack");
-    expect(mediaView).not.toContain("tv-media-theme-row");
+  it("keeps theme music out of the media page chrome while retaining playback", () => {
+    expect(mediaView).toContain("ref={moreButton}");
+    expect(mediaView).not.toContain("ThemeMusicPageControl");
+    expect(mediaView).not.toContain("tv-media-theme-control");
+    expect(mediaView).not.toContain("Theme music");
+    expect(mediaView).toContain("<ThemeMusicProvider mediaId={media.id}>");
   });
 
   it("keeps episode still, title, and playback alternatives in the shared row", () => {
@@ -102,8 +100,22 @@ describe("shared web and TV media detail", () => {
 
   it("uses arrow-driven season navigation on web while keeping the TV row", () => {
     expect(mediaView).toContain("<WebSeasonPicker");
+    expect(mediaView).toContain("completedSeasonIds={fullyWatchedSeasonIds}");
     expect(mediaView).toContain('data-tv-media-seasons=""');
+    const picker = readFileSync(
+      path.join(webRoot, "components/web-season-picker.tsx"),
+      "utf8",
+    );
+    expect(picker).toContain("carouselFitLayout");
+    expect(picker).toContain("fitCards: true");
     const css = readFileSync(path.join(webRoot, "app/globals.css"), "utf8");
+    expect(css).toContain("[data-tv-choice][data-tv-complete] > .tv-choice-mark");
+    expect(css).toContain(
+      ".catalog-ui .web-season-row [data-tv-item].tv-focus-chip[data-tv-selected] {",
+    );
+    expect(css).toContain(
+      ".catalog-ui .web-season-row [data-tv-choice][data-tv-selected]:not([data-tv-complete]) > .tv-choice-mark {",
+    );
     expect(css).toContain(".catalog-ui [data-tv-episode-row]:hover .tv-media-episode");
     expect(css).not.toMatch(
       /\[data-tv-episode-row\]:is\(:hover,\s*:focus-within\)\s+\.tv-media-episode\s*\{/,

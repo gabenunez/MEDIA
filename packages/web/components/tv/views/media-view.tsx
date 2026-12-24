@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMediaRouteId } from "@/lib/use-route-params";
 import { useIsClient } from "@/lib/use-browser-pathname";
-import { ArrowLeft, Check, Ellipsis, Music2, Play, ScanSearch, VolumeX } from "lucide-react";
+import { ArrowLeft, Check, Ellipsis, Play, ScanSearch } from "lucide-react";
 import { TV_HERO_IMAGE_QUALITY, TV_LIST_IMAGE_QUALITY, TV_UHD_HERO_MEDIA, tvImageUrl } from "@/lib/tv-image";
 import { routes } from "@/lib/routes";
 import {
@@ -21,8 +21,7 @@ import { WebSeasonPicker } from "@/components/web-season-picker";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow, tvScrollRowClassName } from "@/components/tv/tv-row";
-import { ThemeMusicProvider, useThemeMusic } from "@/components/theme-music-player";
-import { useThemeMusicSettings } from "@/components/theme-music-settings";
+import { ThemeMusicProvider } from "@/components/theme-music-player";
 import { FixMatchDialog } from "@/components/fix-match-dialog";
 import { episodeStatusLabel, formatWatchLength, canResumePlayback } from "@/lib/utils";
 import { isWatchCompleted } from "@media-app/shared";
@@ -43,27 +42,51 @@ import { api } from "@/lib/api";
 import { hasAndroidUhdDisplay } from "@/lib/android-bridge";
 import { useHighResolutionArtwork, useWebHdArtwork } from "@/lib/use-web-hd-artwork";
 import type { MediaItem } from "@/lib/api";
-import type { MediaDetail } from "@/app/media/types";
+import type { MediaDetail, MediaEpisode } from "@/app/media/types";
 import { useMediaPageData } from "@/lib/use-media-page-data";
 import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { TvMediaPageSkeleton } from "@/lib/route-loading";
 import { registerTvCatalogDialogBack } from "@/lib/tv-back";
-import { buildEpisodeSpriteStyle } from "@/lib/episode-sprite-still";
+import {
+  buildEpisodeSpriteFrame,
+  buildEpisodeSpriteFrameForDuration,
+} from "@/lib/episode-sprite-still";
 import { useSeekThumbnails } from "@/lib/use-seek-thumbnails";
 
-function EpisodeSpriteArtwork({
+export function EpisodeSpriteArtwork({
   episodeId,
   episodeNumber,
+  durationMs,
+  priority,
 }: {
   episodeId: number;
   episodeNumber: number;
+  durationMs?: number | null;
+  priority: boolean;
 }) {
-  const { thumbnails } = useSeekThumbnails(episodeId, "episode", true);
-  const style = useMemo(
+  const immediateFrame = useMemo(
+    () =>
+      buildEpisodeSpriteFrameForDuration(
+        api.thumbnailSpriteUrl(episodeId, "episode", "sprite"),
+        durationMs,
+        episodeId,
+      ),
+    [durationMs, episodeId],
+  );
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const immediateUsable = Boolean(immediateFrame && failedSrc !== immediateFrame.src);
+  // A duration-derived grid is enough to request the cached sprite on the
+  // first paint. Only fall back to the VTT polling hook if that request misses.
+  const { thumbnails } = useSeekThumbnails(
+    episodeId,
+    "episode",
+    !immediateUsable,
+  );
+  const resolvedFrame = useMemo(
     () =>
       thumbnails
-        ? buildEpisodeSpriteStyle(
+        ? buildEpisodeSpriteFrame(
             thumbnails.spriteUrl,
             thumbnails.cues,
             episodeId,
@@ -72,7 +95,14 @@ function EpisodeSpriteArtwork({
     [episodeId, thumbnails],
   );
 
-  if (!style) {
+  const resolvedUsable = Boolean(resolvedFrame && failedSrc !== resolvedFrame.src);
+  const frame = immediateUsable
+    ? immediateFrame
+    : resolvedUsable
+      ? resolvedFrame
+      : null;
+
+  if (!frame) {
     return (
       <div className="relative h-full w-full">
         <MediaArtPlaceholder variant="landscape" seed={episodeId} mediaType="tv" />
@@ -84,10 +114,23 @@ function EpisodeSpriteArtwork({
   }
 
   return (
-    <div
+    <img
+      src={frame.src}
+      alt=""
       aria-hidden="true"
-      className="h-full w-full bg-no-repeat"
-      style={style}
+      draggable={false}
+      decoding="async"
+      loading={priority ? "eager" : "lazy"}
+      className="pointer-events-none absolute max-w-none select-none"
+      style={{
+        width: `${frame.columns * 100}%`,
+        height: `${frame.rows * 100}%`,
+        left: `${-frame.column * 100}%`,
+        top: `${-frame.row * 100}%`,
+      }}
+      onError={() => {
+        setFailedSrc(frame.src);
+      }}
     />
   );
 }
@@ -95,11 +138,13 @@ function EpisodeSpriteArtwork({
 function EpisodeStillArtwork({
   episodeId,
   episodeNumber,
+  durationMs,
   stillPath,
   priority,
 }: {
   episodeId: number;
   episodeNumber: number;
+  durationMs?: number | null;
   stillPath?: string | null;
   priority: boolean;
 }) {
@@ -107,7 +152,14 @@ function EpisodeStillArtwork({
   const hd = useHighResolutionArtwork();
   const src = stillPath ? tvImageUrl(stillPath, { hd }) : null;
   if (!src || failed === src) {
-    return <EpisodeSpriteArtwork episodeId={episodeId} episodeNumber={episodeNumber} />;
+    return (
+      <EpisodeSpriteArtwork
+        episodeId={episodeId}
+        episodeNumber={episodeNumber}
+        durationMs={durationMs}
+        priority={priority}
+      />
+    );
   }
   return (
     <MediaImage
@@ -124,39 +176,6 @@ function EpisodeStillArtwork({
       className="object-cover"
       onError={() => setFailed(src)}
     />
-  );
-}
-
-function ThemeMusicPageControl() {
-  const { isPlaying, requestPlay } = useThemeMusic();
-  const { enabled, toggle } = useThemeMusicSettings();
-  const action = !enabled ? "Unmute" : isPlaying ? "Mute" : "Play";
-  const label = !enabled
-    ? "Unmute theme music"
-    : isPlaying
-      ? "Mute theme music"
-      : "Play theme music";
-
-  return (
-    <TvFocusButton
-      variant="chip"
-      aria-label={label}
-      onClick={() => {
-        if (!enabled || isPlaying) toggle();
-        else requestPlay();
-      }}
-      className={cn(
-        "tv-media-theme-control",
-        !enabled && "is-muted",
-      )}
-    >
-      <span className="tv-media-theme-icon" aria-hidden="true">
-        {enabled ? <Music2 /> : <VolumeX />}
-      </span>
-      <span className="tv-media-theme-label">Theme music</span>
-      <span className="tv-media-theme-separator" aria-hidden="true">·</span>
-      <span className="tv-media-theme-action">{action}</span>
-    </TvFocusButton>
   );
 }
 
@@ -364,6 +383,19 @@ function TvMediaViewContent({
   const [episodeWatchedOverrides, setEpisodeWatchedOverrides] = useState<
     Record<number, boolean>
   >({});
+  const episodeIsWatched = useCallback((episode: MediaEpisode) =>
+    episodeWatchedOverrides[episode.id] ?? isWatchCompleted(
+      episode.watchProgress?.positionMs,
+      episode.watchProgress?.durationMs ?? episode.durationMs,
+    ),
+  [episodeWatchedOverrides]);
+  const fullyWatchedSeasonIds = useMemo(() => new Set(
+    seasons
+      .filter((option) =>
+        option.episodes.length > 0 && option.episodes.every(episodeIsWatched),
+      )
+      .map((option) => option.id),
+  ), [episodeIsWatched, seasons]);
   const initializedMediaIdRef = useRef<number | null>(null);
   const initializedEpisodeScrollRef = useRef<number | null>(null);
 
@@ -466,12 +498,7 @@ function TvMediaViewContent({
   const backdrop = rawBackdrop && !failedArtwork.has(rawBackdrop) ? rawBackdrop : null;
   const posterAvailable = posterUrl && !failedArtwork.has(posterUrl) ? posterUrl : null;
   const originalBackdrop = api.imageUrl(media.backdropPath, { hd: "original" });
-  const watchedEpisodeCount = episodes.filter((ep) =>
-    episodeWatchedOverrides[ep.id] ?? isWatchCompleted(
-      ep.watchProgress?.positionMs,
-      ep.watchProgress?.durationMs ?? ep.durationMs,
-    ),
-  ).length;
+  const watchedEpisodeCount = episodes.filter(episodeIsWatched).length;
   const movieDuration = media.watchProgress?.durationMs ?? movieFile?.durationMs;
   const moviePosition = media.watchProgress?.positionMs;
   const movieCanResume = Boolean(
@@ -487,8 +514,7 @@ function TvMediaViewContent({
   const actionEpisodeDurationMs =
     actionEpisode?.watchProgress?.durationMs ?? actionEpisode?.durationMs;
   const actionEpisodeWatched = actionEpisode
-    ? episodeWatchedOverrides[actionEpisode.id] ??
-      isWatchCompleted(actionEpisode.watchProgress?.positionMs, actionEpisodeDurationMs)
+    ? episodeIsWatched(actionEpisode)
     : false;
   const actionEpisodeCanRestart = Boolean(
     actionEpisode &&
@@ -510,7 +536,6 @@ function TvMediaViewContent({
     nextDuration,
   );
   const showRelated = (web || !serverShell) && related.length > 0;
-  const showThemeControl = includeTheme && media.hasThemeMusic;
   const needsMatch = Boolean(media.needsMatch) || !media.tmdbId;
 
   const movieProgress = movieCanResume && moviePosition && movieDuration
@@ -655,7 +680,6 @@ function TvMediaViewContent({
                 >
                   <Ellipsis aria-hidden="true" className="size-5" /> More
                 </TvFocusButton>
-                {showThemeControl && <ThemeMusicPageControl />}
               </div>
             </div>
             {movieProgress && (
@@ -696,6 +720,7 @@ function TvMediaViewContent({
                 <WebSeasonPicker
                   seasons={seasons}
                   selectedSeasonId={season?.id ?? null}
+                  completedSeasonIds={fullyWatchedSeasonIds}
                   onSelect={(option, button) => {
                     if (option.id === season?.id) return;
                     seasonSwitchRef.current = button;
@@ -754,9 +779,7 @@ function TvMediaViewContent({
                           ((ep.watchProgress?.positionMs ?? 0) / episodeDurationMs) * 100,
                         )
                       : 0;
-                  const episodeWatched =
-                    episodeWatchedOverrides[ep.id] ??
-                    isWatchCompleted(ep.watchProgress?.positionMs, episodeDurationMs);
+                  const episodeWatched = episodeIsWatched(ep);
                   const timeLeft = episodeCanResume && !episodeWatched
                     ? episodeStatusLabel(ep.watchProgress?.positionMs, episodeDurationMs, true)
                     : null;
@@ -779,6 +802,7 @@ function TvMediaViewContent({
                         <EpisodeStillArtwork
                           episodeId={ep.id}
                           episodeNumber={ep.episodeNumber}
+                          durationMs={ep.durationMs}
                           stillPath={ep.stillPath}
                           priority={episodeIndex < 5}
                         />

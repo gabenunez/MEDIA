@@ -489,6 +489,23 @@ describe("user profiles", () => {
     expect(afterRestart.headers["content-type"]).toContain("image/webp");
   });
 
+  it("clears missing profile picture references instead of returning broken URLs", async () => {
+    configureMainProfile();
+    const missingPath = "/api/images/profile-avatar-1-missing.webp";
+    db.update(profiles)
+      .set({ avatarPath: missingPath })
+      .where(eq(profiles.id, 1))
+      .run();
+
+    const listed = await app.inject({ method: "GET", url: "/api/profiles" });
+    expect(listed.statusCode).toBe(200);
+    expect(listed.json().profiles[0].avatarPath).toBeNull();
+
+    const detail = await app.inject({ method: "GET", url: "/api/profiles/1" });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.json().avatarPath).toBeNull();
+  });
+
   it("stores uploaded profile pictures losslessly", async () => {
     configureMainProfile();
     const width = 512;

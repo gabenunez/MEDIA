@@ -3,7 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/app-shell";
 import { APP_NAME } from "@/lib/document-title";
-import { appleTouchIconPath } from "@/lib/metadata-icons";
+import { appIconPaths, appleTouchIconPath } from "@/lib/metadata-icons";
 import { TV_CRITICAL_CSS, TV_MODE_BOOTSTRAP_SCRIPT } from "@/lib/tv-mode-detect";
 
 const inter = Inter({
@@ -28,6 +28,7 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
   },
   icons: {
+    icon: appIconPaths(),
     apple: appleTouchIconPath(),
   },
   formatDetection: {

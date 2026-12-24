@@ -151,6 +151,7 @@ import {
   isWatchBackKey,
   isWatchConfirmKey,
   nudgeScrubPreviewPercent,
+  resolveNativePlaybackEpochState,
   resolveScrubCommitDecision,
   resolveTvSeekPlan,
   resolveWatchBackAction,
@@ -312,6 +313,8 @@ export function TvWatchView() {
   const progressRef = useRef(0);
   const currentTimeRef = useRef(0);
   const nativeSubtitlesSyncedSessionRef = useRef(-1);
+  const nativeSubtitleSyncGenerationRef = useRef(0);
+  const nativeSubtitleTimingKeyRef = useRef<string | null>(null);
   const activeSubtitleRef = useRef<number | null>(null);
   const streamInfoRef = useRef<StreamInfo | null>(null);
   const titleRef = useRef("");
@@ -322,6 +325,7 @@ export function TvWatchView() {
     anchorSeconds: 0,
   });
   const nativePlaySessionRef = useRef(0);
+  const nativeAwaitingFreshEpochRef = useRef(false);
   const qualityHandoffRef = useRef(false);
   const qualityHandoffInFlightRef = useRef(false);
   const pendingHlsOffsetRef = useRef(0);
@@ -1131,12 +1135,25 @@ export function TvWatchView() {
       const info = streamInfoRef.current;
       if (!info || initialResumeSeconds === null || !fileId) return false;
 
+      const syncGeneration = ++nativeSubtitleSyncGenerationRef.current;
+      const syncSession = nativePlaySessionRef.current;
+      const syncEpoch = nativePlaybackEpochRef.current;
       const subtitleId = activeSubtitleRef.current;
       const stream = playbackStream;
       const usingHls = stream.usingHls;
       const syncDelay = subtitleSync.offsetSeconds;
       const subtitleOffset = usingHls ? hlsStartOffsetRef.current : 0;
       const bitmapSelected = subtitles.find((track) => track.id === subtitleId)?.kind === "bitmap";
+      const timingKey =
+        subtitleId == null || bitmapSelected
+          ? `${syncSession}:${syncEpoch}:off`
+          : `${syncSession}:${syncEpoch}:${subtitleId}:${usingHls ? subtitleOffset.toFixed(3) : "direct"}:${syncDelay.toFixed(3)}`;
+      if (
+        nativeSubtitleTimingKeyRef.current === timingKey &&
+        nativeSubtitlesSyncedSessionRef.current === syncSession
+      ) {
+        return true;
+      }
       const subtitleUrl =
         subtitleId != null && !bitmapSelected
           ? toAbsoluteMediaUrl(api.subtitleUrl(subtitleId, subtitleOffset, syncDelay))
@@ -1144,7 +1161,8 @@ export function TvWatchView() {
 
       if (subtitleId == null || bitmapSelected) {
         applyNativeSubtitleTrack({});
-        nativeSubtitlesSyncedSessionRef.current = nativePlaySessionRef.current;
+        nativeSubtitlesSyncedSessionRef.current = syncSession;
+        nativeSubtitleTimingKeyRef.current = timingKey;
         return true;
       }
 
@@ -1155,10 +1173,21 @@ export function TvWatchView() {
           vtt: cachedVtt,
         })
       ) {
-        nativeSubtitlesSyncedSessionRef.current = nativePlaySessionRef.current;
+        nativeSubtitlesSyncedSessionRef.current = syncSession;
+        nativeSubtitleTimingKeyRef.current = timingKey;
         if (!cachedVtt) {
           void prepareWebSubtitleVtt(subtitleId, subtitleOffset, undefined, syncDelay).then((prepared) => {
-            if (activeSubtitleRef.current !== subtitleId || !prepared.ok) return;
+            if (
+              syncGeneration !== nativeSubtitleSyncGenerationRef.current ||
+              nativePlaySessionRef.current !== syncSession ||
+              nativePlaybackEpochRef.current !== syncEpoch ||
+              activeSubtitleRef.current !== subtitleId ||
+              !prepared.ok
+            ) {
+              return;
+            }
+            const currentOffset = usingHlsRef.current ? hlsStartOffsetRef.current : 0;
+            if (Math.abs(currentOffset - subtitleOffset) > 0.05) return;
             applyNativeSubtitleTrack({ subtitleUrl, vtt: prepared.vtt });
           });
         }
@@ -1189,6 +1218,9 @@ export function TvWatchView() {
       nativePlaySessionRef.current += 1;
       nativeErrorHandledSessionRef.current = nativePlaySessionRef.current - 1;
       nativeSubtitlesSyncedSessionRef.current = -1;
+      nativeSubtitleTimingKeyRef.current = null;
+      nativeSubtitleSyncGenerationRef.current += 1;
+      nativeAwaitingFreshEpochRef.current = true;
 
       startNativePlayback({
         url: toAbsoluteMediaUrl(relativeUrl),
@@ -1289,6 +1321,48 @@ export function TvWatchView() {
     applySubtitleStyles(readSubtitleStyles());
     return registerNativePlayerHandlers({
       onState: (state) => {
+        if (!Number.isFinite(state.currentTime) || state.currentTime < 0) return;
+        const previousEpoch = nativePlaybackEpochRef.current;
+        const epochState = resolveNativePlaybackEpochState({
+          incomingEpoch: state.playbackEpoch,
+          currentEpoch: previousEpoch,
+          awaitingFreshEpoch: nativeAwaitingFreshEpochRef.current,
+        });
+        if (!epochState.accept) return;
+        nativeAwaitingFreshEpochRef.current = epochState.awaitingFreshEpoch;
+        const epochChanged =
+          typeof state.playbackEpoch === "number" &&
+          epochState.currentEpoch !== previousEpoch;
+        nativePlaybackEpochRef.current = epochState.currentEpoch;
+
+        if (epochChanged && qualityHandoffInFlightRef.current) {
+          hlsStartOffsetRef.current = pendingHlsOffsetRef.current;
+          setHlsStartOffset(pendingHlsOffsetRef.current);
+          qualityHandoffInFlightRef.current = false;
+          usingHlsRef.current = pendingUsingHlsRef.current;
+          wasUsingHlsRef.current = pendingUsingHlsRef.current;
+          const stopOutgoing = pendingStopOutgoingStreamRef.current;
+          pendingStopOutgoingStreamRef.current = null;
+          if (stopOutgoing) {
+            void api.stopStream(stopOutgoing.fileId, stopOutgoing.type).catch(() => {});
+          }
+        } else if (
+          typeof state.playbackEpoch !== "number" &&
+          qualityHandoffInFlightRef.current
+        ) {
+          // Older APKs replace the player immediately and do not emit playbackEpoch.
+          hlsStartOffsetRef.current = pendingHlsOffsetRef.current;
+          setHlsStartOffset(pendingHlsOffsetRef.current);
+          qualityHandoffInFlightRef.current = false;
+          usingHlsRef.current = pendingUsingHlsRef.current;
+          wasUsingHlsRef.current = pendingUsingHlsRef.current;
+          const stopOutgoing = pendingStopOutgoingStreamRef.current;
+          pendingStopOutgoingStreamRef.current = null;
+          if (stopOutgoing) {
+            void api.stopStream(stopOutgoing.fileId, stopOutgoing.type).catch(() => {});
+          }
+        }
+
         currentTimeRef.current = state.currentTime;
         const controlsNeedPaint = showControlsRef.current || panelOpenRef.current;
         const optimistic = optimisticAbsoluteSecondsRef.current;
@@ -1328,39 +1402,6 @@ export function TvWatchView() {
         }
         if (state.duration > 0) setDuration(state.duration);
         syncPlaybackProgressRef.current(absoluteForPrompt, durationForPrompt);
-        if (
-          typeof state.playbackEpoch === "number" &&
-          state.playbackEpoch !== nativePlaybackEpochRef.current
-        ) {
-          nativePlaybackEpochRef.current = state.playbackEpoch;
-          if (qualityHandoffInFlightRef.current) {
-            hlsStartOffsetRef.current = pendingHlsOffsetRef.current;
-            setHlsStartOffset(pendingHlsOffsetRef.current);
-            qualityHandoffInFlightRef.current = false;
-            usingHlsRef.current = pendingUsingHlsRef.current;
-            wasUsingHlsRef.current = pendingUsingHlsRef.current;
-            const stopOutgoing = pendingStopOutgoingStreamRef.current;
-            pendingStopOutgoingStreamRef.current = null;
-            if (stopOutgoing) {
-              void api.stopStream(stopOutgoing.fileId, stopOutgoing.type).catch(() => {});
-            }
-          }
-        } else if (
-          typeof state.playbackEpoch !== "number" &&
-          qualityHandoffInFlightRef.current
-        ) {
-          // Older APKs replace the player immediately and do not emit playbackEpoch.
-          hlsStartOffsetRef.current = pendingHlsOffsetRef.current;
-          setHlsStartOffset(pendingHlsOffsetRef.current);
-          qualityHandoffInFlightRef.current = false;
-          usingHlsRef.current = pendingUsingHlsRef.current;
-          wasUsingHlsRef.current = pendingUsingHlsRef.current;
-          const stopOutgoing = pendingStopOutgoingStreamRef.current;
-          pendingStopOutgoingStreamRef.current = null;
-          if (stopOutgoing) {
-            void api.stopStream(stopOutgoing.fileId, stopOutgoing.type).catch(() => {});
-          }
-        }
         if (!state.isBuffering) {
           const absoluteTime = usingHlsRef.current
             ? hlsStartOffsetRef.current + state.currentTime
@@ -1558,8 +1599,12 @@ export function TvWatchView() {
     nativePausedAtRef.current = null;
     nativeIsPlayingRef.current = false;
     nativePlaySessionRef.current = 0;
+    nativeAwaitingFreshEpochRef.current = usesNativePlayer;
+    nativePaintTimeRef.current = 0;
     nativeErrorHandledSessionRef.current = 0;
     nativeSubtitlesSyncedSessionRef.current = -1;
+    nativeSubtitleTimingKeyRef.current = null;
+    nativeSubtitleSyncGenerationRef.current += 1;
     activeSubtitleRef.current = null;
     menuReturnFocusRef.current = null;
     setAudioMenuOpen(false);
@@ -1584,7 +1629,6 @@ export function TvWatchView() {
     playbackHasBegunRef.current = false;
     playbackCompletedRef.current = false;
     qualityHandoffInFlightRef.current = false;
-    nativePlaybackEpochRef.current = 0;
     pendingStopOutgoingStreamRef.current = null;
     setActiveVideoSlot("a");
     document.documentElement.removeAttribute("data-native-video");
@@ -1862,6 +1906,8 @@ export function TvWatchView() {
       nativePlaySessionRef.current += 1;
       nativeErrorHandledSessionRef.current = nativePlaySessionRef.current - 1;
       nativeSubtitlesSyncedSessionRef.current = -1;
+      nativeSubtitleTimingKeyRef.current = null;
+      nativeSubtitleSyncGenerationRef.current += 1;
       pendingUsingHlsRef.current = usingHls;
       pendingStopOutgoingStreamRef.current =
         qualityHandoff && wasUsingHlsRef.current && !usingHls
@@ -1869,6 +1915,7 @@ export function TvWatchView() {
           : null;
 
       applySubtitleStyles(readSubtitleStyles());
+      nativeAwaitingFreshEpochRef.current = true;
       startNativePlayback({
         url: toAbsoluteMediaUrl(relativeUrl),
         title: titleRef.current || "MEDIA!",
@@ -2157,8 +2204,19 @@ export function TvWatchView() {
   ]);
 
   useEffect(() => {
-    const onPageHide = () => {
+    if (!usesNativePlayer || activeSubtitle == null) return;
+    const interval = window.setInterval(() => {
+      void syncNativeSubtitles({ restartOnFailure: false });
+    }, 1_000);
+    return () => window.clearInterval(interval);
+  }, [activeSubtitle, syncNativeSubtitles, usesNativePlayer]);
+
+  useEffect(() => {
+    const onPageHide = (event: PageTransitionEvent) => {
       if (!fileId) return;
+      if (!event.persisted) {
+        void api.stopStream(fileId, type, { keepalive: true }).catch(() => {});
+      }
 
       const durationMs = Math.floor(
         sourceDurationMs || (duration ? duration * 1000 : 0),
@@ -2668,16 +2726,6 @@ export function TvWatchView() {
   });
 
   useEffect(() => {
-    if (!countdown) return;
-    requestAnimationFrame(() => {
-      const playNow = document.querySelector<HTMLElement>(
-        "[data-tv-watch-next-episode] [data-tv-next-play]",
-      );
-      if (playNow) focusTvItem(playNow);
-    });
-  }, [countdown?.episode.id]);
-
-  useEffect(() => {
     if (!audioMenuOpen && !subtitleMenuOpen && !subtitleAppearanceOpen && !qualityMenuOpen) return;
     const frame = requestAnimationFrame(() => focusFirstWatchMenuItem());
     return () => cancelAnimationFrame(frame);
@@ -2711,6 +2759,7 @@ export function TvWatchView() {
     !controlsVisible && showTransportControls && totalDurationSeconds > 0;
 
   const activeMarkerKind = activeMarker && !skipPromptFaded ? activeMarker.kind : null;
+  const seekBarVisible = showTransportControls && controlsVisible;
   const previousMarkerKindRef = useRef<string | null>(null);
   useEffect(() => {
     if (previousMarkerKindRef.current && !activeMarkerKind && !controlsVisible) {
@@ -2718,6 +2767,31 @@ export function TvWatchView() {
     }
     previousMarkerKindRef.current = activeMarkerKind;
   }, [activeMarkerKind, controlsVisible, releaseWatchFocus]);
+
+  useEffect(() => {
+    if (error || connectionUnreachable || subtitleSearchOpen || seekBarVisible || showHoldScrub) {
+      return;
+    }
+    const targetSelector = activeMarkerKind
+      ? '[data-tv-skip-prompt]:not([data-faded="true"]) [data-tv-skip-marker]'
+      : countdown
+        ? "[data-tv-watch-next-episode] [data-tv-next-play]"
+        : null;
+    if (!targetSelector) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(targetSelector);
+      if (target) focusTvItem(target);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    activeMarkerKind,
+    connectionUnreachable,
+    countdown?.episode.id,
+    error,
+    seekBarVisible,
+    showHoldScrub,
+    subtitleSearchOpen,
+  ]);
 
   useEffect(() => {
     if (!blockingOverlayVisible) return;
@@ -2765,8 +2839,27 @@ export function TvWatchView() {
 
   useEffect(() => {
     if (!usesNativePlayer || !controlsVisible) return;
-    setCurrentTime(currentTimeRef.current);
-  }, [usesNativePlayer, controlsVisible]);
+    const paintLivePosition = () => {
+      const liveRelative = currentTimeRef.current;
+      setCurrentTime((previous) =>
+        Math.abs(previous - liveRelative) >= 0.25 ? liveRelative : previous,
+      );
+      const optimistic = optimisticAbsoluteSecondsRef.current;
+      if (optimistic !== null) {
+        const liveAbsolute = getPlaybackAbsoluteSeconds({
+          usingHls: usingHlsRef.current,
+          hlsStartOffset: hlsStartOffsetRef.current,
+          relativeSeconds: liveRelative,
+        });
+        if (shouldClearOptimisticSeek(liveAbsolute, optimistic)) {
+          updateOptimisticSeek(null);
+        }
+      }
+    };
+    paintLivePosition();
+    const interval = window.setInterval(paintLivePosition, 250);
+    return () => window.clearInterval(interval);
+  }, [usesNativePlayer, controlsVisible, updateOptimisticSeek]);
 
   useLayoutEffect(() => {
     if (!usesNativePlayer) return;
@@ -2900,6 +2993,31 @@ export function TvWatchView() {
       }
 
       const active = getWatchPlayerFocusedItem();
+      const activeSkipPrompt = active?.closest<HTMLElement>("[data-tv-skip-prompt]");
+
+      if (activeSkipPrompt) {
+        if (isWatchConfirmKey(e.key)) {
+          e.preventDefault();
+          activeSkipPrompt.querySelector<HTMLButtonElement>("[data-tv-skip-marker]")?.click();
+          return;
+        }
+        if (countdown && e.key === "ArrowDown") {
+          e.preventDefault();
+          const playNow = document.querySelector<HTMLElement>(
+            "[data-tv-watch-next-episode] [data-tv-next-play]",
+          );
+          if (playNow) focusTvItem(playNow);
+          return;
+        }
+        if (
+          e.key === "ArrowLeft" ||
+          e.key === "ArrowRight" ||
+          (e.key === "ArrowUp" && (controlsVisible || Boolean(countdown)))
+        ) {
+          e.preventDefault();
+          return;
+        }
+      }
 
       if (isWatchBackKey(e.key)) {
         e.preventDefault();
@@ -2947,6 +3065,14 @@ export function TvWatchView() {
             e.key === "ArrowLeft" ? "left" : "right",
           );
           if (next) focusTvItem(next);
+        } else if (e.key === "ArrowUp") {
+          const skip = document.querySelector<HTMLElement>(
+            '[data-tv-skip-prompt]:not([data-faded="true"]) [data-tv-skip-marker="credits"]',
+          );
+          if (skip) {
+            e.preventDefault();
+            focusTvItem(skip);
+          }
         }
         return;
       }
@@ -3061,6 +3187,8 @@ export function TvWatchView() {
         controlsVisible,
         focusOnScrub: Boolean(active?.hasAttribute("data-tv-watch-scrub")),
         focusOnTransport: Boolean(active?.closest("[data-tv-watch-transport-row]")),
+        focusOnSkip: Boolean(activeSkipPrompt),
+        skipPromptVisible: Boolean(activeMarkerKind),
       });
       if (verticalIntent === "focus-play") {
         e.preventDefault();
@@ -3086,6 +3214,17 @@ export function TvWatchView() {
         const scrub = document.querySelector<HTMLElement>("[data-tv-watch-scrub]");
         if (scrub) {
           focusTvItem(scrub);
+        }
+        return;
+      }
+      if (verticalIntent === "focus-skip") {
+        e.preventDefault();
+        revealControls(false, false);
+        const skip = document.querySelector<HTMLElement>(
+          '[data-tv-skip-prompt]:not([data-faded="true"]) [data-tv-skip-marker]',
+        );
+        if (skip) {
+          focusTvItem(skip);
         }
         return;
       }

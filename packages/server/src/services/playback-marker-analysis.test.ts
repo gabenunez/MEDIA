@@ -230,7 +230,7 @@ describe("credits detection", () => {
 });
 
 describe("playback marker priority", () => {
-  it("keeps manual overrides, then chapters, then hybrid markers", () => {
+  it("keeps manual overrides, then IntroDB, then chapters, then hybrid markers", () => {
     const hybrid = {
       kind: "credits" as const,
       startMs: 400_000,
@@ -240,10 +240,13 @@ describe("playback marker priority", () => {
       source: "hybrid" as const,
     };
     const chapter = { ...hybrid, startMs: 410_000, confidence: 1, source: "chapters" as const };
+    const introDb = { ...hybrid, startMs: 415_000, confidence: 0.95, source: "introdb" as const };
     const manual = { ...hybrid, startMs: 420_000, confidence: 1, source: "manual" as const };
 
     expect(mergePlaybackMarkers([hybrid], [chapter])).toEqual([chapter]);
+    expect(mergePlaybackMarkers([chapter], [introDb])).toEqual([introDb]);
     expect(mergePlaybackMarkers([manual], [chapter])).toEqual([manual]);
+    expect(mergePlaybackMarkers([manual], [introDb])).toEqual([manual]);
   });
 });
 

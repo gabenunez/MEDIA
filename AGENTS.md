@@ -9,6 +9,12 @@
 - Keep artwork and text readable while making space for useful content.
 - Test TV changes in the Android TV emulator whenever possible. Use D-pad and Back input at 720p and 1080p, and add a 4K check when changing artwork or layouts that depend on resolution. Check a real TV when available, and say when emulator testing was unavailable.
 
+# GitHub workflow
+
+- `main` is protected. Never commit or push directly to `main`; create a working branch and open a pull request into `main`.
+- The protection applies to admins, and force pushes and branch deletion are blocked. Do not bypass or weaken it.
+- `beta` is the prerelease branch. Beta release commits and tags may be pushed directly to `beta` using the release workflow below.
+
 # Releases
 
 - Before cutting a stable release, audit `README.md` and the promotional site in `packages/site` against the changes being released. Update feature lists, screenshots, installation and update instructions, FAQ/docs content, release cards, and structured metadata so nothing is stale.

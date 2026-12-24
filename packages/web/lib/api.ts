@@ -1124,11 +1124,16 @@ export const api = {
     }
     return fetchApi<StreamInfo>(`/api/stream/${fileId}/info?${params.toString()}`);
   },
-  stopStream: (fileId: number, type: "movie" | "episode") =>
+  stopStream: (
+    fileId: number,
+    type: "movie" | "episode",
+    options?: { keepalive?: boolean },
+  ) =>
     Number.isSafeInteger(fileId) && fileId > 0
       ? fetchApi<{ success: boolean }>(`/api/stream/${fileId}/stop`, {
           method: "POST",
           body: JSON.stringify({ type }),
+          ...(options?.keepalive ? { keepalive: true } : {}),
         })
       : Promise.resolve({ success: true }),
   setPlaybackActive: (sessionId: string, active: boolean) =>
@@ -1139,7 +1144,11 @@ export const api = {
     }),
   thumbnailVttUrl: (fileId: number, type: "movie" | "episode") =>
     apiUrl(`/api/stream/${fileId}/thumbnails/thumbs.vtt?type=${type}`),
-  thumbnailSpriteUrl: (fileId: number, type: "movie" | "episode", sprite: "sprite.jpg" | "sprite.webp" = "sprite.jpg") =>
+  thumbnailSpriteUrl: (
+    fileId: number,
+    type: "movie" | "episode",
+    sprite: "sprite" | "sprite.jpg" | "sprite.webp" = "sprite.jpg",
+  ) =>
     apiUrl(`/api/stream/${fileId}/thumbnails/${sprite}?type=${type}`),
   streamUrl: (
     fileId: number,

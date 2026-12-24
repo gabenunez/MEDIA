@@ -32,15 +32,20 @@ describe("web app manifest", () => {
 });
 
 
-describe("Apple touch icon path", () => {
+describe("browser metadata icon paths", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("prefixes the touch icon under the configured public path", async () => {
+  it("prefixes the favicon and touch icon under the configured public path", async () => {
     vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/reel");
     vi.resetModules();
-    const { appleTouchIconPath } = await import("@/lib/metadata-icons");
+    const { appIconPaths, appleTouchIconPath } = await import("@/lib/metadata-icons");
+    expect(appIconPaths()).toEqual([
+      { url: "/reel/favicon.ico", type: "image/x-icon" },
+      { url: "/reel/icon.svg", type: "image/svg+xml" },
+      { url: "/reel/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+    ]);
     expect(appleTouchIconPath()).toBe("/reel/icons/icon-192.png");
   });
 });
