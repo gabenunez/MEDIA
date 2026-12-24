@@ -452,6 +452,46 @@ describe("PlaybackMarkerDetector persistence", () => {
     ]);
   });
 
+  it("runs up to five IntroDB lookups concurrently", async () => {
+    seedMovie();
+    for (let index = 2; index <= 6; index += 1) {
+      const filePath = path.join(tempDir, `movie-${index}.mkv`);
+      fs.writeFileSync(filePath, "fixture");
+      db.insert(movieFiles).values({
+        mediaItemId: 1,
+        filePath,
+        durationMs: 1_200_000,
+        fileMtimeMs: Math.trunc(fs.statSync(filePath).mtimeMs),
+      }).run();
+    }
+    let active = 0;
+    let maxActive = 0;
+    const releases: Array<() => void> = [];
+    introDbMocks.getSegments.mockImplementation(() => new Promise((resolve) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      releases.push(() => {
+        active -= 1;
+        resolve(null);
+      });
+    }));
+    const detector = createDetector();
+
+    const batch = detector.runOnce();
+    await vi.waitFor(() => expect(releases).toHaveLength(5));
+    await Promise.resolve();
+
+    expect(maxActive).toBe(5);
+    expect(releases).toHaveLength(5);
+    expect(mocks.probeFile).not.toHaveBeenCalled();
+    for (const release of releases.splice(0)) release();
+    await batch;
+    expect(await detector.getProgress()).toMatchObject({
+      introDbLookups: { completed: 5, total: 6 },
+    });
+    expect(mocks.probeFile).not.toHaveBeenCalled();
+  });
+
   it("keeps a manual marker when hybrid analysis refreshes the file", async () => {
     const { fileId, mtimeMs } = seedMovie();
     db.insert(playbackMarkers).values({

@@ -72,7 +72,7 @@ Completed IntroDB checks and local marker results are stored per file in the cat
 
 ## Background job progress
 
-Open **Settings → Playback → Background jobs** to see live progress for background media work. IntroDB lookups run as the first pass for every title, then unresolved movie credits, episode credits, and season intros enter the local queue. The dashboard polls the server every few seconds and shows:
+Open **Settings → Playback → Background jobs** to see live progress for background media work. IntroDB lookups run as the first pass for every title with up to five HTTP lookups in parallel, then unresolved movie credits, episode credits, and season intros enter the sequential local queue. The dashboard polls the server every few seconds and shows:
 
 - IntroDB lookup progress across movies and episodes, followed by movie credits, episode credits, and season intro counts for the remaining local work.
 - Progress survives restarts and upgrades on both regular installs and Docker volumes, so completed work is not thrown away by application updates.

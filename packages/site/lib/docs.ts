@@ -67,7 +67,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "Can I see the progress of background analysis?",
     answer:
-      "Yes. Open Settings → Playback → Background jobs to see live progress for IntroDB lookups, queued movie credits, episode credits, season intros, and timeline preview sprites. IntroDB runs as the first pass across the library, then unresolved titles move into local analysis. Each job shows completed and total counts, the title currently being processed and its stage, and whether work is waiting for playback to finish. Completed work is stored in the catalog database, so regular installs and Docker volumes resume only unfinished or changed files after a restart or upgrade. Background analysis resumes automatically once streaming stops.",
+      "Yes. Open Settings → Playback → Background jobs to see live progress for IntroDB lookups, queued movie credits, episode credits, season intros, and timeline preview sprites. IntroDB runs as the first pass across the library with up to five lookups in parallel, then unresolved titles move into sequential local analysis. Each job shows completed and total counts, the title currently being processed and its stage, and whether work is waiting for playback to finish. Completed work is stored in the catalog database, so regular installs and Docker volumes resume only unfinished or changed files after a restart or upgrade. Background analysis resumes automatically once streaming stops.",
   },
   {
     id: "playback-sessions",

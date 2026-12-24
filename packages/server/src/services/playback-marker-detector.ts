@@ -51,6 +51,7 @@ type Job =
   | { type: "season"; id: number };
 
 const TICK_MS = 3_000;
+const INTRODB_CONCURRENCY = 5;
 const PLAYBACK_LEASE_MS = 90_000;
 const RECENT_STREAM_MS = 3 * 60_000;
 const RETRY_MS = 5 * 60_000;
@@ -140,9 +141,9 @@ export class PlaybackMarkerDetector {
   private timer: NodeJS.Timeout | undefined;
   private stopped = false;
   private current: {
-    job: Job;
+    jobs: Job[];
     controller: AbortController;
-    label?: string;
+    label: string;
     stage?: string | null;
   } | null = null;
   private nextSweepAt = 0;
@@ -246,7 +247,7 @@ export class PlaybackMarkerDetector {
       status = total === 0 ? "empty" : "complete";
     }
 
-    const job = this.current?.job;
+    const job = this.current?.jobs[0];
     const current = job ? {
       job: playbackMarkerJobType(job),
       label: this.current?.label ?? (
@@ -310,7 +311,7 @@ export class PlaybackMarkerDetector {
 
   private enqueue(job: Job): void {
     const key = jobKey(job);
-    if (this.current && jobKey(this.current.job) === key) return;
+    if (this.current?.jobs.some((active) => jobKey(active) === key)) return;
     if ((this.retryAfter.get(key) ?? 0) > Date.now()) return;
     this.requested.set(key, job);
   }
@@ -361,17 +362,19 @@ export class PlaybackMarkerDetector {
     return null;
   }
 
-  private nextIntroDbSweepJob(now: number): Job | null {
+  private nextIntroDbSweepJob(now: number, excluded?: ReadonlySet<string>): Job | null {
     const movies = this.db.select().from(movieFiles).orderBy(desc(movieFiles.id)).all();
     for (const movie of movies) {
       if (playbackIntroDbAnalyzed(movie)) continue;
       const job: Job = { type: "movie-introdb", id: movie.id };
+      if (excluded?.has(jobKey(job))) continue;
       if ((this.retryAfter.get(jobKey(job)) ?? 0) <= now) return job;
     }
     const episodes = this.db.select().from(tvEpisodes).orderBy(desc(tvEpisodes.id)).all();
     for (const episode of episodes) {
       if (playbackIntroDbAnalyzed(episode)) continue;
       const job: Job = { type: "episode-introdb", id: episode.id };
+      if (excluded?.has(jobKey(job))) continue;
       if ((this.retryAfter.get(jobKey(job)) ?? 0) <= now) return job;
     }
     return null;
@@ -398,16 +401,14 @@ export class PlaybackMarkerDetector {
     return null;
   }
 
-  private nextJob(now: number): Job | null {
-    const requestedIntroDb = this.takeRequestedJob(now, isIntroDbJob);
-    if (requestedIntroDb) return requestedIntroDb;
-    const sweepIntroDb = this.nextIntroDbSweepJob(now);
-    if (sweepIntroDb) return sweepIntroDb;
+  private nextIntroDbJob(now: number, excluded?: ReadonlySet<string>): Job | null {
+    return this.takeRequestedJob(now, isIntroDbJob) ?? this.nextIntroDbSweepJob(now, excluded);
+  }
 
-    const requestedLocal = this.takeRequestedJob(now, (job) => !isIntroDbJob(job));
-    if (requestedLocal) return requestedLocal;
+  private nextLocalJob(now: number): Job | null {
+    const requested = this.takeRequestedJob(now, (job) => !isIntroDbJob(job));
+    if (requested) return requested;
     if (now < this.nextSweepAt) return null;
-
     const sweepLocal = this.nextLocalSweepJob(now);
     if (sweepLocal) return sweepLocal;
     this.nextSweepAt = now + SWEEP_RETRY_MS;
@@ -932,51 +933,83 @@ export class PlaybackMarkerDetector {
     }
   }
 
+  private async runJob(job: Job, signal: AbortSignal): Promise<void> {
+    if (job.type === "movie-introdb") {
+      const movie = await this.db.query.movieFiles.findFirst({ where: eq(movieFiles.id, job.id) });
+      if (!movie || playbackIntroDbAnalyzed(movie)) return;
+      await this.analyzeMovieIntroDb(movie, signal);
+    } else if (job.type === "episode-introdb") {
+      const episode = await this.db.query.tvEpisodes.findFirst({ where: eq(tvEpisodes.id, job.id) });
+      if (!episode || playbackIntroDbAnalyzed(episode)) return;
+      await this.analyzeEpisodeIntroDb(episode, signal);
+    } else if (job.type === "movie") {
+      const movie = await this.db.query.movieFiles.findFirst({ where: eq(movieFiles.id, job.id) });
+      if (!movie || playbackCreditsAnalyzed(movie)) return;
+      await this.analyzeMovie(movie, signal);
+    } else if (job.type === "episode") {
+      const episode = await this.db.query.tvEpisodes.findFirst({ where: eq(tvEpisodes.id, job.id) });
+      if (!episode || playbackCreditsAnalyzed(episode)) return;
+      await this.analyzeEpisodeChapters(episode, signal);
+    } else {
+      const stale = this.db.select().from(tvEpisodes)
+        .where(eq(tvEpisodes.seasonId, job.id)).all()
+        .some((episode) => !playbackIntroAnalyzed(episode));
+      if (!stale) return;
+      await this.analyzeSeasonIntros(job.id, signal);
+    }
+  }
+
   async runOnce(): Promise<void> {
     const now = Date.now();
     if (this.stopped || this.current || !this.isIdle(now)) return;
     for (const [key, until] of this.retryAfter) {
       if (until <= now) this.retryAfter.delete(key);
     }
-    const job = this.nextJob(now);
-    if (!job) return;
+
+    const claimed = new Set<string>();
+    const first = this.nextIntroDbJob(now, claimed);
+    let jobs: Job[];
+    if (first) {
+      jobs = [first];
+      claimed.add(jobKey(first));
+      while (jobs.length < INTRODB_CONCURRENCY) {
+        const next = this.nextIntroDbJob(now, claimed);
+        if (!next) break;
+        jobs.push(next);
+        claimed.add(jobKey(next));
+      }
+    } else {
+      const local = this.nextLocalJob(now);
+      if (!local) return;
+      jobs = [local];
+    }
 
     const controller = new AbortController();
-    this.current = { job, controller, label: this.describeJob(job), stage: null };
-    const key = jobKey(job);
+    this.current = {
+      jobs,
+      controller,
+      label: this.describeJob(jobs[0]!),
+      stage: null,
+    };
+    const requeue: Job[] = [];
+    let firstError: unknown = null;
     try {
-      if (job.type === "movie-introdb") {
-        const movie = await this.db.query.movieFiles.findFirst({ where: eq(movieFiles.id, job.id) });
-        if (!movie || playbackIntroDbAnalyzed(movie)) return;
-        await this.analyzeMovieIntroDb(movie, controller.signal);
-      } else if (job.type === "episode-introdb") {
-        const episode = await this.db.query.tvEpisodes.findFirst({ where: eq(tvEpisodes.id, job.id) });
-        if (!episode || playbackIntroDbAnalyzed(episode)) return;
-        await this.analyzeEpisodeIntroDb(episode, controller.signal);
-      } else if (job.type === "movie") {
-        const movie = await this.db.query.movieFiles.findFirst({ where: eq(movieFiles.id, job.id) });
-        if (!movie || playbackCreditsAnalyzed(movie)) return;
-        await this.analyzeMovie(movie, controller.signal);
-      } else if (job.type === "episode") {
-        const episode = await this.db.query.tvEpisodes.findFirst({ where: eq(tvEpisodes.id, job.id) });
-        if (!episode || playbackCreditsAnalyzed(episode)) return;
-        await this.analyzeEpisodeChapters(episode, controller.signal);
-      } else {
-        const stale = this.db.select().from(tvEpisodes)
-          .where(eq(tvEpisodes.seasonId, job.id)).all()
-          .some((episode) => !playbackIntroAnalyzed(episode));
-        if (!stale) return;
-        await this.analyzeSeasonIntros(job.id, controller.signal);
-      }
-    } catch (error) {
-      if (controller.signal.aborted && !this.stopped) {
-        this.enqueue(job);
-      } else if (!this.stopped) {
-        this.retryAfter.set(key, Date.now() + RETRY_MS);
-        throw error;
-      }
+      await Promise.all(jobs.map(async (job) => {
+        try {
+          await this.runJob(job, controller.signal);
+        } catch (error) {
+          if (controller.signal.aborted && !this.stopped) {
+            requeue.push(job);
+          } else if (!this.stopped) {
+            this.retryAfter.set(jobKey(job), Date.now() + RETRY_MS);
+            firstError ??= error;
+          }
+        }
+      }));
     } finally {
       this.current = null;
     }
+    for (const job of requeue) this.enqueue(job);
+    if (firstError && !this.stopped) throw firstError;
   }
 }
