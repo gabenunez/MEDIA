@@ -1039,6 +1039,7 @@ export async function streamRoutes(
       setMediaCorsHeaders(request, reply);
       reply.header("Content-Type", "application/vnd.apple.mpegurl");
       reply.header("Cache-Control", "private, no-store");
+      return reply.send(rewritten);
     },
   );
 

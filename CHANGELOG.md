@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.22 - 2026-12-23
+
+> **Beta release.** Restored the HLS master playlist response body so video playback can start.
+
+### Playback
+
+- Restored `reply.send(rewritten)` in the HLS master playlist route after header hardening had accidentally dropped the response body.
+- Kept the private no-store cache policy, CORS headers, ETag handling, and rewritten segment URLs.
+- Added a route-level regression test that verifies the master playlist returns non-empty `#EXTM3U` content and rewritten segment URIs.
+
 ## 1.1.1-beta.21 - 2026-12-23
 
 > **Beta release.** Prevented service-worker fetch handlers from resolving to a non-Response value.
