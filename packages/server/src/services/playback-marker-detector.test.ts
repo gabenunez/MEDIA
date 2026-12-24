@@ -24,6 +24,7 @@ import {
   PLAYBACK_INTRO_ANALYZER_VERSION,
   PLAYBACK_MARKER_ANALYZER_VERSION,
 } from "./playback-marker-analysis.js";
+import type { IntroDbLookup, IntroDbSegments } from "./introdb.js";
 
 const mocks = vi.hoisted(() => ({
   probeFile: vi.fn(),
@@ -35,6 +36,10 @@ const mocks = vi.hoisted(() => ({
 
 const recapMocks = vi.hoisted(() => ({
   findRecapIntroMarker: vi.fn(),
+}));
+
+const introDbMocks = vi.hoisted(() => ({
+  getSegments: vi.fn(),
 }));
 
 vi.mock("../utils/ffmpeg.js", () => ({
@@ -116,6 +121,7 @@ describe("PlaybackMarkerDetector persistence", () => {
     mocks.extractAudioFeatures.mockReset().mockResolvedValue(new Float32Array(16));
     mocks.extractIntroAudioFeatures.mockReset().mockResolvedValue(new Float32Array(0));
     recapMocks.findRecapIntroMarker.mockReset().mockResolvedValue(null);
+    introDbMocks.getSegments.mockReset().mockResolvedValue(null);
     mocks.extractVisualFeatures.mockReset().mockResolvedValue(new Float32Array(16));
     mocks.detectCreditsMarker.mockReset().mockReturnValue({
       kind: "credits",
@@ -131,6 +137,13 @@ describe("PlaybackMarkerDetector persistence", () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  function createDetector(): PlaybackMarkerDetector {
+    return new PlaybackMarkerDetector(db, {
+      onError: vi.fn(),
+      introDb: { getSegments: introDbMocks.getSegments } as IntroDbLookup,
+    });
+  }
+
   function seedMovie(): { fileId: number; filePath: string; mtimeMs: number } {
     const filePath = path.join(tempDir, "movie.mkv");
     fs.writeFileSync(filePath, "fixture");
@@ -145,6 +158,7 @@ describe("PlaybackMarkerDetector persistence", () => {
       libraryId: 1,
       title: "Test Movie",
       type: "movie",
+      imdbId: "tt1234567",
     }).run();
     const inserted = db.insert(movieFiles).values({
       mediaItemId: 1,
@@ -157,7 +171,7 @@ describe("PlaybackMarkerDetector persistence", () => {
 
   it("stores inferred credits, marks the file analyzed, and skips unchanged files", async () => {
     const { fileId, mtimeMs } = seedMovie();
-    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    const detector = createDetector();
 
     await detector.runOnce();
 
@@ -175,6 +189,10 @@ describe("PlaybackMarkerDetector persistence", () => {
     const row = db.select().from(movieFiles).where(eq(movieFiles.id, fileId)).get();
     expect(row && playbackMarkersAnalyzed(row)).toBe(true);
     expect(row?.markersAnalyzedMtimeMs).toBe(mtimeMs);
+    expect(introDbMocks.getSegments).toHaveBeenCalledWith(
+      { imdbId: "tt1234567", isMovie: true },
+      expect.any(AbortSignal),
+    );
 
     await detector.runOnce();
     expect(mocks.detectCreditsMarker).toHaveBeenCalledTimes(1);
@@ -182,12 +200,45 @@ describe("PlaybackMarkerDetector persistence", () => {
     expect(mocks.extractVisualFeatures).toHaveBeenCalledTimes(1);
   });
 
+  it("uses IntroDB movie credits before probing or analyzing the file", async () => {
+    const { fileId } = seedMovie();
+    introDbMocks.getSegments.mockResolvedValue({
+      isMovie: true,
+      intro: null,
+      recap: null,
+      outro: { startMs: 820_000, endMs: 1_020_000, confidence: 0.96 },
+      postCredits: { startMs: 1_020_000, endMs: 1_080_000, confidence: 0.9 },
+    } satisfies IntroDbSegments);
+    const detector = createDetector();
+
+    await detector.runOnce();
+
+    expect(mocks.probeFile).not.toHaveBeenCalled();
+    expect(mocks.extractAudioFeatures).not.toHaveBeenCalled();
+    expect(mocks.extractVisualFeatures).not.toHaveBeenCalled();
+    const stored = db.select().from(playbackMarkers)
+      .where(eq(playbackMarkers.fileId, fileId)).all();
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({
+      kind: "credits",
+      startMs: 820_000,
+      endMs: 1_020_000,
+      skipToMs: 1_020_000,
+      source: "introdb",
+    });
+  });
+
   function seedEpisode(): { episodeId: number; mtimeMs: number } {
     const filePath = path.join(tempDir, "episode.mkv");
     fs.writeFileSync(filePath, "fixture");
     const mtimeMs = Math.trunc(fs.statSync(filePath).mtimeMs);
     db.insert(libraries).values({ name: "TV", type: "tv", path: tempDir }).run();
-    db.insert(mediaItems).values({ libraryId: 1, title: "Dance Moms", type: "tv" }).run();
+    db.insert(mediaItems).values({
+      libraryId: 1,
+      title: "Dance Moms",
+      type: "tv",
+      imdbId: "tt1234567",
+    }).run();
     const season = db.insert(tvSeasons).values({ mediaItemId: 1, seasonNumber: 1 })
       .returning({ id: tvSeasons.id }).get();
     const episode = db.insert(tvEpisodes).values({
@@ -211,7 +262,7 @@ describe("PlaybackMarkerDetector persistence", () => {
       subtitleStreams: [],
       dynamicRange: {},
     });
-    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    const detector = createDetector();
 
     detector.request("episode", episodeId);
     await detector.runOnce();
@@ -239,6 +290,77 @@ describe("PlaybackMarkerDetector persistence", () => {
       .toHaveLength(1);
   });
 
+  it("uses IntroDB intro and outro timestamps before probing an episode", async () => {
+    const { episodeId } = seedEpisode();
+    introDbMocks.getSegments.mockResolvedValue({
+      isMovie: false,
+      intro: { startMs: 12_000, endMs: 58_000, confidence: 0.93 },
+      recap: null,
+      outro: { startMs: 2_480_000, endMs: 2_650_000, confidence: 0.95 },
+      postCredits: null,
+    } satisfies IntroDbSegments);
+    const detector = createDetector();
+
+    detector.request("episode", episodeId);
+    await detector.runOnce();
+
+    expect(mocks.probeFile).not.toHaveBeenCalled();
+    const stored = db.select().from(playbackMarkers)
+      .where(eq(playbackMarkers.fileId, episodeId)).all();
+    expect(stored).toHaveLength(2);
+    expect(stored.find((marker) => marker.kind === "intro")).toMatchObject({
+      startMs: 12_000,
+      endMs: 58_000,
+      source: "introdb",
+    });
+    expect(stored.find((marker) => marker.kind === "credits")).toMatchObject({
+      startMs: 2_480_000,
+      endMs: 2_650_000,
+      source: "introdb",
+    });
+    const episode = db.select().from(tvEpisodes).where(eq(tvEpisodes.id, episodeId)).get()!;
+    expect(playbackMarkersAnalyzed(episode)).toBe(true);
+    expect(introDbMocks.getSegments).toHaveBeenCalledWith(
+      { imdbId: "tt1234567", isMovie: false, season: 1, episode: 1 },
+      expect.any(AbortSignal),
+    );
+
+    await detector.runOnce();
+    expect(introDbMocks.getSegments).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to embedded chapters for whichever IntroDB segment is missing", async () => {
+    const { episodeId } = seedEpisode();
+    introDbMocks.getSegments.mockResolvedValue({
+      isMovie: false,
+      intro: { startMs: 20_000, endMs: 65_000, confidence: 0.9 },
+      recap: null,
+      outro: null,
+      postCredits: null,
+    } satisfies IntroDbSegments);
+    mocks.probeFile.mockResolvedValue({
+      durationMs: 2_687_402,
+      videoCodec: "h264",
+      chapters: [{ startMs: 2_659_323, title: "Credits" }],
+      audioTracks: [],
+      subtitleStreams: [],
+      dynamicRange: {},
+    });
+    const detector = createDetector();
+
+    detector.request("episode", episodeId);
+    await detector.runOnce();
+
+    expect(mocks.probeFile).toHaveBeenCalledTimes(1);
+    const stored = db.select().from(playbackMarkers)
+      .where(eq(playbackMarkers.fileId, episodeId)).all();
+    expect(stored.find((marker) => marker.kind === "intro")?.source).toBe("introdb");
+    expect(stored.find((marker) => marker.kind === "credits")).toMatchObject({
+      startMs: 2_659_323,
+      source: "chapters",
+    });
+  });
+
   it("limits movie credits inference to the final 10 percent of the file", async () => {
     const { filePath } = seedMovie();
     mocks.probeFile.mockResolvedValue({
@@ -249,7 +371,7 @@ describe("PlaybackMarkerDetector persistence", () => {
       subtitleStreams: [],
       dynamicRange: {},
     });
-    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    const detector = createDetector();
 
     await detector.runOnce();
 
@@ -278,7 +400,7 @@ describe("PlaybackMarkerDetector persistence", () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     }).run();
-    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    const detector = createDetector();
 
     await detector.runOnce();
 
@@ -291,13 +413,45 @@ describe("PlaybackMarkerDetector persistence", () => {
     });
   });
 
+  it("keeps a manual marker when IntroDB returns timestamps", async () => {
+    const { fileId } = seedMovie();
+    db.insert(playbackMarkers).values({
+      fileType: "movie",
+      fileId,
+      kind: "credits",
+      startMs: 900_000,
+      endMs: 1_200_000,
+      skipToMs: 1_200_000,
+      confidence: 1,
+      source: "manual",
+      algorithmVersion: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }).run();
+    introDbMocks.getSegments.mockResolvedValue({
+      isMovie: true,
+      intro: null,
+      recap: null,
+      outro: { startMs: 820_000, endMs: 1_050_000, confidence: 0.96 },
+      postCredits: null,
+    } satisfies IntroDbSegments);
+    const detector = createDetector();
+
+    await detector.runOnce();
+
+    const stored = db.select().from(playbackMarkers)
+      .where(eq(playbackMarkers.fileId, fileId)).all();
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({ startMs: 900_000, source: "manual" });
+  });
+
   it("reports movie credits progress and the movie currently being analyzed", async () => {
     seedMovie();
     let releaseVisual!: (value: Float32Array) => void;
     mocks.extractVisualFeatures.mockImplementationOnce(() => new Promise((resolve) => {
       releaseVisual = resolve;
     }));
-    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    const detector = createDetector();
     detector.start();
     try {
       const before = await detector.getProgress();
@@ -338,7 +492,7 @@ describe("PlaybackMarkerDetector persistence", () => {
 
   it("tracks episode credits and season intro progress separately", async () => {
     seedEpisode();
-    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    const detector = createDetector();
     detector.start();
     try {
       const before = await detector.getProgress();
@@ -403,7 +557,7 @@ describe("PlaybackMarkerDetector persistence", () => {
       },
     );
 
-    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    const detector = createDetector();
     await detector.runOnce();
 
     const durations = mocks.extractIntroAudioFeatures.mock.calls.map(
@@ -461,7 +615,7 @@ describe("PlaybackMarkerDetector persistence", () => {
       },
     );
 
-    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    const detector = createDetector();
     await detector.runOnce();
 
     const durations = mocks.extractIntroAudioFeatures.mock.calls.map(
@@ -524,7 +678,7 @@ describe("PlaybackMarkerDetector persistence", () => {
         : null,
     );
 
-    const detector = new PlaybackMarkerDetector(db, { onError: vi.fn() });
+    const detector = createDetector();
     await detector.runOnce();
 
     expect(recapMocks.findRecapIntroMarker).toHaveBeenCalledTimes(2);

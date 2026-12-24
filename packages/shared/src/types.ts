@@ -213,7 +213,7 @@ export interface PlaybackMarker {
   skipToMs: number;
   /** Detection confidence from 0 to 1. */
   confidence: number;
-  source: "chapters" | "hybrid" | "manual";
+  source: "chapters" | "hybrid" | "introdb" | "manual";
 }
 
 /** One selectable audio stream reported by ffprobe. */

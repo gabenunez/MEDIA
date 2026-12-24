@@ -2261,6 +2261,42 @@
     display: none;
   }
 
+  /* Web users need a visible cue when the fixed-height episode column
+     continues below. TV keeps the native indicator hidden. */
+  .catalog-ui .tv-media-episode-list {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--primary) / 0.78) hsl(var(--foreground) / 0.055);
+  }
+
+  .catalog-ui .tv-media-episode-list::-webkit-scrollbar {
+    display: block;
+    width: 0.45rem;
+  }
+
+  .catalog-ui .tv-media-episode-list::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  .catalog-ui .tv-media-episode-list::-webkit-scrollbar-track {
+    margin-block: 0.2rem;
+    border-radius: 999px;
+    background: hsl(var(--foreground) / 0.055);
+  }
+
+  .catalog-ui .tv-media-episode-list::-webkit-scrollbar-thumb {
+    min-height: 2.75rem;
+    border-radius: 999px;
+    background: linear-gradient(
+      180deg,
+      hsl(var(--primary) / 0.95),
+      hsl(var(--primary) / 0.68)
+    );
+  }
+
+  .catalog-ui .tv-media-episode-list::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--primary) / 0.95);
+  }
+
   /* TV steps a whole episode at a time. These values fit 5 rows at 1080p,
      3 at 720p, and 3 on the shortest supported WebView. */
   .tv-ui .tv-media-episode-header {

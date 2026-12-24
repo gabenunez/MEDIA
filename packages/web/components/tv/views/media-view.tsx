@@ -49,21 +49,45 @@ import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { TvMediaPageSkeleton } from "@/lib/route-loading";
 import { registerTvCatalogDialogBack } from "@/lib/tv-back";
-import { buildEpisodeSpriteStyle } from "@/lib/episode-sprite-still";
+import {
+  buildEpisodeSpriteFrame,
+  buildEpisodeSpriteFrameForDuration,
+} from "@/lib/episode-sprite-still";
 import { useSeekThumbnails } from "@/lib/use-seek-thumbnails";
 
-function EpisodeSpriteArtwork({
+export function EpisodeSpriteArtwork({
   episodeId,
   episodeNumber,
+  durationMs,
+  priority,
 }: {
   episodeId: number;
   episodeNumber: number;
+  durationMs?: number | null;
+  priority: boolean;
 }) {
-  const { thumbnails } = useSeekThumbnails(episodeId, "episode", true);
-  const style = useMemo(
+  const immediateFrame = useMemo(
+    () =>
+      buildEpisodeSpriteFrameForDuration(
+        api.thumbnailSpriteUrl(episodeId, "episode", "sprite"),
+        durationMs,
+        episodeId,
+      ),
+    [durationMs, episodeId],
+  );
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const immediateUsable = Boolean(immediateFrame && failedSrc !== immediateFrame.src);
+  // A duration-derived grid is enough to request the cached sprite on the
+  // first paint. Only fall back to the VTT polling hook if that request misses.
+  const { thumbnails } = useSeekThumbnails(
+    episodeId,
+    "episode",
+    !immediateUsable,
+  );
+  const resolvedFrame = useMemo(
     () =>
       thumbnails
-        ? buildEpisodeSpriteStyle(
+        ? buildEpisodeSpriteFrame(
             thumbnails.spriteUrl,
             thumbnails.cues,
             episodeId,
@@ -72,7 +96,14 @@ function EpisodeSpriteArtwork({
     [episodeId, thumbnails],
   );
 
-  if (!style) {
+  const resolvedUsable = Boolean(resolvedFrame && failedSrc !== resolvedFrame.src);
+  const frame = immediateUsable
+    ? immediateFrame
+    : resolvedUsable
+      ? resolvedFrame
+      : null;
+
+  if (!frame) {
     return (
       <div className="relative h-full w-full">
         <MediaArtPlaceholder variant="landscape" seed={episodeId} mediaType="tv" />
@@ -84,10 +115,23 @@ function EpisodeSpriteArtwork({
   }
 
   return (
-    <div
+    <img
+      src={frame.src}
+      alt=""
       aria-hidden="true"
-      className="h-full w-full bg-no-repeat"
-      style={style}
+      draggable={false}
+      decoding="async"
+      loading={priority ? "eager" : "lazy"}
+      className="pointer-events-none absolute max-w-none select-none"
+      style={{
+        width: `${frame.columns * 100}%`,
+        height: `${frame.rows * 100}%`,
+        left: `${-frame.column * 100}%`,
+        top: `${-frame.row * 100}%`,
+      }}
+      onError={() => {
+        setFailedSrc(frame.src);
+      }}
     />
   );
 }
@@ -95,11 +139,13 @@ function EpisodeSpriteArtwork({
 function EpisodeStillArtwork({
   episodeId,
   episodeNumber,
+  durationMs,
   stillPath,
   priority,
 }: {
   episodeId: number;
   episodeNumber: number;
+  durationMs?: number | null;
   stillPath?: string | null;
   priority: boolean;
 }) {
@@ -107,7 +153,14 @@ function EpisodeStillArtwork({
   const hd = useHighResolutionArtwork();
   const src = stillPath ? tvImageUrl(stillPath, { hd }) : null;
   if (!src || failed === src) {
-    return <EpisodeSpriteArtwork episodeId={episodeId} episodeNumber={episodeNumber} />;
+    return (
+      <EpisodeSpriteArtwork
+        episodeId={episodeId}
+        episodeNumber={episodeNumber}
+        durationMs={durationMs}
+        priority={priority}
+      />
+    );
   }
   return (
     <MediaImage
@@ -779,6 +832,7 @@ function TvMediaViewContent({
                         <EpisodeStillArtwork
                           episodeId={ep.id}
                           episodeNumber={ep.episodeNumber}
+                          durationMs={ep.durationMs}
                           stillPath={ep.stillPath}
                           priority={episodeIndex < 5}
                         />

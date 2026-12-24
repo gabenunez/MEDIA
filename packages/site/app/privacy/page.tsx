@@ -8,6 +8,7 @@ export const metadata = {
 };
 
 const externalServices = [
+  ["IntroDB", "Anonymous playback-marker lookups that send an IMDb ID and, for TV, a season and episode number when MEDIA! checks intro, recap, outro, and post-credits timestamps."],
   ["TMDB", "Title searches, metadata, posters, and backdrops requested after you configure a TMDB key."],
   ["fanart.tv", "Artwork and theme lookups requested after you configure a fanart.tv key."],
   ["ThemerrDB and yt-dlp", "Theme-music lookups and downloads used for title pages."],
@@ -34,7 +35,7 @@ export default function PrivacyPage() {
           <li>Your media files stay in your folders and are not uploaded to MEDIA!.</li>
           <li>There is no central MEDIA! account, subscription, or cloud library.</li>
           <li>Library data and API keys remain on the server you run.</li>
-          <li>Optional metadata and subtitle providers are contacted only when their features are used.</li>
+          <li>Optional metadata and subtitle providers are contacted only when their features are used. Built-in playback-marker analysis sends anonymous IMDb and episode coordinates to IntroDB.</li>
           <li>The Android TV app stores your server address and session token on the TV, and includes no advertising or analytics SDKs.</li>
           <li>If you use voice search, Android&apos;s system speech recognizer turns your speech into search text.</li>
           <li>The public marketing site uses Vercel Web Analytics to measure aggregate page traffic.</li>
@@ -52,9 +53,9 @@ export default function PrivacyPage() {
       </section>
 
       <section className="prose privacy-section" aria-labelledby="external-services-title">
-        <h2 id="external-services-title">Optional external services</h2>
+        <h2 id="external-services-title">External services</h2>
         <p>
-          Playback from your local network does not require third-party metadata services. Features you enable can contact the following providers from your server:
+          Playback from your local network does not require third-party metadata services. Built-in playback-marker analysis contacts IntroDB anonymously. Features you enable can contact the following providers from your server:
         </p>
         <div className="privacy-table-wrap">
           <table className="privacy-table">
@@ -101,7 +102,7 @@ export default function PrivacyPage() {
         <p>
           For privacy questions, open a GitHub issue without including secrets or personal library details. Report security vulnerabilities privately using the process in <a href="https://github.com/gabenunez/MEDIA/blob/main/SECURITY.md">SECURITY.md</a>.
         </p>
-        <p className="privacy-updated">Last updated December 22, 2026.</p>
+        <p className="privacy-updated">Last updated December 24, 2026.</p>
       </section>
     </div>
   );

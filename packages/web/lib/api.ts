@@ -1144,7 +1144,11 @@ export const api = {
     }),
   thumbnailVttUrl: (fileId: number, type: "movie" | "episode") =>
     apiUrl(`/api/stream/${fileId}/thumbnails/thumbs.vtt?type=${type}`),
-  thumbnailSpriteUrl: (fileId: number, type: "movie" | "episode", sprite: "sprite.jpg" | "sprite.webp" = "sprite.jpg") =>
+  thumbnailSpriteUrl: (
+    fileId: number,
+    type: "movie" | "episode",
+    sprite: "sprite" | "sprite.jpg" | "sprite.webp" = "sprite.jpg",
+  ) =>
     apiUrl(`/api/stream/${fileId}/thumbnails/${sprite}?type=${type}`),
   streamUrl: (
     fileId: number,

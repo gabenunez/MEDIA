@@ -14,6 +14,7 @@ import { ScannerService } from "./services/scanner.js";
 import { PendingDownloadsService } from "./services/pending-downloads.js";
 import { ThumbnailBackfill } from "./services/thumbnail-backfill.js";
 import { PlaybackMarkerDetector } from "./services/playback-marker-detector.js";
+import { IntroDbClient } from "./services/introdb.js";
 import { apiRoutes } from "./routes/api.js";
 import { streamRoutes, subtitleRoutes } from "./routes/stream.js";
 import { subtitleSearchRoutes } from "./routes/subtitles-search.js";
@@ -90,6 +91,7 @@ async function main() {
   markerDetector = new PlaybackMarkerDetector(db, {
     onError: (err) => app.log.error(err, "Playback marker detection failed"),
     isOtherBackgroundWorkBusy: () => thumbnailBackfill.isBusy(),
+    introDb: new IntroDbClient(),
   });
   const scanner = new ScannerService(db, configManager, metadata, subtitles, themes, fanart,
     () => thumbnailBackfill.refreshLibraryQueue());

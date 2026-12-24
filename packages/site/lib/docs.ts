@@ -60,7 +60,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "Can MEDIA! skip intros and detect credits?",
     answer:
-      "Yes. MEDIA! learns intros per TV season, so shows whose theme changes between seasons keep a separate match. It compares several representative episodes with quarter-second audio alignment, widens the opening scan when cold opens run long, and falls back to reading on-screen Previously on and Coming up lower-thirds for shows whose recap clips change every episode. It also detects a sustained credits transition near the end of a movie, uses embedded credits chapters for episodes, preserves a detected post-credits scene when you choose Skip credits, and highlights both regions on the seek bar. The Skip intro prompt fades after 25% of a title has played while Skip credits stays available. When regular end credits begin, the next episode card opens so you can move on or cancel. Detection runs in the background only while the server is idle.",
+      "Yes. When an IMDb ID is available, MEDIA! checks IntroDB first for intro, recap, outro, and post-credits timestamps. A submitted intro or recap becomes Skip intro, an outro becomes Skip credits, and movie credits stop at a submitted post-credits scene. Missing submissions fall back to embedded chapters and local detection. Locally, MEDIA! learns intros per TV season, compares representative episodes with quarter-second audio alignment, widens the opening scan when cold opens run long, reads on-screen Previously on and Coming up lower-thirds for recap-style shows, and detects sustained credits transitions near the end of movies. Manual overrides stay highest priority, and both regions are highlighted on the seek bar. The Skip intro prompt fades after 25% of a title has played while Skip credits stays available. When regular end credits begin, the next episode card opens so you can move on or cancel. Analysis runs in the background only while the server is idle.",
   },
   {
     id: "background-jobs",
@@ -123,7 +123,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Privacy",
     question: "Which external services can MEDIA! contact?",
     answer:
-      "No cloud account is required, and your library database stays on your server. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, projectmedia.app for cached update checks, and GitHub when you follow project links. API keys remain in your local configuration.",
+      "No cloud account is required, and your library database stays on your server. During playback-marker analysis, MEDIA! makes anonymous IntroDB lookups containing an IMDb ID and, for TV, a season and episode number. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, projectmedia.app for cached update checks, and GitHub when you follow project links. API keys remain in your local configuration.",
   },
 ];
 

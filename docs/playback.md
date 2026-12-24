@@ -56,7 +56,9 @@ Bitmap burn-in has intentional limitations:
 
 ## Intro and credits detection
 
-MEDIA! learns intros locally from each TV season separately. Shows that change their theme music or opening length between seasons keep an independent intro match for each season. Embedded chapter names such as Intro, Opening Credits, and End Credits take priority when a file provides them.
+MEDIA! checks IntroDB before local analysis when a title has an IMDb ID. The anonymous lookup sends only the IMDb ID and, for TV, the season and episode number. IntroDB timestamps take priority over embedded chapters and local detection. A submitted intro or recap becomes Skip intro, an outro becomes Skip credits, and a movie's credits stop at the submitted post-credits scene. Manual marker overrides remain highest priority. Missing submissions or an unavailable API fall through to the local logic below.
+
+MEDIA! learns intros locally from each TV season separately. Shows that change their theme music or opening length between seasons keep an independent intro match for each season. Embedded chapter names such as Intro, Opening Credits, and End Credits are checked when IntroDB does not provide a timestamp for that segment.
 
 Movie credits detection scans the final part of the file for a sustained drop in motion, picture changes, and audio energy. It favors precision: a short quiet scene followed by several minutes of story is ignored. When a recognizable post-credits scene follows the credits, Skip credits jumps to that scene instead of the end of the file. Episodes use embedded credits chapters when they are present and do not run the movie credits scan.
 
@@ -71,7 +73,7 @@ Analysis runs in the background, one file at a time, at low process priority. It
 Open **Settings → Playback → Background jobs** to see live progress for background media work. The dashboard polls the server every few seconds and shows:
 
 - Movie credits, episode credits, and season intro analysis, each with completed and total counts.
-- The title currently being analyzed and its stage, such as checking embedded chapters, sampling audio, analyzing picture, or matching intro music.
+- The title currently being analyzed and its stage, such as checking IntroDB, checking embedded chapters, sampling audio, analyzing picture, or matching intro music.
 - Timeline preview sprites, including completed files and frame progress for the sprite currently being built.
 - Whether a job is running, waiting, paused for playback, or up to date.
 

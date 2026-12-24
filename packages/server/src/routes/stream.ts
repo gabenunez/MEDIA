@@ -623,8 +623,9 @@ export async function streamRoutes(
   app.get<{ Params: StreamParams & { sprite: string }; Querystring: StreamQuery }>(
     "/api/stream/:fileId/thumbnails/:sprite",
     async (request, reply) => {
-      // The legacy .jpg URL also serves WebP for older clients that hardcode it.
-      if (request.params.sprite !== "sprite.jpg" && request.params.sprite !== "sprite.webp") {
+      // `sprite` resolves whichever encoded sprite is cached. The explicit
+      // .jpg and .webp URLs remain for playback scrubbers that inspect the VTT.
+      if (!["sprite", "sprite.jpg", "sprite.webp"].includes(request.params.sprite)) {
         return reply.status(404).send({ error: "Unknown thumbnail sprite" });
       }
       const fileId = parseStreamFileId(request.params.fileId);

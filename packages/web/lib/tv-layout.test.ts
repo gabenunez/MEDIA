@@ -178,6 +178,29 @@ describe("web catalog shelf scrollbars", () => {
   });
 });
 
+describe("web episode list scrollbar", () => {
+  const css = readTvGlobalsCss(webRoot);
+
+  it("shows a thin themed scrollbar only for the web episode list", () => {
+    const hiddenBase = extractCssBlock(
+      css,
+      ":is(.tv-ui, .catalog-ui) .tv-media-episode-list {",
+    );
+    expect(hiddenBase).toMatch(/scrollbar-width:\s*none/);
+
+    const webList = extractCssBlock(css, ".catalog-ui .tv-media-episode-list {");
+    expect(webList).toMatch(/scrollbar-width:\s*thin/);
+    expect(webList).toMatch(/scrollbar-color:\s*hsl\(var\(--primary\)/);
+
+    const webTrack = extractCssBlock(
+      css,
+      ".catalog-ui .tv-media-episode-list::-webkit-scrollbar-track {",
+    );
+    expect(webTrack).toMatch(/border-radius:\s*999px/);
+    expect(webTrack).toMatch(/background:\s*hsl\(var\(--foreground\)/);
+  });
+});
+
 describe("web desktop max-width container", () => {
   const css = readTvGlobalsCss(webRoot);
 

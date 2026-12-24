@@ -199,7 +199,7 @@ export const playbackMarkers = sqliteTable(
     endMs: integer("end_ms").notNull(),
     skipToMs: integer("skip_to_ms").notNull(),
     confidence: real("confidence").notNull(),
-    source: text("source", { enum: ["chapters", "hybrid", "manual"] }).notNull(),
+    source: text("source", { enum: ["chapters", "hybrid", "introdb", "manual"] }).notNull(),
     algorithmVersion: integer("algorithm_version").notNull(),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
