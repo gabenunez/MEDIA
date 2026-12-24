@@ -2,6 +2,27 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.10 - 2026-12-24
+
+> **Beta release.** Backfilled missing IMDb IDs from TMDB so IntroDB lookups run reliably for existing movies and TV shows.
+
+### Metadata and IntroDB
+
+- Requested TMDB external IDs for every movie and TV detail or search response and persisted the normalized IMDb ID for new and existing matches.
+- Added a one-time TMDB backfill for matched titles with missing IMDb IDs, including a persisted check timestamp and retry after failed lookups.
+- Reset only the IntroDB pass when a missing IMDb ID is discovered, removing stale IntroDB markers and re-queuing the title without discarding valid local marker analysis.
+- Added migration coverage for the IMDb backfill state and verification that House S01E01 maps IntroDB's `173000ms` to `181000ms` intro and `2606000ms` to `2654000ms` credits spans.
+
+### Documentation and website
+
+- Documented that TMDB supplies and backfills the IMDb IDs used for IntroDB lookups.
+
+### Web app
+
+- Moved the web season navigation arrows outside the selector strip so season pills can use the full row width without sitting underneath the controls.
+- Added a clear 1rem gutter between episode cards and the web scrollbar, with TV keeping its existing hidden-scrollbar spacing.
+- Refreshed the web series screenshot to show the updated episode layout.
+
 ## 1.1.2-beta.9 - 2026-12-24
 
 > **Beta release.** Accelerated the IntroDB pass with up to five concurrent lookups while keeping local fallback work sequential.
