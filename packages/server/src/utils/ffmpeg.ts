@@ -1601,10 +1601,20 @@ export function stopAllHlsSessions(
   }
 }
 
+/** Whether a session may be reaped by automatic cleanup or capacity limits. */
+export function shouldStopTranscodeSession(
+  lastAccess: number,
+  now = Date.now(),
+  force = false,
+): boolean {
+  return force || now - lastAccess > ACTIVELY_SERVING_MS;
+}
+
 export function stopTranscodeSessionsForMedia(
   cacheDir: string,
   sessionPrefix: string,
   keepSessionId?: string,
+  options: { force?: boolean } = {},
 ): void {
   if (!fs.existsSync(cacheDir)) return;
 
@@ -1613,11 +1623,13 @@ export function stopTranscodeSessionsForMedia(
     if (!entry.startsWith(sessionPrefix)) continue;
     if (entry === keepSessionId) continue;
     if (isOwnedByOtherLiveProcess(path.join(cacheDir, entry))) continue;
-    // Never kill a session another request is actively pulling from — only
-    // reap genuinely stale sessions. This runs on every playlist poll, so
-    // killing an in-use session here is what freezes playback mid-movie.
+    // Automatic cleanup must not kill a session another request is actively
+    // pulling from. Explicit stop requests pass force because the viewer has
+    // closed the player and no more media requests are coming.
     const active = activeSessions.get(entry);
-    if (active && now - active.lastAccess <= ACTIVELY_SERVING_MS) continue;
+    if (active && !shouldStopTranscodeSession(active.lastAccess, now, options.force)) {
+      continue;
+    }
     stopHlsSession(entry);
   }
 }
@@ -1627,11 +1639,13 @@ export function stopTranscodeSessionsForFile(
   type: "movie" | "episode",
   fileId: number,
   keepSessionId?: string,
+  options: { force?: boolean } = {},
 ): void {
   stopTranscodeSessionsForMedia(
     cacheDir,
     createStreamFilePrefix(type, fileId),
     keepSessionId,
+    options,
   );
 }
 
@@ -1642,7 +1656,7 @@ export function enforceTranscodeCapacity(keepSessionId?: string): void {
   const sessions = [...activeSessions.entries()]
     .filter(([id]) => id !== keepSessionId)
     // Never evict a session a client is actively pulling from.
-    .filter(([, s]) => now - s.lastAccess > ACTIVELY_SERVING_MS)
+    .filter(([, session]) => shouldStopTranscodeSession(session.lastAccess, now))
     .sort(([, a], [, b]) => a.lastAccess - b.lastAccess);
 
   for (const [id] of sessions) {

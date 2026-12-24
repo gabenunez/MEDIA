@@ -126,4 +126,27 @@ describe("api.stopStream validation", () => {
     await expect(api.stopStream(0, "episode")).resolves.toEqual({ success: true });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("uses a keepalive request when closing the page", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      api.stopStream(12, "movie", { keepalive: true }),
+    ).resolves.toEqual({ success: true });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/stream/12/stop",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ type: "movie" }),
+        keepalive: true,
+        credentials: "include",
+      }),
+    );
+  });
 });

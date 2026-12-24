@@ -2159,6 +2159,7 @@ export function TvWatchView() {
   useEffect(() => {
     const onPageHide = () => {
       if (!fileId) return;
+      void api.stopStream(fileId, type, { keepalive: true }).catch(() => {});
 
       const durationMs = Math.floor(
         sourceDurationMs || (duration ? duration * 1000 : 0),

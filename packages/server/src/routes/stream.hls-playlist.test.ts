@@ -62,6 +62,7 @@ vi.mock("../services/profiles.js", () => ({
 }));
 
 import { streamRoutes } from "./stream.js";
+import { stopTranscodeSessionsForFile } from "../utils/ffmpeg.js";
 
 describe("HLS master playlist response", () => {
   let app: FastifyInstance;
@@ -131,5 +132,24 @@ describe("HLS master playlist response", () => {
     expect(response.headers["content-type"]).toContain("application/vnd.apple.mpegurl");
     expect(response.body).toContain("#EXTM3U");
     expect(response.body).toContain("segment_000.ts?type=movie&quality=remux&start=0");
+  });
+
+  it("forces active remux sessions to stop when the viewer closes playback", async () => {
+    vi.mocked(stopTranscodeSessionsForFile).mockClear();
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/stream/10/stop",
+      payload: { type: "movie" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ success: true });
+    expect(stopTranscodeSessionsForFile).toHaveBeenCalledWith(
+      path.join(dir, "cache"),
+      "movie",
+      10,
+      undefined,
+      { force: true },
+    );
   });
 });

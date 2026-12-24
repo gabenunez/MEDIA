@@ -13,11 +13,28 @@ import {
   prepareHlsResume,
   pruneOldHlsSegments,
   pruneStaleTranscodeCache,
+  shouldStopTranscodeSession,
   waitForFirstSegment,
   startHlsTranscode,
   startHlsTranscodeWithFallback,
   type HlsSession,
 } from "./ffmpeg.js";
+
+describe("active transcode stop policy", () => {
+  const now = 1_800_000_000_000;
+
+  it("keeps recently accessed sessions alive for automatic cleanup", () => {
+    expect(shouldStopTranscodeSession(now - 60_000, now)).toBe(false);
+  });
+
+  it("reaps sessions after the active-serving window", () => {
+    expect(shouldStopTranscodeSession(now - 5 * 60_000 - 1, now)).toBe(true);
+  });
+
+  it("allows an explicit viewer stop to terminate a recently active session", () => {
+    expect(shouldStopTranscodeSession(now - 1_000, now, true)).toBe(true);
+  });
+});
 
 describe("HLS transcode command arguments", () => {
   const base = {

@@ -574,7 +574,13 @@ export async function streamRoutes(
       if (!(await canAccessRequestFile(request, fileId, type))) {
         return reply.status(404).send({ error: "File not found" });
       }
-      stopTranscodeSessionsForFile(config.transcoding.cache_dir, type, fileId);
+      stopTranscodeSessionsForFile(
+        config.transcoding.cache_dir,
+        type,
+        fileId,
+        undefined,
+        { force: true },
+      );
       return { success: true };
     },
   );
