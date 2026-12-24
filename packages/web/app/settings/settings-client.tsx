@@ -346,12 +346,6 @@ export function SettingsClient({
   const activeStudioMeta =
     SETTINGS_STUDIO_TABS.find((tab) => tab.id === activeStudioTab) ?? SETTINGS_STUDIO_TABS[0];
   useDocumentTitle(`${activeStudioMeta.label} settings`);
-  const studioStatusLabel = initialLoad
-    ? "Checking server"
-    : settings
-      ? `${settings.libraries.length} ${settings.libraries.length === 1 ? "library" : "libraries"} · ${ffmpegReady ? "FFmpeg ready" : "FFmpeg missing"}`
-      : "Status unavailable";
-  const studioStatusHealthy = !initialLoad && ffmpegReady;
 
   function navigateStudio(path: string) {
     if (typeof window === "undefined") return;
@@ -404,21 +398,8 @@ export function SettingsClient({
             Settings
           </h1>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex items-center justify-end">
           <SettingsProfileEntry />
-          <span className="inline-flex items-center gap-2 rounded-full bg-muted/45 px-3 py-1.5 text-[11px] font-semibold text-muted-foreground ring-1 ring-border/50">
-            <span
-              className={cn(
-                "h-1.5 w-1.5 rounded-full",
-                initialLoad
-                  ? "bg-muted-foreground/50"
-                  : studioStatusHealthy
-                    ? "bg-accent shadow-[0_0_10px_hsl(var(--accent)/0.55)]"
-                    : "bg-red-400",
-              )}
-            />
-            {studioStatusLabel}
-          </span>
         </div>
       </header>
 
