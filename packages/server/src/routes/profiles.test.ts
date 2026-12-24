@@ -22,6 +22,7 @@ import type { MetadataService } from "../services/metadata.js";
 import type { ScannerService } from "../services/scanner.js";
 import type { ThemeService } from "../services/themes.js";
 import { hashPassword } from "../services/auth.js";
+import { playbackPresenceTracker } from "../services/playback-presence.js";
 import { apiRoutes } from "./api.js";
 
 vi.mock("../services/page-revalidate.js", () => ({
@@ -37,6 +38,7 @@ describe("user profiles", () => {
   let dir: string;
 
   beforeEach(async () => {
+    playbackPresenceTracker.clear();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-profiles-"));
     const fixture = runMigrations(
       ":memory:",
@@ -94,6 +96,7 @@ describe("user profiles", () => {
   }
 
   afterEach(async () => {
+    playbackPresenceTracker.clear();
     await app.close();
     sqlite.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -694,6 +697,43 @@ describe("user profiles", () => {
     expect(ok.headers["set-cookie"]).toContain(`media_profile=${id}`);
   });
 
+  it("rate limits profile PIN guessing and still accepts other clients", async () => {
+    configureMainProfile();
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/profiles",
+      payload: { name: "Teen", avatarColor: "violet", isChild: true, pin: "2468" },
+    });
+    const id = created.json().profile.id as number;
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const wrong = await app.inject({
+        method: "POST",
+        url: `/api/profiles/${id}/switch`,
+        remoteAddress: "203.0.113.50",
+        payload: { pin: "0000" },
+      });
+      expect(wrong.statusCode).toBe(attempt === 4 ? 429 : 401);
+    }
+
+    const locked = await app.inject({
+      method: "POST",
+      url: `/api/profiles/${id}/switch`,
+      remoteAddress: "203.0.113.50",
+      payload: { pin: "2468" },
+    });
+    expect(locked.statusCode).toBe(429);
+    expect(locked.headers["retry-after"]).toBeDefined();
+
+    const otherClient = await app.inject({
+      method: "POST",
+      url: `/api/profiles/${id}/switch`,
+      remoteAddress: "203.0.113.51",
+      payload: { pin: "2468" },
+    });
+    expect(otherClient.statusCode).toBe(200);
+  });
+
   it("scopes watch progress and favorites to the active profile", async () => {
     configureMainProfile();
     db.insert(profiles).values({
@@ -766,6 +806,95 @@ describe("user profiles", () => {
 
     expect(await db.query.watchProgress.findMany()).toHaveLength(2);
     expect(await db.query.favorites.findMany()).toHaveLength(2);
+  });
+
+  it("tracks open playback per profile and validates device heartbeats", async () => {
+    configureMainProfile();
+    db.insert(profiles).values({
+      id: 2,
+      name: "Maya",
+      avatarColor: "amber",
+      isChild: true,
+      movieRatingLimit: "G",
+      tvRatingLimit: "TV-Y",
+      hideUnrated: true,
+    }).run();
+
+    const ownerPaused = await app.inject({
+      method: "PUT",
+      url: "/api/playback-presence/owner-session-123",
+      payload: { itemType: "movie", itemId: 10, state: "paused" },
+    });
+    expect(ownerPaused.statusCode).toBe(200);
+    expect(playbackPresenceTracker.list()).toMatchObject([{
+      sessionId: "owner-session-123",
+      profileId: 1,
+      itemType: "movie",
+      itemId: 10,
+      state: "paused",
+    }]);
+
+    const childPlaying = await app.inject({
+      method: "PUT",
+      url: "/api/playback-presence/child-session-456",
+      headers: { cookie: "media_profile=2" },
+      payload: { itemType: "movie", itemId: 10, state: "playing" },
+    });
+    expect(childPlaying.statusCode).toBe(200);
+
+    const wrongProfileUpdate = await app.inject({
+      method: "PUT",
+      url: "/api/playback-presence/child-session-456",
+      payload: { itemType: "movie", itemId: 10, state: "paused" },
+    });
+    expect(wrongProfileUpdate.statusCode).toBe(409);
+
+    const wrongProfileClose = await app.inject({
+      method: "DELETE",
+      url: "/api/playback-presence/child-session-456",
+    });
+    expect(wrongProfileClose.statusCode).toBe(200);
+    expect(wrongProfileClose.json()).toEqual({ success: true, closed: false });
+    expect(playbackPresenceTracker.list().map((session) => session.sessionId)).toContain(
+      "child-session-456",
+    );
+
+    const childClose = await app.inject({
+      method: "DELETE",
+      url: "/api/playback-presence/child-session-456",
+      headers: { cookie: "media_profile=2" },
+    });
+    expect(childClose.statusCode).toBe(200);
+    expect(childClose.json()).toEqual({ success: true, closed: true });
+
+    const blockedFile = await app.inject({
+      method: "PUT",
+      url: "/api/playback-presence/blocked-session-789",
+      headers: { cookie: "media_profile=2" },
+      payload: { itemType: "movie", itemId: 30, state: "playing" },
+    });
+    expect(blockedFile.statusCode).toBe(404);
+
+    const missingFile = await app.inject({
+      method: "PUT",
+      url: "/api/playback-presence/missing-session-789",
+      payload: { itemType: "movie", itemId: 999, state: "playing" },
+    });
+    expect(missingFile.statusCode).toBe(404);
+
+    const invalidState = await app.inject({
+      method: "PUT",
+      url: "/api/playback-presence/valid-session-123",
+      payload: { itemType: "movie", itemId: 10, state: "buffering" },
+    });
+    expect(invalidState.statusCode).toBe(400);
+
+    const invalidSessionId = await app.inject({
+      method: "PUT",
+      url: "/api/playback-presence/bad%20id",
+      payload: { itemType: "movie", itemId: 10, state: "playing" },
+    });
+    expect(invalidSessionId.statusCode).toBe(400);
   });
 
   it("keeps child accounts from changing profiles or exclusions", async () => {

@@ -96,7 +96,7 @@ describe("reverse-proxy URL handling", () => {
   it("keeps internal loopback rewrites on HTTP even behind public HTTPS", () => {
     expect(normalizeInternalRewriteUrl(new URL("https://localhost:8107/login/")).toString())
       .toBe("http://localhost:8107/login/");
-    expect(normalizeInternalRewriteUrl(new URL("https://media.example/reel/login/")).toString())
-      .toBe("https://media.example/reel/login/");
+    expect(normalizeInternalRewriteUrl(new URL("https://media.example/media-app/login/")).toString())
+      .toBe("https://media.example/media-app/login/");
   });
 });

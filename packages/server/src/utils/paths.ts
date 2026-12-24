@@ -2,15 +2,26 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-/**
- * Resolve the app config directory, preferring the current `media-app` path
- * and falling back to the legacy `reel` path when it already exists.
- */
+/** Resolve the MEDIA! config directory, discovering an existing state directory. */
 export function resolveConfigDir(): string {
-  const mediaAppDir = path.join(os.homedir(), ".config/media-app");
+  const configRoot = path.join(os.homedir(), ".config");
+  const mediaAppDir = path.join(configRoot, "media-app");
   if (fs.existsSync(mediaAppDir)) return mediaAppDir;
-  const legacyDir = path.join(os.homedir(), ".config/reel");
-  if (fs.existsSync(legacyDir)) return legacyDir;
+
+  try {
+    const existing = fs.readdirSync(configRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name !== "media-app")
+      .map((entry) => path.join(configRoot, entry.name))
+      .find((dir) =>
+        fs.existsSync(path.join(dir, "update-progress.json")) ||
+        fs.existsSync(path.join(dir, "updating.lock")) ||
+        fs.existsSync(path.join(dir, "restart.log")),
+      );
+    if (existing) return existing;
+  } catch {
+    // Fall through to the current directory when ~/.config is unavailable.
+  }
+
   return mediaAppDir;
 }
 

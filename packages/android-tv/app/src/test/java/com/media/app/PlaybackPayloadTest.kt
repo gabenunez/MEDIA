@@ -8,7 +8,7 @@ import org.junit.Test
 class PlaybackPayloadTest {
     private fun payload(height: Int, width: Int) =
         PlaybackPayload(
-            url = "https://example.test/reel/api/stream/1",
+            url = "https://example.test/media-app/api/stream/1",
             title = "MEDIA!",
             posterUrl = null,
             fileId = 1,

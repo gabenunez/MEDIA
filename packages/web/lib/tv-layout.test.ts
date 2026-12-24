@@ -136,7 +136,28 @@ describe("web catalog shelf scrollbars", () => {
     expect(webkitBlock).toMatch(/height:\s*0/);
   });
 
-  it("fades the right edge of overflowing desktop shelves", () => {
+  it("snaps every carousel to whole cards and pages by exact visible counts", () => {
+    const snap = extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-row-section .tv-scroll-row {");
+    expect(snap).toMatch(/margin-inline:\s*var\(--tv-page-gutter\)/);
+    expect(snap).toMatch(/padding-inline:\s*0/);
+    expect(snap).toMatch(/scroll-padding-inline:\s*0/);
+    expect(snap).toMatch(/scroll-snap-type:\s*x mandatory/);
+    expect(snap).toMatch(/overscroll-behavior-inline:\s*contain/);
+
+    const items = extractCssBlock(
+      css,
+      ":is(.tv-ui, .catalog-ui) .tv-row-section .tv-scroll-row > * {",
+    );
+    expect(items).toMatch(/scroll-snap-align:\s*start/);
+
+    expect(tvRow).toContain("carouselFitLayout");
+    expect(tvRow).toContain("carouselPageScrollLeft");
+    expect(tvRow).toMatch(/fitCards:\s*true/);
+    expect(tvRow).not.toContain("row.clientWidth * 0.8");
+    expect(tvRow).not.toContain("row.scrollBy");
+  });
+
+  it("keeps overflowing desktop shelves clear on Home while preserving the edge fade elsewhere", () => {
     expect(tvRow).toContain('data-overflow-after={overflow.after ? "" : undefined}');
 
     const fadeBlock = extractCssBlock(
@@ -148,6 +169,12 @@ describe("web catalog shelf scrollbars", () => {
     expect(fadeBlock).toMatch(/pointer-events:\s*none/);
     expect(fadeBlock).toMatch(/background:\s*linear-gradient\(/);
     expect(fadeBlock).not.toMatch(/backdrop-filter/);
+
+    const homeOverride = extractCssBlock(
+      css,
+      ".catalog-ui .tv-home-page .catalog-shelf-scroll-shell[data-overflow-after]::after {",
+    );
+    expect(homeOverride).toMatch(/content:\s*none/);
   });
 });
 
@@ -196,8 +223,25 @@ describe("web desktop max-width container", () => {
     );
     expect(row).toMatch(/margin-inline:\s*0/);
     expect(row).toMatch(/padding-inline:\s*0/);
-    expect(row).toMatch(/scroll-padding-inline:\s*var\(--tv-page-gutter\)/);
+    expect(row).toMatch(/scroll-padding-inline:\s*0/);
     expect(row).not.toMatch(/mask-image:/);
+  });
+
+  it("fills rounded poster frames without an inset border and keeps the default artwork uncropped", () => {
+    const poster = readFileSync(path.join(webRoot, "components/tv/tv-poster.tsx"), "utf8");
+    const continuePoster = readFileSync(path.join(webRoot, "components/catalog/continue-poster.tsx"), "utf8");
+    const continueView = readFileSync(path.join(webRoot, "components/catalog/continue-view.tsx"), "utf8");
+    expect(poster).toContain("useHighResolutionArtwork()");
+    expect(poster).not.toContain("onTvHome && (hasAndroidUhdDisplay()");
+    expect(poster).toContain("tv-poster-art relative overflow-hidden bg-muted");
+    expect(poster).not.toContain("inset-[1px]");
+    expect(poster).not.toContain("rounded-[11px]");
+    expect(poster).not.toContain("rounded-[7px]");
+    expect(poster).not.toContain("poster-shadow");
+    expect(poster).toContain('artworkFit = "contain"');
+    expect(poster).toContain('artworkFit === "cover" ? "object-cover" : "object-contain"');
+    expect(continuePoster).toContain('artworkFit={fillArtwork ? "cover" : "contain"}');
+    expect(continueView).toContain("fillArtwork");
   });
 
   it("keeps TV catalog geometry full-width", () => {
@@ -212,6 +256,8 @@ describe("web desktop max-width container", () => {
   it("aligns the navbar and media copy to the container without squeezing backdrops", () => {
     const navbar = readFileSync(path.join(webRoot, "components/navbar.tsx"), "utf8");
     expect(navbar).toContain('web-page-container web-page-gutter flex h-16');
+    expect(navbar).toContain('<MediaWordmark className="hidden text-[1.7rem] sm:inline-block lg:text-[1.85rem]" />');
+    expect(navbar).toContain('<MediaIcon background={false} className="h-11 w-auto sm:hidden" />');
 
     const movieCopy = extractCssBlock(css, ".catalog-ui .tv-media-cinema .tv-media-header-copy {");
     expect(movieCopy).toMatch(/width:\s*min\(100%,\s*var\(--web-page-max-width\)\)/);
@@ -337,6 +383,9 @@ describe("TV media detail layouts", () => {
     expect(episodeHeader).toMatch(/background:\s*transparent/);
     expect(episodeHeader).not.toMatch(/background:\s*hsl/);
     expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) .tv-media-episode-list {")).toMatch(/padding-bottom:\s*0\.75rem/);
+    expect(extractCssBlock(css, ":is(.tv-ui, .catalog-ui) [data-tv-vertical] [data-tv-item].tv-media-episode {")).toMatch(
+      /padding:\s*0\.125rem\s+clamp\(0\.45rem,\s*1vw,\s*0\.85rem\)\s+0\.125rem\s+0\.125rem/,
+    );
     expect(extractCssBlock(css, ".tv-ui .tv-media-episode-list {")).toMatch(
       /padding-block:\s*0\.1875rem/,
     );

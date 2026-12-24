@@ -172,6 +172,24 @@ describe("idle preview backfill", () => {
     expect(generate.mock.calls.map(([file]) => file)).toEqual([moviePath, moviePath, episodePath]);
   });
 
+  it("yields a turn to requested marker work without losing the thumbnail queue", async () => {
+    let markerWorkPending = true;
+    const gated = new ThumbnailBackfill(db, directory, {
+      onError: (error) => { throw error; },
+      isOtherBackgroundWorkBusy: () => markerWorkPending,
+    });
+    try {
+      await gated.runOnce();
+      expect(generate).not.toHaveBeenCalled();
+
+      markerWorkPending = false;
+      await gated.runOnce();
+      expect(generate).toHaveBeenCalledTimes(1);
+    } finally {
+      gated.stop();
+    }
+  });
+
   it("does not run during a legacy stream or its buffered playback window", async () => {
     const finish = backfill.beginStream();
     vi.setSystemTime(Date.now() + 240_000);
@@ -196,5 +214,72 @@ describe("idle preview backfill", () => {
     backfill.request({ id: 2, type: "movie", filePath: moviePath, durationMs: 90_000 });
     await backfill.runOnce();
     expect(generate.mock.calls.map(([file]) => file)).toEqual([moviePath, episodePath]);
+  });
+
+  it("reports cached preview coverage and active frame progress", async () => {
+    backfill.start();
+    const initial = await backfill.getProgress();
+    expect(initial).toMatchObject({
+      status: "waiting",
+      completed: 1,
+      total: 3,
+      current: null,
+    });
+
+    let finish!: (value: { vttPath: string; spritePath: string }) => void;
+    let reportProgress!: (progress: {
+      phase: "extracting" | "building";
+      completed: number;
+      total: number;
+    }) => void;
+    generate.mockImplementationOnce((_file, _dir, _duration, _signal, _mtime, onProgress) => {
+      if (onProgress) reportProgress = onProgress;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    });
+
+    const job = backfill.runOnce();
+    expect(generate).toHaveBeenCalledTimes(1);
+    const during = await backfill.getProgress();
+    expect(during).toMatchObject({
+      status: "running",
+      completed: 1,
+      total: 3,
+      current: {
+        label: "A movie",
+        stage: "Preparing previews",
+      },
+    });
+
+    reportProgress({ phase: "extracting", completed: 12, total: 40 });
+    const extracting = await backfill.getProgress();
+    expect(extracting.current).toMatchObject({
+      label: "A movie",
+      stage: "Extracting preview frames",
+      framesCompleted: 12,
+      framesTotal: 40,
+    });
+
+    const movieId = db.select({ id: movieFiles.id }).from(movieFiles)
+      .where(eq(movieFiles.filePath, moviePath)).get()!.id;
+    cacheMoviePreview(movieId);
+    finish({ vttPath: "test.vtt", spritePath: "test.webp" });
+    await job;
+
+    const after = await backfill.getProgress();
+    expect(after).toMatchObject({
+      completed: 2,
+      total: 3,
+      current: null,
+    });
+  });
+
+  it("explains when preview generation is waiting for playback", async () => {
+    backfill.start();
+    backfill.setPlaybackActive("viewer-a", true);
+    const waiting = await backfill.getProgress();
+    expect(waiting.status).toBe("waiting");
+    expect(waiting.waitingFor).toBe("playback");
   });
 });

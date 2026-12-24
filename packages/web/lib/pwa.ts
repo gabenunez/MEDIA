@@ -1,25 +1,3 @@
-export function isIosDevice(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent;
-  if (/iPad|iPhone|iPod/.test(ua)) return true;
-  return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-}
-
-/** Phone and tablet clients detected from the browser. */
-export function isMobileClient(): boolean {
-  if (typeof navigator === "undefined") return false;
-  if (isIosDevice()) return true;
-  const ua = navigator.userAgent;
-  if (/Android/i.test(ua)) return true;
-  if (/Mobile|Opera Mini|IEMobile|Windows Phone/i.test(ua)) return true;
-  return false;
-}
-
-/** In-app offline storage is supported on phones and tablets other than iOS. */
-export function supportsOfflineDownloads(): boolean {
-  return isMobileClient() && !isIosDevice();
-}
-
 const AUTH_CACHE_KEY = "media:auth-status";
 
 export function cacheAuthStatus(status: {
@@ -50,17 +28,6 @@ export function readCachedAuthStatus(): {
     };
   } catch {
     return null;
-  }
-}
-
-export async function requestPersistentStorage(): Promise<boolean> {
-  if (typeof navigator === "undefined" || !navigator.storage?.persist) {
-    return false;
-  }
-  try {
-    return await navigator.storage.persist();
-  } catch {
-    return false;
   }
 }
 

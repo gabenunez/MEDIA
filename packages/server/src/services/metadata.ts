@@ -16,6 +16,7 @@ import {
 } from "@media-app/shared";
 import PQueue from "p-queue";
 import type { ConfigManager } from "../config.js";
+import { readResponseBytesLimited } from "../utils/safe-external-url.js";
 
 interface TmdbSearchMovie {
   id: number;
@@ -508,9 +509,11 @@ export class MetadataService {
     imagePath: string | null | undefined,
     size: string = TMDB_POSTER_SIZE,
   ): Promise<string | null> {
-    if (!imagePath) return null;
+    if (!imagePath || !/^[A-Za-z0-9_./-]+$/.test(imagePath)) return null;
+    if (!/^(?:w\d+|original)$/.test(size) || imagePath.includes("..")) return null;
 
     const filename = `${size}${imagePath.replace(/\//g, "_")}`;
+    if (path.basename(filename) !== filename) return null;
     const localPath = path.join(this.imageCacheDir, filename);
 
     if (fs.existsSync(localPath)) {
@@ -520,11 +523,17 @@ export class MetadataService {
     const url = `${TMDB_IMAGE_BASE}/${size}${imagePath}`;
 
     try {
-      const res = await fetch(url, size === "original" ? { signal: AbortSignal.timeout(5000) } : undefined);
+      const res = await fetch(url, {
+        redirect: "error",
+        signal: AbortSignal.timeout(size === "original" ? 8_000 : 12_000),
+      });
       if (!res.ok || !res.body) return null;
 
-      const buffer = Buffer.from(await res.arrayBuffer());
-      fs.writeFileSync(localPath, buffer);
+      const buffer = await readResponseBytesLimited(res, 20 * 1024 * 1024);
+      if (buffer.length === 0) return null;
+      const temporary = `${localPath}.${process.pid}.${Date.now()}.tmp`;
+      fs.writeFileSync(temporary, buffer);
+      fs.renameSync(temporary, localPath);
       return `/api/images/${filename}`;
     } catch {
       return null;
@@ -543,6 +552,7 @@ export class MetadataService {
   async resolveHdImageFilename(filename: string, preferOriginal = false): Promise<string> {
     const parsed = parseCachedImageFilename(filename);
     if (!parsed || parsed.size === "original") return filename;
+    if (path.basename(filename) !== filename) return filename;
     if (preferOriginal) {
       const originalPath = await this.cacheImage(parsed.imagePath, "original");
       if (originalPath) return originalPath.replace(/^\/api\/images\//, "");

@@ -164,7 +164,7 @@ export async function listDecksWithCounts(
       return {
         id: deck.id,
         name: deck.name,
-        paths,
+        paths: profile?.isChild ? [] : paths,
         sortOrder: deck.sortOrder,
         itemCount,
         libraryNames: libraryNamesForPaths(allLibraries, paths),

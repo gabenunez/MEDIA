@@ -28,6 +28,8 @@ import {
   listContinueWatching,
   listRecentlyAdded,
 } from "../services/home-rows.js";
+import { playbackPresenceTracker } from "../services/playback-presence.js";
+import { applyCastCorsHeaders } from "../utils/http-security.js";
 import {
   ProfileService,
   getProfileWatchedAt,
@@ -226,7 +228,7 @@ export async function apiRoutes(
     return {
       id: deck.id,
       name: deck.name,
-      paths,
+      paths: profile.isChild ? [] : paths,
       sortOrder: deck.sortOrder,
       itemCount,
       types: inferDeckTypes(paths, allLibraries),
@@ -242,6 +244,7 @@ export async function apiRoutes(
     ]);
     return allLibraries.map((lib) => ({
       ...lib,
+      path: profile.isChild ? "" : lib.path,
       itemCount: counts.get(lib.id) ?? 0,
       lastScannedAt: lib.lastScannedAt?.toISOString() ?? null,
     }));
@@ -307,6 +310,7 @@ export async function apiRoutes(
       return reply.status(404).send({ error: "Not found" });
     }
 
+    reply.header("Cache-Control", "private, no-store");
     if (item.themePath) {
       try {
         const file = await fs.promises.open(item.themePath, "r");
@@ -464,6 +468,9 @@ export async function apiRoutes(
     }
 
     const profile = await profiles.current(request);
+    if (!(await profiles.isMediaVisible(profile, item))) {
+      return reply.status(404).send({ error: "Not found" });
+    }
     const visibility = profileVisibilitySql(profile);
     // Fetch genres/rating only to score/sort; they are not sent to the client.
     const candidates = await db.query.mediaItems.findMany({
@@ -674,7 +681,24 @@ export async function apiRoutes(
       durationMs?: number;
     };
   }>("/api/watch-progress", async (request, reply) => {
-    const { itemType, itemId, positionMs, durationMs } = request.body;
+    const { itemType, itemId, positionMs, durationMs } = request.body ?? {};
+    if (
+      (itemType !== "movie" && itemType !== "episode") ||
+      typeof itemId !== "number" ||
+      !Number.isSafeInteger(itemId) ||
+      itemId <= 0 ||
+      typeof positionMs !== "number" ||
+      !Number.isFinite(positionMs) ||
+      positionMs < 0 ||
+      positionMs > 7 * 24 * 60 * 60 * 1000 ||
+      (durationMs !== undefined &&
+        (typeof durationMs !== "number" ||
+          !Number.isFinite(durationMs) ||
+          durationMs <= 0 ||
+          durationMs > 7 * 24 * 60 * 60 * 1000))
+    ) {
+      return reply.status(400).send({ error: "Invalid watch progress" });
+    }
     const profile = await profiles.current(request);
     if (!(await profiles.canAccessFile(profile, itemId, itemType))) {
       return reply.status(404).send({ error: "Not found" });
@@ -706,6 +730,66 @@ export async function apiRoutes(
     return { success: true, id: row.id };
   });
 
+  app.put<{
+    Params: { sessionId: string };
+    Body: {
+      itemType?: unknown;
+      itemId?: unknown;
+      state?: unknown;
+    };
+  }>("/api/playback-presence/:sessionId", async (request, reply) => {
+    const { sessionId } = request.params;
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(sessionId)) {
+      return reply.status(400).send({ error: "Invalid playback session id" });
+    }
+    const itemType = request.body?.itemType;
+    if (itemType !== "movie" && itemType !== "episode") {
+      return reply.status(400).send({ error: "itemType must be movie or episode" });
+    }
+    const itemId = request.body?.itemId;
+    if (
+      typeof itemId !== "number" ||
+      !Number.isSafeInteger(itemId) ||
+      itemId <= 0
+    ) {
+      return reply.status(400).send({ error: "itemId must be a positive integer" });
+    }
+    const state = request.body?.state;
+    if (state !== "playing" && state !== "paused") {
+      return reply.status(400).send({ error: "state must be playing or paused" });
+    }
+
+    const profile = await profiles.current(request);
+    if (!(await profiles.canAccessFile(profile, itemId, itemType))) {
+      return reply.status(404).send({ error: "Not found" });
+    }
+
+    const session = playbackPresenceTracker.heartbeat({
+      sessionId,
+      profileId: profile.id,
+      itemType,
+      itemId,
+      state,
+    });
+    if (!session) {
+      return reply.status(409).send({ error: "Playback session was closed or belongs to another viewer" });
+    }
+    return { success: true };
+  });
+
+  app.delete<{ Params: { sessionId: string } }>(
+    "/api/playback-presence/:sessionId",
+    async (request, reply) => {
+      const { sessionId } = request.params;
+      if (!/^[A-Za-z0-9_-]{8,128}$/.test(sessionId)) {
+        return reply.status(400).send({ error: "Invalid playback session id" });
+      }
+      const profile = await profiles.current(request);
+      const closed = playbackPresenceTracker.close(sessionId, profile.id);
+      return { success: true, closed };
+    },
+  );
+
   app.get<{ Params: { filename: string }; Querystring: { hd?: string } }>(
     "/api/images/:filename",
     async (request, reply) => {
@@ -728,6 +812,7 @@ export async function apiRoutes(
       }
 
       const ext = path.extname(filename);
+      applyCastCorsHeaders(reply);
       reply.header("Content-Type", mimeLookup(ext) || "image/jpeg");
       // Retry an unavailable original on later visits instead of caching its fallback for a day.
       const temporaryFallback = preferOriginal && !filename.startsWith("original_") &&
@@ -741,10 +826,12 @@ export async function apiRoutes(
 function isSafeImageFilename(filename: string): boolean {
   return (
     filename.length > 0 &&
+    filename.length <= 255 &&
     filename === path.basename(filename) &&
     filename !== "." &&
     filename !== ".." &&
-    !filename.includes("\0")
+    !filename.includes("\0") &&
+    /\.(?:jpe?g|png|webp)$/i.test(filename)
   );
 }
 

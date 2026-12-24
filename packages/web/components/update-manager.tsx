@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowUpCircle,
   CheckCircle2,
@@ -19,13 +19,11 @@ import { SettingsSection } from "@/components/settings-shell";
 import { cn } from "@/lib/utils";
 
 export function UpdateManager() {
-  const { status, loading, checking, refresh, setIncludeBetaReleases } = useUpdateStatus();
+  const { status, loading, checking, refresh, setIncludeBetaReleases, dismissUpdateError } = useUpdateStatus();
   const { applying, message, error, applyUpdate } = useApplyUpdate();
-  const [expanded, setExpanded] = useState(false);
   const [savingBetaPreference, setSavingBetaPreference] = useState(false);
   const [optimisticBetaPreference, setOptimisticBetaPreference] = useState<boolean | null>(null);
   const [betaPreferenceMessage, setBetaPreferenceMessage] = useState<string | null>(null);
-  const hadAttention = useRef(false);
 
   const releaseDate = formatReleaseDate(status?.publishedAt ?? null);
   const includeBetaReleases =
@@ -35,12 +33,15 @@ export function UpdateManager() {
     status.currentVersion !== status.latestVersion &&
     !status.updateAvailable,
   );
+  const failedProgress = status?.updateProgress?.phase === "failed";
   const needsAttention = Boolean(
-    error || status?.updateAvailable || status?.updateInProgress || status?.updateCheckWarning,
+    error || status?.updateAvailable || status?.updateInProgress || failedProgress || status?.updateCheckWarning,
   );
   const updateStatus = loading
     ? "Checking…"
-    : status?.updateInProgress
+    : failedProgress
+      ? "Update failed"
+      : status?.updateInProgress
       ? "Updating"
       : status?.updateAvailable
         ? status.latestVersion
@@ -53,15 +54,6 @@ export function UpdateManager() {
               ? "Newer build"
               : "Up to date"
             : "Unknown";
-
-  useEffect(() => {
-    void refresh(true);
-  }, [refresh]);
-
-  useEffect(() => {
-    if (needsAttention && !hadAttention.current) setExpanded(true);
-    hadAttention.current = needsAttention;
-  }, [needsAttention]);
 
   useEffect(() => {
     setOptimisticBetaPreference(null);
@@ -98,9 +90,6 @@ export function UpdateManager() {
     <SettingsSection
       icon={ArrowUpCircle}
       title="Updates"
-      collapsible
-      open={expanded}
-      onOpenChange={setExpanded}
       status={updateStatus}
       statusTone={needsAttention ? "attention" : status?.latestVersion ? "positive" : "neutral"}
     >
@@ -170,7 +159,7 @@ export function UpdateManager() {
             <span className="min-w-0 flex-1">
               <span className="block font-medium">Beta releases</span>
               <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-                Include GitHub pre-releases when checking for updates. Beta builds may be less stable.
+                Include prerelease builds when checking for updates. Beta builds may be less stable.
               </span>
             </span>
             {savingBetaPreference ? (
@@ -181,8 +170,11 @@ export function UpdateManager() {
             <p className="text-sm text-muted-foreground">{betaPreferenceMessage}</p>
           ) : null}
 
-          {status?.updateInProgress && status.updateProgress ? (
-            <UpdateProgressPanel progress={status.updateProgress} />
+          {status?.updateProgress && (status.updateInProgress || failedProgress) ? (
+            <UpdateProgressPanel
+              progress={status.updateProgress}
+              onDismiss={failedProgress ? () => void dismissUpdateError() : undefined}
+            />
           ) : status?.updateInProgress ? (
             <div className="rounded-xl bg-primary/10 px-4 py-3 text-sm">
               <div className="flex items-center gap-2 font-medium text-primary">
@@ -262,7 +254,7 @@ export function UpdateManager() {
                   )}
                 </>
               ) : (
-                <>No published GitHub releases found yet.</>
+                <>No published releases found yet.</>
               )}
             </div>
           )}

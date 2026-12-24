@@ -20,6 +20,9 @@ import {
   stopHlsSession,
 } from "../utils/ffmpeg.js";
 import { getLibraryItemCounts } from "../services/library-stats.js";
+import { ProfileService } from "../services/profiles.js";
+import { listWatchStatus } from "../services/watch-status.js";
+import { playbackPresenceTracker } from "../services/playback-presence.js";
 import { libraries, scanJobs } from "../db/schema.js";
 import { eq, inArray, max } from "drizzle-orm";
 import {
@@ -66,8 +69,11 @@ function normalizePublicPrefixInput(value: unknown): string {
   }
   const trimmed = value.trim().replace(/\/+$/, "");
   if (!trimmed) return "";
-  if (trimmed.includes("://") || /\s/.test(trimmed)) {
-    throw new Error("public_prefix must look like /reel");
+  if (
+    !/^\/[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*$/.test(trimmed) ||
+    trimmed.split("/").some((segment) => segment === "." || segment === "..")
+  ) {
+    throw new Error("public_prefix must start with /");
   }
   return normalizePublicPrefix(trimmed);
 }
@@ -80,6 +86,17 @@ export async function settingsRoutes(
   metadata: MetadataService,
   themes: ThemeService,
 ) {
+  const profileService = new ProfileService(db);
+  async function requireAdult(
+    request: Parameters<ProfileService["current"]>[0],
+    reply: { status: (code: number) => { send: (body: unknown) => unknown } },
+  ): Promise<boolean> {
+    const actor = await profileService.current(request);
+    if (!actor.isChild) return true;
+    reply.status(403).send({ error: "Adult profile required" });
+    return false;
+  }
+
   const aliases = new AliasService(configManager, scanner, async () => {
     const rows = await db.query.libraries.findMany();
     return rows.map((lib) => ({
@@ -90,7 +107,8 @@ export async function settingsRoutes(
     }));
   });
 
-  app.get("/api/settings", async () => {
+  app.get("/api/settings", async (_request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
     const config = configManager.get();
     const ffmpegAvailable = await checkFfmpegAvailable();
     const [allLibraries, counts, latestJobs] = await Promise.all([
@@ -232,6 +250,30 @@ export async function settingsRoutes(
     return getTranscodeSessionReport();
   });
 
+  app.get("/api/settings/playback-activity", async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    const actor = await profileService.current(request);
+    if (actor.isChild) {
+      return reply.status(403).send({ error: "Adult profile required" });
+    }
+
+    const configuredProfiles = await profileService.listRecords();
+    const profilesIncluded = configuredProfiles.length > 0;
+    const profilesToList = profilesIncluded ? configuredProfiles : [actor];
+    const transcodeSessions = getTranscodeSessionReport();
+    const watchStatus = await listWatchStatus(db, profilesToList, {
+      profilesIncluded,
+      activeWithinMs: 30_000,
+      openSessions: playbackPresenceTracker.list(),
+    });
+
+    return {
+      watchStatus,
+      transcodeSessions,
+    };
+  });
+
+
   app.delete<{ Params: { id: string } }>(
     "/api/settings/transcode-sessions/:id",
     async (request, reply) => {
@@ -301,7 +343,8 @@ export async function settingsRoutes(
     },
   );
 
-  app.get("/api/library-environment", async () => {
+  app.get("/api/library-environment", async (request, reply) => {
+    if (!(await requireAdult(request, reply))) return;
     const container = isContainerInstall();
     return {
       container,
@@ -309,13 +352,15 @@ export async function settingsRoutes(
     };
   });
 
-  app.get<{ Querystring: { path?: string } }>("/api/browse", async (request) => {
+  app.get<{ Querystring: { path?: string } }>("/api/browse", async (request, reply) => {
+    if (!(await requireAdult(request, reply))) return;
     return browseDirectory(request.query.path);
   });
 
   app.post<{ Body: { path?: string; libraryId?: number; scope?: "library" | "deck" } }>(
     "/api/browse/validate",
     async (request, reply) => {
+      if (!(await requireAdult(request, reply))) return;
       const folderPath = request.body?.path;
       if (!folderPath) {
         return reply.status(400).send({ valid: false, error: "Path is required" });
@@ -500,6 +545,12 @@ export async function settingsRoutes(
           error: "opensubtitles_api_key or wyzie_api_key is required",
         });
       }
+      if (
+        (osKey !== undefined && typeof osKey !== "string") ||
+        (wyzieKey !== undefined && typeof wyzieKey !== "string")
+      ) {
+        return reply.status(400).send({ error: "API keys must be strings" });
+      }
 
       try {
         if (osKey !== undefined && shouldValidateApiKey(osKey)) {
@@ -538,6 +589,9 @@ export async function settingsRoutes(
       if (apiKey === undefined) {
         return reply.status(400).send({ error: "fanart_api_key is required" });
       }
+      if (typeof apiKey !== "string") {
+        return reply.status(400).send({ error: "fanart_api_key must be a string" });
+      }
 
       if (shouldValidateApiKey(apiKey)) {
         try {
@@ -570,6 +624,9 @@ export async function settingsRoutes(
       const apiKey = request.body?.tmdb_api_key;
       if (apiKey === undefined) {
         return reply.status(400).send({ error: "tmdb_api_key is required" });
+      }
+      if (typeof apiKey !== "string") {
+        return reply.status(400).send({ error: "tmdb_api_key must be a string" });
       }
 
       if (shouldValidateApiKey(apiKey)) {

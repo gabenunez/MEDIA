@@ -29,6 +29,11 @@ import { searchCatalog } from "../services/catalog-search.js";
 import { ProfileAvatarService } from "../services/profile-avatars.js";
 import { revalidateCatalog } from "../services/page-revalidate.js";
 import { errorMessage } from "./util.js";
+import {
+  LoginRateLimiter,
+  loginClientKey,
+  loginLockoutMessage,
+} from "../services/login-rate-limit.js";
 
 const PROFILE_NAME_MAX = 40;
 const PROFILE_PIN_PATTERN = /^\d{4,8}$/;
@@ -149,6 +154,7 @@ export async function profileRoutes(
 ) {
   const profileService = new ProfileService(db);
   const avatarService = new ProfileAvatarService(config.data_dir);
+  const pinAttempts = new LoginRateLimiter(Date.now, 5, 15 * 60 * 1000);
 
   app.addContentTypeParser(
     [...PROFILE_AVATAR_MIME_TYPES],
@@ -160,6 +166,39 @@ export async function profileRoutes(
     const actor = await profileService.current(request);
     return actor.isChild ? null : actor;
   };
+
+  function verifyProfilePin(
+    request: Parameters<ProfileService["current"]>[0],
+    reply: { header: (name: string, value: string) => unknown; status: (code: number) => { send: (body: unknown) => unknown } },
+    profile: { id: number; pinHash: string | null },
+    value: unknown,
+  ): boolean {
+    if (!profile.pinHash) return true;
+
+    const key = `profile-pin:${profile.id}:${loginClientKey(request.ip)}`;
+    const gate = pinAttempts.check(key);
+    if (gate.blocked) {
+      reply.header("Retry-After", String(gate.retryAfterSeconds));
+      reply.status(429).send({ error: loginLockoutMessage(gate.retryAfterSeconds) });
+      return false;
+    }
+
+    const pinCheck = verifyActorPin(profile, value);
+    if (pinCheck.ok) {
+      pinAttempts.recordSuccess(key);
+      return true;
+    }
+    if (pinCheck.status === 401) {
+      const failure = pinAttempts.recordFailure(key);
+      if (failure.blocked) {
+        reply.header("Retry-After", String(failure.retryAfterSeconds));
+        reply.status(429).send({ error: loginLockoutMessage(failure.retryAfterSeconds) });
+        return false;
+      }
+    }
+    reply.status(pinCheck.status).send(pinCheck.body);
+    return false;
+  }
 
   app.get("/api/profiles", async (request, reply) => {
     reply.header("Cache-Control", "private, no-store");
@@ -206,8 +245,7 @@ export async function profileRoutes(
       if (!firstSetup && !isOwnerProfile(actor) && !isChild) {
         return reply.status(403).send({ error: "Only the owner can create adult profiles" });
       }
-      const pinCheck = verifyActorPin(actor, body.verifyPin);
-      if (!pinCheck.ok) return reply.status(pinCheck.status).send(pinCheck.body);
+      if (!verifyProfilePin(request, reply, actor, body.verifyPin)) return;
       await ensureUniqueName(db, name);
 
       const pinHash = pin ? hashPassword(pin) : null;
@@ -230,7 +268,7 @@ export async function profileRoutes(
             .where(and(eq(profiles.id, fallbackProfile.id), eq(profiles.isConfigured, false)))
             .returning();
           if (updated) {
-            reply.header("Set-Cookie", profileService.cookieFor(updated.id));
+            reply.header("Set-Cookie", profileService.cookieFor(updated.id, request.protocol === "https"));
             void revalidateCatalog();
             return { success: true, profile: await profileService.detail(updated) };
           }
@@ -253,7 +291,7 @@ export async function profileRoutes(
         .returning();
 
       if (firstSetup || !profileService.isSelected(request)) {
-        reply.header("Set-Cookie", profileService.cookieFor(created.id));
+        reply.header("Set-Cookie", profileService.cookieFor(created.id, request.protocol === "https"));
       }
       void revalidateCatalog();
       return { success: true, profile: await profileService.detail(created) };
@@ -276,8 +314,7 @@ export async function profileRoutes(
       if (!existing.isChild && !actorIsOwner && !editingSelf) {
         return reply.status(403).send({ error: "Only the owner can modify other adult profiles" });
       }
-      const pinCheck = verifyActorPin(actor, request.body?.verifyPin);
-      if (!pinCheck.ok) return reply.status(pinCheck.status).send(pinCheck.body);
+      if (!verifyProfilePin(request, reply, actor, request.body?.verifyPin)) return;
 
       try {
         const body = request.body ?? {};
@@ -387,8 +424,7 @@ export async function profileRoutes(
         return reply.status(403).send({ error: "Only the owner can modify other adult profiles" });
       }
 
-      const pinCheck = verifyActorPin(actor, request.headers["x-profile-pin"]);
-      if (!pinCheck.ok) return reply.status(pinCheck.status).send(pinCheck.body);
+      if (!verifyProfilePin(request, reply, actor, request.headers["x-profile-pin"])) return;
 
       const contentType = String(request.headers["content-type"] ?? "")
         .split(";")[0]
@@ -434,8 +470,7 @@ export async function profileRoutes(
         return reply.status(403).send({ error: "Only the owner can modify other adult profiles" });
       }
 
-      const pinCheck = verifyActorPin(actor, request.headers["x-profile-pin"]);
-      if (!pinCheck.ok) return reply.status(pinCheck.status).send(pinCheck.body);
+      if (!verifyProfilePin(request, reply, actor, request.headers["x-profile-pin"])) return;
 
       const [updated] = await db
         .update(profiles)
@@ -454,17 +489,9 @@ export async function profileRoutes(
       const target = Number.isFinite(id) ? await profileService.get(id) : null;
       if (!target?.isConfigured) return reply.status(404).send({ error: "Profile not found" });
 
-      const pin = typeof request.body?.pin === "string" ? request.body.pin.trim() : "";
-      if (target.pinHash) {
-        if (!pin) {
-          return reply.status(403).send({ error: "PIN required", pinRequired: true });
-        }
-        if (!verifyPassword(pin, target.pinHash)) {
-          return reply.status(401).send({ error: "Incorrect PIN" });
-        }
-      }
+      if (!verifyProfilePin(request, reply, target, request.body?.pin)) return;
 
-      reply.header("Set-Cookie", profileService.cookieFor(target.id));
+      reply.header("Set-Cookie", profileService.cookieFor(target.id, request.protocol === "https"));
       reply.header("Cache-Control", "no-store");
       return { success: true, profile: toPublicProfile(target) };
     },

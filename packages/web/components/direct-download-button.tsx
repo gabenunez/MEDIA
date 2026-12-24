@@ -4,14 +4,13 @@ import type { ComponentProps } from "react";
 import { Download } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type { OfflineWatchType } from "@/lib/offline-storage";
 
 type DirectDownloadButtonProps = Omit<
   ComponentProps<"a">,
   "children" | "download" | "href"
 > & {
   fileId: number;
-  type: OfflineWatchType;
+  type: "movie" | "episode";
   label?: string;
   iconOnly?: boolean;
 };

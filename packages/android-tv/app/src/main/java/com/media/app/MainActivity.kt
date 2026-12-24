@@ -160,12 +160,13 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             loadWithOverviewMode = true
             textZoom = 100
-            if (!allowCleartextServer) mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
 
         val bridge = MediaAndroidBridge(hasUhdDisplay())
         webView.addJavascriptInterface(bridge, "MediaAndroid")
-        webView.addJavascriptInterface(bridge, "ReelAndroid")
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -347,7 +348,7 @@ class MainActivity : AppCompatActivity() {
     private fun clearSessionCookie() {
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
-        for (name in listOf("media_session", "reel_session")) {
+        for (name in listOf("media_session")) {
             cookieManager.setCookie(serverUrl, "$name=; Max-Age=0")
             cookieManager.setCookie(serverUrl, "$name=; Path=/; Max-Age=0")
         }
@@ -471,17 +472,9 @@ class MainActivity : AppCompatActivity() {
         return mode.physicalWidth >= 3840 && mode.physicalHeight >= 2160
     }
 
-    private fun serverHost(): String {
-        return try {
-            java.net.URI(serverUrl).host ?: ""
-        } catch (_: Exception) {
-            ""
-        }
-    }
-
     private fun shouldBlockNavigation(target: Uri): Boolean =
         !ServerPreferences.isAllowedServerUrl(target.toString(), allowCleartextServer) ||
-            !target.host.equals(serverHost(), ignoreCase = true)
+            !ServerOrigin.matches(target.toString(), serverUrl, allowCleartextServer)
 
     private fun pauseAllPlayback() {
         if (nativePlayer.isActive()) {

@@ -1,6 +1,6 @@
 import { normalizePublicPrefix } from "@media-app/shared";
 
-/** Public URL prefix when served behind a reverse proxy (e.g. /reel). */
+/** Public URL prefix when served behind a reverse proxy (e.g. /media-app). */
 export function getPublicPrefix(): string {
   return normalizePublicPrefix(
     process.env.MEDIA_PUBLIC_PREFIX ?? process.env.NEXT_PUBLIC_BASE_PATH,

@@ -1,10 +1,17 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   checkForUpdates,
+  dismissUpdateFailure,
+  getUpdateProgress,
+  isUpdateInProgress,
   normalizeReleaseTag,
   prepareUpdateApply,
   selectLatestRelease,
-  type GitHubRelease,
+  DEFAULT_UPDATE_FEED_URL,
+  type UpdateRelease,
 } from "./updates.js";
 
 const originalFetch = globalThis.fetch;
@@ -12,8 +19,8 @@ const originalFetch = globalThis.fetch;
 function release(
   version: string,
   prerelease = false,
-  overrides: Partial<GitHubRelease> = {},
-): GitHubRelease {
+  overrides: Partial<UpdateRelease> = {},
+): UpdateRelease {
   return {
     tag_name: `v${version}`,
     name: `MEDIA! v${version}`,
@@ -82,11 +89,11 @@ describe("selectLatestRelease", () => {
 });
 
 describe("checkForUpdates", () => {
-  it("respects the beta release preference when checking GitHub", async () => {
+  it("respects the beta release preference from the website update feed", async () => {
     const stable = release("99.1.0");
     const beta = release("99.2.0", true);
     const fetchMock = vi.fn().mockImplementation(async () =>
-      new Response(JSON.stringify([beta, stable]), {
+      new Response(JSON.stringify({ version: 1, releases: [beta, stable] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
@@ -97,8 +104,10 @@ describe("checkForUpdates", () => {
     const withBeta = await checkForUpdates(true, { includeBetaReleases: true });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.github.com/repos/gabenunez/MEDIA/releases?per_page=100",
-      expect.anything(),
+      DEFAULT_UPDATE_FEED_URL,
+      expect.objectContaining({
+        headers: expect.objectContaining({ Accept: "application/json" }),
+      }),
     );
     expect(stableOnly).toMatchObject({
       latestVersion: "99.1.0",
@@ -111,6 +120,19 @@ describe("checkForUpdates", () => {
       includeBetaReleases: true,
     });
   });
+
+  it("reports an invalid update feed instead of calling GitHub directly", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ releases: "invalid" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const status = await checkForUpdates(true, { includeBetaReleases: true });
+    expect(status.updateCheckWarning).toBe("Update feed returned invalid data");
+    expect(status.latestVersion).toBeNull();
+  });
 });
 
 describe("prepareUpdateApply", () => {
@@ -118,5 +140,41 @@ describe("prepareUpdateApply", () => {
     await expect(prepareUpdateApply("v0.1.70")).rejects.toThrow(
       "You are already on the latest release",
     );
+  });
+});
+
+describe("persisted update failures", () => {
+  it("keeps the detailed failure reason after the updater exits and allows dismissal", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "media-update-failure-"));
+    const configDir = path.join(home, ".config", "media-app");
+    fs.mkdirSync(configDir, { recursive: true });
+    const startedAt = "2026-12-24T00:12:36.319Z";
+    const updatedAt = "2026-12-24T00:14:25.448Z";
+    fs.writeFileSync(
+      path.join(configDir, "update-progress.json"),
+      JSON.stringify({
+        phase: "failed",
+        message: "Update failed: Candidate release did not pass health checks",
+        error: "Candidate release did not pass health checks\n\nError [ERR_REQUIRE_ESM]: require() failed",
+        releaseTag: "v1.1.1-beta.17",
+        startedAt,
+        updatedAt,
+      }),
+    );
+    vi.stubEnv("HOME", home);
+    try {
+      expect(isUpdateInProgress()).toBe(false);
+      expect(getUpdateProgress()).toMatchObject({
+        phase: "failed",
+        releaseTag: "v1.1.1-beta.17",
+        error: expect.stringContaining("ERR_REQUIRE_ESM"),
+        elapsedMs: 109129,
+      });
+      expect(dismissUpdateFailure()).toBe(true);
+      expect(getUpdateProgress()).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   });
 });

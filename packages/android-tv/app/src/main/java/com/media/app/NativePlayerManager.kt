@@ -127,6 +127,11 @@ class NativePlayerManager(
     fun play(serverUrl: String, sessionToken: String?, payload: PlaybackPayload) {
         this.serverUrl = serverUrl
         this.sessionToken = sessionToken
+        if (!isTrustedPayload(payload, serverUrl)) {
+            Log.w(TAG, "Blocked native playback request outside the configured server origin")
+            emitJs("window.__mediaNativePlayer?.onError?.()")
+            return
+        }
 
         if (
             payload.handoff &&
@@ -777,6 +782,12 @@ class NativePlayerManager(
         val payload = currentPayload ?: return false
 
         val normalizedUrl = subtitleUrl?.takeIf { it.isNotBlank() }
+        if (normalizedUrl != null &&
+            !ServerOrigin.matches(normalizedUrl, serverUrl, allowCleartextServer)
+        ) {
+            Log.w(TAG, "Blocked subtitle request outside the configured server origin")
+            return false
+        }
         currentPayload = payload.copy(subtitleUrl = normalizedUrl)
         exoPlayer.trackSelectionParameters =
             exoPlayer.trackSelectionParameters
@@ -1076,17 +1087,24 @@ class NativePlayerManager(
         view.setCues(texts.map { Cue.Builder().setText(it).build() })
     }
 
+    private fun isTrustedPayload(payload: PlaybackPayload, serverUrl: String): Boolean {
+        if (!ServerOrigin.matches(payload.url, serverUrl, allowCleartextServer)) return false
+        val subtitle = payload.subtitleUrl
+        return subtitle.isNullOrBlank() ||
+            ServerOrigin.matches(subtitle, serverUrl, allowCleartextServer)
+    }
+
     private fun fetchSubtitleText(url: String): String? {
-        if (!ServerPreferences.isAllowedServerUrl(url, allowCleartextServer)) return null
+        if (!ServerOrigin.matches(url, serverUrl, allowCleartextServer)) return null
         return try {
             val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
             connection.connectTimeout = 20_000
             connection.readTimeout = 20_000
-            connection.instanceFollowRedirects = true
+            connection.instanceFollowRedirects = false
             if (!sessionToken.isNullOrBlank()) {
                 connection.setRequestProperty(
                     "Cookie",
-                    "media_session=$sessionToken; reel_session=$sessionToken",
+                    "media_session=$sessionToken",
                 )
             }
             connection.inputStream.bufferedReader().use { it.readText() }

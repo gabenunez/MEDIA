@@ -7,10 +7,10 @@ import org.junit.Test
 
 class AuthSessionTest {
     @Test
-    fun rememberedTokenRestoresPersistentCookiesForBothShells() {
-        val cookies = AuthSession.webViewCookies("https://media.example.com/reel", "tv_token")
+    fun rememberedTokenRestoresPersistentCookie() {
+        val cookies = AuthSession.webViewCookies("https://media.example.com/media-app", "tv_token")
         val attributes = "Path=/; HttpOnly; SameSite=Lax; Max-Age=34560000; Secure"
-        assertEquals(listOf("media_session=tv_token; $attributes", "reel_session=tv_token; $attributes"), cookies)
+        assertEquals(listOf("media_session=tv_token; $attributes"), cookies)
     }
 
     @Test
@@ -22,9 +22,9 @@ class AuthSessionTest {
 
     @Test
     fun cookieLookupUrls_includesPathAndOriginVariants() {
-        val urls = AuthSession.cookieLookupUrls("https://media.example.com/reel")
-        assertTrue(urls.contains("https://media.example.com/reel"))
-        assertTrue(urls.contains("https://media.example.com/reel/"))
+        val urls = AuthSession.cookieLookupUrls("https://media.example.com/media-app")
+        assertTrue(urls.contains("https://media.example.com/media-app"))
+        assertTrue(urls.contains("https://media.example.com/media-app/"))
         assertTrue(urls.contains("https://media.example.com"))
         assertTrue(urls.contains("https://media.example.com/"))
         assertEquals(4, urls.size)

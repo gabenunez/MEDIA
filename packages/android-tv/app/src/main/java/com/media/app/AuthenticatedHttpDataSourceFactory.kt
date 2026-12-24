@@ -30,7 +30,7 @@ class AuthenticatedHttpDataSourceFactory(
         if (!sessionToken.isNullOrBlank()) {
             dataSource.setRequestProperty(
                 "Cookie",
-                "media_session=$sessionToken; reel_session=$sessionToken",
+                "media_session=$sessionToken",
             )
         }
         return dataSource

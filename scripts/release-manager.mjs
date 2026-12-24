@@ -46,6 +46,7 @@ const FLAGS = parseFlags(RAW_ARGS);
 let ownsUpdateLock = false;
 let ownsUpgradeLock = false;
 let progressStartedAt = null;
+let activeReleaseTag = null;
 let DROP_PRIVILEGES = null;
 const SERVICE_IDENTITY = getServiceIdentity();
 DROP_PRIVILEGES = process.getuid?.() === 0 ? SERVICE_IDENTITY : null;
@@ -54,12 +55,34 @@ const CONFIG_DIR = resolveConfigDir(RUNTIME_HOME);
 const UPDATE_LOCK = path.join(CONFIG_DIR, "updating.lock");
 const PROGRESS_FILE = path.join(CONFIG_DIR, "update-progress.json");
 
+function resolveSystemdService() {
+  const preferred = "/etc/systemd/system/media.service";
+  if (fs.existsSync(preferred)) return preferred;
+  try {
+    for (const name of fs.readdirSync("/etc/systemd/system").filter((entry) => entry.endsWith(".service"))) {
+      const candidate = path.join("/etc/systemd/system", name);
+      try {
+        const contents = fs.readFileSync(candidate, "utf8");
+        if (contents.includes("MEDIA! Media Server") || contents.includes("scripts/start-prod.sh")) {
+          return candidate;
+        }
+      } catch {
+        // Ignore unreadable service units and keep scanning.
+      }
+    }
+  } catch {
+    // Not running on a systemd host.
+  }
+  return null;
+}
+
 function getServiceIdentity() {
   if (process.getuid?.() !== 0) return null;
   let name = process.env.MEDIA_USER?.trim() || "";
-  if (!name && fs.existsSync("/etc/systemd/system/reel.service")) {
+  const service = resolveSystemdService();
+  if (!name && service) {
     try {
-      const unit = fs.readFileSync("/etc/systemd/system/reel.service", "utf8");
+      const unit = fs.readFileSync(service, "utf8");
       name = unit.match(/^User=(.+)$/m)?.[1]?.trim() || "";
     } catch {
       // ignore
@@ -207,17 +230,89 @@ function cleanupUpdateLock() {
   ownsUpdateLock = false;
 }
 
-function progress(phase, message, releaseTag = null) {
+function progress(phase, message, releaseTag = null, error = null) {
+  if (releaseTag) activeReleaseTag = releaseTag;
   ensureDir(CONFIG_DIR);
   atomicWriteJson(PROGRESS_FILE, {
     phase,
     message,
-    releaseTag,
+    releaseTag: activeReleaseTag,
+    error,
     startedAt: progressStartedAt,
     updatedAt: new Date().toISOString(),
   });
   chownPath(PROGRESS_FILE);
-  console.log(`REEL_UPDATE_PROGRESS phase=${phase}`);
+  console.log(`MEDIA_UPDATE_PROGRESS phase=${phase}`);
+}
+
+function stripTerminalCodes(value) {
+  return value.replace(/\x1B\[[0-9;?]*[ -/]*[@-~]/g, "");
+}
+
+function readFileWindow(filePath, offset = 0, maxBytes = 256 * 1024) {
+  try {
+    const stats = fs.statSync(filePath);
+    if (stats.size <= offset) return "";
+    const start = Math.max(offset, stats.size - maxBytes);
+    const length = stats.size - start;
+    const buffer = Buffer.alloc(length);
+    const fd = fs.openSync(filePath, "r");
+    try {
+      fs.readSync(fd, buffer, 0, length, start);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return buffer.toString("utf8");
+  } catch {
+    return "";
+  }
+}
+
+function currentUpdateLogText() {
+  const logPath = path.join(CONFIG_DIR, "update.log");
+  const raw = readFileWindow(logPath, 0, 512 * 1024);
+  const sessionStart = raw.lastIndexOf("--- Update started ");
+  return sessionStart >= 0 ? raw.slice(sessionStart) : raw;
+}
+
+function failureReasonFromText(raw, fallback = "") {
+  const lines = stripTerminalCodes(raw)
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim().length > 0)
+    .filter((line) => !/^MEDIA_UPDATE_PROGRESS phase=/.test(line.trim()))
+    .filter((line) => !/^--- Update started /.test(line.trim()));
+  if (lines.length === 0) return fallback;
+
+  const errorLine = /^(?:[A-Za-z][A-Za-z0-9]*Error)(?: \[[A-Z0-9_]+\])?:|^ERR_[A-Z0-9_]+|^Error:|Cannot find module|ERR_PNPM|error TS\d+|\bELIFECYCLE\b|\bAPI exited \(|\bfailed with exit code\b/i;
+  let anchor = -1;
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    if (errorLine.test(lines[index].trim())) {
+      anchor = index;
+      break;
+    }
+  }
+  if (anchor < 0) {
+    for (let index = lines.length - 1; index >= 0; index -= 1) {
+      if (/\b(error|failed|exited|unhealthy|readiness|timed out)\b/i.test(lines[index])) {
+        anchor = index;
+        break;
+      }
+    }
+  }
+  if (anchor < 0) return lines.slice(-12).join("\n") || fallback;
+
+  const picked = lines.slice(Math.max(0, anchor - 4), Math.min(lines.length, anchor + 18));
+  for (const line of lines.slice(-5)) {
+    if (
+      /\b(API exited|slot failed readiness|command failed|ELIFECYCLE|ERR_|failed with exit code)\b/i.test(line) &&
+      !picked.includes(line)
+    ) {
+      picked.push(line);
+    }
+  }
+  const text = picked.join("\n");
+  return text.length > 4000 ? text.slice(0, 4000).trimEnd() : text;
 }
 
 function acquireUpgradeLock(command) {
@@ -511,9 +606,36 @@ function pruneBackups() {
   }
 }
 
+function isSqliteDatabase(filePath) {
+  try {
+    const fd = fs.openSync(filePath, "r");
+    const header = Buffer.alloc(16);
+    const bytes = fs.readSync(fd, header, 0, header.length, 0);
+    fs.closeSync(fd);
+    return bytes === 16 && header.toString("utf8") === "SQLite format 3\0";
+  } catch {
+    return false;
+  }
+}
+
+function findExistingDatabase(dataDir) {
+  const preferred = path.join(dataDir, "media.db");
+  if (fs.existsSync(preferred)) return preferred;
+  try {
+    const candidates = fs.readdirSync(dataDir)
+      .filter((name) => name.endsWith(".db") && !name.endsWith(".bak"))
+      .map((name) => path.join(dataDir, name))
+      .filter((file) => fs.statSync(file).isFile() && isSqliteDatabase(file));
+    if (candidates.length === 1) return candidates[0];
+  } catch {
+    // No readable data directory yet.
+  }
+  return preferred;
+}
+
 async function preflightAndBackupDatabase(appDir, releaseId) {
   const { dataDir } = getConfiguredPaths(ROOT);
-  const dbPath = path.join(dataDir, "reel.db");
+  const dbPath = findExistingDatabase(dataDir);
   if (!fs.existsSync(dbPath)) return null;
 
   ensureDir(PATHS.preflightDir);
@@ -522,7 +644,7 @@ async function preflightAndBackupDatabase(appDir, releaseId) {
   await backupDatabase(appDir, dbPath, snapshot);
   const result = runCommandCapture(process.execPath, ["packages/server/dist/db/migrate.js"], {
     cwd: appDir,
-    env: { ...process.env, REEL_DB_PATH: snapshot },
+    env: { ...process.env, MEDIA_DB_PATH: snapshot },
     dropPrivileges: true,
   });
   fs.rmSync(snapshot, { force: true });
@@ -534,7 +656,7 @@ async function preflightAndBackupDatabase(appDir, releaseId) {
     );
   }
 
-  const backup = path.join(PATHS.backupsDir, `reel-${releaseId}-${Date.now()}.db`);
+  const backup = path.join(PATHS.backupsDir, `media-${releaseId}-${Date.now()}.db`);
   await backupDatabase(appDir, dbPath, backup);
   pruneBackups();
   log(`Database backup: ${backup}`);
@@ -874,7 +996,7 @@ async function stopNewRuntimeProcesses(preserveGateway = false, stopSystemd = tr
   const servicePid = Number(
     (() => {
       try {
-        return fs.readFileSync(path.join(CONFIG_DIR, "reel.pid"), "utf8");
+        return fs.readFileSync(path.join(CONFIG_DIR, "media.pid"), "utf8");
       } catch {
         return "0";
       }
@@ -902,7 +1024,7 @@ async function startLegacyFallback(publicPort, publicPrefix, backupDir, restoreS
   await stopNewRuntimeProcesses();
   restoreLegacyControl(backupDir);
   ensureDir(CONFIG_DIR);
-  const logFile = path.join(CONFIG_DIR, "reel.log");
+  const logFile = path.join(CONFIG_DIR, "media.log");
   const logFd = fs.openSync(logFile, "a");
   const child = spawn("/bin/bash", [path.join(ROOT, "scripts", "start-prod.sh")], {
     cwd: ROOT,
@@ -914,7 +1036,7 @@ async function startLegacyFallback(publicPort, publicPrefix, backupDir, restoreS
   child.unref();
   fs.closeSync(logFd);
   chownPath(logFile);
-  fs.writeFileSync(path.join(CONFIG_DIR, "reel.pid"), `${child.pid}\n`);
+  fs.writeFileSync(path.join(CONFIG_DIR, "media.pid"), `${child.pid}\n`);
   return waitForPublicHealth(
     publicPort,
     publicPrefix,
@@ -929,7 +1051,7 @@ async function startDirectGatewayFallback(
   gatewayScript = path.join(ROOT, "scripts", "public-gateway.mjs"),
 ) {
   ensureDir(CONFIG_DIR);
-  const logFile = path.join(CONFIG_DIR, "reel.log");
+  const logFile = path.join(CONFIG_DIR, "media.log");
   const logFd = fs.openSync(logFile, "a");
   const child = spawn(process.execPath, [gatewayScript], {
     cwd: ROOT,
@@ -977,7 +1099,7 @@ async function launchEmergencyGateway(release, state) {
   fs.rmSync(PATHS.gatewaySocket, { force: true });
   fs.rmSync(PATHS.gatewayInfo, { force: true });
   ensureDir(CONFIG_DIR);
-  const logFile = path.join(CONFIG_DIR, "reel.log");
+  const logFile = path.join(CONFIG_DIR, "media.log");
   const logFd = fs.openSync(logFile, "a");
   const child = spawn(
     process.execPath,
@@ -1100,14 +1222,17 @@ function listenerPidsFromProc(port) {
 }
 
 function usesSystemd() {
-  return fs.existsSync("/etc/systemd/system/reel.service");
+  return Boolean(resolveSystemdService());
 }
 
 function runSystemctl(action) {
-  const direct = runCommandCapture("systemctl", [action, "reel.service"]);
+  const service = resolveSystemdService();
+  if (!service) return false;
+  const unit = path.basename(service);
+  const direct = runCommandCapture("systemctl", [action, unit]);
   if (direct.status === 0) return true;
   if (process.getuid?.() !== 0) {
-    const sudo = runCommandCapture("sudo", ["-n", "systemctl", action, "reel.service"]);
+    const sudo = runCommandCapture("sudo", ["-n", "systemctl", action, unit]);
     if (sudo.status === 0) return true;
   }
   return false;
@@ -1123,9 +1248,8 @@ async function stopLegacyStack(publicPort) {
   // Re-scanning listeners after cutover would otherwise kill our new gateway.
   const pidCandidates = new Set();
   for (const file of [
-    path.join(CONFIG_DIR, "reel.pid"),
-    path.join(process.env.HOME || "", ".config", "media-app", "reel.pid"),
-    path.join(process.env.HOME || "", ".config", "reel", "reel.pid"),
+    path.join(CONFIG_DIR, "media.pid"),
+    path.join(process.env.HOME || "", ".config", "media-app", "media.pid"),
     path.join(ROOT, "data", ".start-prod.lock", "pid"),
   ]) {
     try {
@@ -1165,16 +1289,35 @@ async function stopLegacyStack(publicPort) {
 
 function writeStartupScript() {
   const startupDir = path.join(RUNTIME_HOME, ".startup");
-  const startup = path.join(startupDir, "reel");
-  if (!fs.existsSync(startupDir) && !fs.existsSync(startup)) return;
+  if (!fs.existsSync(startupDir)) return;
+  let startup = path.join(startupDir, "media");
+  if (!fs.existsSync(startup)) {
+    try {
+      const existing = fs.readdirSync(startupDir, { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.join(startupDir, entry.name))
+        .find((file) => {
+          try {
+            const contents = fs.readFileSync(file, "utf8");
+            return contents.includes("MEDIA_STARTUP_") || contents.includes("scripts/start-prod.sh");
+          } catch {
+            return false;
+          }
+        });
+      if (!existing) return;
+      startup = existing;
+    } catch {
+      return;
+    }
+  }
   ensureDir(startupDir);
   const content = `#!/usr/bin/env bash
 # MEDIA_STARTUP_V3 — stable runtime supervisor seedbox boot.
 set -euo pipefail
 export PATH="\${HOME}/node/bin:\${PATH:-}"
 INSTALL="${ROOT}"
-PID_FILE="\${HOME}/.config/media-app/reel.pid"
-LOG_FILE="\${HOME}/.config/media-app/reel.log"
+PID_FILE="\${HOME}/.config/media-app/media.pid"
+LOG_FILE="\${HOME}/.config/media-app/media.log"
 mkdir -p "\${HOME}/.config/media-app"
 old_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
 if [[ -n "$old_pid" ]] && kill -0 "$old_pid" 2>/dev/null; then
@@ -1235,7 +1378,7 @@ async function startStableRuntime(
 
   const spawnProcess = (command, args, pidFile = null) => {
     ensureDir(CONFIG_DIR);
-    const logFile = path.join(CONFIG_DIR, "reel.log");
+    const logFile = path.join(CONFIG_DIR, "media.log");
     ensureDir(path.dirname(logFile));
     const logFd = fs.openSync(logFile, "a");
     const child = spawn(command, args, {
@@ -1257,14 +1400,14 @@ async function startStableRuntime(
   const servicePid = spawnProcess(
     "/bin/bash",
     [path.join(ROOT, "scripts", "start-prod.sh")],
-    path.join(CONFIG_DIR, "reel.pid"),
+    path.join(CONFIG_DIR, "media.pid"),
   );
   if (await waitSpawned(servicePid)) return true;
   await stopNewRuntimeProcesses(options.preserveGateway === true);
 
   const runtimePid = spawnProcess(process.execPath, [
     path.join(ROOT, "scripts", "runtime-supervisor.mjs"),
-  ], path.join(CONFIG_DIR, "reel.pid"));
+  ], path.join(CONFIG_DIR, "media.pid"));
   if (await waitSpawned(runtimePid)) return true;
   await stopNewRuntimeProcesses(options.preserveGateway === true);
   return false;
@@ -1493,7 +1636,7 @@ async function promoteFromLegacy({
 }
 
 async function promoteRelease(release, options = {}) {
-  const publicPort = Number(process.env.MEDIA_PORT || readConfigFields(CONFIG_PATH).port || 8096);
+  const publicPort = Number(process.env.MEDIA_PORT || readConfigFields(CONFIG_PATH).port || 1818);
   const publicPrefix = normalizePublicPrefix(
     release.publicPrefix ??
       process.env.MEDIA_PUBLIC_PREFIX ??
@@ -1533,8 +1676,11 @@ async function promoteRelease(release, options = {}) {
 
   log(`Starting ${candidateSlot} slot for ${release.id}...`);
   let ready = false;
+  const candidateLog = path.join(CONFIG_DIR, `slot-${candidateSlot}.log`);
+  const candidateLogOffset = fs.existsSync(candidateLog) ? fs.statSync(candidateLog).size : 0;
+  let candidateLogFile = candidateLog;
   try {
-    startSlotSupervisor(ROOT, {
+    const started = startSlotSupervisor(ROOT, {
       slot: candidateSlot,
       releaseDir: release.releaseDir,
       releaseId: release.id,
@@ -1545,6 +1691,7 @@ async function promoteRelease(release, options = {}) {
       supervisorScript: path.join(release.releaseDir, "scripts", "slot-supervisor.mjs"),
       identity: DROP_PRIVILEGES,
     });
+    candidateLogFile = started.logFile || candidateLog;
     ready = await waitForCandidate(
       release.releaseDir,
       ports.apiPort,
@@ -1554,16 +1701,23 @@ async function promoteRelease(release, options = {}) {
       release.id,
     );
   } catch (err) {
+    const base = err instanceof Error ? err.message : String(err);
+    const detail = failureReasonFromText(readFileWindow(candidateLogFile, candidateLogOffset));
     await stopSlot(candidateSlot).catch(() => undefined);
     writeActiveState(ROOT, workingState);
     cleanupFailedRelease(release);
-    throw err;
+    throw new Error(detail ? `${base}\n\n${detail}` : base);
   }
   if (!ready) {
+    const detail = failureReasonFromText(readFileWindow(candidateLogFile, candidateLogOffset));
     await stopSlot(candidateSlot);
     writeActiveState(ROOT, workingState);
     cleanupFailedRelease(release);
-    throw new Error("Candidate release did not pass health checks");
+    throw new Error(
+      detail
+        ? `Candidate release did not pass health checks\n\n${detail}`
+        : "Candidate release did not pass health checks: the candidate API or web server did not become healthy before the timeout",
+    );
   }
 
   const oldEntry = workingState.slots?.[oldSlot] || {
@@ -1776,7 +1930,7 @@ async function restartCommand() {
     return;
   }
   acquireUpgradeLock("restart");
-  const publicPort = Number(process.env.MEDIA_PORT || readConfigFields(CONFIG_PATH).port || 8096);
+  const publicPort = Number(process.env.MEDIA_PORT || readConfigFields(CONFIG_PATH).port || 1818);
   const publicPrefix = normalizePublicPrefix(
     process.env.MEDIA_PUBLIC_PREFIX ?? readConfigFields(CONFIG_PATH).publicPrefix,
   );
@@ -1856,11 +2010,19 @@ async function main() {
 
 main()
   .catch((err) => {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error(`Update failed: ${message}`);
+    const baseMessage = err instanceof Error ? err.message : String(err);
+    let reason = baseMessage;
+    if (!baseMessage.includes("Candidate release did not pass health checks")) {
+      const logDetail = failureReasonFromText(currentUpdateLogText());
+      if (logDetail && !reason.includes(logDetail)) {
+        reason = `${reason}\n\nRecent update log:\n${logDetail}`;
+      }
+    }
+    console.error(`Update failed: ${reason}`);
     if (COMMAND === "update") {
       try {
-        progress("failed", `Update failed: ${message}`);
+        const summary = reason.split("\n").find((line) => line.trim())?.trim() || "Unknown error";
+        progress("failed", `Update failed: ${summary}`, activeReleaseTag, reason);
       } catch {
         // ignore
       }

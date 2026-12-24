@@ -77,12 +77,12 @@ afterEach(() => {
 
 const hlsOptions: CastMediaOptions = {
   contentUrl:
-    "https://media.example.com/reel/api/stream/12/hls/master.m3u8?type=episode&quality=720p&start=45&cast=1&castToken=abc",
+    "https://media.example.com/media-app/api/stream/12/hls/master.m3u8?type=episode&quality=720p&start=45&cast=1&castToken=abc",
   contentType: "application/vnd.apple.mpegurl",
   title: "Test Episode",
   durationSeconds: 1830.5,
-  posterUrl: "https://media.example.com/reel/api/images/poster.jpg",
-  subtitleUrl: "https://media.example.com/reel/api/subtitles/7?castToken=abc",
+  posterUrl: "https://media.example.com/media-app/api/images/poster.jpg",
+  subtitleUrl: "https://media.example.com/media-app/api/subtitles/7?castToken=abc",
   subtitleLanguage: "en",
   startTime: 45,
 };
@@ -120,7 +120,7 @@ describe("createCastLoadRequest", () => {
 
   it("uses the load request resume time for direct-play MP4 without HLS hints", () => {
     const request = createCastLoadRequest({
-      contentUrl: "https://media.example.com/reel/api/stream/4?type=movie&castToken=abc",
+      contentUrl: "https://media.example.com/media-app/api/stream/4?type=movie&castToken=abc",
       contentType: "video/mp4",
       title: "Test Movie",
       durationSeconds: 5400,
@@ -136,7 +136,7 @@ describe("createCastLoadRequest", () => {
 
   it("omits an unknown duration and accepts missing optional metadata", () => {
     const request = createCastLoadRequest({
-      contentUrl: "https://media.example.com/reel/api/stream/4?castToken=abc",
+      contentUrl: "https://media.example.com/media-app/api/stream/4?castToken=abc",
       contentType: "video/mp4",
       title: "No Metadata",
       durationSeconds: null,
@@ -214,11 +214,11 @@ describe("formatCastError", () => {
 
     const load = formatCastError(
       { code: "load_media_failed", description: "receiver detail" },
-      "https://media.example.com/reel/api/stream/12/hls/master.m3u8?castToken=secret",
+      "https://media.example.com/media-app/api/stream/12/hls/master.m3u8?castToken=secret",
     );
     expect(load.message).toContain("Chromecast couldn't load the video.");
     expect(load.message).toContain(
-      "Tried https://media.example.com/reel/api/stream/12/hls/master.m3u8.",
+      "Tried https://media.example.com/media-app/api/stream/12/hls/master.m3u8.",
     );
     expect(load.message).toContain("trusts its certificate");
     expect(load.message).not.toContain("secret");

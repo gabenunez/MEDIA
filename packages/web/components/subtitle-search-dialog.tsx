@@ -125,12 +125,7 @@ export function SubtitleSearchDialog({
         fileId,
         type,
         provider,
-        opensubtitlesFileId:
-          provider === "opensubtitles" ? result.fileId : undefined,
-        wyzieUrl: provider === "wyzie" ? result.url : undefined,
-        wyzieId: provider === "wyzie" ? result.id : undefined,
-        language: result.language,
-        release: result.release,
+        downloadToken: result.downloadToken,
       });
       onDownloaded(track);
       onClose();

@@ -6,7 +6,7 @@ import java.net.URI
  * Normalize media URLs before ExoPlayer loads them.
  *
  * Older web builds double-applied the public prefix, producing paths like
- * `/reel/reel/api/stream/...` which 404 behind reverse proxies.
+ * `/media-app/media-app/api/stream/...` which 404 behind reverse proxies.
  */
 object PlaybackUrl {
     fun sanitize(url: String): String {

@@ -13,6 +13,10 @@ import {
   type MediaItem,
 } from "../db/schema.js";
 import type { MetadataService } from "./metadata.js";
+import {
+  assertPublicHttpsUrl,
+  readResponseBytesLimited,
+} from "../utils/safe-external-url.js";
 import { downloadYoutubeTheme, compressThemeMp3, ensureCompressedThemeMp3 } from "../utils/youtube-theme.js";
 
 const THEMERR_DB_BASE = "https://app.lizardbyte.dev/ThemerrDB";
@@ -221,7 +225,11 @@ export class ThemeService {
 
     const res = await fetch(
       `${THEMERR_DB_BASE}/${mediaType}/themoviedb/${tmdbId}.json`,
-      { headers: { Accept: "application/json" } },
+      {
+        headers: { Accept: "application/json" },
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      },
     );
 
     if (!res.ok) {
@@ -268,10 +276,20 @@ export class ThemeService {
     const themeUrl = data.musictheme?.[0]?.url ?? data.tvtheme?.[0]?.url;
     if (!themeUrl) return null;
 
-    const download = await fetch(themeUrl);
+    let download: Response;
+    try {
+      await assertPublicHttpsUrl(themeUrl);
+      download = await fetch(themeUrl, {
+        redirect: "error",
+        signal: AbortSignal.timeout(20_000),
+      });
+    } catch {
+      return null;
+    }
     if (!download.ok || !download.body) return null;
 
-    const buffer = Buffer.from(await download.arrayBuffer());
+    const buffer = await readResponseBytesLimited(download, 20 * 1024 * 1024);
+    if (buffer.length === 0) return null;
     fs.writeFileSync(cachePath, buffer);
     await compressThemeMp3(cachePath);
     return cachePath;

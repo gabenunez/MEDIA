@@ -126,8 +126,6 @@ export function AliasManager({
 
   return (
     <SettingsSection
-      collapsible
-      defaultOpen={false}
       status={pendingStatus}
       statusTone={pendingDownloads.length > 0 ? "positive" : "neutral"}
       icon={Link2}

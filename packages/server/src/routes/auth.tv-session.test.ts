@@ -15,6 +15,8 @@ const START = Date.UTC(2026, 0, 1);
 const PASSWORD = "household-password";
 const MIGRATIONS = fileURLToPath(new URL("../../drizzle", import.meta.url));
 const cookie = (token: string) => ({ cookie: `${SESSION_COOKIE}=${token}` });
+const webTokenFrom = (response: { cookies: Array<{ name: string; value: string }> }) =>
+  response.cookies.find((entry) => entry.name === SESSION_COOKIE)!.value;
 
 describe("remembered TV sessions", () => {
   let dir: string;
@@ -83,12 +85,11 @@ describe("remembered TV sessions", () => {
     expect(web.statusCode).toBe(200);
     expect(tv.headers["set-cookie"]).toEqual([
       expect.stringContaining("Max-Age=34560000; Secure"),
-      expect.stringContaining("Max-Age=34560000; Secure"),
     ]);
     expect(web.cookies.find((entry) => entry.name === SESSION_COOKIE)?.maxAge).toBe(2592000);
 
     const tvToken = tv.json<{ token: string }>().token;
-    const webToken = web.json<{ token: string }>().token;
+    const webToken = webTokenFrom(web);
     vi.setSystemTime(START + 31 * DAY_MS);
     expect(await authenticated(webToken)).toBe(false);
     expect((await remember(webToken)).statusCode).toBe(401);
@@ -108,7 +109,7 @@ describe("remembered TV sessions", () => {
   });
 
   it("upgrades a valid old login once and prevents its reuse after TV logout", async () => {
-    const legacy = (await login(false)).json<{ token: string }>().token;
+    const legacy = webTokenFrom(await login(false));
     const otherTv = (await login(true)).json<{ token: string }>().token;
     const responses = await Promise.all([remember(legacy), remember(legacy)]);
     const upgraded = responses[0]!.cookies.find((entry) => entry.name === SESSION_COOKIE)?.value;
@@ -128,7 +129,7 @@ describe("remembered TV sessions", () => {
   });
 
   it("does not issue a TV session for anonymous, logged out, or cast credentials", async () => {
-    const legacy = (await login(false)).json<{ token: string }>().token;
+    const legacy = webTokenFrom(await login(false));
     await logout(legacy);
     const cast = server!.auth.createCastToken({ mediaType: "movie", fileId: 1 });
     for (const token of [undefined, legacy, cast]) {
@@ -138,9 +139,32 @@ describe("remembered TV sessions", () => {
     }
   });
 
+  it("enforces eight-character passwords and marks new cookies Secure over HTTPS", async () => {
+    const web = webTokenFrom(await login(false));
+    const short = await server!.app.inject({
+      method: "PUT",
+      url: "/api/settings/password",
+      headers: { ...cookie(web), "x-forwarded-proto": "https" },
+      payload: { currentPassword: PASSWORD, password: "short" },
+    });
+    expect(short.statusCode).toBe(400);
+    expect(short.json().error).toContain("at least 8");
+
+    const updated = await server!.app.inject({
+      method: "PUT",
+      url: "/api/settings/password",
+      headers: { ...cookie(web), "x-forwarded-proto": "https" },
+      payload: { currentPassword: PASSWORD, password: "new-secure-password" },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.headers["set-cookie"]).toEqual([
+      expect.stringContaining("; Secure"),
+    ]);
+  });
+
   it("revokes saved TV sessions when the password changes", async () => {
     const tv = (await login(true)).json<{ token: string }>().token;
-    const web = (await login(false)).json<{ token: string }>().token;
+    const web = webTokenFrom(await login(false));
     const newPassword = "new-household-password";
     const updated = await server!.app.inject({
       method: "PUT", url: "/api/settings/password", headers: cookie(web),

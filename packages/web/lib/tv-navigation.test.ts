@@ -3,11 +3,11 @@ import { installTvNativeNavigation, tvAppLocation } from "./tv-navigation";
 
 describe("native TV app navigation", () => {
   it("matches only valid app locations on the same origin and public prefix", () => {
-    const current = "https://media.test/reel/";
-    expect(tvAppLocation("https://media.test/reel/search/?q=Alien", current, "/reel")?.pathname).toBe("/search/");
-    expect(tvAppLocation("https://media.test/search/", current, "/reel")).toBeNull();
-    expect(tvAppLocation("https://elsewhere.test/reel/search/", current, "/reel")).toBeNull();
-    expect(tvAppLocation("https://media.test/reel/api/auth/status", current, "/reel")).toBeNull();
+    const current = "https://media.test/media-app/";
+    expect(tvAppLocation("https://media.test/media-app/search/?q=Alien", current, "/media-app")?.pathname).toBe("/search/");
+    expect(tvAppLocation("https://media.test/search/", current, "/media-app")).toBeNull();
+    expect(tvAppLocation("https://elsewhere.test/media-app/search/", current, "/media-app")).toBeNull();
+    expect(tvAppLocation("https://media.test/media-app/api/auth/status", current, "/media-app")).toBeNull();
   });
 
   it("routes voice search and cast in the current document without adding duplicate search entries", () => {

@@ -14,8 +14,8 @@
 #
 set -euo pipefail
 
-MOVIES="${MEDIA_DEMO_MOVIES:-${REEL_TEST_MOVIES:-/tmp/reel-movies}}"
-TV="${MEDIA_DEMO_TV:-${REEL_TEST_TV:-/tmp/reel-tv}}"
+MOVIES="${MEDIA_DEMO_MOVIES:-${MEDIA_TEST_MOVIES:-/tmp/media-movies}}"
+TV="${MEDIA_DEMO_TV:-${MEDIA_TEST_TV:-/tmp/media-tv}}"
 TV_SHOW_DIR="$TV/Blender Open Movies"
 
 for tool in curl node; do
@@ -134,6 +134,6 @@ cat <<'NOTE'
 
 All titles are public domain or Creative Commons (Blender open movies are CC-BY).
 Trigger a scan from Settings → Libraries, or:
-  curl -X POST http://localhost:8096/api/libraries/1/scan
-  curl -X POST http://localhost:8096/api/libraries/2/scan
+  curl -X POST http://localhost:1818/api/libraries/1/scan
+  curl -X POST http://localhost:1818/api/libraries/2/scan
 NOTE

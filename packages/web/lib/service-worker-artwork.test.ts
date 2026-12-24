@@ -4,7 +4,7 @@ import { fileURLToPath, URL } from "node:url";
 import vm from "node:vm";
 import { expect, it, vi } from "vitest";
 
-it("leaves current scan results and artwork availability to the network, even with a public prefix", () => {
+it("leaves live scan, update, and background job status to the network, even with a public prefix", () => {
   const events = new Map<string, (event: unknown) => void>();
   const source = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/sw.js"), "utf8");
   vm.runInNewContext(source, {
@@ -12,11 +12,19 @@ it("leaves current scan results and artwork availability to the network, even wi
     caches: { open: async () => ({ match: async () => undefined, put: async () => {} }) },
     fetch: async () => new Response(null, { status: 204 }),
     self: {
-      location: new URL("https://media.example/reel/sw.js"),
+      location: new URL("https://media.example/media-app/sw.js"),
       addEventListener: (name: string, listener: (event: unknown) => void) => events.set(name, listener),
     },
   });
-  for (const url of ["/reel/api/settings", "/reel/api/status", "/reel/api/media/42?slim=1", "/reel/api/media/42/logo"]) {
+  for (const url of [
+    "/media-app/api/settings",
+    "/media-app/api/status",
+    "/media-app/api/media/42?slim=1",
+    "/media-app/api/media/42/logo",
+    "/media-app/api/updates/check?force=1",
+    "/media-app/api/updates/progress",
+    "/media-app/api/background-jobs",
+  ]) {
     const respondWith = vi.fn();
     events.get("fetch")!({
       request: { url: `https://media.example${url}`, method: "GET", headers: new Headers() },
@@ -24,4 +32,67 @@ it("leaves current scan results and artwork availability to the network, even wi
     });
     expect(respondWith).not.toHaveBeenCalled();
   }
+});
+
+
+it("serves watch navigations from the network even when the Cache API cannot open", async () => {
+  const events = new Map<string, (event: unknown) => void>();
+  const source = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/sw.js"), "utf8");
+  const networkResponse = new Response("watch page", { status: 200 });
+  vm.runInNewContext(source, {
+    URL,
+    Headers,
+    Response,
+    caches: { open: async () => { throw new Error("cache unavailable"); } },
+    fetch: async () => networkResponse.clone(),
+    self: {
+      location: new URL("https://media.example/reel/sw.js"),
+      addEventListener: (name: string, listener: (event: unknown) => void) => events.set(name, listener),
+    },
+  });
+  let responsePromise: Promise<Response> | undefined;
+  events.get("fetch")!({
+    request: {
+      url: "https://media.example/reel/watch/movie/51/?media=49",
+      method: "GET",
+      mode: "navigate",
+      headers: new Headers(),
+    },
+    respondWith: (promise: Promise<Response>) => { responsePromise = promise; },
+  });
+  expect(responsePromise).toBeTruthy();
+  const response = await responsePromise;
+  expect(response?.status).toBe(200);
+  expect(await response?.text()).toBe("watch page");
+});
+
+
+it("resolves cache misses to a Response when a background fetch is aborted", async () => {
+  const events = new Map<string, (event: unknown) => void>();
+  const source = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/sw.js"), "utf8");
+  vm.runInNewContext(source, {
+    URL,
+    Headers,
+    Response,
+    caches: { open: async () => ({ match: async () => undefined, put: async () => {} }) },
+    fetch: async () => { throw new TypeError("Failed to fetch"); },
+    self: {
+      location: new URL("https://media.example/reel/sw.js"),
+      addEventListener: (name: string, listener: (event: unknown) => void) => events.set(name, listener),
+    },
+  });
+  let responsePromise: Promise<Response> | undefined;
+  events.get("fetch")!({
+    request: {
+      url: "https://media.example/reel/watch/movie/281/?media=356",
+      method: "GET",
+      mode: "cors",
+      headers: new Headers(),
+    },
+    respondWith: (promise: Promise<Response>) => { responsePromise = promise; },
+  });
+  expect(responsePromise).toBeTruthy();
+  const response = await responsePromise;
+  expect(response).toBeInstanceOf(Response);
+  expect(response?.status).toBe(503);
 });

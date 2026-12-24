@@ -21,6 +21,7 @@ type UpdateStatusContextValue = {
   checking: boolean;
   refresh: (force?: boolean) => Promise<UpdateStatus | null>;
   setIncludeBetaReleases: (include: boolean) => void;
+  dismissUpdateError: () => Promise<boolean>;
   modalOpen: boolean;
   openModal: () => void;
   closeModal: () => void;
@@ -37,6 +38,7 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
   const cancelledRef = useRef(false);
   const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const runPollRef = useRef<() => Promise<void>>(async () => {});
+  const preferenceVersionRef = useRef(0);
 
   const schedulePoll = useCallback((delayMs: number) => {
     if (pollTimeoutRef.current) {
@@ -53,10 +55,14 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
       options: { reschedule?: boolean } = {},
     ): Promise<UpdateStatus | null> => {
       const { reschedule = true } = options;
+      const preferenceVersion = preferenceVersionRef.current;
       if (force) setChecking(true);
 
       try {
         const next = await api.checkForUpdates(force);
+        // A check started before the beta preference changed carries the old
+        // release channel. Discard it instead of snapping the checkbox back.
+        if (preferenceVersion !== preferenceVersionRef.current) return null;
         setStatus(next);
 
         if (next?.updateInProgress) {
@@ -98,6 +104,10 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
 
         if (wasUpdatingRef.current && !stillUpdating) {
           wasUpdatingRef.current = false;
+          if (progressRes.progress?.phase === "failed") {
+            schedulePoll(UPDATE_POLL_MS);
+            return;
+          }
           await refresh(true, { reschedule: false });
           reloadForFreshAssets("server-update-complete");
           return;
@@ -147,10 +157,21 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
   }, [refresh, schedulePoll]);
 
   const setIncludeBetaReleases = useCallback((include: boolean) => {
+    preferenceVersionRef.current += 1;
     setStatus((previous) =>
       previous ? { ...previous, includeBetaReleases: include } : previous,
     );
   }, []);
+  const dismissUpdateError = useCallback(async () => {
+    const result = await api.dismissUpdateFailure();
+    if (result.dismissed) {
+      setStatus((previous) =>
+        previous ? { ...previous, updateProgress: null } : previous,
+      );
+      await refresh(true, { reschedule: false });
+    }
+    return result.dismissed;
+  }, [refresh]);
   const openModal = useCallback(() => setModalOpen(true), []);
   const closeModal = useCallback(() => setModalOpen(false), []);
 
@@ -162,6 +183,7 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
         checking,
         refresh,
         setIncludeBetaReleases,
+        dismissUpdateError,
         modalOpen,
         openModal,
         closeModal,

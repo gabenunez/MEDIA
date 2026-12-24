@@ -4,7 +4,6 @@ import path from "node:path";
 import type { FastifyRequest } from "fastify";
 import { and, eq, lte } from "drizzle-orm";
 import {
-  LEGACY_SESSION_COOKIE,
   MEDIA_INTERNAL_HEADER,
   SESSION_COOKIE,
   mediaInternalTokenMatches,
@@ -63,7 +62,15 @@ export class AuthService {
       "auth_secret",
     );
     if (fs.existsSync(secretPath)) {
-      return fs.readFileSync(secretPath, "utf-8").trim();
+      const existing = fs.readFileSync(secretPath, "utf-8").trim();
+      if (/^[a-f0-9]{64}$/i.test(existing)) {
+        try {
+          fs.chmodSync(secretPath, 0o600);
+        } catch {
+          // Best effort on filesystems without POSIX modes.
+        }
+        return existing;
+      }
     }
 
     return this.replaceSessionSecret();
@@ -191,6 +198,7 @@ export class AuthService {
   }
 
   verifySessionToken(token: string): boolean {
+    if (!token || token.length > 2048) return false;
     if (TV_SESSION_TOKEN.test(token)) return this.getTvSession(token)?.revoked === false;
     return this.webSessionExpiry(token) !== null &&
       this.getTvSession(this.upgradedTvToken(token))?.revoked !== true;
@@ -237,7 +245,7 @@ export class AuthService {
 
     for (const part of cookieHeader.split(";")) {
       const [name, ...rest] = part.trim().split("=");
-      if (name === SESSION_COOKIE || name === LEGACY_SESSION_COOKIE) {
+      if (name === SESSION_COOKIE) {
         try {
           const token = decodeURIComponent(rest.join("="));
           if (token) return token;
@@ -266,22 +274,15 @@ export class AuthService {
       : Math.floor(SESSION_TTL_MS / 1000);
     const value = encodeURIComponent(token);
     const attrs = `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
-    return [
-      `${SESSION_COOKIE}=${value}; ${attrs}`,
-      `${LEGACY_SESSION_COOKIE}=${value}; ${attrs}`,
-    ];
+    return [`${SESSION_COOKIE}=${value}; ${attrs}`];
   }
 
   clearSessionCookie(): string {
     return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
   }
 
-  clearLegacySessionCookie(): string {
-    return `${LEGACY_SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
-  }
-
   clearAllSessionCookies(): string[] {
-    return [this.clearSessionCookie(), this.clearLegacySessionCookie()];
+    return [this.clearSessionCookie()];
   }
 
   createCastToken(grant: CastTokenGrant): string {
@@ -299,8 +300,11 @@ export class AuthService {
     return `${data}.${sig}`;
   }
 
-  verifyCastToken(token: string, pathname: string): boolean {
-    const [data, sig] = token.split(".");
+  verifyCastToken(token: string, target: string): boolean {
+    if (!token || token.length > 2048) return false;
+    const parts = token.split(".");
+    if (parts.length !== 2) return false;
+    const [data, sig] = parts;
     if (!data || !sig) return false;
 
     const expected = crypto
@@ -330,17 +334,38 @@ export class AuthService {
       return false;
     }
 
-    if (typeof payload.exp !== "number" || payload.exp <= Date.now()) {
+    if (
+      typeof payload.exp !== "number" ||
+      !Number.isFinite(payload.exp) ||
+      payload.exp <= Date.now()
+    ) {
       return false;
     }
-    if (typeof payload.fid !== "number") return false;
-
-    const streamMatch = pathname.match(/^\/api\/stream\/(\d+)(?:\/|$)/);
-    if (streamMatch) {
-      return parseInt(streamMatch[1], 10) === payload.fid;
+    if (
+      typeof payload.fid !== "number" ||
+      !Number.isSafeInteger(payload.fid) ||
+      payload.fid <= 0 ||
+      (payload.mt !== "movie" && payload.mt !== "episode")
+    ) {
+      return false;
     }
 
-    const subtitleMatch = pathname.match(/^\/api\/subtitles\/(\d+)$/);
+    let targetUrl: URL;
+    try {
+      targetUrl = new URL(target, "http://localhost");
+    } catch {
+      return false;
+    }
+
+    const streamMatch = targetUrl.pathname.match(
+      /^\/api\/stream\/(\d+)(?:\/hls\/[A-Za-z0-9._-]+)?$/,
+    );
+    if (streamMatch) {
+      const requestedType = targetUrl.searchParams.get("type") ?? "movie";
+      return parseInt(streamMatch[1], 10) === payload.fid && requestedType === payload.mt;
+    }
+
+    const subtitleMatch = targetUrl.pathname.match(/^\/api\/subtitles\/(\d+)$/);
     if (subtitleMatch) {
       const subtitleId = parseInt(subtitleMatch[1], 10);
       return payload.sid === subtitleId;
@@ -416,7 +441,7 @@ export function isPublicPath(pathname: string, passwordRequired: boolean): boole
 
 export function isCastMediaPath(pathname: string): boolean {
   return (
-    /^\/api\/stream\/\d+(\/|$)/.test(pathname) ||
+    /^\/api\/stream\/\d+(?:\/hls\/[A-Za-z0-9._-]+)?$/.test(pathname) ||
     /^\/api\/subtitles\/\d+$/.test(pathname)
   );
 }

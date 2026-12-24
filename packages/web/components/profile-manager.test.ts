@@ -5,6 +5,15 @@ import { api, type ProfileDetail, type UserProfile } from "@/lib/api";
 import { ProfileManager } from "./profile-manager";
 import { ProfileProvider, useProfiles } from "./profile-provider";
 
+const avatarCache = vi.hoisted(() => ({
+  preloadProfileAvatar: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@/lib/profile-avatar-cache", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/profile-avatar-cache")>(),
+  preloadProfileAvatar: avatarCache.preloadProfileAvatar,
+}));
+
 vi.mock("./profile-avatar-cropper", async () => {
   const { createElement } = await import("react");
   return {
@@ -92,6 +101,7 @@ function ProfileHarness() {
 }
 
 afterEach(() => {
+  avatarCache.preloadProfileAvatar.mockClear();
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
@@ -475,6 +485,7 @@ describe("ProfileManager", () => {
 
       expect(updateProfile).toHaveBeenCalledWith(1, expect.objectContaining({ verifyPin: "1234" }));
       expect(uploadAvatar).toHaveBeenCalledWith(1, file, "1234");
+      expect(avatarCache.preloadProfileAvatar).toHaveBeenCalledWith(uploadedDetail.avatarPath);
       expect(container.textContent).toContain("Profile saved.");
     } finally {
       await act(async () => root.unmount());

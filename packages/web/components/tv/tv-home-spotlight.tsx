@@ -10,15 +10,19 @@ import { api } from "@/lib/api";
 import { hasAndroidUhdDisplay } from "@/lib/android-bridge";
 import { cn } from "@/lib/utils";
 import { rememberMediaType } from "@/lib/media-type-hints";
+import { useWebHdArtwork } from "@/lib/use-web-hd-artwork";
 
 export function TvHomeSpotlight({ featured, tv }: { featured: TvHomeSpotlightData; tv: boolean }) {
   const [nativeUhd, setNativeUhd] = useState(false);
   const [failedArt, setFailedArt] = useState<string | null>(null);
+  const webHd = useWebHdArtwork();
   useLayoutEffect(() => setNativeUhd(tv && hasAndroidUhdDisplay()), [tv]);
 
   const backdropPath = (tv && featured.seriesBackdropPath) || featured.backdropPath;
   const path = backdropPath || featured.posterPath;
-  const art = api.imageUrl(path, { hd: tv });
+  const art = api.imageUrl(path, {
+    hd: webHd ? "original" : true,
+  });
   const displayedArt = art && failedArt !== art ? art : null;
   const original = tv ? api.imageUrl(path, { hd: "original" }) : null;
   const ActionIcon = featured.detailsHref ? Play : Info;

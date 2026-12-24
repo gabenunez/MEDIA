@@ -17,15 +17,17 @@ import {
 } from "./server-connection";
 import { serializeClientCapabilities, type ClientCapabilities } from "@media-app/shared";
 import type {
+  BackgroundJobsSnapshot,
   HardwareAccelerationBackend,
   LibraryScanResult,
   MediaAudioTrack,
   MediaChapter,
+  PlaybackMarker,
   ResolvedHardwareAccelerationBackend,
   ServerStatus,
   TranscodeSessionReport,
 } from "@media-app/shared";
-export type { ServerStatus } from "@media-app/shared";
+export type { BackgroundJobsSnapshot, ServerStatus } from "@media-app/shared";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -207,8 +209,8 @@ export interface PlexImportPreview {
   resumeEntries: number;
   watchedEntries: number;
   matchableEntries: number;
-  reelMovieFiles: number;
-  reelEpisodes: number;
+  mediaMovieFiles: number;
+  mediaEpisodes: number;
   warning?: string;
 }
 
@@ -292,6 +294,8 @@ export interface UpdateStep {
 export interface UpdateProgress {
   phase: UpdatePhase;
   message: string;
+  /** Detailed, copyable failure reason when phase is failed. */
+  error: string | null;
   releaseTag: string | null;
   startedAt: string | null;
   updatedAt: string | null;
@@ -326,8 +330,8 @@ export interface SubtitleSearchResult {
   fps?: number;
   uploader?: string;
   provider?: "opensubtitles" | "wyzie";
-  url?: string;
   sourceLabel?: string;
+  downloadToken: string;
 }
 
 export interface HomePlayTarget {
@@ -372,6 +376,35 @@ export interface ContinueWatchingItem {
   percent: number;
 }
 
+export interface WatchStatusProfile {
+  id: number;
+  name: string;
+  avatarColor: string;
+  avatarPath: string | null;
+  isChild: boolean;
+}
+
+export type PlaybackPresenceState = "playing" | "paused";
+
+export interface WatchStatusItem extends Omit<ContinueWatchingItem, "durationMs"> {
+  durationMs: number;
+  profile: WatchStatusProfile;
+  updatedAt: string | null;
+  playbackState: PlaybackPresenceState | null;
+  presenceUpdatedAt: string | null;
+}
+
+export interface WatchStatusSnapshot {
+  profilesIncluded: boolean;
+  activityWindowMs: number;
+  items: WatchStatusItem[];
+}
+
+export interface PlaybackActivitySnapshot {
+  watchStatus: WatchStatusSnapshot;
+  transcodeSessions: TranscodeSessionReport;
+}
+
 export interface CastPrepareResponse {
   contentUrl: string;
   contentType: string;
@@ -396,33 +429,6 @@ export interface TvCastStatusResponse {
 }
 
 export type StreamQuality = "original" | "480p" | "720p" | "1080p" | "2160p";
-
-export interface OfflineEncodePlan {
-  height: 360 | 480 | 720;
-  videoBitrate: number;
-  audioBitrate: number;
-  codec: "hevc" | "h264";
-  crf: number;
-  estimatedBytes: number;
-  maxBytes: number;
-}
-
-export interface OfflineJob {
-  id: string;
-  fileId: number;
-  type: "movie" | "episode";
-  mediaId: number | null;
-  title: string;
-  subtitle: string | null;
-  posterPath: string | null;
-  durationMs: number;
-  status: "plan" | "queued" | "encoding" | "ready" | "error";
-  progress: number;
-  plan: OfflineEncodePlan;
-  error: string | null;
-  bytes: number | null;
-  estimatedBytes: number;
-}
 
 export interface StreamInfo {
   id: number;
@@ -464,6 +470,8 @@ export interface StreamInfo {
   } | null;
   thumbnailsReady?: boolean;
   chapters?: MediaChapter[];
+  markers?: PlaybackMarker[];
+  markersAnalyzed?: boolean;
   posterPath?: string | null;
   previewPath?: string | null;
   mediaId?: number | null;
@@ -476,7 +484,7 @@ export interface StreamInfo {
 export interface AuthStatus {
   required: boolean;
   authenticated: boolean;
-  /** Present when server.public_prefix is configured (e.g. /reel). */
+  /** Present when server.public_prefix is configured (e.g. /media-app). */
   publicPrefix?: string;
 }
 
@@ -575,6 +583,8 @@ export const api = {
       },
     ),
   getStatus: () => fetchApi<ServerStatus>("/api/status", { cache: "no-store" }),
+  getBackgroundJobs: () =>
+    fetchApi<BackgroundJobsSnapshot>("/api/background-jobs", { cache: "no-store" }),
   getProfiles: () => fetchApi<ProfilesResponse>("/api/profiles", { cache: "no-store" }),
   getProfile: (id: number) =>
     fetchApi<ProfileDetail>(`/api/profiles/${id}`, { cache: "no-store" }),
@@ -852,6 +862,9 @@ export const api = {
     }>("/api/settings/metadata", {
       method: "PUT",
       body: JSON.stringify({ tmdb_api_key }),
+    }).then((result) => {
+      invalidateApiCache("home");
+      return result;
     }),
   updateOpenSubtitlesKey: (opensubtitles_api_key: string) =>
     fetchApi<{
@@ -880,6 +893,34 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ fanart_api_key }),
     }),
+  getPlaybackActivity: () =>
+    fetchApi<PlaybackActivitySnapshot>("/api/settings/playback-activity", {
+      cache: "no-store",
+    }),
+  updatePlaybackPresence: (
+    sessionId: string,
+    data: {
+      itemType: "movie" | "episode";
+      itemId: number;
+      state: PlaybackPresenceState;
+    },
+  ) =>
+    fetchApi<{ success: boolean }>(
+      `/api/playback-presence/${encodeURIComponent(sessionId)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(data),
+        keepalive: true,
+      },
+    ),
+  clearPlaybackPresence: (sessionId: string) =>
+    fetchApi<{ success: boolean; closed: boolean }>(
+      `/api/playback-presence/${encodeURIComponent(sessionId)}`,
+      {
+        method: "DELETE",
+        keepalive: true,
+      },
+    ),
   getTranscodeSessions: () =>
     fetchApi<TranscodeSessionReport>("/api/settings/transcode-sessions"),
   stopTranscodeSession: (id: string) =>
@@ -915,11 +956,7 @@ export const api = {
     fileId: number;
     type: "movie" | "episode";
     provider?: "opensubtitles" | "wyzie";
-    opensubtitlesFileId?: number;
-    wyzieUrl?: string;
-    wyzieId?: string;
-    language: string;
-    release: string;
+    downloadToken: string;
   }) =>
     fetchApi<{ success: boolean; track: SubtitleTrack }>("/api/subtitles/download", {
       method: "POST",
@@ -966,12 +1003,23 @@ export const api = {
       invalidateApiCache("continue:");
       return result;
     }),
+  getPlaybackMarkers: (fileId: number, type: "movie" | "episode") =>
+    fetchApi<{ markers: PlaybackMarker[]; analyzed: boolean }>(
+      `/api/stream/${fileId}/markers?type=${type}`,
+    ),
   checkForUpdates: (force = false) =>
-    fetchApi<UpdateStatus>(`/api/updates/check${force ? "?force=1" : ""}`),
+    fetchApi<UpdateStatus>(`/api/updates/check${force ? "?force=1" : ""}`, {
+      cache: "no-store",
+    }),
   getUpdateProgress: () =>
     fetchApi<{ updateInProgress: boolean; progress: UpdateProgress | null }>(
       "/api/updates/progress",
+      { cache: "no-store" },
     ),
+  dismissUpdateFailure: () =>
+    fetchApi<{ success: boolean; dismissed: boolean }>("/api/updates/dismiss", {
+      method: "POST",
+    }),
   saveUpdateSettings: (includeBetaReleases: boolean) =>
     fetchApi<{ success: boolean; includeBetaReleases: boolean }>("/api/settings/updates", {
       method: "PUT",
@@ -985,21 +1033,6 @@ export const api = {
         body: JSON.stringify(releaseTag ? { releaseTag } : {}),
       },
     ),
-  getOfflinePlan: (fileId: number, type: "movie" | "episode") =>
-    fetchApi<OfflineJob>(
-      `/api/offline/plan?fileId=${fileId}&type=${type}`,
-    ),
-  startOfflineJob: (fileId: number, type: "movie" | "episode") =>
-    fetchApi<OfflineJob>("/api/offline/jobs", {
-      method: "POST",
-      body: JSON.stringify({ fileId, type }),
-    }),
-  getOfflineJob: (id: string) => fetchApi<OfflineJob>(`/api/offline/jobs/${id}`),
-  deleteOfflineJob: (id: string) =>
-    fetchApi<{ success: boolean }>(`/api/offline/jobs/${id}`, {
-      method: "DELETE",
-    }),
-  offlineFileUrl: (id: string) => apiUrl(`/api/offline/jobs/${id}/file`),
   originalDownloadUrl: (fileId: number, type: "movie" | "episode") =>
     apiUrl(`/api/stream/${fileId}?type=${type}&download=1`),
   saveProgress: (
@@ -1092,10 +1125,12 @@ export const api = {
     return fetchApi<StreamInfo>(`/api/stream/${fileId}/info?${params.toString()}`);
   },
   stopStream: (fileId: number, type: "movie" | "episode") =>
-    fetchApi<{ success: boolean }>(`/api/stream/${fileId}/stop`, {
-      method: "POST",
-      body: JSON.stringify({ type }),
-    }),
+    Number.isSafeInteger(fileId) && fileId > 0
+      ? fetchApi<{ success: boolean }>(`/api/stream/${fileId}/stop`, {
+          method: "POST",
+          body: JSON.stringify({ type }),
+        })
+      : Promise.resolve({ success: true }),
   setPlaybackActive: (sessionId: string, active: boolean) =>
     fetchApi<void>("/api/stream/activity", {
       method: "POST",

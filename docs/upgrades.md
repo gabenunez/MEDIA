@@ -8,10 +8,14 @@ Linux/systemd and source installs use staged blue/green releases.
 4. Start the candidate API and web server on the inactive loopback slot while the current release keeps serving traffic.
 5. Check `/api/health` and the web entry point.
 6. Atomically switch the stable public gateway to the candidate slot.
-7. Let the previous slot drain active requests, HLS sessions, and offline encodes, then retire it.
+7. Let the previous slot drain active requests and HLS sessions, then retire it.
 8. Sync the checked-out source in the install root to the promoted release and prune old staged builds.
 
 The public listener is owned by the stable runtime supervisor, so the gateway PID does not change during a normal upgrade. Existing direct streams continue on the old slot until they finish. HLS transcodes use shared cache ownership markers, allowing the new slot to serve continued playlist and segment requests without starting a duplicate encoder. If an old slot must be retired at the drain timeout, partial HLS output is preserved so the new slot can resume it.
+
+## Update discovery
+
+The server checks `https://www.projectmedia.app/api/update-feed/` for release metadata. The website refreshes its public GitHub release lookup at most once every five minutes and serves the cached stable and beta releases, so MEDIA! servers do not call the GitHub API directly. Set `MEDIA_UPDATE_FEED_URL` to point an install at a different compatible feed.
 
 ## Commands
 
@@ -29,7 +33,7 @@ In-app updates trigger the same flow. Changing `server.public_prefix` from Setti
 - Database backups are written to `data/.deploy/backups/` and the newest five are kept.
 - The candidate's migrations are tested against a snapshot before the live database is touched.
 - Health checks verify the expected release ID through the public gateway, not just an open port.
-- Failed candidate health checks leave the active slot serving.
+- Failed candidate health checks leave the active slot serving and persist the captured candidate error in the update dialog and Settings for copying.
 - A failure after gateway promotion automatically switches back while the previous slot is still alive.
 - If the active slot later stops becoming healthy, the runtime supervisor automatically starts and promotes the previous release without changing the public gateway process.
 - The runtime supervisor is wrapped by a service loop so a crashed supervisor is restarted automatically, including on non-systemd seedboxes.
@@ -38,5 +42,7 @@ In-app updates trigger the same flow. Changing `server.public_prefix` from Setti
 - Release retention defaults to four builds and can be adjusted with `MEDIA_KEEP_RELEASES`.
 - Active request/stream draining defaults to 120 seconds and can be adjusted with `MEDIA_DRAIN_TIMEOUT_SECONDS`.
 - Automatic release failover defaults to 30 seconds of sustained unhealthiness and can be adjusted with `MEDIA_FAILOVER_TIMEOUT_SECONDS`.
+- Transient web health timeouts are retried before a slot is marked unhealthy, protecting healthy releases from short render or proxy stalls.
+- Automatic failover prefers healthy staged releases over the synced install checkout, whose compiled artifacts can lag behind synced source files.
 
 For installs that predate staged releases, the first transition adopts the stable gateway once. Subsequent upgrades do not restart the service.

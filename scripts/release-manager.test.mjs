@@ -69,7 +69,10 @@ function stubApiSource() {
 import http from "node:http";
 import path from "node:path";
 const version = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8")).version;
-if (fs.existsSync(path.resolve(process.cwd(), ".stub-fail"))) process.exit(1);
+if (fs.existsSync(path.resolve(process.cwd(), ".stub-fail"))) {
+  console.error("stub API failed with a deliberate error");
+  process.exit(1);
+}
 const port = Number(process.env.MEDIA_INTERNAL_API_PORT);
 const server = http.createServer((req, res) => {
   if (req.url === "/api/health") {
@@ -97,7 +100,14 @@ import path from "node:path";
 const version = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8")).version;
 if (fs.existsSync(path.resolve(process.cwd(), ".stub-fail"))) process.exit(1);
 const port = Number(process.env.PORT);
+const transientMarker = path.resolve(process.cwd(), ".stub-once");
 const server = http.createServer((req, res) => {
+  if (fs.existsSync(transientMarker)) {
+    fs.rmSync(transientMarker, { force: true });
+    res.writeHead(503, { "Content-Type": "text/plain" });
+    res.end("transient");
+    return;
+  }
   res.writeHead(200, { "Content-Type": "text/plain" });
   res.end("web:" + version + ":" + req.url);
 });
@@ -476,7 +486,7 @@ describe("release manager blue/green flow", () => {
       const runtimePid = Number(
         (() => {
           try {
-            return fs.readFileSync(path.join(home, ".config/media-app/reel.pid"), "utf8");
+            return fs.readFileSync(path.join(home, ".config/media-app/media.pid"), "utf8");
           } catch {
             return "0";
           }
@@ -549,14 +559,26 @@ describe("release manager blue/green flow", () => {
     };
 
     try {
-      await expect(
-        runCommand(
+      let failure = null;
+      try {
+        await runCommand(
           process.execPath,
           [path.join(install, "scripts/release-manager.mjs"), "update"],
           { ...env, MEDIA_RELEASE_SOURCE_DIR: source },
           install,
-        ),
-      ).rejects.toThrow();
+        );
+      } catch (err) {
+        failure = err;
+      }
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure.message).toContain("stub API failed with a deliberate error");
+      expect(failure.message).toContain("API exited (1)");
+      const saved = JSON.parse(
+        fs.readFileSync(path.join(home, ".config", "media-app", "update-progress.json"), "utf8"),
+      );
+      expect(saved.phase).toBe("failed");
+      expect(saved.error).toContain("stub API failed with a deliberate error");
+      expect(saved.error).toContain("API exited (1)");
       expect(await (await fetch(`http://127.0.0.1:${publicPort}/`)).text()).toBe("legacy");
     } finally {
       if (legacyServer.exitCode === null) legacyServer.kill("SIGKILL");
@@ -620,6 +642,15 @@ describe("release manager blue/green flow", () => {
           install,
         ),
       );
+      const transientMarker = path.join(before.state.slots.green.releaseDir, ".stub-once");
+      fs.writeFileSync(transientMarker, "");
+      for (let attempt = 0; attempt < 100 && fs.existsSync(transientMarker); attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      expect(fs.existsSync(transientMarker)).toBe(false);
+      await new Promise((resolve) => setTimeout(resolve, 4_000));
+      expect((await waitForHealth(publicPort, 5_000, "2.0.0")).version).toBe("2.0.0");
+
       fs.writeFileSync(path.join(before.state.slots.green.releaseDir, ".stub-fail"), "");
       await stopPid(before.slots.green.pid);
       await waitForHealth(publicPort, 20_000, null, "root-v1.0.0");
@@ -714,15 +745,15 @@ describe("release manager blue/green flow", () => {
       await stopPid(status.gateway.pid);
       await stopPid(status.slots.green.pid);
     } catch (err) {
-      const reelLog = (() => {
-        try { return fs.readFileSync(path.join(home, ".config/media-app/reel.log"), "utf8"); }
+      const mediaLog = (() => {
+        try { return fs.readFileSync(path.join(home, ".config/media-app/media.log"), "utf8"); }
         catch { return ""; }
       })();
       const slotLog = (() => {
         try { return fs.readFileSync(path.join(home, ".config/media-app/slot-green.log"), "utf8"); }
         catch { return ""; }
       })();
-      throw new Error(`${err instanceof Error ? err.message : err}\n--- reel ---\n${reelLog}\n--- slot ---\n${slotLog}`);
+      throw new Error(`${err instanceof Error ? err.message : err}\n--- media ---\n${mediaLog}\n--- slot ---\n${slotLog}`);
     } finally {
       if (legacyServer.exitCode === null) legacyServer.kill("SIGKILL");
     }
@@ -852,7 +883,7 @@ describe("release manager blue/green flow", () => {
 
       fs.writeFileSync(
         path.join(install, "config.yaml"),
-        "server:\n  port: 8096\n  host: 127.0.0.1\n  public_prefix: /reel\n\ndata_dir: ./data\n",
+        "server:\n  port: 8096\n  host: 127.0.0.1\n  public_prefix: /media-app\n\ndata_dir: ./data\n",
       );
       await runCommand(
         process.execPath,
@@ -863,7 +894,7 @@ describe("release manager blue/green flow", () => {
       expect((await waitForHealth(publicPort, 20_000, "2.0.0")).version).toBe("2.0.0");
       const prefixed = await fetch(`http://127.0.0.1:${publicPort}/`, { redirect: "manual" });
       expect(prefixed.status).toBe(302);
-      expect(prefixed.headers.get("location")).toBe("/reel/");
+      expect(prefixed.headers.get("location")).toBe("/media-app/");
       const prefixedStatus = JSON.parse(
         await runCommand(
           process.execPath,
@@ -872,7 +903,7 @@ describe("release manager blue/green flow", () => {
           install,
         ),
       );
-      expect(prefixedStatus.state.publicPrefix).toBe("/reel");
+      expect(prefixedStatus.state.publicPrefix).toBe("/media-app");
       expect(prefixedStatus.gateway.pid).toBe(gatewayPid);
 
       await runCommand(

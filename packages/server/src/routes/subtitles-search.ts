@@ -4,6 +4,11 @@ import { eq } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/index.js";
 import type { ConfigManager } from "../config.js";
 import type { SubtitleService } from "../services/subtitles.js";
+import { ProfileService } from "../services/profiles.js";
+import {
+  SubtitleDownloadGrantStore,
+  type SubtitleDownloadProvider,
+} from "../services/subtitle-download-grants.js";
 import { OpenSubtitlesService } from "../services/opensubtitles.js";
 import { computeOpenSubtitlesHash } from "../utils/opensubtitles-hash.js";
 import { WyzieService } from "../services/wyzie.js";
@@ -11,12 +16,26 @@ import { mergeSubtitleSearchResults } from "../utils/subtitle-search-merge.js";
 import {
   mediaItems,
   movieFiles,
+  subtitles,
   tvEpisodes,
   tvSeasons,
 } from "../db/schema.js";
 import { errorMessage } from "./util.js";
 
-type SubtitleProvider = "opensubtitles" | "wyzie";
+type SubtitleProvider = SubtitleDownloadProvider;
+
+function parsePositiveId(value: string | number | undefined): number | null {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function parseMediaType(value: unknown): "movie" | "episode" | null {
+  return value === "movie" || value === "episode" ? value : null;
+}
 
 async function resolvePlaybackContext(
   db: DatabaseInstance,
@@ -86,14 +105,41 @@ export async function subtitleSearchRoutes(
 ) {
   const openSubtitles = new OpenSubtitlesService(configManager);
   const wyzie = new WyzieService(configManager);
+  const profiles = new ProfileService(db);
+  const downloadGrants = new SubtitleDownloadGrantStore();
+
+  async function canAccessFile(
+    request: Parameters<ProfileService["current"]>[0],
+    fileId: number,
+    type: "movie" | "episode",
+  ): Promise<boolean> {
+    const profile = await profiles.current(request);
+    return profiles.canAccessFile(profile, fileId, type);
+  }
+
+  async function canAccessSubtitle(
+    request: Parameters<ProfileService["current"]>[0],
+    subtitle: typeof subtitles.$inferSelect,
+  ): Promise<boolean> {
+    const fileId = subtitle.movieFileId ?? subtitle.episodeId;
+    if (!fileId) return false;
+    return canAccessFile(
+      request,
+      fileId,
+      subtitle.movieFileId != null ? "movie" : "episode",
+    );
+  }
 
   app.get<{ Querystring: { fileId?: string; type?: "movie" | "episode" } }>(
     "/api/subtitles/list",
     async (request, reply) => {
-      const fileId = parseInt(request.query.fileId ?? "", 10);
-      const type = request.query.type ?? "movie";
-      if (!fileId) {
-        return reply.status(400).send({ error: "fileId is required" });
+      const fileId = parsePositiveId(request.query.fileId);
+      const type = parseMediaType(request.query.type ?? "movie");
+      if (!fileId || !type) {
+        return reply.status(400).send({ error: "fileId and a valid type are required" });
+      }
+      if (!(await canAccessFile(request, fileId, type))) {
+        return reply.status(404).send({ error: "File not found" });
       }
 
       const tracks =
@@ -116,12 +162,15 @@ export async function subtitleSearchRoutes(
       languages?: string;
     };
   }>("/api/subtitles/search", async (request, reply) => {
-    const fileId = parseInt(request.query.fileId ?? "", 10);
-    const type = request.query.type ?? "movie";
-    const languages = request.query.languages ?? "en";
+    const fileId = parsePositiveId(request.query.fileId);
+    const type = parseMediaType(request.query.type ?? "movie");
+    const languages = (request.query.languages ?? "en").trim().slice(0, 80);
 
-    if (!fileId) {
-      return reply.status(400).send({ error: "fileId is required" });
+    if (!fileId || !type) {
+      return reply.status(400).send({ error: "fileId and a valid type are required" });
+    }
+    if (!(await canAccessFile(request, fileId, type))) {
+      return reply.status(404).send({ error: "File not found" });
     }
 
     const osConfigured = openSubtitles.isConfigured();
@@ -228,8 +277,26 @@ export async function subtitleSearchRoutes(
       });
     }
 
+    const profile = await profiles.current(request);
+    const results = mergeSubtitleSearchResults(groups).map((result) => {
+      const provider = result.provider ?? "opensubtitles";
+      const downloadToken = downloadGrants.issue({
+        profileId: profile.id,
+        provider,
+        targetFileId: fileId,
+        targetType: type,
+        sourceFileId: provider === "opensubtitles" ? result.fileId : undefined,
+        sourceUrl: provider === "wyzie" ? result.url : undefined,
+        sourceId: result.id,
+        language: result.language,
+        release: result.release,
+      });
+      const { url: _privateDownloadUrl, ...publicResult } = result;
+      return { ...publicResult, downloadToken };
+    });
+
     return {
-      results: mergeSubtitleSearchResults(groups),
+      results,
       context: {
         title: context.title,
         year: context.year,
@@ -245,35 +312,44 @@ export async function subtitleSearchRoutes(
       fileId: number;
       type: "movie" | "episode";
       provider?: SubtitleProvider;
-      opensubtitlesFileId?: number;
-      wyzieUrl?: string;
-      wyzieId?: string;
-      language: string;
-      release: string;
+      downloadToken: string;
     };
   }>("/api/subtitles/download", async (request, reply) => {
-    const {
-      fileId,
-      type,
-      provider = "opensubtitles",
-      opensubtitlesFileId,
-      wyzieUrl,
-      wyzieId,
-      language,
-      release,
-    } = request.body;
-
-    if (!fileId || !language) {
+    const { fileId, type, provider, downloadToken } = request.body ?? {};
+    const parsedFileId = parsePositiveId(fileId);
+    const parsedType = parseMediaType(type);
+    if (
+      !parsedFileId ||
+      !parsedType ||
+      typeof downloadToken !== "string" ||
+      (provider !== undefined && provider !== "opensubtitles" && provider !== "wyzie")
+    ) {
       return reply.status(400).send({ error: "Invalid download request" });
     }
+    if (!(await canAccessFile(request, parsedFileId, parsedType))) {
+      return reply.status(404).send({ error: "File not found" });
+    }
 
-    const context = await resolvePlaybackContext(db, fileId, type);
+    const profile = await profiles.current(request);
+    const grant = downloadGrants.take(downloadToken, {
+      profileId: profile.id,
+      provider,
+      targetFileId: parsedFileId,
+      targetType: parsedType,
+    });
+    if (!grant) {
+      return reply.status(400).send({
+        error: "This subtitle option expired. Search again to refresh it.",
+      });
+    }
+
+    const context = await resolvePlaybackContext(db, parsedFileId, parsedType);
     if (!context || !fs.existsSync(context.filePath)) {
       return reply.status(404).send({ error: "File not found" });
     }
 
-    if (provider === "wyzie") {
-      if (!wyzieUrl) {
+    if (grant.provider === "wyzie") {
+      if (!grant.sourceUrl) {
         return reply.status(400).send({ error: "Invalid download request" });
       }
       if (!wyzie.isConfigured()) {
@@ -284,7 +360,7 @@ export async function subtitleSearchRoutes(
 
       let content: string;
       try {
-        ({ content } = await wyzie.downloadSubtitleFile(wyzieUrl));
+        ({ content } = await wyzie.downloadSubtitleFile(grant.sourceUrl));
       } catch (err) {
         return reply.status(400).send({
           error: errorMessage(err, "Failed to download subtitle file"),
@@ -295,9 +371,9 @@ export async function subtitleSearchRoutes(
         const track = await subtitleService.attachWyzieDownload({
           movieFileId: context.movieFileId,
           episodeId: context.episodeId,
-          wyzieId: wyzieId || wyzieUrl,
-          language,
-          release: release || "Downloaded subtitle",
+          wyzieId: grant.sourceId,
+          language: grant.language,
+          release: grant.release,
           rawContent: content,
         });
         return { success: true, track };
@@ -310,11 +386,7 @@ export async function subtitleSearchRoutes(
       }
     }
 
-    if (!opensubtitlesFileId) {
-      return reply.status(400).send({ error: "Invalid download request" });
-    }
-
-    if (!openSubtitles.isConfigured()) {
+    if (!grant.sourceFileId || !openSubtitles.isConfigured()) {
       return reply.status(400).send({
         error: "OpenSubtitles API key is not configured — add one in Settings",
       });
@@ -322,7 +394,7 @@ export async function subtitleSearchRoutes(
 
     let content: string;
     try {
-      ({ content } = await openSubtitles.downloadSubtitleFile(opensubtitlesFileId));
+      ({ content } = await openSubtitles.downloadSubtitleFile(grant.sourceFileId));
     } catch (err) {
       const message = errorMessage(err, "Failed to download subtitle file");
       return reply.status(400).send({ error: message });
@@ -332,12 +404,11 @@ export async function subtitleSearchRoutes(
       const track = await subtitleService.attachOpenSubtitlesDownload({
         movieFileId: context.movieFileId,
         episodeId: context.episodeId,
-        opensubtitlesFileId,
-        language,
-        release: release || "Downloaded subtitle",
+        opensubtitlesFileId: grant.sourceFileId,
+        language: grant.language,
+        release: grant.release,
         rawContent: content,
       });
-
       return { success: true, track };
     } catch (err) {
       const message = errorMessage(err, "Failed to save subtitle");
@@ -351,8 +422,14 @@ export async function subtitleSearchRoutes(
   app.delete<{ Params: { id: string } }>(
     "/api/subtitles/:id",
     async (request, reply) => {
-      const id = parseInt(request.params.id, 10);
+      const id = parsePositiveId(request.params.id);
       if (!id) return reply.status(400).send({ error: "Invalid subtitle id" });
+      const subtitle = await db.query.subtitles.findFirst({
+        where: eq(subtitles.id, id),
+      });
+      if (!subtitle || !(await canAccessSubtitle(request, subtitle))) {
+        return reply.status(404).send({ error: "Subtitle not found" });
+      }
 
       await subtitleService.deleteSubtitle(id);
       return { success: true };

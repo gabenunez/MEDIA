@@ -51,21 +51,45 @@ Selecting a bitmap track starts an HLS transcode at the current position and bur
 Bitmap burn-in has intentional limitations:
 
 - Timing and positioning are baked into the encoded video, so the in-player subtitle offset controls are hidden.
-- The track is not available on downloaded offline files.
 - Selecting or clearing a bitmap track restarts the stream at the current playback position.
 - Burned bitmap output goes through the normal CPU or hardware H.264 encoder path.
 
-## Playback session dashboard
+## Intro and credits detection
 
-Open **Settings → Playback sessions** to see live HLS activity. The dashboard polls the server every two seconds and shows:
+MEDIA! learns intros locally from each TV season separately. Shows that change their theme music or opening length between seasons keep an independent intro match for each season. Embedded chapter names such as Intro, Opening Credits, and End Credits take priority when a file provides them.
 
-- Active and starting transcodes/remuxes, with media title and episode label.
-- Quality tier, CPU or hardware encoder, selected audio track, and burned bitmap subtitle.
-- Encoded duration, progress, segment count, elapsed time, and hardware fallback details.
-- A Stop action for one session or all active sessions.
-- A short in-memory history of recently completed, failed, or stopped sessions.
+Movie credits detection scans the final part of the file for a sustained drop in motion, picture changes, and audio energy. It favors precision: a short quiet scene followed by several minutes of story is ignored. When a recognizable post-credits scene follows the credits, Skip credits jumps to that scene instead of the end of the file. Episodes use embedded credits chapters when they are present and do not run the movie credits scan.
 
-The list is intentionally limited to HLS work because direct play and native in-place audio switching do not start an encoder. Session history is kept in memory and resets when the MEDIA! server restarts.
+Movie credits inference samples the final 10% of the file, capped at 15 minutes. Intro matching samples the opening 15% of each episode first, up to 8 minutes, then retries with a wider 30% window, up to 15 minutes, for episodes that did not match. It compares several representative episodes per season with quarter-second audio alignment, then grows each matched episode's start and end independently so different cold-open lengths and intro durations are handled.
+
+For recap-style shows whose clips change every episode, such as Dance Moms, a season with no recurring audio intro falls back to reading the opening on-screen lower-thirds. Text such as PREVIOUSLY ON and COMING UP is confirmed with OCR, and the pre-roll block is saved as the episode intro. This OCR fallback uses Tesseract when it is available and is included in the Docker image.
+
+Analysis runs in the background, one file at a time, at low process priority. It pauses while media is streaming and throttles itself during thumbnail work. The player highlights detected intro and credits regions on the seek bar, offers themed Skip intro or Skip credits controls in the bottom-right while the playhead is inside a region, and opens the next episode card when regular end credits begin. The skip control lifts above the player chrome while controls are visible and shifts beside the next episode card during credits. Skip intro fades after 25% of the title has played and becomes inert and unfocusable, while Skip credits stays available.
+
+## Background job progress
+
+Open **Settings → Playback → Background jobs** to see live progress for background media work. The dashboard polls the server every few seconds and shows:
+
+- Movie credits, episode credits, and season intro analysis, each with completed and total counts.
+- The title currently being analyzed and its stage, such as checking embedded chapters, sampling audio, analyzing picture, or matching intro music.
+- Timeline preview sprites, including completed files and frame progress for the sprite currently being built.
+- Whether a job is running, waiting, paused for playback, or up to date.
+
+Background work pauses while a stream is active and resumes automatically after playback finishes.
+
+## Playback activity dashboard
+
+Open **Settings → Playback → Playback sessions** to see open playback across profiles together with live HLS activity. The dashboard polls the server every three seconds and shows:
+
+- Browser and Android TV watch pages that are open across configured profiles, including paused playback, newest heartbeat first, with an explicit Playing or Paused label and the profile badge when profiles exist. Open titles appear even before their first saved progress row.
+- Watch percentage, time left, next-episode state, poster artwork, and last heartbeat for each title. Titles without saved progress start at 0%.
+- Recent progress-only activity from older clients for 30 seconds, so compatibility is kept during a rolling update.
+- An explicit `Transcoding`, `Remuxing · not transcoding`, or `Not transcoding` label on every watching row.
+- Matching encoder details for active work, including quality, CPU or hardware encoder, selected audio track, burned bitmap subtitle, encoding progress, elapsed time, and fallback details.
+- Standalone active transcode/remux rows when an encoder session has no saved watch progress yet.
+- A Stop action for one session or all active sessions, plus a short in-memory history of recently completed, failed, or stopped sessions.
+
+The combined view is restricted to Owner and Adult profiles. Kids profiles receive no dashboard view and the server rejects the API request with HTTP 403. Direct play and native in-place audio switching do not start an encoder, so current titles without a matching HLS job are labeled `Not transcoding`. Device presence closes immediately when a watch page exits and expires after two minutes without a heartbeat so an abandoned device cannot stay listed. Session history and presence are kept in memory and reset when the MEDIA! server restarts.
 
 
 ## Server restarts and TV reconnects

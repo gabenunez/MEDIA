@@ -212,17 +212,41 @@ export function WatchLoadingSkeleton() {
 
 export function SettingsCardsSkeleton() {
   return (
-    <div className="space-y-4" aria-hidden="true">
-      {[4, 3, 4].map((lines, cardIndex) => (
-        <Card key={cardIndex} className={cardIndex === 0 ? "min-h-[10rem]" : cardIndex === 1 ? "min-h-[8rem]" : undefined}>
-          <CardContent className="space-y-3 p-4 sm:p-5">
-            <Skeleton className="h-5 w-40 rounded-md" />
-            {Array.from({ length: lines }).map((_, line) => (
-              <Skeleton key={line} className="h-10 w-full rounded-lg" />
-            ))}
-          </CardContent>
-        </Card>
-      ))}
+    <div className="space-y-5" aria-hidden="true">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <Skeleton className="h-3 w-24 rounded-md" />
+          <Skeleton className="mt-2 h-10 w-40 rounded-xl" />
+        </div>
+        <Skeleton className="h-7 w-44 rounded-full" />
+      </header>
+      <div className="flex min-h-[52px] items-center gap-2 rounded-2xl bg-card/80 p-1.5 ring-1 ring-border/50">
+        {[88, 82, 104, 86, 72].map((width, index) => (
+          <Skeleton
+            key={width}
+            className="h-10 rounded-xl"
+            style={{ width: `${width}px`, opacity: index === 0 ? 1 : 0.55 }}
+          />
+        ))}
+        <Skeleton className="ml-auto hidden h-9 w-[205px] rounded-xl md:block" />
+      </div>
+      <div>
+        <Skeleton className="h-7 w-32 rounded-lg" />
+        <Skeleton className="mt-2 h-4 w-80 max-w-full rounded-md" />
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.82fr)]">
+        {[4, 3].map((lines, cardIndex) => (
+          <Card key={cardIndex} className={cardIndex === 0 ? "min-h-[10rem]" : "min-h-[8rem]"}>
+            <CardContent className="space-y-3 p-4 sm:p-5">
+              <Skeleton className="h-6 w-44 rounded-md" />
+              <Skeleton className="h-4 w-64 max-w-full rounded-md" />
+              {Array.from({ length: lines }).map((_, line) => (
+                <Skeleton key={line} className="h-12 w-full rounded-xl" />
+              ))}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
     </div>
   );
 }
@@ -267,7 +291,7 @@ export function SettingsLoadingSkeleton() {
           </div>
         </div>
       ) : (
-        <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+        <div className="mx-auto max-w-[72rem] px-4 py-6 sm:px-6 sm:py-8">
           <SettingsCardsSkeleton />
         </div>
       )}

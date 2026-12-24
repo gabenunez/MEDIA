@@ -17,6 +17,7 @@ import { TvPlaybackOptions } from "@/components/tv/tv-playback-options";
 import { TvEpisodeActions } from "@/components/tv/tv-episode-actions";
 import { DirectDownloadButton } from "@/components/direct-download-button";
 import { WebEpisodeActionSheet } from "@/components/web-episode-action-sheet";
+import { WebSeasonPicker } from "@/components/web-season-picker";
 import { TvSectionHeading } from "@/components/tv/tv-page-header";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { TvRow, tvScrollRowClassName } from "@/components/tv/tv-row";
@@ -40,6 +41,7 @@ import { MediaTitle } from "@/components/media-title";
 import { invalidateApiCache } from "@/lib/api-cache";
 import { api } from "@/lib/api";
 import { hasAndroidUhdDisplay } from "@/lib/android-bridge";
+import { useHighResolutionArtwork, useWebHdArtwork } from "@/lib/use-web-hd-artwork";
 import type { MediaItem } from "@/lib/api";
 import type { MediaDetail } from "@/app/media/types";
 import { useMediaPageData } from "@/lib/use-media-page-data";
@@ -102,7 +104,8 @@ function EpisodeStillArtwork({
   priority: boolean;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
-  const src = stillPath ? tvImageUrl(stillPath) : null;
+  const hd = useHighResolutionArtwork();
+  const src = stillPath ? tvImageUrl(stillPath, { hd }) : null;
   if (!src || failed === src) {
     return <EpisodeSpriteArtwork episodeId={episodeId} episodeNumber={episodeNumber} />;
   }
@@ -292,6 +295,7 @@ function TvMediaViewContent({
   const episodeSectionRef = useRef<HTMLElement>(null);
   const seasonSwitchRef = useRef<HTMLButtonElement | null>(null);
   const [nativeUhd, setNativeUhd] = useState(false);
+  const webHd = useWebHdArtwork();
   const [failedArtwork, setFailedArtwork] = useState<Set<string>>(() => new Set());
   const markArtworkFailed = useCallback((url: string | null) => {
     if (!url) return;
@@ -455,8 +459,9 @@ function TvMediaViewContent({
     return () => cancelAnimationFrame(frame);
   }, [media.id, serverShell, web, nextEpisode?.id, movieFile?.id]);
 
-  const backdropUrl = tvImageUrl(media.backdropPath, { hd: true });
-  const posterUrl = tvImageUrl(media.posterPath, { hd: true });
+  const heroHd = web && webHd ? "original" : true;
+  const backdropUrl = tvImageUrl(media.backdropPath, { hd: heroHd });
+  const posterUrl = tvImageUrl(media.posterPath, { hd: heroHd });
   const rawBackdrop = backdropUrl ?? (showSeasons ? posterUrl : null);
   const backdrop = rawBackdrop && !failedArtwork.has(rawBackdrop) ? rawBackdrop : null;
   const posterAvailable = posterUrl && !failedArtwork.has(posterUrl) ? posterUrl : null;
@@ -687,31 +692,43 @@ function TvMediaViewContent({
               >
                 Episodes
               </TvSectionHeading>
-              <div
-                data-tv-row=""
-                data-tv-content-row=""
-                data-tv-scroll-row=""
-                data-tv-media-seasons=""
-                role="group"
-                aria-label="Seasons"
-                className={cn(tvScrollRowClassName, "tv-media-season-row")}
-              >
-                {seasons.map((option) => (
-                  <TvFocusButton
-                    key={option.id}
-                    variant="chip"
-                    selected={season?.id === option.id}
-                    onClick={(event) => {
-                      if (option.id === season?.id) return;
-                      seasonSwitchRef.current = event.currentTarget;
-                      setSelectedSeasonId(option.id);
-                    }}
-                    className="px-4 py-2 text-sm"
-                  >
-                    <span className="block truncate">{option.name ?? `Season ${option.seasonNumber}`}</span>
-                  </TvFocusButton>
-                ))}
-              </div>
+              {web ? (
+                <WebSeasonPicker
+                  seasons={seasons}
+                  selectedSeasonId={season?.id ?? null}
+                  onSelect={(option, button) => {
+                    if (option.id === season?.id) return;
+                    seasonSwitchRef.current = button;
+                    setSelectedSeasonId(option.id);
+                  }}
+                />
+              ) : (
+                <div
+                  data-tv-row=""
+                  data-tv-content-row=""
+                  data-tv-scroll-row=""
+                  data-tv-media-seasons=""
+                  role="group"
+                  aria-label="Seasons"
+                  className={cn(tvScrollRowClassName, "tv-media-season-row")}
+                >
+                  {seasons.map((option) => (
+                    <TvFocusButton
+                      key={option.id}
+                      variant="chip"
+                      selected={season?.id === option.id}
+                      onClick={(event) => {
+                        if (option.id === season?.id) return;
+                        seasonSwitchRef.current = event.currentTarget;
+                        setSelectedSeasonId(option.id);
+                      }}
+                      className="px-4 py-2 text-sm"
+                    >
+                      <span className="block truncate">{option.name ?? `Season ${option.seasonNumber}`}</span>
+                    </TvFocusButton>
+                  ))}
+                </div>
+              )}
             </header>
 
             {episodes.length ? (

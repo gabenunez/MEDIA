@@ -8,7 +8,6 @@ import {
   Loader2,
   Plus,
   Users,
-  X,
 } from "lucide-react";
 import { useProfiles } from "@/components/profile-provider";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -110,6 +109,7 @@ export function ProfileChooser({
     <div
       ref={containerRef}
       data-profile-chooser=""
+      data-tv-focus-trap={isTv ? "" : undefined}
       className={cn(
         "fixed inset-0 z-[70] overflow-y-auto bg-background text-foreground",
         isTv && "tv-ui",
@@ -119,7 +119,11 @@ export function ProfileChooser({
       <div className="pointer-events-none fixed inset-0 opacity-20 [background-image:linear-gradient(rgba(47,255,229,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(47,255,229,0.08)_1px,transparent_1px)] [background-size:86px_86px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_72%)]" />
 
       <div className="relative mx-auto flex min-h-full w-full max-w-6xl flex-col px-5 py-6 sm:px-8 lg:px-10">
-        <header className="flex items-center justify-between gap-4">
+        <header
+          className="flex items-center justify-between gap-4"
+          inert={pinProfile ? true : undefined}
+          aria-hidden={pinProfile ? true : undefined}
+        >
           <div className="flex items-center gap-2.5">
             <span className="inline-flex h-9 items-center text-2xl font-black tracking-[-0.08em]">
               <span className="text-primary">M</span>
@@ -129,8 +133,8 @@ export function ProfileChooser({
               Profiles
             </span>
           </div>
-          <div className="flex items-center gap-1">
-            {mode === "page" && canManage && !isTv ? (
+          {mode === "page" && canManage && !isTv ? (
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => router.push(routes.profiles())}
@@ -139,21 +143,15 @@ export function ProfileChooser({
                 <Users className="h-4 w-4" aria-hidden="true" />
                 Manage profiles
               </button>
-            ) : null}
-            {mode === "page" ? (
-              <button
-                type="button"
-                onClick={() => router.replace(routes.home())}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-                Close
-              </button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </header>
 
-        <main className={cn("flex flex-1 flex-col items-center justify-center", isTv ? "py-2" : "py-8")}>
+        <main
+          className={cn("flex flex-1 flex-col items-center justify-center", isTv ? "py-2" : "py-8")}
+          inert={pinProfile ? true : undefined}
+          aria-hidden={pinProfile ? true : undefined}
+        >
           <p className={cn("font-extrabold uppercase tracking-[0.2em] text-primary", isTv ? "text-[9px]" : "text-[11px]")}>
             {isTv ? "MEDIA!" : "Profiles"}
           </p>
@@ -164,7 +162,7 @@ export function ProfileChooser({
             data-profile-grid=""
             data-tv-row={isTv ? "" : undefined}
             data-tv-content-row={isTv ? "" : undefined}
-            data-tv-wrap-nav={isTv ? "" : undefined}
+            data-tv-flow-grid={isTv ? "" : undefined}
             className={cn(
               "flex w-full max-w-5xl flex-wrap items-stretch justify-center",
               isTv ? "mt-4 gap-3" : "mt-9 gap-4",
@@ -238,16 +236,6 @@ export function ProfileChooser({
 
         </main>
 
-        {isTv ? (
-          <footer className="flex items-center justify-between gap-4 border-t border-border/40 pb-1 pt-3 text-[9px] text-muted-foreground">
-            <div className="flex items-center gap-4">
-              <span>D-pad to move</span>
-              <span>OK to switch</span>
-              {mode === "page" ? <span>Back to close</span> : null}
-            </div>
-            <span>Moving focus doesn&apos;t switch profiles. Press OK to confirm.</span>
-          </footer>
-        ) : null}
       </div>
 
       {notice ? (
@@ -261,7 +249,8 @@ export function ProfileChooser({
           <form
             data-tv-row={isTv ? "" : undefined}
             data-tv-content-row={isTv ? "" : undefined}
-            data-tv-vertical={isTv ? "" : undefined}
+            data-tv-flow-grid={isTv ? "" : undefined}
+            data-tv-focus-trap={isTv ? "" : undefined}
             onSubmit={(event) => {
               event.preventDefault();
               if (!pin.trim()) return;

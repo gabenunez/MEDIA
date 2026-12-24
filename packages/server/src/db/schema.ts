@@ -144,6 +144,10 @@ export const tvEpisodes = sqliteTable(
     width: integer("width"),
     height: integer("height"),
     stillPath: text("still_path"),
+    markersAnalyzedMtimeMs: integer("markers_analyzed_mtime_ms"),
+    markersAnalyzerVersion: integer("markers_analyzer_version"),
+    markersIntroAnalyzedMtimeMs: integer("markers_intro_analyzed_mtime_ms"),
+    markersIntroAnalyzerVersion: integer("markers_intro_analyzer_version"),
     airDate: text("air_date"),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
@@ -173,12 +177,44 @@ export const movieFiles = sqliteTable(
     audioCodec: text("audio_codec"),
     width: integer("width"),
     height: integer("height"),
+    markersAnalyzedMtimeMs: integer("markers_analyzed_mtime_ms"),
+    markersAnalyzerVersion: integer("markers_analyzer_version"),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
       .$defaultFn(() => new Date()),
   },
   (table) => ({
     mediaItemIdIdx: index("movie_files_media_item_id_idx").on(table.mediaItemId),
+  }),
+);
+
+export const playbackMarkers = sqliteTable(
+  "playback_markers",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    fileType: text("file_type", { enum: ["movie", "episode"] }).notNull(),
+    fileId: integer("file_id").notNull(),
+    kind: text("kind", { enum: ["intro", "credits"] }).notNull(),
+    startMs: integer("start_ms").notNull(),
+    endMs: integer("end_ms").notNull(),
+    skipToMs: integer("skip_to_ms").notNull(),
+    confidence: real("confidence").notNull(),
+    source: text("source", { enum: ["chapters", "hybrid", "manual"] }).notNull(),
+    algorithmVersion: integer("algorithm_version").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer("updated_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    fileKindUnique: uniqueIndex("playback_markers_file_kind_unique").on(
+      table.fileType,
+      table.fileId,
+      table.kind,
+    ),
+    fileIdx: index("playback_markers_file_idx").on(table.fileType, table.fileId),
   }),
 );
 
@@ -356,6 +392,7 @@ export type TvEpisode = typeof tvEpisodes.$inferSelect;
 export type MovieFile = typeof movieFiles.$inferSelect;
 export type Subtitle = typeof subtitles.$inferSelect;
 export type WatchProgress = typeof watchProgress.$inferSelect;
+export type PlaybackMarkerRow = typeof playbackMarkers.$inferSelect;
 export type Favorite = typeof favorites.$inferSelect;
 export type ScanJob = typeof scanJobs.$inferSelect;
 export type LibraryDeck = typeof libraryDecks.$inferSelect;

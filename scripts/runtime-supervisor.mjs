@@ -157,7 +157,7 @@ function ensureActiveState(config) {
 }
 
 function spawnGateway(config) {
-  const logFile = path.join(resolveConfigDir(), "reel.log");
+  const logFile = path.join(resolveConfigDir(), "media.log");
   ensureDir(path.dirname(logFile));
   const logFd = fs.openSync(logFile, "a");
   const child = spawn(process.execPath, [path.join(ROOT, "scripts", "public-gateway.mjs")], {
@@ -189,7 +189,7 @@ function saveGatewayInfo(status, config) {
 }
 
 const config = readConfigFields(path.join(ROOT, "config.yaml"));
-const configuredPort = Number(process.env.MEDIA_PORT || config.port || 8096);
+const configuredPort = Number(process.env.MEDIA_PORT || config.port || 1818);
 const configuredHost = process.env.MEDIA_HOST || config.host || "0.0.0.0";
 const configuredPrefix = normalizePublicPrefix(
   process.env.MEDIA_PUBLIC_PREFIX ?? config.publicPrefix,
@@ -361,8 +361,9 @@ function fallbackCandidates(state, failedSlot) {
   const seen = new Set();
   const opposite = failedSlot === "blue" ? "green" : "blue";
   const failedReleaseDir = state.slots?.[failedSlot]?.releaseDir || null;
-  const add = (slotHint, entry, prefixHint) => {
+  const add = (slotHint, entry, prefixHint, allowRoot = false) => {
     if (!entry?.releaseDir || !hasReleaseBuild(entry.releaseDir)) return;
+    if (!allowRoot && entry.releaseDir === ROOT) return;
     if (entry.releaseDir === failedReleaseDir) return;
     const slot = slotHint && slotHint !== failedSlot && SLOT_NAMES.includes(slotHint)
       ? slotHint
@@ -389,18 +390,6 @@ function fallbackCandidates(state, failedSlot) {
     state.previous?.publicPrefix ?? state.slots?.[state.previous?.slot]?.publicPrefix,
   );
   add(opposite, state.slots?.[opposite], state.slots?.[opposite]?.publicPrefix);
-  if (failedSlot && hasReleaseBuild(ROOT) && state.slots?.[failedSlot]?.releaseDir !== ROOT) {
-    add(
-      opposite,
-      {
-        releaseId: `root-${readPackageVersion(ROOT) || "current"}`,
-        releaseDir: ROOT,
-      },
-      state.previous?.releaseDir === ROOT
-        ? state.previous.publicPrefix
-        : config.publicPrefix,
-    );
-  }
   if (fs.existsSync(PATHS.releasesDir)) {
     try {
       const entries = fs
@@ -431,6 +420,33 @@ function fallbackCandidates(state, failedSlot) {
     } catch {
       // release scan is best effort
     }
+  }
+  // The root checkout can contain stale compiled artifacts after syncRootFromRelease.
+  // Use it only after every staged release has been considered.
+  add(
+    state.previous?.slot,
+    state.previous,
+    state.previous?.publicPrefix ?? state.slots?.[state.previous?.slot]?.publicPrefix,
+    true,
+  );
+  add(
+    opposite,
+    state.slots?.[opposite],
+    state.slots?.[opposite]?.publicPrefix,
+    true,
+  );
+  if (failedSlot && hasReleaseBuild(ROOT) && state.slots?.[failedSlot]?.releaseDir !== ROOT) {
+    add(
+      opposite,
+      {
+        releaseId: `root-${readPackageVersion(ROOT) || "current"}`,
+        releaseDir: ROOT,
+      },
+      state.previous?.releaseDir === ROOT
+        ? state.previous.publicPrefix
+        : config.publicPrefix,
+      true,
+    );
   }
   return candidates;
 }
@@ -504,6 +520,19 @@ async function attemptFailover(state, failedSlot) {
   }
 }
 
+async function healthySlotProbe(live, entry) {
+  if (!live?.ready || live.releaseDir !== entry.releaseDir) return false;
+  if ((await httpStatus(`http://127.0.0.1:${live.apiPort}/api/health`, 5_000)) !== 200) {
+    return false;
+  }
+  const webUrl = `http://127.0.0.1:${live.webPort}${entry.publicPrefix || ""}/`;
+  const healthyWeb = (status) => status > 0 && status < 500;
+  if (healthyWeb(await httpStatus(webUrl, 5_000))) return true;
+  // A single busy render or proxy handoff should not trigger rollback.
+  await sleep(300);
+  return healthyWeb(await httpStatus(webUrl, 5_000));
+}
+
 async function superviseSlots() {
   if (shuttingDown || failoverInProgress) return;
   const state = readActiveState(ROOT);
@@ -527,15 +556,7 @@ async function superviseSlots() {
   }
   ensureSlotRunning(slot, entry);
   const live = getLiveSlotStatus(ROOT, slot);
-  let healthy = false;
-  if (live?.ready && live.releaseDir === entry.releaseDir) {
-    const apiStatus = await httpStatus(`http://127.0.0.1:${live.apiPort}/api/health`, 1_500);
-    const webStatus = await httpStatus(
-      `http://127.0.0.1:${live.webPort}${entry.publicPrefix || ""}/`,
-      1_500,
-    );
-    healthy = apiStatus === 200 && webStatus > 0 && webStatus < 500;
-  }
+  const healthy = await healthySlotProbe(live, entry);
 
   const now = Date.now();
   if (healthy) {
@@ -637,7 +658,7 @@ function pruneLogs() {
   if (!fs.existsSync(script)) return;
   const configDir = resolveConfigDir();
   const retentionDays = process.env.MEDIA_LOG_RETENTION_DAYS || "30";
-  for (const name of ["reel.log", "slot-blue.log", "slot-green.log", "update.log"]) {
+  for (const name of ["media.log", "slot-blue.log", "slot-green.log", "update.log"]) {
     const file = path.join(configDir, name);
     if (!fs.existsSync(file)) continue;
     const child = spawn(process.execPath, [script, file, retentionDays], {

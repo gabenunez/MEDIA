@@ -9,7 +9,7 @@ import { Home, Heart, LibraryBig, Search, Settings, Users } from "lucide-react";
 import { PendingDownloadsStatus } from "@/components/pending-downloads-status";
 import { ScanProgressBanner } from "@/components/scan-progress";
 import { useScanStatus } from "@/components/scan-status-provider";
-import { MediaBang } from "@/components/media-icon";
+import { MediaWordmark } from "@/components/media-icon";
 import { TvSpatialNav } from "@/components/tv/tv-spatial-nav";
 import { tvNavItemClassName } from "@/components/tv/tv-focus-link";
 import {
@@ -156,7 +156,7 @@ export function TvShell({ children }: { children: React.ReactNode }) {
           inert
           aria-hidden={onWatch || undefined}
         >
-          <div className="tv-rail-brand" aria-hidden="true">MEDIA<MediaBang /></div>
+          <div className="tv-rail-brand" aria-hidden="true"><MediaWordmark /></div>
           <nav data-tv-row="" data-tv-nav-row="" data-tv-vertical="" aria-label="TV navigation">
             <TvNavButton href={routes.home()} label="Home" active={homeActive}>
               <Home aria-hidden="true" />

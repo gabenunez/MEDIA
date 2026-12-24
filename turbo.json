@@ -6,6 +6,10 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**", "out/**", ".next/**"]
     },
+    "@media-app/web#build": {
+      "dependsOn": ["^build", "@media-app/server#build"],
+      "outputs": [".next/**"]
+    },
     "dev": {
       "cache": false,
       "persistent": true

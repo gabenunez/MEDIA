@@ -45,18 +45,18 @@ describe("withPublicPrefix", () => {
   });
 
   it("prefixes API paths and origins for reverse-proxy installs", () => {
-    const config = configWithPrefix("/reel");
+    const config = configWithPrefix("/media-app");
     expect(withPublicPrefix(config, "/api/stream/1/hls/segment_001.ts")).toBe(
-      "/reel/api/stream/1/hls/segment_001.ts",
+      "/media-app/api/stream/1/hls/segment_001.ts",
     );
     expect(withPublicPrefix(config, "https://example.com")).toBe(
-      "https://example.com/reel",
+      "https://example.com/media-app",
     );
-    expect(withPublicPrefix(config, "https://example.com/reel")).toBe(
-      "https://example.com/reel",
+    expect(withPublicPrefix(config, "https://example.com/media-app")).toBe(
+      "https://example.com/media-app",
     );
-    expect(withPublicPrefix(config, "/reel/api/stream/1")).toBe(
-      "/reel/api/stream/1",
+    expect(withPublicPrefix(config, "/media-app/api/stream/1")).toBe(
+      "/media-app/api/stream/1",
     );
   });
 });
@@ -65,10 +65,10 @@ describe("toAbsoluteUrl", () => {
   it("joins cast base (with public_prefix) and API paths", () => {
     expect(
       toAbsoluteUrl(
-        "https://example.com/reel",
+        "https://example.com/media-app",
         "/api/stream/1/hls/segment_001.ts?type=movie",
       ),
-    ).toBe("https://example.com/reel/api/stream/1/hls/segment_001.ts?type=movie");
+    ).toBe("https://example.com/media-app/api/stream/1/hls/segment_001.ts?type=movie");
   });
 });
 
@@ -83,8 +83,8 @@ describe("getCastBaseUrl", () => {
       protocol: "http",
     } as unknown as FastifyRequest;
 
-    expect(getCastBaseUrl(request, configWithPrefix("/reel"))).toBe(
-      "https://media.example.com/reel",
+    expect(getCastBaseUrl(request, configWithPrefix("/media-app"))).toBe(
+      "https://media.example.com/media-app",
     );
   });
 
@@ -99,8 +99,8 @@ describe("getCastBaseUrl", () => {
       protocol: "http",
     } as unknown as FastifyRequest;
 
-    expect(getCastBaseUrl(request, configWithPrefix("/reel"))).toBe(
-      "https://media.example.com/reel",
+    expect(getCastBaseUrl(request, configWithPrefix("/media-app"))).toBe(
+      "https://media.example.com/media-app",
     );
   });
 
@@ -115,10 +115,10 @@ describe("getCastBaseUrl", () => {
     expect(
       getCastBaseUrl(
         request,
-        configWithPrefix("/reel"),
+        configWithPrefix("/media-app"),
         "https://media.example.com",
       ),
-    ).toBe("https://media.example.com/reel");
+    ).toBe("https://media.example.com/media-app");
   });
 
   it("ignores localhost sender origins so Chromecast still gets a LAN URL", () => {
@@ -132,12 +132,12 @@ describe("getCastBaseUrl", () => {
 
     const base = getCastBaseUrl(
       request,
-      configWithPrefix("/reel"),
+      configWithPrefix("/media-app"),
       "http://localhost:8096",
     );
     expect(base.startsWith("http://")).toBe(true);
     expect(base.includes("localhost")).toBe(false);
-    expect(base.endsWith("/reel")).toBe(true);
+    expect(base.endsWith("/media-app")).toBe(true);
   });
 
   it("does not treat Chromecast's gstatic Origin as the media host", () => {
@@ -151,8 +151,8 @@ describe("getCastBaseUrl", () => {
       protocol: "http",
     } as unknown as FastifyRequest;
 
-    expect(getCastBaseUrl(request, configWithPrefix("/reel"))).toBe(
-      "https://media.example.com/reel",
+    expect(getCastBaseUrl(request, configWithPrefix("/media-app"))).toBe(
+      "https://media.example.com/media-app",
     );
   });
 });

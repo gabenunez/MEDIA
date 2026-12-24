@@ -110,11 +110,45 @@ function getContentRows() {
   return contentRowsCache;
 }
 
+function getActiveFocusTrap() {
+  const traps = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-tv-focus-trap]"),
+  );
+  for (let i = traps.length - 1; i >= 0; i -= 1) {
+    const trap = traps[i];
+    if (!trap.closest("[inert]") && trap.getAttribute("aria-hidden") !== "true") {
+      return trap;
+    }
+  }
+  return null;
+}
+
+function getFirstTrapFocus(trap: HTMLElement) {
+  const lastFocused = getLastTvFocus();
+  if (lastFocused && trap.contains(lastFocused) && isTvFocusable(lastFocused)) {
+    return lastFocused;
+  }
+  const trapRows = Array.from(
+    trap.querySelectorAll<HTMLElement>("[data-tv-content-row]"),
+  );
+  for (const trapRow of trapRows) {
+    const first = getRowItems(trapRow)[0];
+    if (first) return first;
+  }
+  return getRowItems(trap)[0] ?? null;
+}
+
 function getScopedContentRows(active: HTMLElement) {
   const watchMenu = active.closest<HTMLElement>("[data-tv-watch-menu]");
   if (watchMenu) {
     return Array.from(
       watchMenu.querySelectorAll<HTMLElement>("[data-tv-content-row]"),
+    );
+  }
+  const trap = active.closest<HTMLElement>("[data-tv-focus-trap]");
+  if (trap) {
+    return Array.from(
+      trap.querySelectorAll<HTMLElement>("[data-tv-content-row]"),
     );
   }
   return getContentRows();
@@ -132,6 +166,10 @@ function isScrollRow(row: Element) {
   );
 }
 
+function isFlowGrid(row: Element) {
+  return row.hasAttribute("data-tv-grid") || row.hasAttribute("data-tv-flow-grid");
+}
+
 function focusItem(el: HTMLElement) {
   focusTvItem(el);
 }
@@ -140,8 +178,9 @@ function moveInGridRow(
   active: HTMLElement,
   direction: "left" | "right" | "up" | "down",
 ) {
-  const row = active.closest("[data-tv-row][data-tv-grid]");
-  if (!row) return false;
+  const candidate = active.closest<HTMLElement>("[data-tv-row]");
+  if (!candidate || !isFlowGrid(candidate)) return false;
+  const row = candidate;
 
   const next = tvGridNeighbor(getRowItems(row), active, direction);
   if (!next) return false;
@@ -365,20 +404,21 @@ function moveHorizontal(active: HTMLElement, direction: "left" | "right") {
 
   const inWatchMenu = Boolean(active.closest("[data-tv-watch-menu]"));
   const inNav = row.hasAttribute("data-tv-nav-row");
+  const trapped = Boolean(active.closest("[data-tv-focus-trap]"));
 
   if (inNav && direction === "right" && row.hasAttribute("data-tv-vertical")) {
     return dismissTvSideNav();
   }
 
-  if (!inNav && row.hasAttribute("data-tv-grid")) {
+  if (!inNav && isFlowGrid(row)) {
     if (moveInGridRow(active, direction)) return true;
-    return direction === "left" && !inWatchMenu && focusNavFromContent(active);
+    return direction === "left" && !inWatchMenu && !trapped && focusNavFromContent(active);
   }
 
   if (!inNav && isScrollRow(row)) {
     if (moveInScrollRow(active, direction)) return true;
     if (moveBetweenMediaColumns(active, direction)) return true;
-    if (direction === "left" && !inWatchMenu) return focusNavFromContent(active);
+    if (direction === "left" && !inWatchMenu && !trapped) return focusNavFromContent(active);
     return false;
   }
 
@@ -392,7 +432,7 @@ function moveHorizontal(active: HTMLElement, direction: "left" | "right") {
 
   if (moveBetweenMediaColumns(active, direction)) return true;
 
-  if (!inNav && direction === "left" && !inWatchMenu) {
+  if (!inNav && direction === "left" && !inWatchMenu && !trapped) {
     return focusNavFromContent(active);
   }
 
@@ -405,7 +445,7 @@ function itemEnteringRow(row: HTMLElement, items: HTMLElement[], active: HTMLEle
       item.hasAttribute("data-tv-selected") || item.hasAttribute("data-tv-watch-tab-active"),
     ) ?? items[0];
   }
-  if (row.hasAttribute("data-tv-grid")) {
+  if (isFlowGrid(row)) {
     return tvGridEdgeRowItem(items, active, direction === "down" ? "first" : "last");
   }
   if (row.hasAttribute("data-tv-vertical")) {
@@ -463,7 +503,7 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
     if (moveInVerticalRow(active, direction)) return true;
   }
 
-  if (activeRow.hasAttribute("data-tv-grid")) {
+  if (isFlowGrid(activeRow)) {
     if (moveInGridRow(active, direction)) return true;
   }
 
@@ -507,6 +547,7 @@ function moveVertical(active: HTMLElement, direction: "up" | "down") {
     return true;
   }
 
+  if (active.closest("[data-tv-focus-trap]")) return false;
   const split = revealHeader && active.closest("[data-tv-media-summary]") ? mediaSplitLayout(active) : null;
   if (split) {
     const viewport = active.closest<HTMLElement>("[data-tv-scroll-viewport]");
@@ -555,6 +596,13 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
           focused.hasAttribute("data-tv-item")
           ? focused
           : null;
+      }
+
+      const trap = getActiveFocusTrap();
+      if (trap) {
+        const first = getFirstTrapFocus(trap);
+        if (first) focusItem(first);
+        return first;
       }
 
       const lastFocused = getLastTvFocus();
@@ -635,6 +683,17 @@ export function TvSpatialNav({ children }: { children: ReactNode }) {
         e.preventDefault();
         e.stopPropagation();
         focusLoginGateItem();
+        return;
+      }
+
+      // Overlays such as the profile picker and PIN dialog own D-pad input
+      // while mounted, even if focus was left on the page behind them.
+      const focusTrap = getActiveFocusTrap();
+      if (focusTrap && (!(active instanceof HTMLElement) || !focusTrap.contains(active))) {
+        e.preventDefault();
+        e.stopPropagation();
+        const first = getFirstTrapFocus(focusTrap);
+        if (first) focusItem(first);
         return;
       }
 

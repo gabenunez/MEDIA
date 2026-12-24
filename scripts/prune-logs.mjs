@@ -8,7 +8,7 @@
  * whose `time` (epoch ms) is within the retention window, plus any line we
  * can't parse a timestamp from (so we never silently drop app output). The
  * rewrite is atomic — write a temp file, then rename over the original — so an
- * in-flight `>> reel.log` append is never corrupted.
+ * in-flight `>> media.log` append is never corrupted.
  */
 import fs from "node:fs";
 import path from "node:path";

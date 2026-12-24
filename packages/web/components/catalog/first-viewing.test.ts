@@ -146,8 +146,11 @@ describe("welcome transition", () => {
         .find((entry) => entry.textContent?.includes("Continue"));
       expect(heading?.textContent).toContain("Welcome to MEDIA!");
       expect(
-        Array.from(container.querySelectorAll('[data-testid="welcome-stage"] svg path[fill]'), (path) => path.getAttribute("fill")),
-      ).toEqual(["#2FFFE5", "#D9FF5C"]);
+        container.querySelector('[data-testid="welcome-stage"] svg text')?.textContent,
+      ).toBe("M");
+      expect(
+        container.querySelector('[data-testid="welcome-stage"] svg text[fill="#D9FF5C"]')?.textContent,
+      ).toBe("!");
       expect(container.textContent).not.toContain("Your private cinema");
       expect(stage?.getAttribute("data-leaving")).toBe("false");
       expect(button).toBeTruthy();
@@ -171,7 +174,7 @@ describe("first-run profile setup", () => {
     const { container, cleanup } = await renderProfileStep();
     try {
       expect(container.textContent).toContain("Set up your first profile");
-      expect(container.textContent).toContain("You can set this up later under Settings → Profiles.");
+      expect(container.textContent).toContain("You can set this up later from the Profiles link in Settings.");
       const skip = Array.from(container.querySelectorAll("button"))
         .find((button) => button.textContent?.trim() === "Skip for now");
       expect(skip).toBeTruthy();
@@ -292,6 +295,7 @@ describe("onboarding navigation", () => {
         .find((action) => action.textContent?.includes("Check library settings"));
       expect(scanBack).toBeTruthy();
       expect(scanAction?.parentElement?.textContent).not.toContain("Back");
+      expect(scanAction?.getAttribute("href")).toMatch(/^\/settings\/libraries\/?#media-libraries$/);
       await act(async () => scanBack?.click());
       expect(onBack).toHaveBeenCalledTimes(1);
 

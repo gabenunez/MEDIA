@@ -63,6 +63,6 @@ describe("server connection state", () => {
     expect(shouldReloadAfterReconnect("/")).toBe(true);
     expect(shouldReloadAfterReconnect("/settings/")).toBe(true);
     expect(shouldReloadAfterReconnect("/watch/movie/7/")).toBe(false);
-    expect(shouldReloadAfterReconnect("/reel/watch/episode/9/")).toBe(false);
+    expect(shouldReloadAfterReconnect("/media-app/watch/episode/9/")).toBe(false);
   });
 });

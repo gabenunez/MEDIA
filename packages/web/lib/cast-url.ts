@@ -27,7 +27,7 @@ export function safeCastLocation(url: string): string | null {
 /**
  * Chromecast's default receiver is HTTPS. Behind Apache/nginx, Fastify often
  * builds `http://…` stream URLs (Next rewrites overwrite X-Forwarded-Proto).
- * Always pin media to the sender page origin and public_prefix (`/reel`) so
+ * Always pin media to the sender page origin and public_prefix (`/media-app`) so
  * the TV hits the reverse-proxy path, not `/api` at the site root.
  *
  * Leave localhost senders alone — those URLs are already LAN IPs the TV can use.

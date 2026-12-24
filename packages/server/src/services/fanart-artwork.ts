@@ -139,7 +139,18 @@ async function chooseLogo(
   return unreadable;
 }
 
+function isFanartAssetUrl(url: URL): boolean {
+  const host = url.hostname.toLowerCase();
+  return (
+    url.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    (host === "fanart.tv" || host.endsWith(".fanart.tv"))
+  );
+}
+
 async function downloadImage(url: URL, maxBytes: number): Promise<Buffer> {
+  if (!isFanartAssetUrl(url)) throw new Error("Fanart image host is not allowed");
   const response = await fetch(url, {
     redirect: "error",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

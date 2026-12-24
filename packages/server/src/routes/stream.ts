@@ -2,13 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import mime from "mime-types";
-import type { AppConfig } from "@media-app/shared";
+import type { AppConfig, PlaybackMarker } from "@media-app/shared";
 import { clientSupportsAudioCodec, clientSupportsVideoCodec, getAvailableQualities, isBrowserDirectPlayAudioSupported, isBrowserDirectPlayVideoSupported, isHlsVideoCopySupported, parseClientCapabilities, parseHlsQuality, parseTranscodeQuality, pickTranscodeQualityForPlayback, resolveClientPlaybackMode, resolveNativeTvPlaybackMode } from "@media-app/shared";
 import type { DatabaseInstance } from "../db/index.js";
 import type { FanartArtworkService } from "../services/fanart-artwork.js";
 import type { SubtitleService } from "../services/subtitles.js";
 import type { AuthService } from "../services/auth.js";
 import type { ThumbnailBackfill } from "../services/thumbnail-backfill.js";
+import { PlaybackMarkerDetector, playbackMarkersAnalyzed } from "../services/playback-marker-detector.js";
+import { markersFromChapters, mergePlaybackMarkers } from "../services/playback-marker-analysis.js";
 import { parseHttpRange } from "../utils/http-range.js";
 import { attachmentContentDisposition } from "../utils/content-disposition.js";
 import { subtitleHasContent } from "../utils/subtitle-content.js";
@@ -16,6 +18,7 @@ import { shiftVttByOffset, shiftVttTimestamps } from "@media-app/shared";
 import {
   mediaItems,
   movieFiles,
+  playbackMarkers,
   tvEpisodes,
   tvSeasons,
   subtitles,
@@ -49,6 +52,7 @@ import { subtitleTrackDescriptor } from "../services/subtitles.js";
 import { ProfileService } from "../services/profiles.js";
 import { createReadaheadStream } from "../utils/readahead-stream.js";
 import { getCastBaseUrl, toAbsoluteUrl } from "../utils/network.js";
+import { applyCastCorsHeaders } from "../utils/http-security.js";
 import {
   matchConditionalGet,
   setStrongEtag,
@@ -87,6 +91,10 @@ type StreamFile = {
   height?: number | null;
   videoCodec?: string | null;
   audioCodec?: string | null;
+  markersAnalyzedMtimeMs?: number | null;
+  markersAnalyzerVersion?: number | null;
+  markersIntroAnalyzedMtimeMs?: number | null;
+  markersIntroAnalyzerVersion?: number | null;
 };
 
 /** Per disk read for progressive/direct playback. Smaller reads refill the
@@ -105,6 +113,17 @@ function parseStartSeconds(value?: string): number {
   return parsed;
 }
 
+function parseStreamFileId(value: string): number | null {
+  if (!/^\d+$/.test(value)) return null;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function parseStreamType(value: unknown): "movie" | "episode" | null {
+  if (value === undefined) return "movie";
+  return value === "movie" || value === "episode" ? value : null;
+}
+
 function parseAudioTrackIndex(value?: string): number | null {
   if (!value || !/^\d+$/.test(value)) return null;
   const parsed = Number(value);
@@ -114,18 +133,7 @@ function parseAudioTrackIndex(value?: string): number | null {
 function setMediaCorsHeaders(_request: FastifyRequest, reply: FastifyReply): void {
   // Chromecast's default receiver requires `*` without credentials. Reflecting
   // Origin + Allow-Credentials: true makes the TV abort before fetching media.
-  reply
-    .header("Access-Control-Allow-Origin", "*")
-    .header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
-    .header(
-      "Access-Control-Allow-Headers",
-      "Content-Type, Range, Origin, Accept-Encoding",
-    )
-    .header(
-      "Access-Control-Expose-Headers",
-      "Content-Length, Content-Range, Date, Accept-Ranges, Content-Type",
-    );
-  reply.removeHeader("access-control-allow-credentials");
+  applyCastCorsHeaders(reply);
 }
 
 export async function streamRoutes(
@@ -135,6 +143,7 @@ export async function streamRoutes(
   thumbnailBackfill: ThumbnailBackfill,
   fanart: FanartArtworkService,
   auth?: AuthService,
+  markerDetector?: PlaybackMarkerDetector,
 ) {
   const profiles = new ProfileService(db);
   async function canAccessRequestFile(
@@ -146,11 +155,45 @@ export async function streamRoutes(
     return profiles.canAccessFile(profile, fileId, type);
   }
 
+  async function canAccessStreamMedia(
+    request: FastifyRequest<{ Querystring: StreamQuery }>,
+    fileId: number,
+    type: "movie" | "episode",
+  ): Promise<boolean> {
+    const castToken = request.query.castToken;
+    if (castToken) {
+      return Boolean(auth?.verifyCastToken(castToken, request.url));
+    }
+    return canAccessRequestFile(request, fileId, type);
+  }
+
   function trackStream(request: FastifyRequest, reply: FastifyReply): void {
     if (request.method === "HEAD") return;
-    const finish = thumbnailBackfill.beginStream();
+    const finishThumbnails = thumbnailBackfill.beginStream();
+    const finishMarkers = markerDetector?.beginStream();
+    const finish = () => {
+      finishThumbnails();
+      finishMarkers?.();
+    };
     reply.raw.once("finish", finish);
     reply.raw.once("close", finish);
+  }
+
+  function readPlaybackMarkers(fileType: "movie" | "episode", fileId: number): PlaybackMarker[] {
+    return db.select().from(playbackMarkers)
+      .where(and(
+        eq(playbackMarkers.fileType, fileType),
+        eq(playbackMarkers.fileId, fileId),
+      ))
+      .all()
+      .map((marker) => ({
+        kind: marker.kind,
+        startMs: marker.startMs,
+        endMs: marker.endMs,
+        skipToMs: marker.skipToMs,
+        confidence: marker.confidence,
+        source: marker.source,
+      }));
   }
 
   app.post<{ Body: { sessionId?: string; active?: boolean } }>(
@@ -162,6 +205,7 @@ export async function streamRoutes(
         return reply.status(400).send({ error: "Invalid playback activity" });
       }
       thumbnailBackfill.setPlaybackActive(sessionId, active);
+      markerDetector?.setPlaybackActive(sessionId, active);
       return reply.status(204).send();
     },
   );
@@ -184,6 +228,8 @@ export async function streamRoutes(
             height: file.height,
             videoCodec: file.videoCodec,
             audioCodec: file.audioCodec,
+            markersAnalyzedMtimeMs: file.markersAnalyzedMtimeMs,
+            markersAnalyzerVersion: file.markersAnalyzerVersion,
           }
         : null;
     }
@@ -201,6 +247,10 @@ export async function streamRoutes(
           height: episode.height,
           videoCodec: episode.videoCodec,
           audioCodec: episode.audioCodec,
+          markersAnalyzedMtimeMs: episode.markersAnalyzedMtimeMs,
+          markersAnalyzerVersion: episode.markersAnalyzerVersion,
+          markersIntroAnalyzedMtimeMs: episode.markersIntroAnalyzedMtimeMs,
+          markersIntroAnalyzerVersion: episode.markersIntroAnalyzerVersion,
         }
       : null;
   }
@@ -382,8 +432,10 @@ export async function streamRoutes(
   app.get<{ Params: StreamParams; Querystring: StreamQuery }>(
     "/api/stream/:fileId/info",
     async (request, reply) => {
-      const fileId = parseInt(request.params.fileId, 10);
-      const type = request.query.type ?? "movie";
+      reply.header("Cache-Control", "private, no-store");
+      const fileId = parseStreamFileId(request.params.fileId);
+      const type = parseStreamType(request.query.type);
+      if (!fileId || !type) return reply.status(400).send({ error: "Invalid stream request" });
       const file = await resolveFile(fileId, type);
 
       if (!file || !fs.existsSync(file.filePath)) {
@@ -442,6 +494,12 @@ export async function streamRoutes(
 
       const thumbDir = thumbnailCacheDir(config.transcoding.cache_dir, type, fileId);
       const thumbCached = getCachedThumbnailPaths(thumbDir, file.fileMtimeMs);
+      const markersAnalyzed = playbackMarkersAnalyzed(file);
+      if (!markersAnalyzed) markerDetector?.request(type, fileId);
+      const markers = mergePlaybackMarkers(
+        readPlaybackMarkers(type, fileId),
+        markersFromChapters(probe?.chapters, metadata.durationMs ?? 0),
+      );
 
       return {
         id: file.id,
@@ -485,6 +543,8 @@ export async function streamRoutes(
         }),
         dynamicRange: probe?.dynamicRange ?? null,
         chapters: probe?.chapters ?? [],
+        markers,
+        markersAnalyzed,
         thumbnailsReady: Boolean(thumbCached),
         posterPath: artwork.posterPath,
         previewPath: artwork.previewPath,
@@ -506,8 +566,14 @@ export async function streamRoutes(
   app.post<{ Params: StreamParams; Body: StreamStopBody }>(
     "/api/stream/:fileId/stop",
     async (request, reply) => {
-      const fileId = parseInt(request.params.fileId, 10);
-      const type = request.body?.type ?? "movie";
+      const fileId = parseStreamFileId(request.params.fileId);
+      const type = parseStreamType(request.body?.type);
+      if (!fileId || !type) {
+        return reply.status(400).send({ error: "Invalid stream request" });
+      }
+      if (!(await canAccessRequestFile(request, fileId, type))) {
+        return reply.status(404).send({ error: "File not found" });
+      }
       stopTranscodeSessionsForFile(config.transcoding.cache_dir, type, fileId);
       return { success: true };
     },
@@ -516,8 +582,9 @@ export async function streamRoutes(
   app.get<{ Params: StreamParams; Querystring: StreamQuery }>(
     "/api/stream/:fileId/thumbnails/thumbs.vtt",
     async (request, reply) => {
-      const fileId = parseInt(request.params.fileId, 10);
-      const type = request.query.type ?? "movie";
+      const fileId = parseStreamFileId(request.params.fileId);
+      const type = parseStreamType(request.query.type);
+      if (!fileId || !type) return reply.status(400).send({ error: "Invalid stream request" });
       const file = await resolveFile(fileId, type);
 
       if (!file || !fs.existsSync(file.filePath)) {
@@ -532,7 +599,7 @@ export async function streamRoutes(
 
       if (cached) {
         reply.header("Content-Type", "text/vtt");
-        reply.header("Cache-Control", "public, max-age=86400");
+        reply.header("Cache-Control", "private, max-age=86400");
         return reply.send(fs.readFileSync(cached.vttPath, "utf-8"));
       }
 
@@ -553,8 +620,9 @@ export async function streamRoutes(
       if (request.params.sprite !== "sprite.jpg" && request.params.sprite !== "sprite.webp") {
         return reply.status(404).send({ error: "Unknown thumbnail sprite" });
       }
-      const fileId = parseInt(request.params.fileId, 10);
-      const type = request.query.type ?? "movie";
+      const fileId = parseStreamFileId(request.params.fileId);
+      const type = parseStreamType(request.query.type);
+      if (!fileId || !type) return reply.status(400).send({ error: "Invalid stream request" });
       const file = await resolveFile(fileId, type);
 
       if (!file || !fs.existsSync(file.filePath)) {
@@ -572,22 +640,45 @@ export async function streamRoutes(
       }
 
       reply.header("Content-Type", cached.spritePath.endsWith(".webp") ? "image/webp" : "image/jpeg");
-      reply.header("Cache-Control", "public, max-age=86400");
+      reply.header("Cache-Control", "private, max-age=86400");
       return reply.send(fs.createReadStream(cached.spritePath));
+    },
+  );
+
+  app.get<{ Params: StreamParams; Querystring: StreamQuery }>(
+    "/api/stream/:fileId/markers",
+    async (request, reply) => {
+      const fileId = parseStreamFileId(request.params.fileId);
+      const type = parseStreamType(request.query.type);
+      if (!fileId || !type) return reply.status(400).send({ error: "Invalid stream request" });
+      const file = await resolveFile(fileId, type);
+      if (!file || !fs.existsSync(file.filePath)) {
+        return reply.status(404).send({ error: "File not found" });
+      }
+      if (!(await canAccessRequestFile(request, fileId, type))) {
+        return reply.status(404).send({ error: "File not found" });
+      }
+      const analyzed = playbackMarkersAnalyzed(file);
+      if (!analyzed) markerDetector?.request(type, fileId);
+      return reply.header("Cache-Control", "no-store").send({
+        markers: readPlaybackMarkers(type, fileId),
+        analyzed,
+      });
     },
   );
 
   app.get<{ Params: StreamParams; Querystring: StreamQuery }>(
     "/api/stream/:fileId",
     async (request, reply) => {
-      const fileId = parseInt(request.params.fileId, 10);
-      const type = request.query.type ?? "movie";
+      const fileId = parseStreamFileId(request.params.fileId);
+      const type = parseStreamType(request.query.type);
+      if (!fileId || !type) return reply.status(400).send({ error: "Invalid stream request" });
       const file = await resolveFile(fileId, type);
 
       if (!file || !fs.existsSync(file.filePath)) {
         return reply.status(404).send({ error: "File not found" });
       }
-      if (!(await canAccessRequestFile(request, fileId, type))) {
+      if (!(await canAccessStreamMedia(request, fileId, type))) {
         return reply.status(404).send({ error: "File not found" });
       }
 
@@ -608,6 +699,8 @@ export async function streamRoutes(
           attachmentContentDisposition(path.basename(file.filePath)),
         );
         reply.header("Cache-Control", "private, no-store");
+      } else {
+        reply.header("Cache-Control", "private, max-age=3600");
       }
       const etag = strongEtagForSize(stats.size, stats.mtimeMs);
       if (!download) trackStream(request, reply);
@@ -672,8 +765,9 @@ export async function streamRoutes(
         return reply.status(400).send({ error: "Transcoding disabled" });
       }
 
-      const fileId = parseInt(request.params.fileId, 10);
-      const type = request.query.type ?? "movie";
+      const fileId = parseStreamFileId(request.params.fileId);
+      const type = parseStreamType(request.query.type);
+      if (!fileId || !type) return reply.status(400).send({ error: "Invalid stream request" });
       let hlsQuality = parseHlsQuality(request.query.quality) ?? "720p";
       const requestedAudioTrack = parseAudioTrackIndex(request.query.audio);
       const burnSubtitleId = parseAudioTrackIndex(request.query.burn);
@@ -682,7 +776,7 @@ export async function streamRoutes(
       if (!file || !fs.existsSync(file.filePath)) {
         return reply.status(404).send({ error: "File not found" });
       }
-      if (!(await canAccessRequestFile(request, fileId, type))) {
+      if (!(await canAccessStreamMedia(request, fileId, type))) {
         return reply.status(404).send({ error: "File not found" });
       }
 
@@ -930,7 +1024,7 @@ export async function streamRoutes(
             );
           }
           // Prefer relative URIs so reverse-proxy prefixes on the playlist URL
-          // (e.g. /reel/api/stream/.../master.m3u8) carry through to segments.
+          // (e.g. /media-app/api/stream/.../master.m3u8) carry through to segments.
           // Absolute /api/stream/... paths bypass the proxy and 404 at the site root.
           return `${match}?${query}`;
         },
@@ -944,22 +1038,18 @@ export async function streamRoutes(
 
       setMediaCorsHeaders(request, reply);
       reply.header("Content-Type", "application/vnd.apple.mpegurl");
-      if (inProgress) {
-        reply.header("Cache-Control", "no-store");
-      }
-      return rewritten;
+      reply.header("Cache-Control", "private, no-store");
+      return reply.send(rewritten);
     },
   );
 
   app.get<{ Params: { fileId: string; segment: string }; Querystring: StreamQuery }>(
     "/api/stream/:fileId/hls/:segment",
     async (request, reply) => {
-      const fileId = parseInt(request.params.fileId, 10);
-      const type = request.query.type ?? "movie";
-      if (
-        !request.query.castToken &&
-        !(await canAccessRequestFile(request, fileId, type))
-      ) {
+      const fileId = parseStreamFileId(request.params.fileId);
+      const type = parseStreamType(request.query.type);
+      if (!fileId || !type) return reply.status(400).send({ error: "Invalid stream request" });
+      if (!(await canAccessStreamMedia(request, fileId, type))) {
         return reply.status(404).send({ error: "Segment not found" });
       }
       const quality = parseHlsQuality(request.query.quality) ?? "720p";
@@ -1048,7 +1138,7 @@ export async function streamRoutes(
       setMediaCorsHeaders(request, reply);
       reply.header("Content-Type", "video/mp2t");
       if (!isTranscodeInProgress(sessionId) && !isHlsSessionOwnedByOtherProcess(session.outputDir)) {
-        reply.header("Cache-Control", "public, max-age=31536000, immutable");
+        reply.header("Cache-Control", "private, max-age=31536000, immutable");
       }
       return reply.send(fs.createReadStream(segmentPath));
     },
@@ -1059,11 +1149,17 @@ export async function subtitleRoutes(
   app: FastifyInstance,
   db: DatabaseInstance,
   subtitleService: SubtitleService,
+  auth?: AuthService,
 ) {
-  app.get<{ Params: { id: string }; Querystring: { offset?: string; sync?: string } }>(
+  const profiles = new ProfileService(db);
+  app.get<{
+    Params: { id: string };
+    Querystring: { offset?: string; sync?: string; castToken?: string };
+  }>(
     "/api/subtitles/:id",
     async (request, reply) => {
-      const id = parseInt(request.params.id, 10);
+      const id = parseStreamFileId(request.params.id);
+      if (!id) return reply.status(400).send({ error: "Invalid subtitle id" });
       // Fractional seconds (ms precision) keep native HLS cues aligned after resume.
       const rawOffset = Number.parseFloat(request.query.offset ?? "0");
       const offsetSeconds =
@@ -1076,6 +1172,19 @@ export async function subtitleRoutes(
 
       if (!subtitle) {
         return reply.status(404).send({ error: "Subtitle not found" });
+      }
+
+      if (request.query.castToken) {
+        if (!auth?.verifyCastToken(request.query.castToken, request.url)) {
+          return reply.status(404).send({ error: "Subtitle not found" });
+        }
+      } else {
+        const fileId = subtitle.movieFileId ?? subtitle.episodeId;
+        const fileType = subtitle.movieFileId != null ? "movie" : "episode";
+        const profile = await profiles.current(request);
+        if (!fileId || !(await profiles.canAccessFile(profile, fileId, fileType))) {
+          return reply.status(404).send({ error: "Subtitle not found" });
+        }
       }
 
       const descriptor = subtitleTrackDescriptor(subtitle);
@@ -1099,6 +1208,7 @@ export async function subtitleRoutes(
         }
         setMediaCorsHeaders(request, reply);
         reply.header("Content-Type", "text/vtt");
+        reply.header("Cache-Control", "private, no-store");
         return body;
       } catch {
         return reply.status(500).send({ error: "Failed to read subtitle" });

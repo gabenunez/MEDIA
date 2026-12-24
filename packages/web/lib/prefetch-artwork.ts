@@ -14,7 +14,13 @@ import {
 import { peekApiCache } from "@/lib/api-cache";
 import { prefetchMediaPage } from "@/lib/use-media-page-data";
 import { prefetchThemeMusic } from "@/components/theme-music-player";
-import { TV_HERO_IMAGE_QUALITY, TV_LIST_IMAGE_QUALITY, tvImageUrl } from "@/lib/tv-image";
+import {
+  shouldUseHighResolutionArtwork,
+  shouldUseWebHdArtwork,
+  TV_HERO_IMAGE_QUALITY,
+  TV_LIST_IMAGE_QUALITY,
+  tvImageUrl,
+} from "@/lib/tv-image";
 import { isTvClient } from "@/lib/tv-mode-detect";
 import { preloadTitleLogo } from "@/lib/title-logo";
 import { rememberMediaType } from "@/lib/media-type-hints";
@@ -71,8 +77,9 @@ function listPosterWidth() {
 }
 
 function warmListPoster(item: PosterLike) {
+  const hd = shouldUseHighResolutionArtwork();
   preloadImageUrl(
-    tvImageUrl(item.posterPath) ?? api.imageUrl(item.posterPath),
+    tvImageUrl(item.posterPath, { hd }) ?? api.imageUrl(item.posterPath),
     listPosterWidth(),
     TV_LIST_IMAGE_QUALITY,
   );
@@ -91,7 +98,9 @@ export function prefetchPosterNavigation(item: PosterLike): void {
   // Media heroes use `sizes="100vw"`, so a 384px warm-up does not match the
   // eventual image request. Warm the desktop/TV hero-sized variant instead.
   preloadImageUrl(
-    tvImageUrl(item.backdropPath ?? item.posterPath, { hd: true }),
+    tvImageUrl(item.backdropPath ?? item.posterPath, {
+      hd: shouldUseWebHdArtwork() ? "original" : true,
+    }),
     1920,
     TV_HERO_IMAGE_QUALITY,
   );
@@ -113,7 +122,9 @@ function warmHomeArtwork(data: {
   if (!tv) {
     const featured = data.recentlyAdded[0];
     preloadImageUrl(
-      api.imageUrl(featured?.backdropPath ?? featured?.posterPath),
+      api.imageUrl(featured?.backdropPath ?? featured?.posterPath, {
+        hd: shouldUseWebHdArtwork() ? "original" : true,
+      }),
       1920,
       80,
     );

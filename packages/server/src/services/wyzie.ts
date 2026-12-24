@@ -1,5 +1,10 @@
-import { gunzipSync } from "node:zlib";
 import type { ConfigManager } from "../config.js";
+import {
+  assertPublicHttpsUrl,
+  gunzipLimited,
+  isPublicIpAddress,
+  readResponseBytesLimited,
+} from "../utils/safe-external-url.js";
 import { subtitleHasContent } from "../utils/subtitle-content.js";
 
 const API_BASE = "https://sub.wyzie.io";
@@ -104,20 +109,25 @@ export class WyzieService {
     }
 
     const downloadUrl = prepareWyzieDownloadUrl(url, this.apiKey);
+    await assertPublicHttpsUrl(downloadUrl);
     const res = await fetch(downloadUrl, {
       headers: { "User-Agent": USER_AGENT, Accept: "text/plain, */*" },
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
       throw new Error(`Failed to download subtitle file (${res.status})`);
     }
 
-    const buffer = Buffer.from(await res.arrayBuffer());
+    const buffer = await readResponseBytesLimited(res, 8 * 1024 * 1024);
     if (buffer.length === 0) {
       throw new Error("Downloaded subtitle file is empty");
     }
 
     const payload =
-      buffer[0] === 0x1f && buffer[1] === 0x8b ? gunzipSync(buffer) : buffer;
+      buffer[0] === 0x1f && buffer[1] === 0x8b
+        ? gunzipLimited(buffer, 8 * 1024 * 1024)
+        : buffer;
     const text = payload.toString("utf-8");
     if (!text.trim()) {
       throw new Error("Downloaded subtitle file has no text content");
@@ -275,15 +285,10 @@ function isBlockedDownloadHost(hostname: string): boolean {
     return true;
   }
 
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (!ipv4) return false;
-
-  const a = Number(ipv4[1]);
-  const b = Number(ipv4[2]);
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
+  const unwrapped = host.replace(/^\[|\]$/g, "");
+  if (unwrapped.includes(":") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(unwrapped)) {
+    return !isPublicIpAddress(unwrapped);
+  }
   return false;
 }
 

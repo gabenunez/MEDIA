@@ -2,7 +2,6 @@ import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
-import cors from "@fastify/cors";
 import compress from "@fastify/compress";
 import fastifyStatic from "@fastify/static";
 import { loadConfig, getDbPath, getWebOutPath, ConfigManager } from "./config.js";
@@ -14,8 +13,8 @@ import { FanartArtworkService } from "./services/fanart-artwork.js";
 import { ScannerService } from "./services/scanner.js";
 import { PendingDownloadsService } from "./services/pending-downloads.js";
 import { ThumbnailBackfill } from "./services/thumbnail-backfill.js";
+import { PlaybackMarkerDetector } from "./services/playback-marker-detector.js";
 import { apiRoutes } from "./routes/api.js";
-import { offlineRoutes } from "./routes/offline.js";
 import { streamRoutes, subtitleRoutes } from "./routes/stream.js";
 import { subtitleSearchRoutes } from "./routes/subtitles-search.js";
 import { settingsRoutes } from "./routes/settings.js";
@@ -23,6 +22,7 @@ import { castRoutes } from "./routes/cast.js";
 import { AuthService, isCastMediaPath, isInternalMediaApiRequest, isPublicPath } from "./services/auth.js";
 import { authRoutes } from "./routes/auth.js";
 import { updateRoutes } from "./routes/updates.js";
+import { backgroundJobRoutes } from "./routes/background-jobs.js";
 import { resolveLegacyRouteRedirect, resolveSpaIndexFile } from "@media-app/shared";
 import {
   pruneStaleTranscodeCache,
@@ -31,10 +31,11 @@ import {
 } from "./utils/ffmpeg.js";
 import { TRUSTED_PROXIES, listenHost } from "./utils/network.js";
 import {
-  pruneReadyOfflineJobs,
-  recoverOrphanedOfflineJobs,
-  stopAllOfflineEncodes,
-} from "./services/offline-downloads.js";
+  applyCastCorsHeaders,
+  applySecurityHeaders,
+  isCrossSiteWrite,
+  redactSensitiveUrl,
+} from "./utils/http-security.js";
 import { getHardwareAcceleration } from "./utils/hardware-acceleration.js";
 import { ProfileService } from "./services/profiles.js";
 import { isSlotActive } from "./services/runtime-activity.js";
@@ -63,38 +64,36 @@ async function main() {
   const auth = new AuthService(configManager, db);
   const profiles = new ProfileService(db);
 
-  const app = Fastify({ logger: true, trustProxy: TRUSTED_PROXIES });
+  const app = Fastify({
+    trustProxy: TRUSTED_PROXIES,
+    logger: {
+      serializers: {
+        req(request) {
+          return {
+            method: request.method,
+            url: redactSensitiveUrl(request.url),
+            host: request.headers.host,
+            remoteAddress: request.socket?.remoteAddress,
+            remotePort: request.socket?.remotePort,
+          };
+        },
+      },
+    },
+  });
+  let markerDetector!: PlaybackMarkerDetector;
   const thumbnailBackfill = new ThumbnailBackfill(db, config.transcoding.cache_dir, {
     onError: (err) => app.log.error(err, "Thumbnail backfill failed"),
+    // Let requested marker work run between thumbnail jobs instead of waiting
+    // for a large thumbnail backlog to drain completely.
+    isOtherBackgroundWorkBusy: () => markerDetector?.isBusy() ?? false,
+  });
+  markerDetector = new PlaybackMarkerDetector(db, {
+    onError: (err) => app.log.error(err, "Playback marker detection failed"),
+    isOtherBackgroundWorkBusy: () => thumbnailBackfill.isBusy(),
   });
   const scanner = new ScannerService(db, configManager, metadata, subtitles, themes, fanart,
     () => thumbnailBackfill.refreshLibraryQueue());
   const pendingDownloads = new PendingDownloadsService(configManager);
-
-  // Chromecast's default receiver requires ACAO: * and must not see
-  // Access-Control-Allow-Credentials. The web app is same-origin, so cookie'd
-  // CORS is unnecessary.
-  await app.register(cors, {
-    origin: "*",
-    credentials: false,
-    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: [
-      "Content-Type",
-      "Range",
-      "Origin",
-      "Accept-Encoding",
-      "Authorization",
-      "X-Profile-Pin",
-    ],
-    exposedHeaders: [
-      "Content-Length",
-      "Content-Range",
-      "Date",
-      "Accept-Ranges",
-      "Content-Type",
-      "Retry-After",
-    ],
-  });
 
   // Compress catalog/API JSON over the LAN — payloads like /api/home and
   // /api/recent shrink ~65-70%. Only text-ish content types are compressed, so
@@ -107,12 +106,22 @@ async function main() {
   });
 
   app.addHook("onRequest", async (request, reply) => {
-    // Chromecast CORS preflight has no session cookie; @fastify/cors answers OPTIONS.
+    const pathname = request.url.split("?")[0] ?? request.url;
+    applySecurityHeaders(reply, request.protocol === "https");
+
     if (request.method === "OPTIONS") {
-      return;
+      // Only media endpoints need cross-origin access for Cast/AirPlay.
+      if (isCastMediaPath(pathname) || pathname.startsWith("/api/images/")) {
+        applyCastCorsHeaders(reply);
+        return reply.status(204).send();
+      }
+      return reply.status(405).send({ error: "Method not allowed" });
     }
 
-    const pathname = request.url.split("?")[0] ?? request.url;
+    if (isCrossSiteWrite(request)) {
+      return reply.status(403).send({ error: "Cross-site request blocked" });
+    }
+
     const passwordRequired = auth.isPasswordRequired();
 
     if (!passwordRequired || isPublicPath(pathname, passwordRequired)) {
@@ -129,7 +138,7 @@ async function main() {
         request.url,
         `http://${request.headers.host ?? "localhost"}`,
       ).searchParams.get("castToken");
-      if (castToken && auth.verifyCastToken(castToken, pathname)) {
+      if (castToken && auth.verifyCastToken(castToken, request.url)) {
         return;
       }
     }
@@ -142,7 +151,8 @@ async function main() {
   });
 
   const isChildBlockedApiPath = (pathname: string, method: string): boolean => {
-    if (pathname === "/api/updates/apply") return true;
+    if (pathname === "/api/updates/apply" || pathname === "/api/updates/progress") return true;
+    if (pathname === "/api/background-jobs") return true;
     if (pathname.startsWith("/api/settings")) return true;
     if (pathname.startsWith("/api/metadata/")) return true;
     if (/^\/api\/profiles\/\d+\/switch$/.test(pathname)) return false;
@@ -177,11 +187,11 @@ async function main() {
   await apiRoutes(app, db, config, scanner, metadata, themes, fanart, pendingDownloads);
   await settingsRoutes(app, db, configManager, scanner, metadata, themes);
   await updateRoutes(app, configManager);
+  await backgroundJobRoutes(app, markerDetector, thumbnailBackfill);
   await castRoutes(app, db, config, auth);
-  await streamRoutes(app, db, config, thumbnailBackfill, fanart, auth);
-  await offlineRoutes(app, db, config);
+  await streamRoutes(app, db, config, thumbnailBackfill, fanart, auth, markerDetector);
   await subtitleSearchRoutes(app, db, configManager, subtitles);
-  await subtitleRoutes(app, db, subtitles);
+  await subtitleRoutes(app, db, subtitles, auth);
 
   const apiOnly = process.env.MEDIA_API_ONLY === "1";
   const webOut = getWebOutPath();
@@ -231,6 +241,7 @@ async function main() {
     if (process.env.MEDIA_PRERENDER_BUILD === "1" || backgroundStarted) return;
     backgroundStarted = true;
     thumbnailBackfill.start();
+    markerDetector.start();
     void getHardwareAcceleration(config.transcoding).then((report) => {
       app.log.info({ hardwareEncoding: report }, "Video encoding capabilities");
     }).catch((err) => {
@@ -247,14 +258,6 @@ async function main() {
     const removed = pruneStaleTranscodeCache(config.transcoding.cache_dir, 30 * 60 * 1000);
     if (removed > 0) {
       app.log.info({ removed }, "Pruned stale transcode cache directories");
-    }
-    const orphanedOffline = recoverOrphanedOfflineJobs(config.transcoding.cache_dir);
-    if (orphanedOffline > 0) {
-      app.log.info({ recovered: orphanedOffline }, "Marked interrupted offline encodes as failed");
-    }
-    const prunedOffline = pruneReadyOfflineJobs(config.transcoding.cache_dir);
-    if (prunedOffline > 0) {
-      app.log.info({ removed: prunedOffline }, "Pruned stale offline encode cache");
     }
     cacheCleanupTimer = setInterval(() => {
       try {
@@ -273,6 +276,7 @@ async function main() {
     if (!backgroundStarted) return;
     backgroundStarted = false;
     thumbnailBackfill.stop();
+    markerDetector.stop();
     scanner.pauseBackgroundWork();
     if (cacheCleanupTimer) {
       clearInterval(cacheCleanupTimer);
@@ -294,7 +298,6 @@ async function main() {
     if (activityTimer) clearInterval(activityTimer);
     stopBackgroundWork();
     stopAllHlsSessions("Server shutting down", { preserveOutput: true });
-    stopAllOfflineEncodes();
     try {
       await app.close();
     } finally {

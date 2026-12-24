@@ -52,7 +52,7 @@ describe("getLatestReleases", () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       "https://api.github.com/repos/gabenunez/MEDIA/releases?per_page=100",
-      expect.any(Object),
+      expect.objectContaining({ next: { revalidate: 300 } }),
     );
     expect(releases.stable).toMatchObject({
       tag: "v1.0.0",
@@ -60,6 +60,7 @@ describe("getLatestReleases", () => {
       isPrerelease: false,
       source: "github",
       highlight: "First stable release — ready for everyday use",
+      notes: "- **First stable release** — ready for everyday use",
     });
     expect(releases.beta).toMatchObject({
       tag: "v1.0.1",
@@ -81,7 +82,7 @@ describe("getLatestReleases", () => {
       source: "changelog",
     });
     expect(releases.beta).toMatchObject({
-      tag: "v1.0.3-beta.37",
+      tag: "v1.1.1-beta.23",
       isPrerelease: true,
       source: "changelog",
     });

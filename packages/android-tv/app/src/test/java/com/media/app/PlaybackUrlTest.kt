@@ -7,9 +7,9 @@ class PlaybackUrlTest {
     @Test
     fun sanitize_collapsesDoublePublicPrefix() {
         assertEquals(
-            "https://media.example.com/reel/api/stream/42?type=movie",
+            "https://media.example.com/media-app/api/stream/42?type=movie",
             PlaybackUrl.sanitize(
-                "https://media.example.com/reel/reel/api/stream/42?type=movie",
+                "https://media.example.com/media-app/media-app/api/stream/42?type=movie",
             ),
         )
     }
@@ -17,9 +17,9 @@ class PlaybackUrlTest {
     @Test
     fun sanitize_leavesCorrectPrefixAlone() {
         assertEquals(
-            "https://media.example.com/reel/api/stream/42?type=movie",
+            "https://media.example.com/media-app/api/stream/42?type=movie",
             PlaybackUrl.sanitize(
-                "https://media.example.com/reel/api/stream/42?type=movie",
+                "https://media.example.com/media-app/api/stream/42?type=movie",
             ),
         )
     }

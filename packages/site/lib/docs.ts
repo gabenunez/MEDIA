@@ -11,21 +11,21 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Access",
     question: "Can I watch MEDIA! outside my home network?",
     answer:
-      "MEDIA! runs on the server you control and does not provide a cloud relay. At home, open the server address on port 8096. For access away from home, connect through a VPN or publish the server through an HTTPS reverse proxy and enable the server password in Settings first.",
+      "MEDIA! runs on the server you control and does not provide a cloud relay. At home, open the server address on port 1818. For access away from home, connect through a VPN or publish the server through an HTTPS reverse proxy and enable the server password in Settings first.",
   },
   {
     id: "https",
     category: "Access",
     question: "How do I enable HTTPS?",
     answer:
-      "MEDIA! listens over HTTP on port 8096. Terminate TLS at Apache, nginx, or another reverse proxy and forward every path under the chosen hostname or subpath. Forward X-Forwarded-Proto so Chromecast and other clients receive HTTPS stream URLs. Chromecast playback requires a Cast-capable Chrome browser on desktop or Android on the same network as the TV and a publicly trusted certificate when casting through a public hostname. AirPlay uses Safari/WebKit’s native route picker when the browser supports it.",
+      "MEDIA! listens over HTTP on port 1818. Terminate TLS at Apache, nginx, or another reverse proxy and forward every path under the chosen hostname or subpath. Forward X-Forwarded-Proto so Chromecast and other clients receive HTTPS stream URLs. Chromecast playback requires a Cast-capable Chrome browser on desktop or Android on the same network as the TV and a publicly trusted certificate when casting through a public hostname. AirPlay uses Safari/WebKit’s native route picker when the browser supports it.",
   },
   {
     id: "accounts",
     category: "Access",
     question: "Does MEDIA! support separate user accounts?",
     answer:
-      "MEDIA! supports household profiles rather than separate sign-in accounts. Each profile keeps its own watch progress, favorites, watched history, and hidden titles. The Owner controls adult permissions, adults can update their own name and picture and manage Kids profiles, and Kids profiles can filter by movie and TV ratings or hide unrated titles. Profiles can use optional PINs and custom cropped pictures, which are stored in your data directory and survive restarts and updates. Server access still uses one optional shared password, and per-person libraries are not supported.",
+      "MEDIA! supports household profiles rather than separate sign-in accounts. Each profile keeps its own watch progress, favorites, watched history, and hidden titles. The Owner controls adult permissions, adults can update their own name and picture and manage Kids profiles, and Kids profiles can filter by movie and TV ratings or hide unrated titles. Profiles can use optional PINs and custom cropped pictures, which are stored in your data directory and survive restarts and updates. The profile chooser stays focused on profile cards, and PIN prompts keep keyboard and remote navigation inside the dialog. Owners and adults can open Profiles from the Settings header or the profile menu. Server access still uses one optional shared password, and per-person libraries are not supported.",
   },
   {
     id: "transcoding",
@@ -56,25 +56,39 @@ export const FAQ_ITEMS: FaqItem[] = [
       "It keeps a focused reconnect screen instead of exposing a broken 404 or gateway page. The native Android TV shell intercepts main-frame 404 and 5xx responses and offers Try again or Change server. The in-app TV shell also detects failed API requests and gateway outages during playback or navigation, retries automatically, reloads catalog and settings pages after recovery, and recovers watch pages in place so playback progress is not lost.",
   },
   {
+    id: "intro-credits",
+    category: "Playback",
+    question: "Can MEDIA! skip intros and detect credits?",
+    answer:
+      "Yes. MEDIA! learns intros per TV season, so shows whose theme changes between seasons keep a separate match. It compares several representative episodes with quarter-second audio alignment, widens the opening scan when cold opens run long, and falls back to reading on-screen Previously on and Coming up lower-thirds for shows whose recap clips change every episode. It also detects a sustained credits transition near the end of a movie, uses embedded credits chapters for episodes, preserves a detected post-credits scene when you choose Skip credits, and highlights both regions on the seek bar. The Skip intro prompt fades after 25% of a title has played while Skip credits stays available. When regular end credits begin, the next episode card opens so you can move on or cancel. Detection runs in the background only while the server is idle.",
+  },
+  {
+    id: "background-jobs",
+    category: "Playback",
+    question: "Can I see the progress of background analysis?",
+    answer:
+      "Yes. Open Settings → Playback → Background jobs to see live progress for movie credits, episode credits, season intros, and timeline preview sprites. Each job shows completed and total counts, the title currently being processed and its stage, and whether work is waiting for playback to finish. Background analysis resumes automatically once streaming stops.",
+  },
+  {
     id: "playback-sessions",
     category: "Playback",
-    question: "Can I see what is currently transcoding?",
+    question: "Can I see what is currently being watched or transcoding?",
     answer:
-      "Open Settings → Playback sessions to see active HLS transcodes and remuxes, including quality, audio selection, burned subtitles, CPU or hardware encoder, progress, elapsed time, and recent errors or fallbacks. You can stop one session or all active sessions there. Direct-play streams do not need an encoder and are not listed.",
+      "Open Settings → Playback → Playback sessions to see playback open across profiles together with live HLS encoding. Browser and Android TV watch pages report whether they are Playing or Paused while open, so a paused title stays visible on its device. Each row shows its profile when profiles are configured, watch percentage, time left, last heartbeat, and whether it is Transcoding, Remuxing · not transcoding, or Not transcoding. Active encodes also show quality, audio selection, burned subtitles, CPU or hardware encoder, progress, elapsed time, and fallback details, with Stop controls for one session or all active sessions. Only Owner and Adult profiles can open this view.",
   },
   {
     id: "naming",
     category: "Libraries",
     question: "How should I name movies and TV folders?",
     answer:
-      "Keep movies as files or folders and include the release year when titles could be ambiguous, such as Little Women (1994).mkv and Little Women (2019). Organize TV shows under a show folder and season folders such as Season 01. A TMDB key improves matching, and Fix match in the app handles exceptions. If you skip TMDB, the Home prompt for adding a key can be dismissed.",
+      "Keep movies as files or folders and include the release year when titles could be ambiguous, such as Little Women (1994).mkv and Little Women (2019). Organize TV shows under a show folder and season folders such as Season 01. A TMDB key improves matching, and Fix match in the app handles exceptions. If you skip TMDB, the setup task can be dismissed from the notification menu.",
   },
   {
     id: "scanning",
     category: "Libraries",
     question: "Why has a new file not appeared in my library yet?",
     answer:
-      "Open Settings → Media Libraries and check the latest scan result. Files may still be downloading, the configured path may not match the folder inside Docker, or the scanner may still be fetching metadata or artwork. Inside Docker, onboarding, Browse, and Settings → Media Libraries list folders already shared under /media and /mnt, and show the volume plus docker compose up -d --force-recreate steps needed to add a host drive. MEDIA! keeps incomplete downloads out of the library until they finish. If a title has no poster, backdrop, or episode still, or an image fails to load, MEDIA! fills the space with generated artwork so cards remain readable.",
+      "Open Settings → Libraries → Media Libraries and check the latest scan result. Files may still be downloading, the configured path may not match the folder inside Docker, or the scanner may still be fetching metadata or artwork. Inside Docker, onboarding, Browse, and Settings → Libraries → Media Libraries list folders already shared under /media and /mnt, and show the volume plus docker compose up -d --force-recreate steps needed to add a host drive. MEDIA! keeps incomplete downloads out of the library until they finish. If a title has no poster, backdrop, or episode still, or an image fails to load, MEDIA! fills the space with generated artwork so cards remain readable.",
   },
   {
     id: "backups",
@@ -88,7 +102,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Maintenance",
     question: "How do updates work?",
     answer:
-      "Docker installs update with docker compose pull followed by docker compose up -d, which briefly replaces the container. Source and Linux installations upgrade from Settings → Updates or ./update.sh: MEDIA! builds an isolated release, preflights database migrations, starts the candidate beside the live server, switches traffic after release-level health checks pass, drains active streams, and keeps the previous release for rollback and automatic failover if a release later becomes unhealthy. The in-app updater is disabled inside containers; Settings → Updates keeps the Docker pull and recreate command visible. Enable Beta releases in Settings → Updates to include GitHub pre-releases. Releases and an Atom feed are published from GitHub.",
+      "Docker installs update with docker compose pull followed by docker compose up -d, which briefly replaces the container. Source and Linux installations upgrade from Settings → System → Updates or ./update.sh: MEDIA! builds an isolated release, preflights database migrations, starts the candidate beside the live server, switches traffic after release-level health checks pass, drains active streams, and keeps the previous release for rollback and automatic failover if a release later becomes unhealthy. The in-app updater is disabled inside containers; Settings → System → Updates keeps the Docker pull and recreate command visible. Enable Beta releases in Settings → System → Updates to include prerelease builds. Update checks use the cached release feed on projectmedia.app, which reads public releases from GitHub every five minutes. Releases and an Atom feed are also published on GitHub. If a candidate fails to build or pass health checks, the current release stays online, the failure remains visible in the update dialog and Settings, and the captured reason can be copied for troubleshooting.",
   },
   {
     id: "release-status",
@@ -109,7 +123,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Privacy",
     question: "Which external services can MEDIA! contact?",
     answer:
-      "No cloud account is required, and your library database stays on your server. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, and GitHub for update checks. API keys remain in your local configuration.",
+      "No cloud account is required, and your library database stays on your server. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, projectmedia.app for cached update checks, and GitHub when you follow project links. API keys remain in your local configuration.",
   },
 ];
 

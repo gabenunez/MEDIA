@@ -22,7 +22,7 @@ export interface LibraryConfig {
 export interface ServerConfig {
   port: number;
   host: string;
-  /** Reverse-proxy public path prefix (e.g. /reel). */
+  /** Reverse-proxy public path prefix (e.g. /media-app). */
   public_prefix?: string;
 }
 
@@ -152,10 +152,68 @@ export interface ServerStatus {
   pendingDownloads?: PendingDownload[];
 }
 
+
+export type BackgroundJobStatus = "running" | "waiting" | "paused" | "complete" | "empty";
+
+export type BackgroundJobWaitReason = "playback" | "other-job";
+
+export interface BackgroundJobActivity {
+  label: string;
+  stage?: string | null;
+}
+
+export interface BackgroundJobCount {
+  completed: number;
+  total: number;
+}
+
+export type PlaybackMarkerJobType = "movie-credits" | "episode-credits" | "season-intros";
+
+export interface PlaybackMarkersBackgroundProgress {
+  status: BackgroundJobStatus;
+  waitingFor?: BackgroundJobWaitReason | null;
+  current: (BackgroundJobActivity & { job: PlaybackMarkerJobType }) | null;
+  movieCredits: BackgroundJobCount;
+  episodeCredits: BackgroundJobCount;
+  seasonIntros: BackgroundJobCount;
+}
+
+export interface TimelinePreviewsBackgroundProgress {
+  status: BackgroundJobStatus;
+  waitingFor?: BackgroundJobWaitReason | null;
+  completed: number;
+  total: number;
+  current: (BackgroundJobActivity & {
+    framesCompleted?: number;
+    framesTotal?: number;
+  }) | null;
+}
+
+export interface BackgroundJobsSnapshot {
+  playbackMarkers: PlaybackMarkersBackgroundProgress;
+  timelinePreviews: TimelinePreviewsBackgroundProgress;
+}
+
 /** An embedded chapter on the original media timeline. */
 export interface MediaChapter {
   startMs: number;
   title: string;
+}
+
+/** A high-confidence region that can be skipped during playback. */
+export type PlaybackMarkerKind = "intro" | "credits";
+
+export interface PlaybackMarker {
+  kind: PlaybackMarkerKind;
+  /** Start of the suggested skip span on the original media timeline. */
+  startMs: number;
+  /** End of the highlighted span in the seek bar. */
+  endMs: number;
+  /** Target playhead position when the viewer chooses Skip. */
+  skipToMs: number;
+  /** Detection confidence from 0 to 1. */
+  confidence: number;
+  source: "chapters" | "hybrid" | "manual";
 }
 
 /** One selectable audio stream reported by ffprobe. */

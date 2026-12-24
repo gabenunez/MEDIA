@@ -135,7 +135,7 @@ describe("TV side nav — spatial nav wiring", () => {
       focusNav.indexOf("getRowItems(navRow)"),
     );
     expect(spatialNav).toContain(
-      'if (direction === "left" && !inWatchMenu) return focusNavFromContent(active)',
+      'return direction === "left" && !inWatchMenu && !trapped && focusNavFromContent(active)',
     );
     expect(spatialNav).not.toContain(
       "if (direction === \"up\" && contentIndex === 0)",

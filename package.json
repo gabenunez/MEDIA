@@ -1,6 +1,6 @@
 {
   "name": "media-app",
-  "version": "1.1.0",
+  "version": "1.1.1-beta.23",
   "private": true,
   "scripts": {
     "dev": "turbo dev",
@@ -41,7 +41,9 @@
       "better-sqlite3"
     ],
     "overrides": {
-      "light-my-request": "6.6.0"
+      "light-my-request": "6.6.0",
+      "esbuild": ">=0.25.12",
+      "content-disposition": "2.0.1"
     }
   }
 }

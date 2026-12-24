@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { Loader2 } from "lucide-react";
-import { MediaBang, MediaIcon } from "@/components/media-icon";
+import { MediaIcon, MediaWordmark } from "@/components/media-icon";
 import { api } from "@/lib/api";
 import { invalidateApiCache } from "@/lib/api-cache";
 import { resolvePostLoginHref } from "@/lib/auth-html-gate";
@@ -236,9 +236,12 @@ function LoginGate({
     >
       <div data-tv-scroll-viewport={onTv ? "" : undefined} className="tv-login-card box-border rounded-2xl bg-card/90 p-8 shadow-2xl">
         <div className="mb-6 flex items-center gap-3">
-          <MediaIcon className="h-12 w-12" />
-          <div>
-            <h1 className="text-2xl font-bold">MEDIA<MediaBang /></h1>
+          <div className="flex h-10 shrink-0 items-center" aria-hidden="true">
+            <MediaWordmark className="hidden text-2xl sm:inline-block" />
+            <MediaIcon background={false} className="h-11 w-auto sm:hidden" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="sr-only">MEDIA!</h1>
             <p className="text-sm text-muted-foreground">
               Enter your password to continue
             </p>

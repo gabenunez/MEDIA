@@ -385,3 +385,118 @@ it("moves remote focus through the server-unavailable overlay and traps it there
     document.body.replaceChildren();
   }
 });
+
+it("moves through a wrapped TV profile grid without escaping to surrounding chrome", () => {
+  document.body.innerHTML = `<div id="nav"></div>
+    <aside data-tv-rail><div data-tv-row data-tv-nav-row data-tv-vertical>
+      <button id="nav-home" data-tv-item>Home</button>
+    </div></aside>
+    <main>
+      <div data-tv-row data-tv-content-row><button id="background" data-tv-item>Background action</button></div>
+      <div data-profile-chooser data-tv-focus-trap>
+        <div data-profile-grid data-tv-row data-tv-content-row data-tv-flow-grid>
+          <button id="profile-1" data-tv-item>Main</button>
+          <button id="profile-2" data-tv-item>Maya</button>
+          <button id="profile-3" data-tv-item>Alex</button>
+          <button id="profile-4" data-tv-item>Sam</button>
+          <button id="profile-5" data-tv-item>Riley</button>
+          <button id="profile-6" data-tv-item>Guest</button>
+        </div>
+      </div>
+    </main>`;
+  const root = createRoot(document.querySelector("#nav")!);
+  let time = 100;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => (time += 100));
+  try {
+    flushSync(() => root.render(createElement(TvSpatialNav, { children: null })));
+    const profiles = [...document.querySelectorAll<HTMLButtonElement>("#profile-1, #profile-2, #profile-3, #profile-4, #profile-5, #profile-6")];
+    const [navHome, background] = document.querySelectorAll<HTMLButtonElement>("aside button, #background");
+    navHome.getBoundingClientRect = () => new DOMRect(0, 160, 96, 44);
+    background.getBoundingClientRect = () => new DOMRect(160, 40, 180, 44);
+    profiles.forEach((button, index) => {
+      const column = index % 3;
+      const row = Math.floor(index / 3);
+      button.getBoundingClientRect = () =>
+        new DOMRect(40 + column * 170, 220 + row * 180, 140, 150);
+    });
+    const key = (name: string) =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }),
+      );
+
+    focusTvItem(profiles[1]);
+    key("ArrowDown");
+    expect(document.activeElement).toBe(profiles[4]);
+    key("ArrowUp");
+    expect(document.activeElement).toBe(profiles[1]);
+    key("ArrowUp");
+    expect(document.activeElement).toBe(profiles[1]);
+    expect(document.activeElement).not.toBe(background);
+    expect(document.activeElement).not.toBe(navHome);
+    key("ArrowLeft");
+    expect(document.activeElement).toBe(profiles[0]);
+    key("ArrowLeft");
+    expect(document.activeElement).toBe(profiles[0]);
+    expect(document.activeElement).not.toBe(navHome);
+    key("ArrowRight");
+    expect(document.activeElement).toBe(profiles[1]);
+  } finally {
+    root.unmount();
+    clock.mockRestore();
+    document.body.replaceChildren();
+  }
+});
+
+it("keeps D-pad focus inside the innermost TV profile PIN dialog", () => {
+  document.body.innerHTML = `<div id="nav"></div><main>
+    <div data-tv-row data-tv-content-row><button id="background" data-tv-item>Background action</button></div>
+    <div data-tv-focus-trap>
+      <div data-profile-grid data-tv-row data-tv-content-row data-tv-flow-grid>
+        <button id="profile" data-tv-item>Maya</button>
+      </div>
+      <form data-tv-row data-tv-content-row data-tv-flow-grid data-tv-focus-trap>
+        <input id="pin" data-tv-item aria-label="PIN" />
+        <button id="cancel" type="button" data-tv-item>Cancel</button>
+        <button id="unlock" type="submit" data-tv-item>Unlock</button>
+      </form>
+    </div>
+  </main>`;
+  const root = createRoot(document.querySelector("#nav")!);
+  let time = 100;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => (time += 100));
+  try {
+    flushSync(() => root.render(createElement(TvSpatialNav, { children: null })));
+    const background = document.querySelector<HTMLButtonElement>("#background")!;
+    const profile = document.querySelector<HTMLButtonElement>("#profile")!;
+    const pin = document.querySelector<HTMLInputElement>("#pin")!;
+    const cancel = document.querySelector<HTMLButtonElement>("#cancel")!;
+    const unlock = document.querySelector<HTMLButtonElement>("#unlock")!;
+    background.getBoundingClientRect = () => new DOMRect(40, 40, 180, 44);
+    profile.getBoundingClientRect = () => new DOMRect(40, 120, 140, 150);
+    pin.getBoundingClientRect = () => new DOMRect(100, 220, 300, 48);
+    cancel.getBoundingClientRect = () => new DOMRect(270, 300, 80, 40);
+    unlock.getBoundingClientRect = () => new DOMRect(360, 300, 90, 40);
+    const key = (name: string) =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }),
+      );
+
+    focusTvItem(background);
+    key("ArrowDown");
+    expect(document.activeElement).toBe(pin);
+    key("ArrowDown");
+    expect(document.activeElement).toBe(cancel);
+    key("ArrowRight");
+    expect(document.activeElement).toBe(unlock);
+    key("ArrowUp");
+    expect(document.activeElement).toBe(pin);
+    key("ArrowUp");
+    expect(document.activeElement).toBe(pin);
+    expect(document.activeElement).not.toBe(profile);
+    expect(document.activeElement).not.toBe(background);
+  } finally {
+    root.unmount();
+    clock.mockRestore();
+    document.body.replaceChildren();
+  }
+});

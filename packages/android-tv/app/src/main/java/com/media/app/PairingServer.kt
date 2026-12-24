@@ -3,6 +3,7 @@ package com.media.app
 import android.content.Context
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONObject
+import java.security.MessageDigest
 import java.util.UUID
 
 class PairingServer(
@@ -37,11 +38,28 @@ class PairingServer(
 
     private fun handleConnect(session: IHTTPSession): Response {
         return try {
+            val contentLength = session.headers["content-length"]?.toIntOrNull()
+            if (contentLength == null || contentLength <= 0 || contentLength > 4096) {
+                return jsonResponse(
+                    Response.Status.PAYLOAD_TOO_LARGE,
+                    JSONObject().put("error", "Invalid request"),
+                )
+            }
             val body = readPostBody(session)
+            if (body.length > 4096) {
+                return jsonResponse(
+                    Response.Status.PAYLOAD_TOO_LARGE,
+                    JSONObject().put("error", "Invalid request"),
+                )
+            }
             val json = JSONObject(body)
 
             val token = json.optString("token", "")
-            if (token != pairingToken) {
+            val tokenMatches = MessageDigest.isEqual(
+                token.toByteArray(Charsets.UTF_8),
+                pairingToken.toByteArray(Charsets.UTF_8),
+            )
+            if (!tokenMatches) {
                 return jsonResponse(
                     Response.Status.UNAUTHORIZED,
                     JSONObject().put("error", "Invalid pairing session"),
@@ -56,7 +74,7 @@ class PairingServer(
                 JSONObject().put("error", "Enter a server address"),
             )
 
-            val password = json.optString("password", "").trim().ifEmpty { null }
+            val password = json.optString("password", "").ifEmpty { null }
             val result = ServerConnector.connect(serverUrl, password)
 
             if (!result.success) {

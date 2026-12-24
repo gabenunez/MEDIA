@@ -37,8 +37,8 @@ describe("mediaPageCacheTag", () => {
 
 describe("mediaInternalRevalidateUrl", () => {
   it("prefixes the Next base path so gateway POSTs reach the app", () => {
-    expect(mediaInternalRevalidateUrl("http://127.0.0.1:8096", "/reel")).toBe(
-      "http://127.0.0.1:8096/reel/internal/revalidate/",
+    expect(mediaInternalRevalidateUrl("http://127.0.0.1:8096", "/media-app")).toBe(
+      "http://127.0.0.1:8096/media-app/internal/revalidate/",
     );
   });
 

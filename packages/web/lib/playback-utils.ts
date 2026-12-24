@@ -829,7 +829,9 @@ export function getScrubberBufferedRanges(
  * UHD LoadControl often holds only ~15–45s ahead. On a 2h title that is
  * <0.5% of the bar — easy to miss and looks "stuck" at the playhead. Boost
  * the first ~90s of ahead up to ~8% so living-room TVs show real growth,
- * while still preferring the true duration% once the buffer is deep.
+ * while still preferring the true duration% once the buffer is deep. Also
+ * keep the first few buffered seconds visible past the playhead thumb so a
+ * freshly loaded stream does not look unbuffered.
  */
 export function scrubberBufferDisplayWidthPercent(options: {
   startSeconds: number;
@@ -848,7 +850,13 @@ export function scrubberBufferDisplayWidthPercent(options: {
   const BOOST_SECONDS = 90;
   const BOOST_PERCENT = 8;
   const boosted = Math.min(BOOST_PERCENT, (ahead / BOOST_SECONDS) * BOOST_PERCENT);
-  return Math.min(remainingPercent, Math.max(rawPercent, boosted));
+  const MIN_VISIBLE_PERCENT = 2.5;
+  const MIN_VISIBLE_RAMP_SECONDS = 6;
+  const minimumVisible = Math.min(
+    MIN_VISIBLE_PERCENT,
+    (ahead / MIN_VISIBLE_RAMP_SECONDS) * MIN_VISIBLE_PERCENT,
+  );
+  return Math.min(remainingPercent, Math.max(rawPercent, boosted, minimumVisible));
 }
 
 /** Seconds of media the incoming quality must have past the live playhead before swap. */
@@ -967,16 +975,15 @@ export function alignElementBufferToRelativePlayhead(
 /**
  * Absolute-timeline ranges for the watch scrubber.
  *
- * HLS remux playlists grow while MSE `video.buffered` often stays on the
- * current segment — using only TimeRanges leaves the bar stuck. Extend to the
- * playlist/seekable edge so the gray bar tracks available media.
+ * Only `video.buffered` represents media loaded into the player. An HLS
+ * playlist's seekable edge can run far ahead of MSE buffering, so treating it
+ * as buffered makes the bar claim most of a title is loaded after only the
+ * opening minute.
  */
 export function resolveAbsoluteScrubberBufferedRanges(options: {
   ranges: Array<{ start: number; end: number }>;
   elementCurrentTime: number;
   hlsStartOffset?: number;
-  /** Growing playlist / seekable end on the media-element timeline. */
-  availableEndRelative?: number;
   usingHls?: boolean;
   maxGapSeconds?: number;
 }): Array<{ start: number; end: number }> {
@@ -995,17 +1002,7 @@ export function resolveAbsoluteScrubberBufferedRanges(options: {
     maxGap,
   );
 
-  let relativeEnd = clipped[0]?.end ?? aligned.playheadSeconds;
-  if (usingHls && options.availableEndRelative != null) {
-    const available = alignElementSecondsToRelative(
-      options.availableEndRelative,
-      options.elementCurrentTime,
-      offset,
-    );
-    if (available > aligned.playheadSeconds + 0.05) {
-      relativeEnd = Math.max(relativeEnd, available);
-    }
-  }
+  const relativeEnd = clipped[0]?.end ?? aligned.playheadSeconds;
 
   if (relativeEnd <= aligned.playheadSeconds + 0.05) return [];
 
@@ -1044,11 +1041,7 @@ export function readAbsoluteScrubberBufferedRanges(
       : [];
   }
 
-  const duration = Number.isFinite(video.duration) ? video.duration : 0;
-  return resolveAbsoluteScrubberBufferedRanges({
-    ...position,
-    availableEndRelative: usingHls ? Math.max(getVideoSeekableEnd(video), duration) : undefined,
-  });
+  return resolveAbsoluteScrubberBufferedRanges(position);
 }
 
 /** Full-title duration for mapping scrubber percents — not the HLS window. */
@@ -1595,6 +1588,35 @@ export function remainingInNextEpisodeWindow(
   const remaining = durationSeconds - absoluteSeconds;
   if (remaining > windowSeconds) return null;
   return Math.max(0, remaining);
+}
+
+/**
+ * Remaining time for the next-episode prompt. High-confidence credits move the
+ * start of the 15-second countdown to the credits boundary while preserving
+ * the normal final-seconds behavior.
+ */
+export function nextEpisodePromptRemaining(options: {
+  absoluteSeconds: number;
+  durationSeconds: number;
+  creditsStartSeconds?: number | null;
+}): { remaining: number | null; autoAdvance: boolean } {
+  const { absoluteSeconds, durationSeconds, creditsStartSeconds = null } = options;
+  if (creditsStartSeconds != null && absoluteSeconds >= creditsStartSeconds - 0.05) {
+    const untilNext = creditsStartSeconds + NEXT_EPISODE_COUNTDOWN_SECONDS - absoluteSeconds;
+    if (untilNext <= 0.05) return { remaining: 0, autoAdvance: true };
+    return {
+      remaining: Math.min(untilNext, Math.max(0, durationSeconds - absoluteSeconds)),
+      autoAdvance: false,
+    };
+  }
+  return {
+    remaining: remainingInNextEpisodeWindow(
+      absoluteSeconds,
+      durationSeconds,
+      NEXT_EPISODE_COUNTDOWN_SECONDS,
+    ),
+    autoAdvance: false,
+  };
 }
 
 /** Next episode in season order (same season, then following seasons). */

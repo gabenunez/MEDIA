@@ -109,7 +109,7 @@ export function isCastContextSecure(): boolean {
 export function getCastContextHint(): string | null {
   if (!isCastBrowser()) return null;
   if (isCastContextSecure()) return null;
-  const port = window.location.port || "8096";
+  const port = window.location.port || "1818";
   return `Open http://localhost:${port} in Chrome to enable Chromecast. Media URLs still use your LAN IP automatically.`;
 }
 

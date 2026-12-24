@@ -26,7 +26,6 @@ export function scheduleServerRestart(options: { rebuild?: boolean } = {}): void
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     MEDIA_INSTALL_DIR: installDir,
-    REEL_INSTALL_DIR: installDir,
   };
   delete env.MEDIA_PUBLIC_PREFIX;
 

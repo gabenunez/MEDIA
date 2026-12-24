@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MOVIES="${REEL_TEST_MOVIES:-/tmp/reel-movies}"
-TV="${REEL_TEST_TV:-/tmp/reel-tv}"
+MOVIES="${MEDIA_TEST_MOVIES:-/tmp/media-movies}"
+TV="${MEDIA_TEST_TV:-/tmp/media-tv}"
 
 if ! command -v ffmpeg >/dev/null 2>&1; then
   echo "ffmpeg is required. Install with: brew install ffmpeg"
@@ -78,5 +78,5 @@ echo "Test media ready:"
 find "$MOVIES" "$TV" -type f | sort
 echo ""
 echo "Trigger a scan from Settings, or run:"
-echo "  curl -X POST http://localhost:8096/api/libraries/1/scan"
-echo "  curl -X POST http://localhost:8096/api/libraries/2/scan"
+echo "  curl -X POST http://localhost:1818/api/libraries/1/scan"
+echo "  curl -X POST http://localhost:1818/api/libraries/2/scan"

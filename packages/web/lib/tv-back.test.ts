@@ -148,33 +148,33 @@ describe("consumeTvRemoteBack", () => {
 });
 
 describe("TV application history", () => {
-  const here = "https://media.test/reel/favorites/";
+  const here = "https://media.test/media-app/favorites/";
   const steps = (urls: string[], oldDocumentIndex = -1) => tvBackSteps({
     currentEntry: { index: urls.length - 1 },
     entries: () => urls.map((url, index) => ({ url, sameDocument: index !== oldDocumentIndex })),
-  }, here, "/reel");
+  }, here, "/media-app");
 
   it("returns to Search in one traversal despite leftover players", () => {
     expect(steps([
-      "https://media.test/reel/search/?q=Dune",
-      "https://media.test/reel/watch/movie/12/",
-      "https://media.test/reel/watch/episode/45/",
+      "https://media.test/media-app/search/?q=Dune",
+      "https://media.test/media-app/watch/movie/12/",
+      "https://media.test/media-app/watch/episode/45/",
       here,
     ])).toBe(3);
   });
 
   it("does not traverse into login, a different app on the host, or a different origin", () => {
-    for (const other of ["https://media.test/reel/login/", "https://media.test/favorites/", "https://elsewhere.test/reel/"]) {
+    for (const other of ["https://media.test/media-app/login/", "https://media.test/favorites/", "https://elsewhere.test/media-app/"]) {
       expect(steps([other, here])).toBe(0);
     }
   });
 
   it("does not reload an older app document even when the URL is a valid app route", () => {
-    expect(steps(["https://media.test/reel/", here], 0)).toBe(0);
+    expect(steps(["https://media.test/media-app/", here], 0)).toBe(0);
   });
 
   it("skips the duplicate page left when the player replaces itself on exit", () => {
-    expect(steps(["https://media.test/reel/", here, here])).toBe(2);
+    expect(steps(["https://media.test/media-app/", here, here])).toBe(2);
   });
 });
 

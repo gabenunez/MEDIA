@@ -52,7 +52,6 @@ describe("shared web and TV media detail", () => {
   it("keeps Cast and the other watch utilities inside a two-row phone layout", () => {
     expect(watchClient).toContain("flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4");
     expect(watchClient).toContain("flex w-full shrink-0 flex-wrap items-center justify-between gap-1 sm:w-auto sm:flex-nowrap sm:justify-start");
-    expect(watchClient).toContain("compactOnMobile");
     const castAt = watchClient.indexOf("<CastButton onCast={handleCast}");
     const airPlayAt = watchClient.indexOf("<AirPlayButton", castAt);
     const fullscreenAt = watchClient.indexOf('label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}', castAt);
@@ -99,5 +98,15 @@ describe("shared web and TV media detail", () => {
   it("does not render the direct download action in the player", () => {
     expect(watchClient).not.toContain("DirectDownloadButton");
     expect(watchClient).not.toContain("Download original video");
+  });
+
+  it("uses arrow-driven season navigation on web while keeping the TV row", () => {
+    expect(mediaView).toContain("<WebSeasonPicker");
+    expect(mediaView).toContain('data-tv-media-seasons=""');
+    const css = readFileSync(path.join(webRoot, "app/globals.css"), "utf8");
+    expect(css).toContain(".catalog-ui [data-tv-episode-row]:hover .tv-media-episode");
+    expect(css).not.toMatch(
+      /\[data-tv-episode-row\]:is\(:hover,\s*:focus-within\)\s+\.tv-media-episode\s*\{/,
+    );
   });
 });

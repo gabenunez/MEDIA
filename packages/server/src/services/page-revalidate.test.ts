@@ -10,7 +10,7 @@ describe("page revalidate", () => {
     fetchMock.mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
     vi.stubEnv("MEDIA_WEB_INTERNAL_URL", "http://127.0.0.1:8096");
-    vi.stubEnv("MEDIA_PUBLIC_PREFIX", "/reel");
+    vi.stubEnv("MEDIA_PUBLIC_PREFIX", "/media-app");
     vi.stubEnv("MEDIA_INTERNAL_TOKEN", "test-internal-token");
   });
 
@@ -41,7 +41,7 @@ describe("page revalidate", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("http://127.0.0.1:8096/reel/internal/revalidate/");
+    expect(url).toBe("http://127.0.0.1:8096/media-app/internal/revalidate/");
     expect(init.method).toBe("POST");
     expect((init.headers as Record<string, string>)["x-media-internal"]).toBe(
       "test-internal-token",
@@ -61,7 +61,7 @@ describe("page revalidate", () => {
     await revalidateCatalog();
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("http://127.0.0.1:8096/reel/internal/revalidate/");
+    expect(url).toBe("http://127.0.0.1:8096/media-app/internal/revalidate/");
     expect(JSON.parse(String(init.body)).tag).toBe(HOME_CATALOG_CACHE_TAG);
   });
 });

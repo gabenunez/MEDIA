@@ -12,7 +12,8 @@ const externalServices = [
   ["fanart.tv", "Artwork and theme lookups requested after you configure a fanart.tv key."],
   ["ThemerrDB and yt-dlp", "Theme-music lookups and downloads used for title pages."],
   ["OpenSubtitles and Wyzie", "Subtitle searches and downloads when you configure a key and request subtitles."],
-  ["GitHub", "Release and update checks, plus requests made when you follow project links."],
+  ["projectmedia.app", "Cached release metadata requested when your MEDIA! server checks for updates."],
+  ["GitHub", "Requests made when you follow project links. The MEDIA! website reads public release data from GitHub to build its cached update feed."],
   ["Chromecast / Google Cast", "Device discovery and playback requests when you choose to cast to a Chromecast."],
 ];
 
@@ -100,7 +101,7 @@ export default function PrivacyPage() {
         <p>
           For privacy questions, open a GitHub issue without including secrets or personal library details. Report security vulnerabilities privately using the process in <a href="https://github.com/gabenunez/MEDIA/blob/main/SECURITY.md">SECURITY.md</a>.
         </p>
-        <p className="privacy-updated">Last updated December 21, 2026.</p>
+        <p className="privacy-updated">Last updated December 22, 2026.</p>
       </section>
     </div>
   );

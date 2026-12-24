@@ -3,22 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, Download, Film, Heart, Home, Lock, Settings, ShieldCheck, Tv, Users } from "lucide-react";
+import { ChevronDown, Film, Heart, Home, Lock, Settings, ShieldCheck, Tv, Users } from "lucide-react";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { useProfiles } from "@/components/profile-provider";
-import { MediaIcon } from "@/components/media-icon";
+import { MediaIcon, MediaWordmark } from "@/components/media-icon";
 import { mainNavGroupClassName, NavTab } from "@/components/nav-tabs";
 import { SearchPopover } from "@/components/search-popover";
 import { UpdateAvailableButton } from "@/components/update-available-button";
+import { AppNotifications } from "@/components/app-notifications";
 import { isNavActive } from "@/lib/nav-utils";
 import { prefetchCatalogHref, prefetchTvRoute } from "@/lib/prefetch-artwork";
 import { routes } from "@/lib/routes";
-import { useOfflineDownloadsSupported } from "@/lib/use-mobile-client";
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const supportsOfflineDownloads = useOfflineDownloadsSupported();
   const { profiles, currentProfile } = useProfiles();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -67,7 +66,6 @@ export function Navbar() {
     return null;
   }
 
-  const downloadsActive = isNavActive(pathname, "/downloads");
   const favoritesActive = isNavActive(pathname, "/favorites");
   const settingsActive = isNavActive(pathname, "/settings");
 
@@ -81,7 +79,8 @@ export function Navbar() {
           onPointerDown={() => prefetchCatalogHref(routes.home())}
           className="group flex h-10 shrink-0 items-center justify-center rounded-lg outline-none ring-primary/40 focus-visible:ring-2"
         >
-          <MediaIcon background={false} className="h-[2.75rem] w-auto" />
+          <MediaWordmark className="hidden text-[1.7rem] sm:inline-block lg:text-[1.85rem]" />
+          <MediaIcon background={false} className="h-11 w-auto sm:hidden" />
         </Link>
 
         <div className="hidden min-w-0 flex-1 md:block md:max-w-md lg:max-w-xl">
@@ -93,15 +92,6 @@ export function Navbar() {
 
           <nav aria-label="Main" className={mainNavGroupClassName}>
             <NavTab href={routes.home()} icon={Home} label="Home" active={homeActive} compact />
-            {supportsOfflineDownloads ? (
-              <NavTab
-                href={routes.downloads()}
-                icon={Download}
-                label="Downloads"
-                active={downloadsActive}
-                compact
-              />
-            ) : null}
             <NavTab
               href={routes.favorites()}
               icon={Heart}
@@ -110,7 +100,7 @@ export function Navbar() {
               compact
             />
             <NavTab
-              href={routes.settings()}
+              href={routes.settingsTab("libraries")}
               icon={Settings}
               label="Settings"
               active={settingsActive}
@@ -121,6 +111,8 @@ export function Navbar() {
           <div className="min-h-9">
             <UpdateAvailableButton />
           </div>
+
+          <AppNotifications />
 
           {currentProfile ? (
             <div ref={profileMenuRef} className="relative">

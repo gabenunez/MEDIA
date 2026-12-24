@@ -26,6 +26,7 @@ import {
 import { invalidateApiCache } from "@/lib/api-cache";
 import { useProfiles } from "@/components/profile-provider";
 import { ProfileAvatar } from "@/components/profile-avatar";
+import { preloadProfileAvatar } from "@/lib/profile-avatar-cache";
 import { ProfileAvatarPicker } from "@/components/profile-avatar-picker";
 import { MediaImage } from "@/components/media-image";
 import { MediaArtPlaceholder } from "@/components/lazy-media-art-placeholder";
@@ -463,6 +464,7 @@ export function ProfileManager() {
       } else if (avatarRemove) {
         savedProfile = (await api.deleteProfileAvatar(savedProfile.id, verifyPinValue)).profile;
       }
+      if (avatarFile) await preloadProfileAvatar(savedProfile.avatarPath);
       upsertProfile(savedProfile);
       setDetail(savedProfile);
       setDraft(draftFromProfile(savedProfile));

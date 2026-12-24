@@ -23,14 +23,14 @@
           type="text"
           inputmode="url"
           autocomplete="off"
-          placeholder="https://media.example.com/reel"
+          placeholder="https://media.example.com/media-app"
           required
         />
       </label>
 
       <label id="portField">
         <span>Port <span class="optional">(optional for https:// URLs)</span></span>
-        <input id="port" name="port" type="number" inputmode="numeric" placeholder="8096 for LAN" />
+        <input id="port" name="port" type="number" inputmode="numeric" placeholder="1818 for LAN" />
       </label>
 
       <label id="passwordField">
@@ -43,7 +43,7 @@
       <button id="submit" type="submit">Connect TV</button>
     </form>
 
-    <p class="hint">Use a full URL like https://media.example.com/reel, or a LAN address like 192.168.1.10. Keep your phone on the same Wi‑Fi as the TV.</p>
+    <p class="hint">Use a full URL like https://media.example.com/media-app, or a LAN address like 192.168.1.10. Keep your phone on the same Wi‑Fi as the TV.</p>
   </main>
 
   <script>
@@ -90,7 +90,7 @@
             token,
             host: hostInput.value.trim(),
             port: hostLooksLikeAbsoluteUrl(hostInput.value) ? "" : portInput.value.trim(),
-            password: document.getElementById("password").value.trim(),
+            password: document.getElementById("password").value,
           }),
         });
 

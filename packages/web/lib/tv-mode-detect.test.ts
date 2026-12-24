@@ -14,14 +14,14 @@ it("strips the TV flag without destroying the router's initial history entry", (
   const originalMode = sessionStorage.getItem(TV_MODE_KEY);
   const routerState = { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: ["", {}] } };
   try {
-    window.history.replaceState(routerState, "", "/reel/?tv=1&other=value#anchor");
+    window.history.replaceState(routerState, "", "/media-app/?tv=1&other=value#anchor");
     const length = window.history.length;
 
     expect(initTvMode()).toBe(true);
     expect(window.history.state).toEqual(routerState);
     expect(window.history.length).toBe(length);
     expect(window.location.pathname + window.location.search + window.location.hash)
-      .toBe("/reel/?other=value#anchor");
+      .toBe("/media-app/?other=value#anchor");
   } finally {
     window.history.replaceState(originalState, "", originalUrl);
     if (originalMode == null) sessionStorage.removeItem(TV_MODE_KEY);

@@ -1,6 +1,419 @@
 # Changelog
 
-> **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → Updates to include prereleases.
+## 1.1.1-beta.23 - 2026-12-23
+
+> **Beta release.** Fixed the playback seek bar so it shows how much media is actually loaded.
+
+### Playback
+
+- Stored the web scrubber's loaded range from `video.buffered` instead of stretching it to the growing HLS playlist or seekable edge.
+- Kept freshly loaded short buffers visible past the playhead thumb so the bar no longer looks empty while a stream is waiting to play.
+- Added regression coverage for HLS seekable ranges that extend well beyond the media buffered in the browser.
+
+> **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
+
+## 1.1.1-beta.22 - 2026-12-23
+
+> **Beta release.** Restored the HLS master playlist response body so video playback can start.
+
+### Playback
+
+- Restored `reply.send(rewritten)` in the HLS master playlist route after header hardening had accidentally dropped the response body.
+- Kept the private no-store cache policy, CORS headers, ETag handling, and rewritten segment URLs.
+- Added a route-level regression test that verifies the master playlist returns non-empty `#EXTM3U` content and rewritten segment URIs.
+
+## 1.1.1-beta.21 - 2026-12-23
+
+> **Beta release.** Prevented service-worker fetch handlers from resolving to a non-Response value.
+
+### Offline app shell
+
+- Changed the stale-while-revalidate fallback to return a valid offline Response when the network aborts and no cached copy exists.
+- Caught network failures in the cache-first path so static asset requests also resolve to a Response.
+- Removed the uncaught `Failed to convert value to 'Response'` service-worker rejection during watch-page navigation.
+
+## 1.1.1-beta.20 - 2026-12-23
+
+> **Beta release.** Fixed invalid stream stop requests, service-worker navigation failures, and prefixed the Apple touch icon.
+
+### Playback
+
+- Guarded desktop and Android TV watch-page cleanup effects so an invalid numeric file ID cannot call the stop endpoint during hydration.
+- Made `api.stopStream` a no-op for non-positive or non-integer file IDs, preventing `/api/stream/NaN/stop` 400 responses.
+
+### Offline app shell
+
+- Made service-worker cache initialization and writes non-fatal so cache quota or storage failures cannot reject a watch-page `FetchEvent`.
+- Kept navigation on the network fallback even when the Cache API cannot open.
+
+### Icons
+
+- Replaced the unprefixed generated Apple icon route with an explicit static touch icon that honors reverse-proxy public prefixes such as `/reel`.
+
+## 1.1.1-beta.19 - 2026-12-23
+
+> **Beta release.** Fixed playback writes behind reverse proxies and made failed upgrades report copyable reasons.
+
+### Playback
+
+- Trusted browser-controlled `Sec-Fetch-Site: same-origin` metadata in the cross-site write guard so playback progress, presence, and stream activity keep working when Apache or nginx rewrites the upstream Host header.
+- Kept cross-site and same-site browser writes blocked, with the Origin and forwarded Host comparison as the fallback when Fetch Metadata is unavailable.
+
+### Updates
+
+- Persisted failed update progress after the updater exits instead of clearing the error when the lock is released.
+- Captured the candidate slot error block and recent build log lines in the saved failure reason.
+- Added a dedicated Error reason panel, Copy error button, and Dismiss control to the update dialog and Settings.
+- Stopped the web client from reloading and hiding a failed update as if it had completed.
+
+### Documentation
+
+- Documented copyable upgrade failure reasons in README, upgrade guide, and website FAQ.
+
+## 1.1.1-beta.18 - 2026-12-23
+
+> **Beta release.** Restores Node.js 20 compatibility for server upgrades.
+
+### Compatibility
+
+- Pinned `content-disposition` to its CommonJS 2.0.1 release so the hardened `@fastify/static@11` server loads under Node.js 20.
+- Kept Node.js 20 support in package metadata, Docker images, the Linux VPS installer, README, and website build instructions.
+- Fixed candidate API startup failures on hosts that ship Node.js 20.18 instead of requiring a provider-wide runtime upgrade.
+
+## 1.1.1-beta.17 - 2026-12-23
+
+> **Beta release.** Filled Continue Watching cards and removed the remaining legacy project naming.
+
+### Continue Watching
+
+- Switched Continue Watching grid artwork to cover fit so landscape episode stills fill their portrait cards instead of leaving bars.
+- Kept the default uncropped poster fit on every other poster surface.
+
+### Branding and cleanup
+
+- Replaced legacy environment variables with `MEDIA_UPDATE_PROGRESS`, `MEDIA_DB_PATH`, `MEDIA_PORT`, `MEDIA_SOURCE_DIR`, and related MEDIA names.
+- Renamed runtime files and templates to `media.db`, `media.log`, `media.pid`, `media.service`, and `com.media.server.plist`.
+- Standardized Android TV on the `MediaAndroid` bridge, `MediaAndroidTV` user agent token, and `media_session` cookie.
+- Updated reverse proxy examples to `/media-app` and renamed Plex preview fields to `mediaMovieFiles` and `mediaEpisodes`.
+- Added generic discovery for existing config directories, startup scripts, systemd services, and a single existing SQLite database so upgrades preserve local state.
+- Updated deployment docs, developer rules, changelog history, and tests so tracked project files no longer reference the original project name.
+
+### Documentation
+
+- Updated README and website feature copy for filled Continue Watching artwork and MEDIA naming.
+
+## 1.1.1-beta.16 - 2026-12-23
+
+> **Beta release.** Poster cards now fill their full rounded frames without inset borders.
+
+### Artwork
+
+- Removed the 1px inset wrapper, inner corner radius, and shadow ring from poster cards so artwork fills the card area.
+- Kept `object-contain` so the full poster image remains visible while the outer rounded corners clip slightly.
+- Applied the shared fix to web, mobile, and Android TV catalog cards.
+
+### Documentation
+
+- Updated README and website feature copy for borderless, full-frame poster cards.
+
+## 1.1.1-beta.15 - 2026-12-23
+
+> **Beta release.** Hardened web, server, and Android TV security, removed compressed offline downloads, and changed the default port to 1818.
+
+### Security
+
+- Added strict profile access checks to subtitle, search, download, and delete routes, and replaced client-supplied provider URLs with short-lived server-issued download tokens.
+- Bound Cast and AirPlay tokens to the exact media file, type, and subtitle, and blocked cast tokens from control routes.
+- Added file, media type, quality, cache key, and watch progress validation across streaming APIs.
+- Removed wildcard CORS from management APIs while keeping credential-free CORS for media playback, subtitles, and artwork.
+- Added cross-site write blocking, CSP framing restrictions, frame denial, MIME sniffing protection, referrer and permissions policies, HSTS over HTTPS, and private caching for authenticated media.
+- Marked session cookies Secure over HTTPS, removed browser session tokens from login JSON, enforced eight-character passwords, rate limited profile PIN guessing, and restricted sensitive config and session secret files to mode 0600.
+- Sanitized forwarded headers in the public gateway so direct clients cannot bypass login or PIN rate limits.
+- Redacted Cast and API credentials from request logs.
+- Restricted Android native playback and subtitle requests to the configured server origin, disabled WebView file access, and hardened pairing requests.
+- Upgraded static-file and build dependencies and resolved all reported npm advisories.
+
+### Downloads
+
+- Removed compressed offline downloads, including server encoding jobs, client storage, the downloads page, navigation entry, player controls, Settings section, service worker routes, shared encode planning, and related documentation.
+- Kept direct original-video downloads on phones, tablets, and desktop.
+
+### Networking
+
+- Changed the default MEDIA! port from 8096 to 1818 across new configs, Docker, installers, deployment scripts, website documentation, and Android TV pairing.
+- Existing `config.yaml` port settings remain unchanged.
+
+### Build
+
+- Ordered web builds after the server build so catalog prerendering can reliably reach the built API.
+
+### Documentation
+
+- Updated README, playback, Docker, upgrade, reverse proxy, installer, and website documentation for the security changes, offline removal, and new default port.
+
+## 1.1.1-beta.14 - 2026-12-23
+
+> **Beta release.** Kept paused playback visible on open devices and fixed the Settings bar while scrolling.
+
+### Playback sessions
+
+- Added explicit Playing and Paused states with separate counts for open playback across profiles.
+- Included paused playback that remains open on a browser or Android TV device, even when its saved progress is older than 30 seconds or has not been saved yet.
+- Added short-lived device heartbeats from web and TV watch pages, with immediate cleanup when a page closes and automatic expiry after two minutes if a device disappears.
+- Kept profile ownership and media access checks on device presence updates.
+
+### Settings
+
+- Positioned the sticky Settings tab bar directly below the responsive desktop and mobile header so its top edge no longer slides behind the navbar.
+- Updated Jump to setting scroll spacing so the selected section clears the pinned navigation on every viewport size.
+
+### Documentation
+
+- Updated README, playback guide, and website FAQ for Playing and Paused session tracking and open-device presence.
+
+## 1.1.1-beta.13 - 2026-12-23
+
+> **Beta release.** Limited Playback sessions to playback that is actively updating.
+
+### Playback activity
+
+- Filtered Playback sessions to watch progress updated within the last 30 seconds so stale Continue Watching entries no longer appear as active playback.
+- Kept standalone active transcode and remux rows visible, and relabeled the watching list and counters around active playback.
+- Preserved older Continue Watching entries on Home and across catalog views.
+
+### Documentation
+
+- Updated README, playback guide, and website FAQ to describe the 30-second active playback window.
+
+## 1.1.1-beta.12 - 2026-12-23
+
+> **Beta release.** Fixed release failover so updates keep the new staged build instead of rolling back to stale root artifacts.
+
+### Updates
+
+- Made runtime health checks retry a transient web timeout before treating the active slot as unhealthy.
+- Preferred healthy staged releases over the synced root checkout during failover so old compiled artifacts cannot silently replace a new build.
+- Restored the 80rem web content max width by keeping the current web build active through updates.
+- Preserved profile pictures in the durable `profile-avatars` directory, with legacy cache compatibility restored on the live server.
+
+### Documentation
+
+- Documented the staged-release failover behavior in the upgrade guide.
+
+## 1.1.1-beta.11 - 2026-12-23
+
+> **Beta release.** Streamlined Settings, combined playback activity, and kept 4K artwork and carousels crisp.
+
+### Settings
+
+- Removed the Household tab and `/settings/household/` route, and added a Profiles link to the Settings header on every tab.
+- Added direct URLs for Libraries, Playback, Connections, and System settings while preserving legacy hash deep links and browser Back and Forward behavior.
+- Stacked every Playback setting into one full-width column.
+
+### Playback activity
+
+- Combined current watch progress with playback sessions, including the profile when profiles exist, watch percentage, time left, last activity, and recent encoder sessions.
+- Added explicit Transcoding, Remuxing · not transcoding, and Not transcoding labels, with active encoder details and existing Stop controls.
+- Restricted the combined watch and encoding view to Owner and Adult profiles.
+
+### Artwork and carousels
+
+- Upgraded web poster requests to the 780 px cache tier on 4K and high-density displays, with original hero artwork on 4K displays and lighter sources preserved for ordinary 1080p screens.
+- Refined 4K poster request sizing on TV catalog rows and episode stills so cards stay sharp when scaled.
+- Kept carousel gutters outside the scroll viewport, resized cards to complete rows, added mandatory card snapping, and changed arrows to page by exact visible-card counts so partial cards never appear.
+
+### Documentation
+
+- Refreshed the web Settings screenshot and updated README, playback guide, and website copy for Settings, combined playback activity, 4K artwork, and whole-card carousels.
+
+## 1.1.1-beta.10 - 2026-12-23
+
+> **Beta release.** Redesigned web Settings as focused Studio tabs and made poster artwork fit cleanly without cropping.
+
+### Settings Studio
+
+- Reorganized `/settings` into Libraries, Playback, Connections, Household, and System tabs.
+- Mapped all existing settings into the new tabs, removed accordion behavior, and kept every setting visible and mounted so drafts survive tab switches.
+- Added a working Jump to setting picker, keyboard tab navigation, responsive mobile tab scrolling, and a Studio-matched loading skeleton.
+- Updated contextual links from notifications, onboarding, and empty states to open the correct Studio tab or section, including legacy `#api-keys` deep links.
+- Updated README, website, Docker, playback, reverse proxy, and Plex instructions to use the new navigation paths.
+
+### Poster artwork
+
+- Switched poster images to `object-contain` so the complete image stays visible inside each card.
+- Added rounded clipping to the artwork frame and inherited image radius so artwork and progress bars stay inside the card corners across browsers.
+
+### Documentation
+
+- Refreshed the web settings screenshot and feature copy for Settings Studio and uncropped poster artwork.
+
+## 1.1.1-beta.9 - 2026-12-23
+
+> **Beta release.** Faded late Skip intro prompts after 25% playback while keeping Skip credits available.
+
+### Playback
+
+- Faded the Skip intro prompt after 25% of the title has played instead of leaving a late intro marker over the video.
+- Made faded intro prompts inert and unfocusable on web and TV while Skip credits stays fully available.
+
+### Documentation
+
+- Documented the Skip intro fade behavior in the README, playback guide, and website FAQ.
+
+## 1.1.1-beta.8 - 2026-12-23
+
+> **Beta release.** Kept desktop Home shelf artwork unobscured while the arrows show there are more titles.
+
+### Desktop Home
+
+- Removed the right-edge fade from Continue Watching, Fresh from your library, Favorites, and Browse shelves on desktop.
+- Kept arrow controls for horizontal navigation and preserved the edge fade on other catalog pages.
+
+### Documentation
+
+- Updated the README web experience description for full-artwork Home shelves and arrow navigation.
+
+## 1.1.1-beta.7 - 2026-12-23
+
+> **Beta release.** Refined profile picker focus behavior and added easier season navigation on web.
+
+### Profiles
+
+- Removed the extra Close button and TV instruction footer from the profile picker.
+- Switched TV profile cards to grid-aware D-pad movement and trapped focus inside the picker.
+- Kept focus inside the PIN dialog and made covered profile controls inert while it is open.
+
+### Web library
+
+- Added Previous and Next controls when a season list overflows and supports Left, Right, Home, and End keyboard navigation across seasons.
+- Limited episode row highlighting to the hovered row or the control receiving keyboard focus so idle rows stay borderless.
+
+### Documentation
+
+- Updated the README and website profile copy for focused switching and documented browser season navigation.
+
+## 1.1.1-beta.6 - 2026-12-23
+
+> **Beta release.** Reworked intro detection for variable cold opens and added OCR detection for Previously On recaps.
+
+### Intro detection
+
+- Replaced the single reference-episode matcher with a consensus across several representative episodes per season.
+- Switched to 0.25-second overlapping audio features with smoothing for reliable sub-second alignment.
+- Added sliding core matching and per-episode boundary growth so different cold-open lengths and intro durations are handled.
+- Added an adaptive scan that checks the opening 15% of each episode first, up to 8 minutes, then widens to 30%, up to 15 minutes, for episodes that did not match.
+- Bumped the intro analyzer version so existing TV seasons reanalyze automatically.
+
+### Recap detection
+
+- Added an OCR fallback for recap-style shows whose clips change every episode, recognizing Previously On and Coming up lower-thirds in the opening 90 seconds and treating the pre-roll as the intro.
+- Added Tesseract to the Docker runtime image. Source installs skip the recap fallback when Tesseract is not available.
+- Limited movie credits inference to the final 10% of the file, capped at 15 minutes.
+
+### Documentation
+
+- Updated the playback guide, README, and website FAQ for the improved intro matching and recap detection behavior.
+
+## 1.1.1-beta.5 - 2026-12-22
+
+> **Beta release.** Added a live background jobs dashboard to Settings and moved the skip prompt into a themed bottom-right control.
+
+### Background jobs
+
+- Added **Settings → Background jobs** with live progress for movie credits, episode credits, season intros, and timeline preview sprites.
+- Shows the title and stage currently being processed, completed and total counts, and whether work is waiting for playback or another job.
+- Added a no-store `/api/background-jobs` endpoint that reports marker and preview backlog progress without caching.
+- Added per-frame progress while timeline preview sprites are generated.
+
+### Playback controls
+
+- Moved Skip intro and Skip credits to the bottom-right of the player with a compact dark-glass style, an accent icon for intros, and primary-tone styling for credits.
+- Lifted the skip control above the player chrome while controls are visible and moved it beside the next episode card during credits.
+- Restricted hover styling to devices that support hover so touch devices no longer keep a bright state after tapping.
+
+### Documentation
+
+- Updated the README, playback guide, and website FAQ for the background jobs dashboard and updated skip controls.
+
+## 1.1.1-beta.4 - 2026-12-22
+
+> **Beta release.** Restored generated episode thumbnails in the timeline and made the beta update toggle apply on the first click.
+
+### Episode artwork
+
+- Corrected timeline sprite crop offsets so generated episode thumbnails show the right frame instead of blank blocks.
+- Kept the generated SVG placeholder visible until the sprite frame is ready.
+
+### Updates
+
+- Prevented the service worker and HTTP cache from serving stale update check and progress responses, so the beta toggle reflects the change immediately.
+- Discarded stale in-flight update checks after a preference change and removed the duplicate refresh on the settings page.
+
+## 1.1.1-beta.3 - 2026-12-22
+
+> **Beta release.** Fixed background credits analysis, made profile icons immediate, moved update checks behind the website cache, and tightened episode row spacing.
+
+### Credits and intros
+
+- Kept hybrid movie credits inference while episodes use embedded credits chapters immediately, including on the first playback response.
+- Added keyframe-only visual sampling for movie credits with held-frame motion normalization and a full-decode fallback for sparse keyframes.
+- Split episode credits and season intro analysis into independent stages with migration `0019_episode_intro_markers.sql`.
+- Gave requested marker work turns between thumbnail jobs and prioritized queued requests so the background worker cannot be starved by a large thumbnail backlog.
+- Added marker priority merging so manual overrides win over chapters, which win over inferred markers.
+
+### Profiles and playback
+
+- Removed the full shell remount during profile switches, eliminating the page flash and keeping navigation persistent.
+- Preloaded profile pictures before revealing the app, switching profiles, or replacing an uploaded avatar. Avatars now request immediately with high priority.
+- Reduced the left inset on episode rows so thumbnails align with the row's tight vertical spacing.
+
+### Updates and website
+
+- Pointed server update checks at `https://www.projectmedia.app/api/update-feed/` instead of calling GitHub directly.
+- Added the versioned update feed to the website with five-minute revalidation and shared GitHub release caching, plus optional authenticated GitHub requests.
+- Updated updater wording, upgrade documentation, privacy disclosures, and the website FAQ for the cached feed.
+
+## 1.1.1-beta.2 - 2026-12-22
+
+> **Beta release.** Added local intro and credits detection, skip controls, timeline markers, and earlier next episode prompts.
+
+### Playback markers
+
+- Added a low-priority background analyzer that learns intros independently per TV season, so shows that change theme music between seasons keep separate matches.
+- Added local credits detection using motion, picture, and audio changes near the end of movies and episodes. Quiet mid-episode scenes with story still remaining are ignored.
+- Gave embedded Intro, Opening Credits, End Credits, and Credits chapters priority over inferred markers.
+- Highlighted detected intro and credits regions directly on the web, mobile web, and Android TV seek bars.
+- Added Skip intro and Skip credits controls while playback is inside a detected region, with TV focus handling that returns safely to playback controls.
+- Opened the next episode card as soon as regular end credits begin instead of waiting for the final fifteen seconds. Detected post-credits scenes remain protected.
+- Paused background analysis during playback and thumbnail work, kept memory use bounded with compact audio and visual features, and preserved manual marker overrides.
+- Added SQLite migration `0018_playback_markers.sql` for persisted markers and analysis state.
+
+### Documentation and website
+
+- Documented intro and credits detection in the README, playback guide, and website FAQ.
+- Updated the website playback highlight to mention skipping detected intros and credits.
+
+## 1.1.1-beta.1 - 2026-12-22
+
+> **Beta release.** Added the Up next notification stack and aligned app branding.
+
+### Notifications
+
+- Replaced the Home TMDB banner and bright header Update button with a compact dot-and-count signal pill that appears only when setup or update tasks need attention.
+- Opened the signal pill into an Up next card stack with a persistent update card, release actions, and a separate setup card.
+- Kept update tasks visible until the update is resolved, while setup tasks can be dismissed and stay dismissed across reloads.
+- Refreshed notification tasks immediately after metadata settings change and preserved the in-progress update control while an upgrade is running.
+
+### Branding
+
+- Matched the full desktop wordmark to the compact system-font M! mark and kept the compact mark at phone widths.
+- Applied the shared wordmark and icon treatment to the login gate, Android TV sidebar, and first-run welcome tile.
+- Removed the obsolete MediaBang helper.
+
+### Documentation and website
+
+- Documented the Up next notification stack in the README and website FAQ.
+- Updated the website highlight copy for task notifications.
 
 ## 1.1.0 - 2026-12-22
 
@@ -230,7 +643,7 @@ MEDIA! 1.1 is the latest stable release. It brings the complete 1.0.3 beta line 
 ### Web
 
 - Loaded uploaded profile pictures directly through the base-path-aware `/api/images/…` endpoint instead of routing them through Next.js’s image optimizer.
-- Preserved direct handling for local blob previews while fixing profile pictures under `/reel` and other public prefixes.
+- Preserved direct handling for local blob previews while fixing profile pictures under `/media-app` and other public prefixes.
 - Added regression coverage for direct avatar requests and prefixed image URLs.
 
 ## 1.0.3-beta.23 — 2026-12-22
@@ -1805,7 +2218,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.254 — 2026-09-04
 
 ### Fix
-- **PWA** — Home Screen installs open under `/reel` (or your public prefix) instead of the site root
+- **PWA** — Home Screen installs open under `/media-app` (or your public prefix) instead of the site root
 
 ## 0.1.253 — 2026-09-04
 
@@ -2196,7 +2609,7 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### Fix
 
-- **Cast** — Chromecast stream URLs always include the reverse-proxy prefix (`/reel`) and CORS is `*` without credentials, so the TV can fetch media instead of aborting or hitting the site root
+- **Cast** — Chromecast stream URLs always include the reverse-proxy prefix (`/media-app`) and CORS is `*` without credentials, so the TV can fetch media instead of aborting or hitting the site root
 
 ## 0.1.202 — 2026-08-19
 
@@ -2379,9 +2792,9 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### TV
 
-- **Setup** — accept HTTPS server URLs without a port (and path prefixes like `/reel`); port is optional for public hosts
+- **Setup** — accept HTTPS server URLs without a port (and path prefixes like `/media-app`); port is optional for public hosts
 - **Auth** — sign-out forgets the saved server and returns to setup instead of only the password gate
-- **Playback** — collapse double public-prefix stream URLs (`/reel/reel/...`) before ExoPlayer; recover from stalls/errors before surfacing failure; longer HTTP timeouts
+- **Playback** — collapse double public-prefix stream URLs (`/media-app/media-app/...`) before ExoPlayer; recover from stalls/errors before surfacing failure; longer HTTP timeouts
 - **Icons** — Android TV menu circle uses a padded MediaIcon tile; home-row banner and adaptive icon tightened
 
 ### Fix
@@ -2441,7 +2854,7 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### Fix
 
-- **Playback** — HLS playlists emit relative segment URIs (and cast bases include `public_prefix`) so remux/transcode segments stay under `/reel` instead of 404ing at `/api/stream/...`
+- **Playback** — HLS playlists emit relative segment URIs (and cast bases include `public_prefix`) so remux/transcode segments stay under `/media-app` instead of 404ing at `/api/stream/...`
 
 ## 0.1.168 — 2026-07-13
 
@@ -2631,7 +3044,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ### Fix
 
 - **Deploy** — in-app update uses `restart-prod.sh` with a full stop/wait loop so ports 8096/8097 are free before the new stack starts (fixes EADDRINUSE and stuck “Restarting…” installs)
-- **Deploy** — replace legacy `~/.startup/reel` scripts that only slept 1s after kill; new MEDIA_STARTUP_V2 template waits for API/web processes to exit
+- **Deploy** — replace legacy startup scripts that only slept 1s after kill; new MEDIA_STARTUP_V2 template waits for API/web processes to exit
 - **Deploy** — broaden process cleanup patterns so full-path node servers are stopped during restart
 
 ## 0.1.144 — 2026-07-10
@@ -2912,7 +3325,7 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### Fix
 
-- **Reverse proxy** — clearing the public prefix now triggers a clean web rebuild so `/reel` does not stick in asset URLs
+- **Reverse proxy** — clearing the public prefix now triggers a clean web rebuild so `/media-app` does not stick in asset URLs
 - **Home** — reduce font flicker on first load by prioritizing Inter over poster preloads and fading the hero title in once fonts are ready
 
 ## 0.1.111 — 2026-07-08
@@ -2937,19 +3350,19 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### Fix
 
-- **Reverse proxy** — gateway routing reads runtime `MEDIA_GATEWAY_PREFIX` and handles Apache stripping `/reel` to `/`
+- **Reverse proxy** — gateway routing reads runtime `MEDIA_GATEWAY_PREFIX` and handles Apache stripping `/media-app` to `/`
 
 ## 0.1.107 — 2026-07-08
 
 ### Fix
 
-- **Reverse proxy** — gateway builds now emit `/_next` assets through `/reel?__p=…` (webpack build + HTML rewrite)
+- **Reverse proxy** — gateway builds now emit `/_next` assets through `/media-app?__p=…` (webpack build + HTML rewrite)
 
 ## 0.1.106 — 2026-07-08
 
 ### Fix
 
-- **Reverse proxy** — gateway URL mode for broken Apache subpath proxies (`/reel?__p=…`); see `docs/gateway-proxy.md`
+- **Reverse proxy** — gateway URL mode for broken Apache subpath proxies (`/media-app?__p=…`); see `docs/gateway-proxy.md`
 - **TV** — subtitle settings menu as a side panel with working D-pad navigation; smaller sidebar logo
 
 ## 0.1.105 — 2026-07-07
@@ -2981,7 +3394,7 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### Fix
 
-- **Deploy** — migrate legacy `~/.startup/reel` to `start-prod.sh`, verify Next.js is serving pages after update, and remove stale static export output on build
+- **Deploy** — migrate legacy startup scripts to `start-prod.sh`, verify Next.js is serving pages after update, and remove stale static export output on build
 - **API proxy** — keep runtime `/api` rewrites on port 8097 instead of baking the ephemeral prerender port into the build
 - **Next.js** — rename `middleware.ts` to `proxy.ts` (Next 16 convention)
 
@@ -3443,19 +3856,19 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.61 — 2026-07-04
 
 ### TV
-- **4K playback** — restore 4K transcode tier preference; direct-play 4K via ExoPlayer by setting both session cookies on login (legacy TV app compatibility); keep HEVC HLS remux on Android TV instead of unnecessary transcoding
+- **4K playback** — restore 4K transcode tier preference; direct-play 4K via ExoPlayer with session cookies on login; keep HEVC HLS remux on Android TV instead of unnecessary transcoding
 
 ## 0.1.60 — 2026-07-04
 
 ### TV
-- **Sign out** — clear legacy `reel_session` cookies on logout; reload the TV shell; activate logout with Enter on focused nav buttons
+- **Sign out** — clear session cookies on logout; reload the TV shell; activate logout with Enter on focused nav buttons
 
 ## 0.1.59 — 2026-07-04
 
 ### TV
 - **Scrollbars** — hide page and row scrollbars in TV mode; lock layout to viewport height
-- **4K playback** — use ExoPlayer direct play for HEVC/AC3/DTS (legacy `ReelAndroid` bridge supported); avoid defaulting to 4K server transcode
-- **Android TV app** — larger ExoPlayer buffers for high-bitrate streams; accept legacy session cookies
+- **4K playback** — use ExoPlayer direct play for HEVC/AC3/DTS; avoid defaulting to 4K server transcode
+- **Android TV app** — larger ExoPlayer buffers for high-bitrate streams
 
 ## 0.1.58 — 2026-07-04
 
@@ -3502,7 +3915,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.52 — 2026-07-04
 
 ### Fix
-- **In-app update lock** — use the same config directory for the update lock file as logs and progress, fixing ENOENT on legacy `~/.config/reel` installs
+- **In-app update lock** — use the same config directory for the update lock file as logs and progress, fixing ENOENT on existing config directories
 
 ## 0.1.51 — 2026-07-04
 
@@ -3548,9 +3961,9 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.46 — 2026-07-04
 
 ### Branding
-- **Renamed to MEDIA!** — app title, Android TV launcher, install/update scripts, and in-app copy now use MEDIA! branding
-- **Package scope** — npm workspace packages moved from `@reel/*` to `@media-app/*` (GitHub repo URL unchanged)
-- **Session cookie** — new installs use `media_session`; existing `reel_session` cookies still work
+- **MEDIA! identity** — app title, Android TV launcher, install/update scripts, and in-app copy use MEDIA! branding
+- **Package scope** — npm workspace packages use the `@media-app/*` scope
+- **Session cookie** — sessions use the `media_session` cookie
 
 ## 0.1.45 — 2026-07-04
 
@@ -3587,7 +4000,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.43 — 2026-07-04
 
 ### Android TV
-- **Native video player** — ExoPlayer (Media3) decodes behind the Reel TV UI; keeps timeline, skip, quality, and subtitle controls
+- **Native video player** — ExoPlayer (Media3) decodes behind the MEDIA! TV UI; keeps timeline, skip, quality, and subtitle controls
 - **Session auth** — pass login cookies on all HLS/direct stream requests from the native player
 - **Original quality** — play source resolution on TV (direct or remux); no 1080p cap when using native playback
 - **Controls** — overlay fades out 3s after playback starts; Down on the remote brings it back
@@ -3620,7 +4033,7 @@ This release updates the server, web app, marketing site, and documentation. The
 - **Android TV** — QR pairing setup flow and session bridge for the TV WebView app
 
 ### Import
-- **Plex watch history** — Detect local Plex library database and import resume points and watched state into Reel (Settings → Import from Plex)
+- **Plex watch history** — Detect local Plex library database and import resume points and watched state into MEDIA! (Settings → Import from Plex)
 
 ## 0.1.40 — 2026-07-03
 
@@ -3758,7 +4171,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.22 — 2026-07-03
 
 ### UI
-- **App icon** — navbar and login screen use the same film-reel icon as the favicon
+- **App icon** — navbar and login screen use the same film-strip icon as the favicon
 
 ## 0.1.21 — 2026-07-03
 
@@ -3771,7 +4184,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.20 — 2026-07-03
 
 ### UI
-- **Favicon** — Reel film-reel icon in the browser tab
+- **Favicon** — MEDIA! film-strip icon in the browser tab
 - **Dynamic page titles** — tab title updates per page (e.g. movie/show name while watching, library name when browsing)
 
 ## 0.1.19 — 2026-07-03
@@ -3781,7 +4194,7 @@ This release updates the server, web app, marketing site, and documentation. The
 - Skip back 10s / forward 30s buttons and arrow-key shortcuts on the watch page
 
 ### Chromecast
-- **Cast fix** — signed cast tokens let the TV fetch streams without browser cookies (fixes casting when Reel has a password)
+- **Cast fix** — signed cast tokens let the TV fetch streams without browser cookies (fixes casting when MEDIA! has a password)
 - HLS cast uses the correct transcode session and resume position; segment URLs carry auth tokens
 - Prefer Mac Wi‑Fi (`en0`) for cast URLs; clearer error messages when cast fails
 
@@ -3850,7 +4263,7 @@ This release updates the server, web app, marketing site, and documentation. The
 - Navbar update chip shows the current step instead of a generic "Updating" label
 
 ### UI
-- Removed confusing **"Local signal"**, **"Signal online"**, and **"Control room"** copy — plain "Reel" branding and Settings labels throughout
+- Removed confusing **"Local signal"**, **"Signal online"**, and **"Control room"** copy — plain MEDIA! branding and Settings labels throughout
 
 ## 0.1.11 — 2026-07-03
 
@@ -3928,8 +4341,8 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### In-app updates
 - **Settings → Updates** checks GitHub Releases and shows an **Update now** button with a link to release notes
-- Fixed install detection on nested deploy paths (e.g. shared hosting under `~/apps/reel`)
-- Update script supports release tags, user-space restart (`~/.startup/reel`), and non-interactive apply
+- Fixed install detection on nested deploy paths (e.g. shared hosting under `~/apps/media-app`)
+- Update script supports release tags, user-space restart (`~/.startup/media-app`), and non-interactive apply
 
 ### Transcoding & quality
 - **480p / 720p / 1080p** quality picker in the player (Original plays the file directly)

@@ -112,3 +112,18 @@ describe("api.getStreamInfo capability probe", () => {
     vi.unstubAllGlobals();
   });
 });
+
+
+describe("api.stopStream validation", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("does not send a request when the hydrated file id is invalid", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(api.stopStream(Number.NaN, "movie")).resolves.toEqual({ success: true });
+    await expect(api.stopStream(0, "episode")).resolves.toEqual({ success: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

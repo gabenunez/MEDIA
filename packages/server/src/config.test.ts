@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppConfig } from "@media-app/shared";
-import { getBrowseShortcuts, normalizeConfig } from "./config.js";
+import { getBrowseShortcuts, getDbPath, normalizeConfig } from "./config.js";
 
 const dirs: string[] = [];
 
@@ -77,5 +77,26 @@ describe("browse shortcuts", () => {
   it("keeps Home for native installs", () => {
     vi.stubEnv("MEDIA_CONTAINER", "0");
     expect(getBrowseShortcuts()[0]).toMatchObject({ label: "Home" });
+  });
+});
+
+describe("database path migration", () => {
+  it("moves an existing SQLite database to media.db", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-db-"));
+    dirs.push(dir);
+    const oldPath = path.join(dir, "legacy-media.db");
+    fs.writeFileSync(oldPath, Buffer.concat([
+      Buffer.from("SQLite format 3\0", "binary"),
+      Buffer.alloc(32),
+    ]));
+    fs.writeFileSync(`${oldPath}-wal`, "wal");
+    fs.writeFileSync(`${oldPath}-shm`, "shm");
+
+    const config = normalizeConfig({ ...rawConfig(), data_dir: dir }, dir);
+    expect(getDbPath(config)).toBe(path.join(dir, "media.db"));
+    expect(fs.existsSync(path.join(dir, "media.db"))).toBe(true);
+    expect(fs.existsSync(`${path.join(dir, "media.db")}-wal`)).toBe(true);
+    expect(fs.existsSync(`${path.join(dir, "media.db")}-shm`)).toBe(true);
+    expect(fs.existsSync(oldPath)).toBe(false);
   });
 });

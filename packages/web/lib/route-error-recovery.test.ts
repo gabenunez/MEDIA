@@ -35,6 +35,8 @@ describe("isAppRoute", () => {
     expect(isAppRoute("/deck/8/")).toBe(true);
     expect(isAppRoute("/watch/episode/15/")).toBe(true);
     expect(isAppRoute("/settings/")).toBe(true);
+    expect(isAppRoute("/settings/playback/")).toBe(true);
+    expect(isAppRoute("/settings/connections/")).toBe(true);
   });
 
   it("rejects unknown and invalid entity paths", () => {
@@ -42,6 +44,8 @@ describe("isAppRoute", () => {
     expect(isAppRoute("/media/0/")).toBe(false);
     expect(isAppRoute("/watch/clip/4/")).toBe(false);
     expect(isAppRoute("/media/abc/")).toBe(false);
+    expect(isAppRoute("/settings/unknown/")).toBe(false);
+    expect(isAppRoute("/settings/household/")).toBe(false);
   });
 });
 

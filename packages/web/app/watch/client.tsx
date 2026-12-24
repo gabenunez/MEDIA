@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, type MouseEvent as ReactMouseEvent, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useWatchRouteParams } from "@/lib/use-route-params";
+import { useWebHdArtwork } from "@/lib/use-web-hd-artwork";
 import { useIsClient } from "@/lib/use-browser-pathname";
 import Link from "next/link";
 import type Hls from "hls.js";
@@ -64,6 +65,7 @@ import {
 import { notifyWebPlaybackSourceReady } from "@/lib/web-subtitle-attach";
 import { usePlaybackVisibility } from "@/lib/use-playback-visibility";
 import { usePlaybackActivity } from "@/lib/use-playback-activity";
+import { usePlaybackPresence } from "@/lib/use-playback-presence";
 import { useMediaSession } from "@/lib/use-media-session";
 import { useVideoPlaybackEvents } from "@/lib/use-video-playback-events";
 import { useSeekThumbnails } from "@/lib/use-seek-thumbnails";
@@ -76,6 +78,10 @@ import { useNextEpisodeCountdown } from "@/lib/use-next-episode-countdown";
 import { NextEpisodeCountdownOverlay } from "@/components/next-episode-countdown";
 import { cn, formatDuration, resolveWatchInitialResumeSeconds } from "@/lib/utils";
 import { formatDynamicRangeChromeSuffix } from "@media-app/shared";
+import { usePlaybackMarkers } from "@/lib/use-playback-markers";
+import { activePlaybackMarker, creditsCountdownStartSeconds, playbackMarkerSkipTargetSeconds, shouldFadeSkipIntroPrompt } from "@/lib/playback-markers";
+import { PlaybackMarkerSpans } from "@/components/playback-marker-spans";
+import { PlaybackSkipPrompt } from "@/components/playback-skip-prompt";
 import {
   audioTrackRole,
   formatAudioTrackDetail,
@@ -108,12 +114,6 @@ import {
 } from "@/lib/watch-helpers";
 import { FileDetailsDialog } from "@/components/file-details-dialog";
 import { VideoDisplayModeButton } from "@/components/video-display-mode-button";
-import { OfflineDownloadButton } from "@/components/offline-download-button";
-import {
-  getOfflineItem,
-  getOfflineVideoFile,
-  updateOfflinePosition,
-} from "@/lib/offline-storage";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useTvMode } from "@/lib/tv-mode";
 import { TvWatchView } from "@/components/tv/views/watch-view";
@@ -152,6 +152,7 @@ function WatchDesktopClient() {
   const isClient = useIsClient();
   const router = useRouter();
   const { type, fileId, mediaId, routeStartSeconds, fromStart } = useWatchRouteParams();
+  const webHd = useWebHdArtwork();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playbackRequestedRef = useRef(true);
@@ -256,11 +257,11 @@ function WatchDesktopClient() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [playbackHasBegun, setPlaybackHasBegun] = useState(false);
   const [streamInfo, setStreamInfo] = useState<StreamInfo | null>(null);
+  const { markers: playbackMarkers } = usePlaybackMarkers(type, fileId, streamInfo);
+  const creditsMarker = playbackMarkers.find((marker) => marker.kind === "credits") ?? null;
+  const creditsStartSeconds = creditsCountdownStartSeconds(creditsMarker, streamInfo?.durationMs ?? null);
   const [initialResumeSeconds, setInitialResumeSeconds] = useState<number | null>(null);
   const [videoDisplayMode, setVideoDisplayMode] = useState<VideoDisplayMode>("fit");
-  const [offlineObjectUrl, setOfflineObjectUrl] = useState<string | null>(null);
-  const [offlineReady, setOfflineReady] = useState(false);
-  const [offlineLabel, setOfflineLabel] = useState<string | null>(null);
 
   useEffect(() => {
     setVideoDisplayMode(loadVideoDisplayMode());
@@ -295,8 +296,6 @@ function WatchDesktopClient() {
     setPosterPath(posterPathForWatchItem(mediaDetail, type, fileId));
     setIsPlaying(false);
     setActiveVideoSlot("a");
-    setOfflineObjectUrl(null);
-    setOfflineReady(false);
     playbackHasBegunRef.current = false;
   }
 
@@ -340,9 +339,7 @@ function WatchDesktopClient() {
     audioTracks.find((track) => track.isDefault) ?? audioTracks[0] ?? null;
   const activeAudioTrack = audioTracks.find((track) => track.index === selectedAudioTrackIndex) ?? defaultAudioTrack;
   const hasAlternateAudio = audioTracks.length > 1;
-  const canSwitchAudio = Boolean(
-    transcodingEnabled && hasAlternateAudio && !offlineObjectUrl,
-  );
+  const canSwitchAudio = Boolean(transcodingEnabled && hasAlternateAudio);
   const activeSubtitleTrack = subtitles.find((track) => track.id === activeSubtitle) ?? null;
   const burnSubtitleId = activeSubtitleTrack?.kind === "bitmap" ? activeSubtitleTrack.id : null;
   const playbackStream = useMemo(
@@ -365,10 +362,11 @@ function WatchDesktopClient() {
     prefetchMenuTracks();
   }, [subtitleMenuOpen, prefetchMenuTracks]);
 
-  const posterUrl = api.imageUrl(posterPath);
+  const playbackArtworkHd = webHd ? "original" : true;
+  const posterUrl = api.imageUrl(posterPath, { hd: playbackArtworkHd });
   const previewUrl = api.imageUrl(streamInfo?.previewPath ?? previewPathForWatchItem(
     mediaDetail?.id === Number(mediaId) ? mediaDetail : null, type, fileId,
-  ));
+  ), { hd: playbackArtworkHd });
   const { thumbnails, lookupCue } = useSeekThumbnails(
     fileId,
     type === "movie" ? "movie" : "episode",
@@ -400,6 +398,7 @@ function WatchDesktopClient() {
     fileId,
     mediaId,
     media: mediaDetail,
+    creditsStartSeconds,
     onNavigate: (href) => router.push(href),
     onFinished: handlePlaybackFinished,
   });
@@ -566,19 +565,11 @@ function WatchDesktopClient() {
         },
       )
       .catch(() => {});
-    if (offlineObjectUrl) {
-      void updateOfflinePosition(
-        type === "movie" ? "movie" : "episode",
-        fileId,
-        positionMs,
-      );
-    }
   }, [
     fileId,
     type,
     initialResumeSeconds,
     sourceDurationMs,
-    offlineObjectUrl,
     mediaId,
     mediaDetail,
     title,
@@ -675,7 +666,7 @@ function WatchDesktopClient() {
   const selectSubtitle = useCallback(
     (subtitleId: number | null) => {
       const nextTrack = subtitles.find((track) => track.id === subtitleId) ?? null;
-      if (nextTrack?.kind === "bitmap" && (!transcodingEnabled || offlineObjectUrl)) {
+      if (nextTrack?.kind === "bitmap" && !transcodingEnabled) {
         setError("Enable transcoding to display bitmap subtitles.");
         return;
       }
@@ -690,7 +681,6 @@ function WatchDesktopClient() {
     },
     [
       burnSubtitleId,
-      offlineObjectUrl,
       restartPlaybackForTrackChange,
       revealControls,
       setActiveSubtitle,
@@ -721,52 +711,12 @@ function WatchDesktopClient() {
   }, [fileId, type]);
 
   useEffect(() => {
-    const isPreparingPlayback =
-      initialResumeSeconds === null || (!streamInfo && !offlineObjectUrl);
+    const isPreparingPlayback = initialResumeSeconds === null || !streamInfo;
     if (!isPreparingPlayback && isPlaying && !buffering) {
       setPlaybackHasBegun(true);
       playbackHasBegunRef.current = true;
     }
-  }, [initialResumeSeconds, streamInfo, offlineObjectUrl, isPlaying, buffering]);
-
-  useEffect(() => {
-    if (!fileId || Number.isNaN(fileId)) {
-      setOfflineReady(true);
-      return;
-    }
-
-    let revokedUrl: string | null = null;
-    let cancelled = false;
-    setOfflineReady(false);
-    setOfflineObjectUrl(null);
-    setOfflineLabel(null);
-
-    void (async () => {
-      const watchType = type === "movie" ? "movie" : "episode";
-      const item = await getOfflineItem(watchType, fileId);
-      const file = await getOfflineVideoFile(watchType, fileId);
-      if (cancelled) return;
-      if (item && file) {
-        const url = URL.createObjectURL(file);
-        if (cancelled) {
-          URL.revokeObjectURL(url);
-          return;
-        }
-        revokedUrl = url;
-        setOfflineObjectUrl(url);
-        setOfflineLabel(
-          `Downloaded · ${item.height}p ${item.codec === "hevc" ? "HEVC" : "H.264"}`,
-        );
-        setTitle((current) => current || item.title);
-      }
-      setOfflineReady(true);
-    })();
-
-    return () => {
-      cancelled = true;
-      if (revokedUrl) URL.revokeObjectURL(revokedUrl);
-    };
-  }, [fileId, type]);
+  }, [initialResumeSeconds, streamInfo, isPlaying, buffering]);
 
   useEffect(() => {
     if (!fileId || Number.isNaN(fileId)) return;
@@ -826,28 +776,9 @@ function WatchDesktopClient() {
         }
         setInitialResumeSeconds(resumeSeconds);
       })
-      .catch(async (err) => {
+      .catch((err) => {
         if (cancelled) return;
         console.error(err);
-        const watchType = type === "movie" ? "movie" : "episode";
-        const local = await getOfflineItem(watchType, fileId);
-        if (cancelled) return;
-        if (local) {
-          setSourceDurationMs(local.durationMs);
-          setTitle((current) => current || local.title);
-          setTranscodingEnabled(false);
-          setAvailableQualities(["original"]);
-          setQuality("original");
-          setError(null);
-          const resumeSeconds = resolveWatchInitialResumeSeconds({
-            fromStart,
-            routeStartSeconds,
-            positionMs: local.positionMs ?? 0,
-            durationMs: local.durationMs,
-          });
-          setInitialResumeSeconds(resumeSeconds);
-          return;
-        }
         setError("Could not load this video. Check your connection and try again.");
         setInitialResumeSeconds(0);
       });
@@ -903,10 +834,10 @@ function WatchDesktopClient() {
 
   useEffect(() => {
     const video = videoRef.current ?? videoARef.current;
-    if (!video || !fileId || Number.isNaN(fileId) || initialResumeSeconds === null || !offlineReady) {
+    if (!video || !fileId || Number.isNaN(fileId) || initialResumeSeconds === null) {
       return;
     }
-    if (!streamInfo && !offlineObjectUrl) {
+    if (!streamInfo) {
       return;
     }
     if (
@@ -918,12 +849,12 @@ function WatchDesktopClient() {
     }
 
     const playback = resolvePlaybackStream(quality, streamInfo);
-    if (!offlineObjectUrl && !playback.usingHls && playback.audioCompatNotice) {
+    if (!playback.usingHls && playback.audioCompatNotice) {
       return;
     }
 
-    const stream = resolvePlaybackStream(quality, streamInfo);
-    const usingHls = offlineObjectUrl ? false : stream.usingHls;
+    const stream = playback;
+    const usingHls = stream.usingHls;
     const qualityHandoff = qualityHandoffRef.current;
     qualityHandoffRef.current = false;
 
@@ -953,19 +884,17 @@ function WatchDesktopClient() {
       wasUsingHlsRef.current = usingHls;
     }
 
-    const url = offlineObjectUrl
-      ? offlineObjectUrl
-      : api.streamUrl(
-          fileId,
-          type === "movie" ? "movie" : "episode",
-          quality,
-          usingHls ? startAt : undefined,
-          streamGeneration,
-          stream.hlsQuality,
-          playbackAudioTrackIndex,
-          burnSubtitleId,
-          streamInfo?.airPlayToken,
-        );
+    const url = api.streamUrl(
+      fileId,
+      type === "movie" ? "movie" : "episode",
+      quality,
+      usingHls ? startAt : undefined,
+      streamGeneration,
+      stream.hlsQuality,
+      playbackAudioTrackIndex,
+      burnSubtitleId,
+      streamInfo.airPlayToken,
+    );
 
     let cancelled = false;
     let failed = false;
@@ -1180,7 +1109,7 @@ function WatchDesktopClient() {
       if (qualityHandoffRef.current) return;
       releaseVideo();
     };
-  }, [fileId, type, quality, streamGeneration, initialResumeSeconds, streamInfo, offlineObjectUrl, offlineReady, isPlaybackRequested, playbackAudioTrackIndex, burnSubtitleId]);
+  }, [fileId, type, quality, streamGeneration, initialResumeSeconds, streamInfo, isPlaybackRequested, playbackAudioTrackIndex, burnSubtitleId]);
 
   // Keep the buffer status bar in sync on a steady cadence. Buffer events
   // (`progress`, hls.js BUFFER_APPENDED) are sparse and browser-throttled, and
@@ -1196,6 +1125,7 @@ function WatchDesktopClient() {
   }, [fileId]);
 
   useEffect(() => {
+    if (!Number.isSafeInteger(fileId) || fileId <= 0) return;
     return () => {
       void api.stopStream(fileId, type).catch(() => {});
     };
@@ -1472,6 +1402,14 @@ function WatchDesktopClient() {
       : null;
   const isOptimisticScrub = scrubPreview !== null || optimisticAbsoluteSeconds !== null;
   const displayedProgress = scrubPreview ?? optimisticProgressPercent ?? progress;
+
+  const skipPromptPosition = optimisticAbsoluteSeconds ?? absoluteCurrentTime;
+  const activeSkipMarker = activePlaybackMarker(playbackMarkers, skipPromptPosition);
+  const skipPromptFaded = shouldFadeSkipIntroPrompt(
+    activeSkipMarker,
+    skipPromptPosition,
+    totalDurationSeconds,
+  );
   const displayedAbsoluteTime =
     scrubPreview !== null && absoluteDurationMs > 0
       ? (scrubPreview / 100) * totalDurationSeconds
@@ -1532,7 +1470,19 @@ function WatchDesktopClient() {
 
   seekToAbsoluteRef.current = seekToAbsolute;
 
-  usePlaybackActivity(Boolean(streamInfo && !offlineObjectUrl && !error && isPlaying));
+  usePlaybackActivity(Boolean(streamInfo && !error && isPlaying));
+  usePlaybackPresence({
+    enabled: Boolean(
+      fileId &&
+      Number.isFinite(fileId) &&
+      streamInfo?.id === fileId &&
+      streamInfo.type === (type === "movie" ? "movie" : "episode") &&
+      !error,
+    ),
+    itemType: type === "movie" ? "movie" : "episode",
+    itemId: fileId,
+    state: isPlaying ? "playing" : "paused",
+  });
 
   usePlaybackVisibility({
     enabled: Boolean(fileId && !Number.isNaN(fileId)),
@@ -1791,6 +1741,14 @@ function WatchDesktopClient() {
 
       {showBufferingBar && <div className="watch-buffering-bar" aria-hidden="true" />}
 
+      <PlaybackSkipPrompt
+        marker={activeSkipMarker}
+        onSkip={(marker) => seekToAbsolute(playbackMarkerSkipTargetSeconds(marker, totalDurationSeconds))}
+        raised={showControls}
+        besideNextEpisode={Boolean(countdown && countdownLabel)}
+        faded={skipPromptFaded}
+      />
+
       {countdown && countdownLabel && (
         <NextEpisodeCountdownOverlay
           countdown={countdown}
@@ -1891,9 +1849,8 @@ function WatchDesktopClient() {
                 {title}
               </p>
               <p className="watch-meta mt-0.5 truncate">
-                {offlineLabel ??
-                  qualityLabel(quality, streamInfo?.height ?? null, streamInfo?.width ?? null)}
-                {!offlineLabel && formatDynamicRangeChromeSuffix(streamInfo?.dynamicRange)}
+                {qualityLabel(quality, streamInfo?.height ?? null, streamInfo?.width ?? null)}
+                {formatDynamicRangeChromeSuffix(streamInfo?.dynamicRange)}
                 {activeSubtitle !== null && " · Subtitles on"}
               </p>
             </div>
@@ -1993,6 +1950,7 @@ function WatchDesktopClient() {
                     )}
                     style={{ width: `${displayedProgress}%` }}
                   />
+                  <PlaybackMarkerSpans markers={playbackMarkers} durationMs={absoluteDurationMs} />
                   <WatchChapterMarkers chapters={chapters} durationMs={absoluteDurationMs} activeIndex={currentChapterIndex} />
                   <div
                     className="watch-scrub-playhead"
@@ -2311,10 +2269,7 @@ function WatchDesktopClient() {
                               <button
                                 className="watch-menu-item break-words text-left"
                                 data-active={activeSubtitle === sub.id ? "true" : undefined}
-                                disabled={
-                                  sub.kind === "bitmap" &&
-                                  (!transcodingEnabled || Boolean(offlineObjectUrl))
-                                }
+                                disabled={sub.kind === "bitmap" && !transcodingEnabled}
                                 onClick={() => selectSubtitle(sub.id)}
                               >
                                 {formatSubtitleLabel(sub)}
@@ -2385,7 +2340,7 @@ function WatchDesktopClient() {
                         setAudioMenuOpen(false);
                         setVolumeMenuOpen(false);
                       }}
-                      disabled={Boolean(offlineObjectUrl) || (!transcodingEnabled && quality === "original")}
+                      disabled={!transcodingEnabled && quality === "original"}
                       aria-label={`Quality: ${qualityLabel(quality, sourceHeight, sourceWidth)}`}
                     >
                       <Settings2 className="h-4 w-4" />
@@ -2420,15 +2375,6 @@ function WatchDesktopClient() {
                 />
 
                 <TvCastButton onCast={handleTvCast} className="watch-control-btn" />
-
-                {fileId && !Number.isNaN(fileId) ? (
-                  <OfflineDownloadButton
-                    fileId={fileId}
-                    type={type === "movie" ? "movie" : "episode"}
-                    size="sm"
-                    compactOnMobile
-                  />
-                ) : null}
 
                 <WatchControlHint label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}>
                   <Button

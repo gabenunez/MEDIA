@@ -290,8 +290,8 @@ function InstallVisual() {
   const lines = [
     { prompt: "$", text: "docker compose up -d", color: colors.text },
     { prompt: ">", text: "Pulling ghcr.io/gabenunez/media", color: colors.muted },
-    { prompt: ">", text: "MEDIA! ready on port 8096", color: colors.cyan },
-    { prompt: "$", text: "open http://localhost:8096", color: colors.text },
+    { prompt: ">", text: "MEDIA! ready on port 1818", color: colors.cyan },
+    { prompt: "$", text: "open http://localhost:1818", color: colors.text },
   ];
 
   return (

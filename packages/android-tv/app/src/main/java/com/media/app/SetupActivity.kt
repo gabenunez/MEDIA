@@ -233,7 +233,7 @@ class SetupActivity : AppCompatActivity() {
         statusText.setTextColor(ContextCompat.getColor(this, R.color.media_text_muted))
         statusText.text = getString(R.string.connecting)
 
-        val password = passwordInput.text?.toString()?.trim().orEmpty().ifEmpty { null }
+        val password = passwordInput.text?.toString().orEmpty().ifEmpty { null }
 
         executor.execute {
             val result = ServerConnector.connect(serverUrl, password)

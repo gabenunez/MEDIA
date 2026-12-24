@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { api, type UserProfile } from "@/lib/api";
+import { preloadProfileAvatar } from "@/lib/profile-avatar-cache";
 
 type ProfileContextValue = {
   profiles: UserProfile[];
@@ -40,6 +41,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     try {
       const data = await api.getProfiles();
       if (request !== refreshRequest.current) return;
+      await Promise.all(data.profiles.map((profile) => preloadProfileAvatar(profile.avatarPath)));
+      if (request !== refreshRequest.current) return;
       setProfiles(data.profiles);
       setCurrentProfileId(data.currentProfileId);
       setSelected(data.selected);
@@ -60,6 +63,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
   const upsertProfile = useCallback((profile: UserProfile) => {
     refreshRequest.current += 1;
+    void preloadProfileAvatar(profile.avatarPath);
     setProfiles((current) => {
       const index = current.findIndex((entry) => entry.id === profile.id);
       if (index === -1) return [...current, profile].sort((left, right) => left.id - right.id);
@@ -78,6 +82,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
   const switchProfile = useCallback(async (profileId: number, pin?: string) => {
     const result = await api.switchProfile(profileId, pin);
+    await preloadProfileAvatar(result.profile.avatarPath);
     refreshRequest.current += 1;
     setProfiles((current) => {
       const index = current.findIndex((profile) => profile.id === result.profile.id);

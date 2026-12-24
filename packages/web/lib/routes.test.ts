@@ -8,8 +8,14 @@ describe("routes", () => {
       "/watch/episode/42/?fromStart=1&media=110",
     );
     expect(routes.login()).toBe("/login/");
-    expect(routes.downloads()).toBe("/downloads/");
     expect(routes.profiles()).toBe("/profiles/");
     expect(routes.profilesSwitch()).toBe("/profiles/switch/");
+    expect(routes.settings()).toBe("/settings/");
+    expect(routes.settingsTab("playback")).toBe("/settings/playback/");
+    expect(routes.settingsSection("media-libraries")).toBe(
+      "/settings/libraries/#media-libraries",
+    );
+    expect(routes.settingsSection("system-status")).toBe("/settings/system/#system-status");
+    expect(routes.apiKeys()).toBe("/settings/connections/#api-keys");
   });
 });

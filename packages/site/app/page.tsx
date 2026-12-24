@@ -6,7 +6,7 @@ import { getLatestReleases, formatReleaseDate } from "@/lib/github";
 import { IS_BETA } from "@/lib/content";
 import { softwareApplicationSchema } from "@/lib/structured-data";
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
 export const metadata = {
   alternates: { canonical: "/" },
@@ -64,7 +64,7 @@ export default async function HomePage() {
       <section className="container home-highlights" aria-label="What you can do with MEDIA!">
         <div>
           <h2>Use the files you have</h2>
-          <p>Guided first-run setup adds one or more folders without moving them, lets you revisit steps without losing entries, offers optional tested API keys, shows shared Docker drives automatically, and finishes with a full-width ready celebration that fades into your library. Missing posters and stills fall back to generated artwork so shelves stay finished.</p>
+          <p>Guided first-run setup adds one or more folders without moving them, lets you revisit steps without losing entries, offers optional tested API keys, shows shared Docker drives automatically, and finishes with a full-width ready celebration that fades into your library. Poster artwork fills borderless rounded frames while keeping the full image visible, Continue Watching stills fill their cards without letterboxing, missing posters and stills fall back to generated artwork so shelves stay finished, 4K displays pull larger artwork, and every carousel pages in complete cards. A quiet notification pill surfaces updates and setup tasks only when they need action, and Studio settings keep libraries, playback, connections, and system tools in focused tabs, with profiles one click away from Settings and the profile menu.</p>
         </div>
         <div>
           <h2>Download anywhere</h2>
@@ -77,12 +77,12 @@ export default async function HomePage() {
         </div>
         <div>
           <h2>Profiles for the household</h2>
-          <p>Owner, Adult, and Kids profiles with PINs, ratings, hidden titles, and custom pictures.</p>
+          <p>Owner, Adult, and Kids profiles with PINs, ratings, hidden titles, custom pictures, and a focused chooser on TV and web.</p>
           <Link className="text-link" href="/docs/#accounts">Profile controls <ArrowRight aria-hidden="true" /></Link>
         </div>
         <div>
           <h2>Every track, handled</h2>
-          <p>Switch audio, keep styled subtitles, and burn in bitmap captions when a device needs them.</p>
+          <p>Switch audio, keep styled subtitles, burn in bitmap captions, and jump past detected intros or credits.</p>
           <Link className="text-link" href="/docs/#tracks-subtitles">Playback details <ArrowRight aria-hidden="true" /></Link>
         </div>
       </section>

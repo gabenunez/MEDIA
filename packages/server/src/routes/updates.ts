@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ConfigManager } from "../config.js";
 import {
   checkForUpdates,
+  dismissUpdateFailure,
   getUpdateProgress,
   isUpdateInProgress,
   prepareUpdateApply,
@@ -10,12 +11,24 @@ import {
 import { errorMessage } from "./util.js";
 
 export async function updateRoutes(app: FastifyInstance, configManager: ConfigManager) {
-  app.get("/api/updates/progress", async () => ({
-    updateInProgress: isUpdateInProgress(),
-    progress: isUpdateInProgress() ? getUpdateProgress() : null,
-  }));
+  app.get("/api/updates/progress", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    return {
+      updateInProgress: isUpdateInProgress(),
+      progress: getUpdateProgress(),
+    };
+  });
 
-  app.get<{ Querystring: { force?: string } }>("/api/updates/check", async (request) => {
+  app.post("/api/updates/dismiss", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    return {
+      success: true,
+      dismissed: dismissUpdateFailure(),
+    };
+  });
+
+  app.get<{ Querystring: { force?: string } }>("/api/updates/check", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
     const force = request.query.force === "1";
     return checkForUpdates(force, {
       includeBetaReleases: configManager.get().updates?.include_beta === true,

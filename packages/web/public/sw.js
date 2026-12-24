@@ -8,7 +8,7 @@ function appUrl(path) {
   return `${BASE_PATH}${normalized}`;
 }
 
-const PRECACHE = [appUrl("/"), appUrl("/downloads/")];
+const PRECACHE = [appUrl("/")];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -33,12 +33,13 @@ function shouldBypass(request, url) {
   // Next client-router payloads must match the current server build.
   if (request.headers.has("rsc") || url.searchParams.has("_rsc")) return true;
   // Live scan progress, completed results, and the refreshed catalog need fresh data.
-  if (/\/api\/(home|status|settings)\/?$/.test(url.pathname)) return true;
+  if (/\/api\/(home|status|settings|background-jobs)\/?$/.test(url.pathname)) return true;
+  // Update checks must never serve a stale beta-preference snapshot.
+  if (/\/api\/updates\/(?:check|progress)\/?$/.test(url.pathname)) return true;
   // Logo availability can change after a scan. A cached 204 is still "ok",
   // so keep both the title payload and its authenticated logo out of this cache.
   if (/\/api\/media\/\d+(?:\/logo)?\/?$/.test(url.pathname)) return true;
   if (url.pathname.includes("/api/stream/")) return true;
-  if (url.pathname.includes("/api/offline/")) return true;
   if (url.pathname.includes("/api/watch-progress")) return true;
   if (url.pathname.endsWith("/sw.js")) return true;
   const dest = request.destination;
@@ -70,40 +71,80 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(staleWhileRevalidate(request));
 });
 
+async function openCache() {
+  try {
+    return await caches.open(CACHE_NAME);
+  } catch {
+    return null;
+  }
+}
+
+async function safeCachePut(cache, request, response) {
+  if (!cache || !response.ok) return;
+  try {
+    await cache.put(request, response.clone());
+  } catch {
+    // Cache quota or storage failures must never block network playback/navigation.
+  }
+}
+
 async function networkFirst(request) {
-  const cache = await caches.open(CACHE_NAME);
+  const cache = await openCache();
   try {
     const response = await fetch(request);
-    if (response.ok) {
-      cache.put(request, response.clone());
-    }
+    await safeCachePut(cache, request, response);
     return response;
   } catch {
-    const cached = await cache.match(request);
-    if (cached) return cached;
-    const downloads = await cache.match(appUrl("/downloads/"));
-    if (downloads) return downloads;
+    if (cache) {
+      try {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+      } catch {
+        // Fall through to the offline response.
+      }
+    }
     return new Response("Offline", { status: 503, statusText: "Offline" });
   }
 }
 
+function offlineResponse() {
+  return new Response("Offline", { status: 503, statusText: "Offline" });
+}
+
 async function cacheFirst(request) {
-  const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(request);
-  if (cached) return cached;
-  const response = await fetch(request);
-  if (response.ok) cache.put(request, response.clone());
-  return response;
+  const cache = await openCache();
+  if (cache) {
+    try {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+    } catch {
+      // Fall back to the network when the Cache API is unavailable.
+    }
+  }
+  try {
+    const response = await fetch(request);
+    await safeCachePut(cache, request, response);
+    return response;
+  } catch {
+    return offlineResponse();
+  }
 }
 
 async function staleWhileRevalidate(request) {
-  const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(request);
+  const cache = await openCache();
+  let cached = null;
+  if (cache) {
+    try {
+      cached = await cache.match(request);
+    } catch {
+      cached = null;
+    }
+  }
   const network = fetch(request)
-    .then((response) => {
-      if (response.ok) cache.put(request, response.clone());
+    .then(async (response) => {
+      await safeCachePut(cache, request, response);
       return response;
     })
-    .catch(() => cached);
+    .catch(() => cached || offlineResponse());
   return cached || network;
 }

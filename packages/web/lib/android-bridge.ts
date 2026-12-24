@@ -61,7 +61,7 @@ interface NativePlayerBridge {
 
 function getAndroidBridge(): AndroidBridge | undefined {
   if (typeof window === "undefined") return undefined;
-  return window.MediaAndroid ?? window.ReelAndroid;
+  return window.MediaAndroid;
 }
 
 export function nativeTvPlayerAvailable(): boolean {
@@ -257,11 +257,9 @@ export function registerNativePlayerHandlers(handlers: {
   };
 
   window.__mediaNativePlayer = bridge;
-  window.__reelNativePlayer = bridge;
 
   return () => {
     delete window.__mediaNativePlayer;
-    delete window.__reelNativePlayer;
   };
 }
 
@@ -304,10 +302,6 @@ declare global {
       notifyTvBootReady?: () => void;
       setSearchKeyboardVisible?: (visible: boolean) => void;
     };
-    /** Legacy Android TV shell before MEDIA! rebrand. */
-    ReelAndroid?: Window["MediaAndroid"];
-    /** Legacy callback target for older TV APKs. */
-    __reelNativePlayer?: NativePlayerBridge;
     __mediaNativePlayer?: NativePlayerBridge;
     /** Watch view back handler for Android TV remote. Return true when consumed. */
     __mediaWatchHandleBack?: () => boolean;

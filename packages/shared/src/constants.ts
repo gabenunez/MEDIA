@@ -1,7 +1,6 @@
 export const APP_NAME = "MEDIA!";
 export const APP_SLUG = "media-app";
 export const SESSION_COOKIE = "media_session";
-export const LEGACY_SESSION_COOKIE = "reel_session";
 
 export const VIDEO_EXTENSIONS = new Set([
   // Common containers
@@ -208,7 +207,7 @@ export const TMDB_POSTER_SIZE_HD = "w780";
 export const TMDB_BACKDROP_SIZE_HD = "w1920";
 export const TMDB_PROFILE_SIZE = "w185";
 
-export const DEFAULT_PORT = 8096;
+export const DEFAULT_PORT = 1818;
 export const DEFAULT_LANGUAGE = "en-US";
 
 /** Minimum file size (bytes) before probing unknown extensions. */

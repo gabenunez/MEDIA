@@ -2,26 +2,26 @@ import { describe, expect, it, vi } from "vitest";
 
 describe("base path helpers", () => {
   it("prefixes app paths when configured", async () => {
-    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/reel");
+    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/media-app");
     vi.resetModules();
     const { withBasePath, stripBasePath } = await import("./base-path");
-    expect(withBasePath("/media/5/")).toBe("/reel/media/5/");
-    expect(withBasePath("/")).toBe("/reel/");
-    expect(stripBasePath("/reel/media/5/")).toBe("/media/5/");
-    expect(stripBasePath("/reel")).toBe("/");
+    expect(withBasePath("/media/5/")).toBe("/media-app/media/5/");
+    expect(withBasePath("/")).toBe("/media-app/");
+    expect(stripBasePath("/media-app/media/5/")).toBe("/media/5/");
+    expect(stripBasePath("/media-app")).toBe("/");
     vi.unstubAllEnvs();
   });
 
   it("does not double-prefix already-prefixed paths", async () => {
-    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/reel");
+    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/media-app");
     vi.resetModules();
     const { withBasePath } = await import("./base-path");
-    expect(withBasePath("/reel/api/stream/1")).toBe("/reel/api/stream/1");
-    expect(withBasePath("/reel/api/subtitles/12?offset=1.5")).toBe(
-      "/reel/api/subtitles/12?offset=1.5",
+    expect(withBasePath("/media-app/api/stream/1")).toBe("/media-app/api/stream/1");
+    expect(withBasePath("/media-app/api/subtitles/12?offset=1.5")).toBe(
+      "/media-app/api/subtitles/12?offset=1.5",
     );
-    expect(withBasePath("/reel")).toBe("/reel");
-    expect(withBasePath("/reel/")).toBe("/reel/");
+    expect(withBasePath("/media-app")).toBe("/media-app");
+    expect(withBasePath("/media-app/")).toBe("/media-app/");
     vi.unstubAllEnvs();
   });
 
@@ -31,7 +31,7 @@ describe("base path helpers", () => {
     vi.resetModules();
     const { withBasePath, stripBasePath } = await import("./base-path");
     expect(withBasePath("/media/5/")).toBe("/media/5/");
-    expect(stripBasePath("/reel/media/5/")).toBe("/reel/media/5/");
+    expect(stripBasePath("/media-app/media/5/")).toBe("/media-app/media/5/");
     vi.unstubAllEnvs();
   });
 });
