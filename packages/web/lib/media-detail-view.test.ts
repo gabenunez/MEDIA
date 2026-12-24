@@ -23,14 +23,12 @@ describe("shared web and TV media detail", () => {
     expect(mediaView).toContain("export function MediaDetailView");
   });
 
-  it("places the theme music control directly beneath More", () => {
-    const moreAt = mediaView.indexOf("ref={moreButton}");
-    const themeAt = mediaView.indexOf("<ThemeMusicPageControl />");
-    expect(moreAt).toBeGreaterThan(-1);
-    expect(themeAt).toBeGreaterThan(moreAt);
-    expect(mediaView.slice(moreAt, themeAt)).toContain("</TvFocusButton>");
-    expect(mediaView).toContain("tv-media-more-stack");
-    expect(mediaView).not.toContain("tv-media-theme-row");
+  it("keeps theme music out of the media page chrome while retaining playback", () => {
+    expect(mediaView).toContain("ref={moreButton}");
+    expect(mediaView).not.toContain("ThemeMusicPageControl");
+    expect(mediaView).not.toContain("tv-media-theme-control");
+    expect(mediaView).not.toContain("Theme music");
+    expect(mediaView).toContain("<ThemeMusicProvider mediaId={media.id}>");
   });
 
   it("keeps episode still, title, and playback alternatives in the shared row", () => {

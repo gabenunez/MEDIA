@@ -10,5 +10,6 @@ describe("release channel", () => {
     expect(isBetaVersion("1.0.0")).toBe(false);
     expect(isBetaVersion("1.1.0")).toBe(false);
     expect(isBetaVersion("1.1.1")).toBe(false);
+    expect(isBetaVersion("1.1.2")).toBe(false);
   });
 });

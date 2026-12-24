@@ -49,6 +49,13 @@ export const FAQ_ITEMS: FaqItem[] = [
       "Yes. The web player probes the current browser for supported codecs and containers, then direct-plays when possible or remuxes/transcodes only what is needed. Files with multiple audio mixes show an audio selector on desktop web and TV. SRT and ASS/SSA dialogue keep supported emphasis, colors, fonts, and placement, while bitmap tracks such as PGS, DVD/DVB subtitles, SUP, and VobSub pairs are burned into HLS video when transcoding is enabled.",
   },
   {
+    id: "theme-music",
+    category: "Playback",
+    question: "Can I disable theme music or change its default volume?",
+    answer:
+      "Yes. Open Settings → Playback → Theme music to enable or disable web theme music and choose a default volume. These preferences are stored on that browser or device. When enabled, a title with theme music fades in at the chosen volume on its web media page and fades out automatically.",
+  },
+  {
     id: "server-restarting",
     category: "Playback",
     question: "What does the TV app do if MEDIA! is restarting or unreachable?",
@@ -109,7 +116,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Maintenance",
     question: "Is MEDIA! stable?",
     answer:
-      "Yes. MEDIA! 1.1.1 is the latest stable release, following the first stable 1.0.0 release. The earlier 0.1.x releases remain available as beta history in the changelog. Back up your config and data before upgrading.",
+      "Yes. MEDIA! 1.1.2 is the latest stable release, following the first stable 1.0.0 release. The earlier 0.1.x releases remain available as beta history in the changelog. Back up your config and data before upgrading.",
   },
   {
     id: "plex",

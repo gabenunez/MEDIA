@@ -26,6 +26,10 @@ When transcoding is enabled, selecting another track restarts at the current pos
 - Non-copyable video is transcoded at the source-matched quality.
 - On native Android TV direct play, ExoPlayer can switch an embedded track in place when its bridge supports it.
 
+## Theme music
+
+Open **Settings → Playback → Theme music** to enable or disable web theme music and choose its default volume. The preference is stored per browser or device. When enabled, a title with theme music fades in at the chosen volume on its web media page, then fades out automatically. Disabling theme music also skips theme prefetching.
+
 ## Text and styled subtitles
 
 MEDIA! accepts external, embedded, and online text subtitles:

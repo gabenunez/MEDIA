@@ -2,6 +2,42 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2 - 2026-12-24
+
+MEDIA! 1.1.2 is the latest stable release. It brings the complete 1.1.2 beta line into the default stable channel, adding IntroDB playback markers, resumable background analysis, more reliable playback and subtitles, sharper artwork, and a clearer web season picker.
+
+### Playback and markers
+
+- Added anonymous IntroDB lookups for intros, recaps, outros, and movie post-credits scenes ahead of embedded chapters and local analysis, with automatic fallback when a submission is missing or unavailable.
+- Split marker work into a durable IntroDB pass followed by local fallback analysis, preserved completed work across restarts and upgrades, and kept compatible existing markers instead of rechecking the whole library.
+- Batched up to five IntroDB requests at a time and showed IntroDB and remaining local queues in **Settings → Playback → Background jobs**, including current title, stage, and progress.
+- Backfilled missing IMDb IDs from TMDB for existing matched movies and shows so IntroDB coverage applies to libraries that were scanned earlier.
+- Stopped closed HLS remux sessions after a short grace period while protecting quick returns and resumed playback.
+- Made Skip intro and Skip credits remote-focusable actions on TV, auto-focused them when playback chrome was hidden, and kept them reachable alongside the seek bar and next episode prompt.
+- Hardened the TV seek bar against stale ExoPlayer callbacks and stream-restart timeline lag.
+- Hardened subtitle timing across player replacements, HLS offset changes, and manual delays, and stored downloaded or extracted subtitles on the durable data volume.
+- Moved web theme music controls out of the media page and into **Settings → Playback → Theme music**, with a device-persisted enable switch and default volume that controls the fade-in level.
+
+### Artwork and web app
+
+- Made posters and episode artwork fill their rounded frames at rest instead of shrinking inward, while keeping the full image visible.
+- Removed the episode-artwork placeholder flash by calculating the timeline-sprite frame on the first render and confirming the cached sprite before keeping it visible.
+- Added a themed scrollbar and gutter to overflowing web episode lists, moved season arrows outside the selector strip, and paged season pills in whole groups without partial controls.
+- Added checkmarks to every fully watched season for the active profile, including unselected seasons, using a cyan selected-season pill and a lime watched check so the two states stay distinct.
+- Added a multi-resolution favicon and cleared stale profile-image references and service-worker cache entries that caused 404s.
+
+### Documentation and website
+
+- Updated the README, playback guide, Docker, FAQ, privacy, promotional copy, structured metadata, release cards, and screenshots for the 1.1.2 release.
+- Updated the stable release fallback to report MEDIA! 1.1.2 and refreshed the web series screenshot with distinct selected and watched season states.
+
+### Installing or upgrading
+
+- **Docker:** Use `ghcr.io/gabenunez/media:latest`, or pin `ghcr.io/gabenunez/media:v1.1.2` for reproducible deploys.
+- **Docker updates:** Run `docker compose pull && docker compose up -d`. Config, catalog data, profile pictures, marker work, and settings remain in the mounted volumes.
+- **Linux and source installs:** Run `./update.sh` or use **Settings -> System -> Updates**. Updates stage beside the running server, preserve durable catalog and profile data, and keep the previous release available for rollback and automatic failover.
+- **Beta releases:** Enable **Beta releases** in **Settings -> System -> Updates** to include prerelease builds.
+
 ## 1.1.2-beta.12 - 2026-12-24
 
 > **Beta release.** Separated selected and watched season states in the web series picker so they no longer share the same checkmark.

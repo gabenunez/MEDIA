@@ -44,6 +44,7 @@ import { SettingsSection } from "@/components/settings-shell";
 import { AliasManager } from "@/components/alias-manager";
 import { PlaybackActivitySettings } from "@/components/playback-activity-settings";
 import { BackgroundJobsSettings } from "@/components/background-jobs-settings";
+import { ThemeMusicSettingsPanel } from "@/components/theme-music-settings-panel";
 import { SettingsProfileEntry } from "@/components/settings-profile-entry";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useBrowserPathname } from "@/lib/use-browser-pathname";
@@ -621,6 +622,13 @@ export function SettingsClient({
           <p className="mt-2 text-sm text-muted-foreground">{hardwareMessage}</p>
         ) : null}
       </SettingsSection>
+              ) : null}
+            </div>
+            <div id="theme-music" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
+              {initialLoad ? (
+                <SettingsStudioLoadingCard lines={2} />
+              ) : settings ? (
+                <ThemeMusicSettingsPanel />
               ) : null}
             </div>
             <div id="missing-download-aliases" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">

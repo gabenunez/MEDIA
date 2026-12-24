@@ -10,25 +10,40 @@ import {
 } from "react";
 
 export const THEME_MUSIC_ENABLED_KEY = "media-theme-music-enabled";
+export const THEME_MUSIC_VOLUME_KEY = "media-theme-music-volume";
+export const DEFAULT_THEME_MUSIC_VOLUME = 0.38;
 const THEME_MUSIC_CHANGED_EVENT = "media-theme-music-changed";
+
+function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_THEME_MUSIC_VOLUME;
+  return Math.min(1, Math.max(0, value));
+}
 
 function readEnabled(): boolean {
   if (typeof window === "undefined") return true;
   return localStorage.getItem(THEME_MUSIC_ENABLED_KEY) !== "0";
 }
 
+function readVolume(): number {
+  if (typeof window === "undefined") return DEFAULT_THEME_MUSIC_VOLUME;
+  const stored = localStorage.getItem(THEME_MUSIC_VOLUME_KEY);
+  if (stored == null || stored.trim() === "") return DEFAULT_THEME_MUSIC_VOLUME;
+  const percent = Number(stored);
+  return Number.isFinite(percent) ? clampVolume(percent / 100) : DEFAULT_THEME_MUSIC_VOLUME;
+}
+
 type ThemeMusicSettingsContextValue = {
   enabled: boolean;
-  mute: () => void;
-  unmute: () => void;
-  toggle: () => void;
+  volume: number;
+  setEnabled: (enabled: boolean) => void;
+  setVolume: (volume: number) => void;
 };
 
 const ThemeMusicSettingsContext = createContext<ThemeMusicSettingsContextValue>({
   enabled: true,
-  mute: () => {},
-  unmute: () => {},
-  toggle: () => {},
+  volume: DEFAULT_THEME_MUSIC_VOLUME,
+  setEnabled: () => {},
+  setVolume: () => {},
 });
 
 export function useThemeMusicSettings() {
@@ -44,10 +59,14 @@ function notifyChange() {
 }
 
 export function ThemeMusicSettingsProvider({ children }: { children: ReactNode }) {
-  const [enabled, setEnabled] = useState(readEnabled);
+  const [enabled, setEnabledState] = useState(readEnabled);
+  const [volume, setVolumeState] = useState(readVolume);
 
   useEffect(() => {
-    const sync = () => setEnabled(readEnabled());
+    const sync = () => {
+      setEnabledState(readEnabled());
+      setVolumeState(readVolume());
+    };
     window.addEventListener(THEME_MUSIC_CHANGED_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {
@@ -56,25 +75,22 @@ export function ThemeMusicSettingsProvider({ children }: { children: ReactNode }
     };
   }, []);
 
-  const mute = useCallback(() => {
-    localStorage.setItem(THEME_MUSIC_ENABLED_KEY, "0");
-    setEnabled(false);
+  const setEnabled = useCallback((next: boolean) => {
+    if (next) localStorage.removeItem(THEME_MUSIC_ENABLED_KEY);
+    else localStorage.setItem(THEME_MUSIC_ENABLED_KEY, "0");
+    setEnabledState(next);
     notifyChange();
   }, []);
 
-  const unmute = useCallback(() => {
-    localStorage.removeItem(THEME_MUSIC_ENABLED_KEY);
-    setEnabled(true);
+  const setVolume = useCallback((next: number) => {
+    const percent = Math.round(clampVolume(next) * 100);
+    localStorage.setItem(THEME_MUSIC_VOLUME_KEY, String(percent));
+    setVolumeState(percent / 100);
     notifyChange();
   }, []);
-
-  const toggle = useCallback(() => {
-    if (enabled) mute();
-    else unmute();
-  }, [enabled, mute, unmute]);
 
   return (
-    <ThemeMusicSettingsContext.Provider value={{ enabled, mute, unmute, toggle }}>
+    <ThemeMusicSettingsContext.Provider value={{ enabled, volume, setEnabled, setVolume }}>
       {children}
     </ThemeMusicSettingsContext.Provider>
   );

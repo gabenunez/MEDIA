@@ -25,6 +25,7 @@ describe("Settings Studio navigation", () => {
       "Media Libraries",
       "Library Decks",
       "Video encoding",
+      "Theme music",
       "Missing download aliases",
       "Background jobs",
       "Playback sessions",
@@ -49,7 +50,7 @@ describe("Settings Studio navigation", () => {
       tab: "connections",
     });
     expect(settingsStudioSection("profiles")).toBeNull();
-    expect(settingsStudioSectionIndex("background-jobs")).toBe(4);
+    expect(settingsStudioSectionIndex("background-jobs")).toBe(5);
     expect(settingsStudioTabForHash("#api-keys")).toBe("connections");
     expect(settingsStudioTabForHash("#system-status")).toBe("system");
     expect(settingsStudioTabForHash("#unknown")).toBeNull();
@@ -71,6 +72,7 @@ describe("Settings Studio navigation", () => {
       "update-manager.tsx",
       "playback-activity-settings.tsx",
       "background-jobs-settings.tsx",
+      "theme-music-settings-panel.tsx",
     ]) {
       expect(readFileSync(path.join(componentsRoot, file), "utf8")).not.toMatch(/\bcollapsible\b/);
     }

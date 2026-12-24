@@ -82,7 +82,7 @@ export default async function HomePage() {
         </div>
         <div>
           <h2>Every track, handled</h2>
-          <p>Switch audio, keep styled subtitles, burn in bitmap captions, and skip intros or credits using IntroDB timestamps first, with local detection as fallback.</p>
+          <p>Switch audio, keep styled subtitles, burn in bitmap captions, skip intros or credits using IntroDB timestamps first, and control web theme music under Playback settings.</p>
           <Link className="text-link" href="/docs/#tracks-subtitles">Playback details <ArrowRight aria-hidden="true" /></Link>
         </div>
       </section>

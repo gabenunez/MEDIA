@@ -387,7 +387,10 @@ describe("TV media detail layouts", () => {
   it("keeps media detail backdrops free of ambient waveform art", () => {
     expect(mediaView).not.toContain("ThemeMusicWaveform");
     expect(mediaView).not.toContain("tv-media-theme-ambient");
+    expect(mediaView).not.toContain("ThemeMusicPageControl");
+    expect(mediaView).not.toContain("tv-media-theme-control");
     expect(css).not.toContain(".tv-media-theme-ambient");
+    expect(css).not.toContain(".tv-media-theme-control");
     expect(css).not.toContain("tv-theme-music-bar");
   });
 

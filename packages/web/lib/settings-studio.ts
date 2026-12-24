@@ -7,7 +7,7 @@ export const SETTINGS_STUDIO_TABS = [
   {
     id: "playback",
     label: "Playback",
-    description: "Encoding, downloads, active sessions, and background analysis.",
+    description: "Encoding, theme music, downloads, active sessions, and background analysis.",
   },
   {
     id: "connections",
@@ -27,6 +27,7 @@ export const SETTINGS_STUDIO_SECTIONS = [
   { id: "media-libraries", label: "Media Libraries", tab: "libraries" },
   { id: "library-decks", label: "Library Decks", tab: "libraries" },
   { id: "video-encoding", label: "Video encoding", tab: "playback" },
+  { id: "theme-music", label: "Theme music", tab: "playback" },
   { id: "missing-download-aliases", label: "Missing download aliases", tab: "playback" },
   { id: "background-jobs", label: "Background jobs", tab: "playback" },
   { id: "playback-sessions", label: "Playback sessions", tab: "playback" },

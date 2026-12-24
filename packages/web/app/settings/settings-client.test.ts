@@ -137,6 +137,7 @@ describe("SettingsClient Studio", () => {
         "LIBRARY_MANAGER_COMPONENT",
         "DECK_MANAGER_COMPONENT",
         "Video encoding",
+        "Theme music",
         "ALIAS_MANAGER_COMPONENT",
         "PLAYBACK_ACTIVITY_COMPONENT",
         "BACKGROUND_JOBS_COMPONENT",
@@ -174,6 +175,7 @@ describe("SettingsClient Studio", () => {
       expect(column?.className).not.toContain("grid");
       expect([...column?.children ?? []].map((child) => child.id)).toEqual([
         "video-encoding",
+        "theme-music",
         "missing-download-aliases",
         "playback-sessions",
         "background-jobs",

@@ -2142,58 +2142,6 @@
     min-height: 3rem;
   }
 
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-media-theme-control {
-    display: inline-flex;
-    width: max-content;
-    max-width: 100%;
-    align-items: center;
-    gap: 0.46em;
-    min-height: clamp(2.15rem, 4.5vh, 2.8rem);
-    padding: 0.3em 0.72em;
-    border-radius: 999px;
-    background: hsl(var(--foreground) / 0.055);
-    color: hsl(var(--muted-foreground));
-    font-size: clamp(0.76rem, calc(1 * var(--tv-font-vw)), 1.08rem);
-    font-weight: 650;
-    line-height: 1.1;
-  }
-
-  .tv-media-theme-icon {
-    display: inline-flex;
-    width: 1.15em;
-    height: 1.15em;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    color: hsl(var(--primary));
-  }
-
-  .tv-media-theme-icon svg {
-    width: 100%;
-    height: 100%;
-  }
-
-  .tv-media-theme-control.is-muted .tv-media-theme-icon {
-    color: hsl(var(--muted-foreground) / 0.58);
-  }
-
-  .tv-media-theme-label {
-    color: hsl(var(--foreground) / 0.88);
-  }
-
-  .tv-media-theme-separator {
-    color: hsl(var(--muted-foreground) / 0.5);
-  }
-
-  .tv-media-theme-action {
-    color: hsl(var(--primary));
-    font-weight: 720;
-  }
-
-  .tv-media-theme-control.is-muted .tv-media-theme-action {
-    color: hsl(var(--foreground) / 0.72);
-  }
-
   :is(.tv-ui, .catalog-ui) .tv-media-split {
     position: relative;
     isolation: isolate;
