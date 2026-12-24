@@ -23,7 +23,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 
 | Web series page | Android TV series page |
 | --- | --- |
-| ![MEDIA! web series page with synopsis, season picker, and episode list](packages/site/public/screenshots/web-series.png) | ![MEDIA! Android TV series page with selected episode and resume progress](packages/site/public/screenshots/tv-series.png) |
+| ![MEDIA! web series page with the rights-cleared Orbit Lab demo, season picker, and episode list](packages/site/public/screenshots/web-series.png) | ![MEDIA! Android TV series page with the rights-cleared Orbit Lab demo, season picker, and episode list](packages/site/public/screenshots/tv-series.png) |
 
 | Studio library settings | Android TV library settings |
 | --- | --- |
