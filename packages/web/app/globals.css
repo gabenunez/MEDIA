@@ -2352,6 +2352,20 @@
     overscroll-behavior-x: contain;
   }
 
+  /* On web, a cyan surface marks the current season while a lime check
+     exclusively marks a fully watched season. */
+  .catalog-ui .web-season-row [data-tv-item].tv-focus-chip[data-tv-selected] {
+    border-color: hsl(var(--primary) / 0.7);
+    background-color: hsl(var(--primary) / 0.12);
+    color: hsl(var(--foreground));
+    box-shadow: none;
+    font-weight: 600;
+  }
+
+  .catalog-ui .web-season-row [data-tv-choice][data-tv-selected]:not([data-tv-complete]) > .tv-choice-mark {
+    visibility: hidden;
+  }
+
   .web-season-arrow {
     position: absolute;
     top: 50%;

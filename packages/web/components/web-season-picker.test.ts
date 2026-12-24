@@ -106,7 +106,7 @@ describe("WebSeasonPicker", () => {
     }
   });
 
-  it("marks every fully watched season even when another season is selected", async () => {
+  it("tracks selected and fully watched seasons as separate states", async () => {
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
@@ -115,7 +115,7 @@ describe("WebSeasonPicker", () => {
         root.render(createElement(WebSeasonPicker, {
           seasons,
           selectedSeasonId: 1,
-          completedSeasonIds: new Set([2, 4]),
+          completedSeasonIds: new Set([1, 2, 4]),
           onSelect: vi.fn(),
         }));
       });
@@ -123,12 +123,15 @@ describe("WebSeasonPicker", () => {
         container.querySelectorAll<HTMLButtonElement>("[data-web-season-option]"),
       );
       expect(buttons[0]?.hasAttribute("data-tv-selected")).toBe(true);
-      expect(buttons[0]?.hasAttribute("data-tv-complete")).toBe(false);
+      expect(buttons[0]?.hasAttribute("data-tv-complete")).toBe(true);
+      expect(buttons[0]?.getAttribute("aria-label")).toBe("Season 1, fully watched");
       expect(buttons[1]?.hasAttribute("data-tv-selected")).toBe(false);
       expect(buttons[1]?.hasAttribute("data-tv-complete")).toBe(true);
       expect(buttons[1]?.getAttribute("aria-label")).toBe("Season 2, fully watched");
-      expect(buttons[3]?.hasAttribute("data-tv-complete")).toBe(true);
+      expect(buttons[2]?.hasAttribute("data-tv-selected")).toBe(false);
       expect(buttons[2]?.hasAttribute("data-tv-complete")).toBe(false);
+      expect(buttons[3]?.hasAttribute("data-tv-complete")).toBe(true);
+      expect(buttons[3]?.hasAttribute("data-tv-selected")).toBe(false);
     } finally {
       await act(async () => root.unmount());
     }
