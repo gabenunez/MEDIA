@@ -4,6 +4,7 @@ import type {
   BackgroundJobStatus,
   BackgroundJobWaitReason,
   PlaybackMarker,
+  PlaybackMarkerJobType,
   PlaybackMarkerKind,
   PlaybackMarkersBackgroundProgress,
 } from "@media-app/shared";
@@ -25,6 +26,7 @@ import {
 import { findRecapIntroMarker } from "./recap-intro-detector.js";
 import {
   INTRO_AUDIO_HOP_SECONDS,
+  PLAYBACK_INTRODB_ANALYZER_VERSION,
   PLAYBACK_INTRO_ANALYZER_VERSION,
   PLAYBACK_MARKER_ANALYZER_VERSION,
   detectCreditsMarker,
@@ -42,6 +44,8 @@ type FileType = "movie" | "episode";
 type MovieRow = typeof movieFiles.$inferSelect;
 type EpisodeRow = typeof tvEpisodes.$inferSelect;
 type Job =
+  | { type: "movie-introdb"; id: number }
+  | { type: "episode-introdb"; id: number }
   | { type: "movie"; id: number }
   | { type: "episode"; id: number }
   | { type: "season"; id: number };
@@ -61,6 +65,8 @@ const INTRO_EXPANDED_SCAN_MAX_SECONDS = 15 * 60;
 
 type AnalyzedFile = {
   fileMtimeMs?: number | null;
+  markersIntroDbAnalyzedMtimeMs?: number | null;
+  markersIntroDbAnalyzerVersion?: number | null;
   markersAnalyzedMtimeMs?: number | null;
   markersAnalyzerVersion?: number | null;
   markersIntroAnalyzedMtimeMs?: number | null;
@@ -73,6 +79,25 @@ function fileMtime(row: { fileMtimeMs?: number | null }): number {
 
 function jobKey(job: Job): string {
   return `${job.type}:${job.id}`;
+}
+
+function isIntroDbJob(job: Job): boolean {
+  return job.type === "movie-introdb" || job.type === "episode-introdb";
+}
+
+function playbackMarkerJobType(job: Job): PlaybackMarkerJobType {
+  switch (job.type) {
+    case "movie-introdb":
+      return "movie-introdb";
+    case "episode-introdb":
+      return "episode-introdb";
+    case "movie":
+      return "movie-credits";
+    case "episode":
+      return "episode-credits";
+    case "season":
+      return "season-intros";
+  }
 }
 
 function formatMovieLabel(title: string, year?: number | null): string {
@@ -92,6 +117,11 @@ function formatEpisodeLabel(
 export function playbackCreditsAnalyzed(row: AnalyzedFile): boolean {
   return row.markersAnalyzerVersion === PLAYBACK_MARKER_ANALYZER_VERSION &&
     row.markersAnalyzedMtimeMs === fileMtime(row);
+}
+
+export function playbackIntroDbAnalyzed(row: AnalyzedFile): boolean {
+  return row.markersIntroDbAnalyzerVersion === PLAYBACK_INTRODB_ANALYZER_VERSION &&
+    row.markersIntroDbAnalyzedMtimeMs === fileMtime(row);
 }
 
 export function playbackIntroAnalyzed(row: AnalyzedFile): boolean {
@@ -174,20 +204,31 @@ export class PlaybackMarkerDetector {
 
   async getProgress(): Promise<PlaybackMarkersBackgroundProgress> {
     const now = Date.now();
+    const introDbVersion = PLAYBACK_INTRODB_ANALYZER_VERSION;
     const version = PLAYBACK_MARKER_ANALYZER_VERSION;
     const introVersion = PLAYBACK_INTRO_ANALYZER_VERSION;
     const movies = this.db.select({
       total: sql<number>`count(*)`,
+      introDbCompleted: sql<number>`coalesce(sum(case when ${movieFiles.markersIntroDbAnalyzerVersion} = ${introDbVersion} and ${movieFiles.markersIntroDbAnalyzedMtimeMs} = coalesce(${movieFiles.fileMtimeMs}, 0) then 1 else 0 end), 0)`,
       completed: sql<number>`coalesce(sum(case when ${movieFiles.markersAnalyzerVersion} = ${version} and ${movieFiles.markersAnalyzedMtimeMs} = coalesce(${movieFiles.fileMtimeMs}, 0) then 1 else 0 end), 0)`,
-    }).from(movieFiles).get() ?? { total: 0, completed: 0 };
+    }).from(movieFiles).get() ?? { total: 0, introDbCompleted: 0, completed: 0 };
     const episodes = this.db.select({
       total: sql<number>`count(*)`,
+      introDbCompleted: sql<number>`coalesce(sum(case when ${tvEpisodes.markersIntroDbAnalyzerVersion} = ${introDbVersion} and ${tvEpisodes.markersIntroDbAnalyzedMtimeMs} = coalesce(${tvEpisodes.fileMtimeMs}, 0) then 1 else 0 end), 0)`,
       creditsCompleted: sql<number>`coalesce(sum(case when ${tvEpisodes.markersAnalyzerVersion} = ${version} and ${tvEpisodes.markersAnalyzedMtimeMs} = coalesce(${tvEpisodes.fileMtimeMs}, 0) then 1 else 0 end), 0)`,
       introsCompleted: sql<number>`coalesce(sum(case when ${tvEpisodes.markersIntroAnalyzerVersion} = ${introVersion} and ${tvEpisodes.markersIntroAnalyzedMtimeMs} = coalesce(${tvEpisodes.fileMtimeMs}, 0) then 1 else 0 end), 0)`,
-    }).from(tvEpisodes).get() ?? { total: 0, creditsCompleted: 0, introsCompleted: 0 };
+    }).from(tvEpisodes).get() ?? {
+      total: 0,
+      introDbCompleted: 0,
+      creditsCompleted: 0,
+      introsCompleted: 0,
+    };
 
-    const total = movies.total + episodes.total * 2;
-    const completed = movies.completed + episodes.creditsCompleted + episodes.introsCompleted;
+    const introDbTotal = movies.total + episodes.total;
+    const introDbCompleted = movies.introDbCompleted + episodes.introDbCompleted;
+    const total = introDbTotal + movies.total + episodes.total * 2;
+    const completed =
+      introDbCompleted + movies.completed + episodes.creditsCompleted + episodes.introsCompleted;
     const remaining = Math.max(0, total - completed);
     let status: BackgroundJobStatus;
     let waitingFor: BackgroundJobWaitReason | null = null;
@@ -207,12 +248,14 @@ export class PlaybackMarkerDetector {
 
     const job = this.current?.job;
     const current = job ? {
-      job: job.type === "movie"
-        ? "movie-credits" as const
-        : job.type === "episode"
-          ? "episode-credits" as const
-          : "season-intros" as const,
-      label: this.current?.label ?? (job.type === "movie" ? "Movie" : job.type === "episode" ? "Episode" : "Season"),
+      job: playbackMarkerJobType(job),
+      label: this.current?.label ?? (
+        job.type === "movie" || job.type === "movie-introdb"
+          ? "Movie"
+          : job.type === "episode" || job.type === "episode-introdb"
+            ? "Episode"
+            : "Season"
+      ),
       stage: this.current?.stage ?? null,
     } : null;
 
@@ -220,6 +263,7 @@ export class PlaybackMarkerDetector {
       status,
       waitingFor,
       current,
+      introDbLookups: { completed: introDbCompleted, total: introDbTotal },
       movieCredits: { completed: movies.completed, total: movies.total },
       episodeCredits: { completed: episodes.creditsCompleted, total: episodes.total },
       seasonIntros: { completed: episodes.introsCompleted, total: episodes.total },
@@ -231,7 +275,7 @@ export class PlaybackMarkerDetector {
   }
 
   private describeJob(job: Job): string {
-    if (job.type === "movie") {
+    if (job.type === "movie" || job.type === "movie-introdb") {
       const row = this.db.select({ title: mediaItems.title, year: mediaItems.year })
         .from(movieFiles)
         .innerJoin(mediaItems, eq(movieFiles.mediaItemId, mediaItems.id))
@@ -239,7 +283,7 @@ export class PlaybackMarkerDetector {
         .get();
       return row ? formatMovieLabel(row.title, row.year) : "Movie";
     }
-    if (job.type === "episode") {
+    if (job.type === "episode" || job.type === "episode-introdb") {
       const row = this.db.select({
         showTitle: mediaItems.title,
         seasonNumber: tvSeasons.seasonNumber,
@@ -273,12 +317,20 @@ export class PlaybackMarkerDetector {
 
   request(fileType: FileType, fileId: number): void {
     if (fileType === "movie") {
-      this.enqueue({ type: "movie", id: fileId });
+      const movie = this.db.select().from(movieFiles).where(eq(movieFiles.id, fileId)).get();
+      if (!movie) return;
+      if (!playbackIntroDbAnalyzed(movie)) {
+        this.enqueue({ type: "movie-introdb", id: movie.id });
+      } else if (!playbackCreditsAnalyzed(movie)) {
+        this.enqueue({ type: "movie", id: movie.id });
+      }
       return;
     }
     const episode = this.db.select().from(tvEpisodes).where(eq(tvEpisodes.id, fileId)).get();
     if (!episode) return;
-    if (!playbackCreditsAnalyzed(episode)) {
+    if (!playbackIntroDbAnalyzed(episode)) {
+      this.enqueue({ type: "episode-introdb", id: episode.id });
+    } else if (!playbackCreditsAnalyzed(episode)) {
       this.enqueue({ type: "episode", id: episode.id });
     } else if (!playbackIntroAnalyzed(episode)) {
       this.enqueue({ type: "season", id: episode.seasonId });
@@ -297,24 +349,67 @@ export class PlaybackMarkerDetector {
     return !this.playbackHoldActive(now);
   }
 
-  private nextJob(now: number): Job | null {
+  private takeRequestedJob(
+    now: number,
+    predicate: (job: Job) => boolean,
+  ): Job | null {
     for (const [key, job] of this.requested) {
+      if (!predicate(job)) continue;
       this.requested.delete(key);
       if ((this.retryAfter.get(key) ?? 0) <= now) return job;
     }
-    if (now < this.nextSweepAt) return null;
+    return null;
+  }
 
+  private nextIntroDbSweepJob(now: number): Job | null {
     const movies = this.db.select().from(movieFiles).orderBy(desc(movieFiles.id)).all();
     for (const movie of movies) {
-      if (!playbackCreditsAnalyzed(movie)) return { type: "movie", id: movie.id };
+      if (playbackIntroDbAnalyzed(movie)) continue;
+      const job: Job = { type: "movie-introdb", id: movie.id };
+      if ((this.retryAfter.get(jobKey(job)) ?? 0) <= now) return job;
     }
     const episodes = this.db.select().from(tvEpisodes).orderBy(desc(tvEpisodes.id)).all();
     for (const episode of episodes) {
-      if (!playbackCreditsAnalyzed(episode)) return { type: "episode", id: episode.id };
+      if (playbackIntroDbAnalyzed(episode)) continue;
+      const job: Job = { type: "episode-introdb", id: episode.id };
+      if ((this.retryAfter.get(jobKey(job)) ?? 0) <= now) return job;
+    }
+    return null;
+  }
+
+  private nextLocalSweepJob(now: number): Job | null {
+    const movies = this.db.select().from(movieFiles).orderBy(desc(movieFiles.id)).all();
+    for (const movie of movies) {
+      if (playbackCreditsAnalyzed(movie)) continue;
+      const job: Job = { type: "movie", id: movie.id };
+      if ((this.retryAfter.get(jobKey(job)) ?? 0) <= now) return job;
+    }
+    const episodes = this.db.select().from(tvEpisodes).orderBy(desc(tvEpisodes.id)).all();
+    for (const episode of episodes) {
+      if (playbackCreditsAnalyzed(episode)) continue;
+      const job: Job = { type: "episode", id: episode.id };
+      if ((this.retryAfter.get(jobKey(job)) ?? 0) <= now) return job;
     }
     for (const episode of episodes) {
-      if (!playbackIntroAnalyzed(episode)) return { type: "season", id: episode.seasonId };
+      if (playbackIntroAnalyzed(episode)) continue;
+      const job: Job = { type: "season", id: episode.seasonId };
+      if ((this.retryAfter.get(jobKey(job)) ?? 0) <= now) return job;
     }
+    return null;
+  }
+
+  private nextJob(now: number): Job | null {
+    const requestedIntroDb = this.takeRequestedJob(now, isIntroDbJob);
+    if (requestedIntroDb) return requestedIntroDb;
+    const sweepIntroDb = this.nextIntroDbSweepJob(now);
+    if (sweepIntroDb) return sweepIntroDb;
+
+    const requestedLocal = this.takeRequestedJob(now, (job) => !isIntroDbJob(job));
+    if (requestedLocal) return requestedLocal;
+    if (now < this.nextSweepAt) return null;
+
+    const sweepLocal = this.nextLocalSweepJob(now);
+    if (sweepLocal) return sweepLocal;
     this.nextSweepAt = now + SWEEP_RETRY_MS;
     return null;
   }
@@ -372,6 +467,13 @@ export class PlaybackMarkerDetector {
     }).where(eq(movieFiles.id, fileId)).run();
   }
 
+  private markMovieIntroDbAnalyzed(fileId: number, mtimeMs: number): void {
+    this.db.update(movieFiles).set({
+      markersIntroDbAnalyzedMtimeMs: mtimeMs,
+      markersIntroDbAnalyzerVersion: PLAYBACK_INTRODB_ANALYZER_VERSION,
+    }).where(eq(movieFiles.id, fileId)).run();
+  }
+
   private markEpisodeCreditsAnalyzed(fileId: number, mtimeMs: number, introResolved: boolean): void {
     const update = {
       markersAnalyzedMtimeMs: mtimeMs,
@@ -390,6 +492,13 @@ export class PlaybackMarkerDetector {
     this.db.update(tvEpisodes).set({
       markersIntroAnalyzedMtimeMs: mtimeMs,
       markersIntroAnalyzerVersion: PLAYBACK_INTRO_ANALYZER_VERSION,
+    }).where(eq(tvEpisodes.id, fileId)).run();
+  }
+
+  private markEpisodeIntroDbAnalyzed(fileId: number, mtimeMs: number): void {
+    this.db.update(tvEpisodes).set({
+      markersIntroDbAnalyzedMtimeMs: mtimeMs,
+      markersIntroDbAnalyzerVersion: PLAYBACK_INTRODB_ANALYZER_VERSION,
     }).where(eq(tvEpisodes.id, fileId)).run();
   }
 
@@ -489,18 +598,34 @@ export class PlaybackMarkerDetector {
     });
   }
 
-  private async analyzeMovie(movie: MovieRow, signal: AbortSignal): Promise<void> {
+  private async analyzeMovieIntroDb(movie: MovieRow, signal: AbortSignal): Promise<void> {
     const mtimeMs = fileMtime(movie);
     if (!fs.existsSync(movie.filePath)) {
       this.replaceMarkerKinds("movie", movie.id, ["intro", "credits"], []);
+      this.markMovieIntroDbAnalyzed(movie.id, mtimeMs);
       this.markMovieCreditsAnalyzed(movie.id, mtimeMs);
       return;
     }
 
-    const introDbMarkers = await this.movieIntroDbMarkers(movie, signal);
-    const introDbCredits = introDbMarkers.find((marker) => marker.kind === "credits");
+    const markers = await this.movieIntroDbMarkers(movie, signal);
+    const introDbCredits = markers.find((marker) => marker.kind === "credits");
+    const hasManualCredits = this.readMarkers("movie", movie.id)
+      .some((marker) => marker.kind === "credits" && marker.source === "manual");
     if (introDbCredits) {
       this.replaceMarkerKinds("movie", movie.id, ["intro", "credits"], [introDbCredits]);
+    }
+    this.markMovieIntroDbAnalyzed(movie.id, mtimeMs);
+    if (introDbCredits || hasManualCredits || playbackCreditsAnalyzed(movie)) {
+      this.markMovieCreditsAnalyzed(movie.id, mtimeMs);
+      return;
+    }
+    this.enqueue({ type: "movie", id: movie.id });
+  }
+
+  private async analyzeMovie(movie: MovieRow, signal: AbortSignal): Promise<void> {
+    const mtimeMs = fileMtime(movie);
+    if (!fs.existsSync(movie.filePath)) {
+      this.replaceMarkerKinds("movie", movie.id, ["intro", "credits"], []);
       this.markMovieCreditsAnalyzed(movie.id, mtimeMs);
       return;
     }
@@ -529,6 +654,45 @@ export class PlaybackMarkerDetector {
     }
   }
 
+  private async analyzeEpisodeIntroDb(episode: EpisodeRow, signal: AbortSignal): Promise<void> {
+    const mtimeMs = fileMtime(episode);
+    if (!fs.existsSync(episode.filePath)) {
+      this.replaceMarkerKinds("episode", episode.id, ["credits", "intro"], []);
+      this.markEpisodeIntroDbAnalyzed(episode.id, mtimeMs);
+      this.markEpisodeCreditsAnalyzed(episode.id, mtimeMs, true);
+      return;
+    }
+
+    const markers = await this.episodeIntroDbMarkers(episode, signal);
+    const introDbIntro = markers.find((marker) => marker.kind === "intro");
+    const introDbCredits = markers.find((marker) => marker.kind === "credits");
+    const existing = this.readMarkers("episode", episode.id);
+    const manualIntro = existing.some((marker) => marker.kind === "intro" && marker.source === "manual");
+    const manualCredits = existing.some((marker) => marker.kind === "credits" && marker.source === "manual");
+    if (introDbIntro) {
+      this.replaceMarkerKinds("episode", episode.id, ["intro"], [introDbIntro]);
+    }
+    if (introDbCredits) {
+      this.replaceMarkerKinds("episode", episode.id, ["credits"], [introDbCredits]);
+    }
+    this.markEpisodeIntroDbAnalyzed(episode.id, mtimeMs);
+
+    const introResolved = Boolean(introDbIntro || manualIntro);
+    const creditsResolved = Boolean(introDbCredits || manualCredits);
+    if (creditsResolved) {
+      this.markEpisodeCreditsAnalyzed(episode.id, mtimeMs, introResolved);
+    } else if (introResolved) {
+      this.markEpisodeIntroAnalyzed(episode.id, mtimeMs);
+    }
+    const creditsReady = creditsResolved || playbackCreditsAnalyzed(episode);
+    const introReady = introResolved || playbackIntroAnalyzed(episode);
+    if (!creditsReady) {
+      this.enqueue({ type: "episode", id: episode.id });
+    } else if (!introReady) {
+      this.enqueue({ type: "season", id: episode.seasonId });
+    }
+  }
+
   private async analyzeEpisodeChapters(episode: EpisodeRow, signal: AbortSignal): Promise<void> {
     const mtimeMs = fileMtime(episode);
     if (!fs.existsSync(episode.filePath)) {
@@ -537,23 +701,7 @@ export class PlaybackMarkerDetector {
       return;
     }
 
-    const introDbMarkers = await this.episodeIntroDbMarkers(episode, signal);
-    const introDbIntro = introDbMarkers.find((marker) => marker.kind === "intro");
-    const introDbCredits = introDbMarkers.find((marker) => marker.kind === "credits");
-    let introResolved = false;
-    let creditsResolved = false;
-    if (introDbIntro) {
-      this.replaceMarkerKinds("episode", episode.id, ["intro"], [introDbIntro]);
-      introResolved = true;
-    }
-    if (introDbCredits) {
-      this.replaceMarkerKinds("episode", episode.id, ["credits"], [introDbCredits]);
-      creditsResolved = true;
-    }
-    if (introResolved && creditsResolved) {
-      this.markEpisodeCreditsAnalyzed(episode.id, mtimeMs, true);
-      return;
-    }
+    let introResolved = playbackIntroAnalyzed(episode);
 
     this.setStage("Checking embedded chapters");
     try {
@@ -561,14 +709,12 @@ export class PlaybackMarkerDetector {
       signal.throwIfAborted();
       const durationMs = probe?.durationMs || episode.durationMs || 0;
       const chapterMarkers = markersFromChapters(probe?.chapters, durationMs);
-      if (!creditsResolved) {
-        this.replaceMarkerKinds(
-          "episode",
-          episode.id,
-          ["credits"],
-          chapterMarkers.filter((marker) => marker.kind === "credits"),
-        );
-      }
+      this.replaceMarkerKinds(
+        "episode",
+        episode.id,
+        ["credits"],
+        chapterMarkers.filter((marker) => marker.kind === "credits"),
+      );
       if (!introResolved) {
         const introMarkers = chapterMarkers.filter((marker) => marker.kind === "intro");
         if (introMarkers.length > 0) {
@@ -580,9 +726,7 @@ export class PlaybackMarkerDetector {
     } catch (error) {
       if (signal.aborted) throw error;
       this.options.onError(error);
-      if (!creditsResolved) {
-        this.replaceMarkerKinds("episode", episode.id, ["credits"], []);
-      }
+      this.replaceMarkerKinds("episode", episode.id, ["credits"], []);
       this.markEpisodeCreditsAnalyzed(episode.id, mtimeMs, introResolved);
     }
   }
@@ -616,6 +760,13 @@ export class PlaybackMarkerDetector {
         const probe = await probeFile(episode.filePath, { includeChapters: true, signal });
         signal.throwIfAborted();
         const durationMs = probe?.durationMs || episode.durationMs || 0;
+        const chapterIntro = markersFromChapters(probe?.chapters, durationMs)
+          .find((marker) => marker.kind === "intro");
+        if (chapterIntro) {
+          this.replaceMarkerKinds("episode", episode.id, ["intro"], [chapterIntro]);
+          this.markEpisodeIntroAnalyzed(episode.id, fileMtime(episode));
+          continue;
+        }
         const hasAudio = (probe?.audioTracks.length ?? 1) > 0;
         if (!hasAudio || durationMs < 4 * 60_000) {
           this.replaceMarkerKinds("episode", episode.id, ["intro"], []);
@@ -794,7 +945,15 @@ export class PlaybackMarkerDetector {
     this.current = { job, controller, label: this.describeJob(job), stage: null };
     const key = jobKey(job);
     try {
-      if (job.type === "movie") {
+      if (job.type === "movie-introdb") {
+        const movie = await this.db.query.movieFiles.findFirst({ where: eq(movieFiles.id, job.id) });
+        if (!movie || playbackIntroDbAnalyzed(movie)) return;
+        await this.analyzeMovieIntroDb(movie, controller.signal);
+      } else if (job.type === "episode-introdb") {
+        const episode = await this.db.query.tvEpisodes.findFirst({ where: eq(tvEpisodes.id, job.id) });
+        if (!episode || playbackIntroDbAnalyzed(episode)) return;
+        await this.analyzeEpisodeIntroDb(episode, controller.signal);
+      } else if (job.type === "movie") {
         const movie = await this.db.query.movieFiles.findFirst({ where: eq(movieFiles.id, job.id) });
         if (!movie || playbackCreditsAnalyzed(movie)) return;
         await this.analyzeMovie(movie, controller.signal);

@@ -61,6 +61,8 @@ function createEpisodeTables(sqlite: Database.Database): DatabaseInstance {
       still_path text,
       markers_analyzed_mtime_ms integer,
       markers_analyzer_version integer,
+      markers_introdb_analyzed_mtime_ms integer,
+      markers_introdb_analyzer_version integer,
       markers_intro_analyzed_mtime_ms integer,
       markers_intro_analyzer_version integer,
       air_date text,

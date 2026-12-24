@@ -15,6 +15,7 @@ describe("background jobs route", () => {
           label: "Dune: Part Two (2024)",
           stage: "Analyzing audio",
         },
+        introDbLookups: { completed: 6, total: 40 },
         movieCredits: { completed: 4, total: 10 },
         episodeCredits: { completed: 20, total: 30 },
         seasonIntros: { completed: 18, total: 30 },

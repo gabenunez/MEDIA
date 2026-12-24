@@ -68,11 +68,14 @@ For recap-style shows whose clips change every episode, such as Dance Moms, a se
 
 Analysis runs in the background, one file at a time, at low process priority. It pauses while media is streaming and throttles itself during thumbnail work. The player highlights detected intro and credits regions on the seek bar, offers themed Skip intro or Skip credits controls in the bottom-right while the playhead is inside a region, and opens the next episode card when regular end credits begin. The skip control lifts above the player chrome while controls are visible and shifts beside the next episode card during credits. Skip intro fades after 25% of the title has played and becomes inert and unfocusable, while Skip credits stays available.
 
+Completed IntroDB checks and local marker results are stored per file in the catalog database. Restarts and upgrades resume only unfinished or changed files. Regular staged installs share the original install's data directory, and Docker installs keep the same database in the mounted `/data` volume.
+
 ## Background job progress
 
-Open **Settings → Playback → Background jobs** to see live progress for background media work. The dashboard polls the server every few seconds and shows:
+Open **Settings → Playback → Background jobs** to see live progress for background media work. IntroDB lookups run as the first pass for every title, then unresolved movie credits, episode credits, and season intros enter the local queue. The dashboard polls the server every few seconds and shows:
 
-- Movie credits, episode credits, and season intro analysis, each with completed and total counts.
+- IntroDB lookup progress across movies and episodes, followed by movie credits, episode credits, and season intro counts for the remaining local work.
+- Progress survives restarts and upgrades on both regular installs and Docker volumes, so completed work is not thrown away by application updates.
 - The title currently being analyzed and its stage, such as checking IntroDB, checking embedded chapters, sampling audio, analyzing picture, or matching intro music.
 - Timeline preview sprites, including completed files and frame progress for the sprite currently being built.
 - Whether a job is running, waiting, paused for playback, or up to date.

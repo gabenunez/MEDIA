@@ -1,6 +1,9 @@
 import { spawn } from "node:child_process";
 import type { MediaChapter, PlaybackMarker } from "@media-app/shared";
 
+// Persisted across upgrades. Bump a local version only when that local
+// detector's output changes; API passes use their own versioned columns.
+export const PLAYBACK_INTRODB_ANALYZER_VERSION = 1;
 export const PLAYBACK_MARKER_ANALYZER_VERSION = 3;
 export const PLAYBACK_INTRO_ANALYZER_VERSION = 4;
 export const INTRO_AUDIO_HOP_SECONDS = 0.25;
