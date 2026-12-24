@@ -15,6 +15,7 @@ const playlistBody = "#EXTM3U\n#EXT-X-VERSION:6\n#EXTINF:6.0,\nsegment_000.ts\n"
 
 vi.mock("../utils/ffmpeg.js", () => ({
   annotateHlsSession: vi.fn(),
+  cancelScheduledHlsSessionStop: vi.fn(),
   markHlsSessionActive: vi.fn(),
   startHlsTranscodeWithFallback: vi.fn(),
   startHlsRemux: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock("../utils/ffmpeg.js", () => ({
     outputDir: "/tmp/hls",
     playlistPath: "/tmp/hls/master.m3u8",
     lastAccess: Date.now(),
+    lastPlaylistAccess: Date.now(),
     lastServedSegmentIndex: -1,
   })),
   generateHlsPlaylist: vi.fn(() => playlistBody),
@@ -34,7 +36,9 @@ vi.mock("../utils/ffmpeg.js", () => ({
   waitForHlsSegment: vi.fn(async () => true),
   prepareHlsResume: vi.fn(() => null),
   getHlsSession: vi.fn(() => undefined),
+  scheduleStopTranscodeSessionsForFile: vi.fn(),
   stopTranscodeSessionsForFile: vi.fn(),
+  touchHlsSessionPlaylist: vi.fn(),
   probeFile: vi.fn(async () => ({
     durationMs: 60_000,
     height: 1080,
@@ -62,7 +66,12 @@ vi.mock("../services/profiles.js", () => ({
 }));
 
 import { streamRoutes } from "./stream.js";
-import { stopTranscodeSessionsForFile } from "../utils/ffmpeg.js";
+import {
+  cancelScheduledHlsSessionStop,
+  scheduleStopTranscodeSessionsForFile,
+  stopTranscodeSessionsForFile,
+  touchHlsSessionPlaylist,
+} from "../utils/ffmpeg.js";
 
 describe("HLS master playlist response", () => {
   let app: FastifyInstance;
@@ -125,6 +134,8 @@ describe("HLS master playlist response", () => {
   });
 
   it("sends the generated playlist body and rewrites segment URIs", async () => {
+    vi.mocked(cancelScheduledHlsSessionStop).mockClear();
+    vi.mocked(touchHlsSessionPlaylist).mockClear();
     const response = await app.inject({
       url: "/api/stream/10/hls/master.m3u8?type=movie&quality=remux&start=0",
     });
@@ -132,10 +143,12 @@ describe("HLS master playlist response", () => {
     expect(response.headers["content-type"]).toContain("application/vnd.apple.mpegurl");
     expect(response.body).toContain("#EXTM3U");
     expect(response.body).toContain("segment_000.ts?type=movie&quality=remux&start=0");
+    expect(cancelScheduledHlsSessionStop).toHaveBeenCalledWith("movie-10-remux-0");
+    expect(touchHlsSessionPlaylist).toHaveBeenCalledWith("movie-10-remux-0");
   });
 
-  it("forces active remux sessions to stop when the viewer closes playback", async () => {
-    vi.mocked(stopTranscodeSessionsForFile).mockClear();
+  it("gracefully schedules active remux sessions to stop when the viewer closes playback", async () => {
+    vi.mocked(scheduleStopTranscodeSessionsForFile).mockClear();
     const response = await app.inject({
       method: "POST",
       url: "/api/stream/10/stop",
@@ -144,12 +157,10 @@ describe("HLS master playlist response", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ success: true });
-    expect(stopTranscodeSessionsForFile).toHaveBeenCalledWith(
+    expect(scheduleStopTranscodeSessionsForFile).toHaveBeenCalledWith(
       path.join(dir, "cache"),
       "movie",
       10,
-      undefined,
-      { force: true },
     );
   });
 });

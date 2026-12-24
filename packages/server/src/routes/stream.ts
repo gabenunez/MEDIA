@@ -27,6 +27,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import {
   annotateHlsSession,
+  cancelScheduledHlsSessionStop,
   markHlsSessionActive,
   startHlsTranscodeWithFallback,
   startHlsRemux,
@@ -39,7 +40,9 @@ import {
   waitForHlsSegment,
   prepareHlsResume,
   getHlsSession,
+  scheduleStopTranscodeSessionsForFile,
   stopTranscodeSessionsForFile,
+  touchHlsSessionPlaylist,
   probeFile,
   stopHlsSession,
   isHlsSessionOwnedByOtherProcess,
@@ -574,12 +577,10 @@ export async function streamRoutes(
       if (!(await canAccessRequestFile(request, fileId, type))) {
         return reply.status(404).send({ error: "File not found" });
       }
-      stopTranscodeSessionsForFile(
+      scheduleStopTranscodeSessionsForFile(
         config.transcoding.cache_dir,
         type,
         fileId,
-        undefined,
-        { force: true },
       );
       return { success: true };
     },
@@ -832,6 +833,7 @@ export async function streamRoutes(
       );
       const outputDir = path.join(config.transcoding.cache_dir, sessionId);
 
+      cancelScheduledHlsSessionStop(sessionId);
       stopTranscodeSessionsForFile(
         config.transcoding.cache_dir,
         type,
@@ -936,6 +938,7 @@ export async function streamRoutes(
         }
       }
 
+      touchHlsSessionPlaylist(sessionId);
       const playbackTitle = await resolvePlaybackTitle(fileId, type);
       const preferredAudio = selectedAudioStream ??
         probe?.audioTracks.find((track) => track.streamIndex === probe?.audioStreamIndex) ??

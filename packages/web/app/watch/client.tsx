@@ -1132,9 +1132,11 @@ function WatchDesktopClient() {
   }, [fileId, type]);
 
   useEffect(() => {
-    const onPageHide = () => {
+    const onPageHide = (event: PageTransitionEvent) => {
       if (!fileId) return;
-      void api.stopStream(fileId, type, { keepalive: true }).catch(() => {});
+      if (!event.persisted) {
+        void api.stopStream(fileId, type, { keepalive: true }).catch(() => {});
+      }
 
       const video = videoRef.current;
       if (!video) return;
