@@ -2,6 +2,17 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.3 - 2026-12-24
+
+> **Beta release.** Made Skip intro and Skip credits first-class remote actions on TV and auto-selected them when playback chrome is hidden.
+
+### TV playback
+
+- Added the TV focus ring to Skip intro and Skip credits buttons and routed Select/OK through the same action click path as transport controls.
+- Automatically focused an appearing skip action when the seek bar was hidden, without stealing focus while playback controls were visible.
+- Added a predictable D-pad path from transport controls up to the seek bar and then to a visible skip action, with Down returning through the seek bar to the transport row.
+- Kept Skip credits and the next-episode card navigable in both directions at end credits, with Play now remaining the fallback focus when no skip action is present.
+
 ## 1.1.2-beta.2 - 2026-12-23
 
 > **Beta release.** Added a proper favicon and removed stale cached or deleted profile-image URL 404s.
