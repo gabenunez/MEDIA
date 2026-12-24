@@ -193,13 +193,14 @@ h1 { text-wrap: balance; }
 }
 .home-highlights {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(20px, 3vw, 48px);
   padding: 30px 0 52px;
   border-top: 1px solid var(--line);
 }
 .home-highlights h2 { font-size: 1.08rem; letter-spacing: -0.015em; }
 .home-highlights p { margin-top: 7px; color: var(--muted); line-height: 1.55; }
+.home-highlights .text-link { min-height: 44px; }
 
 .guide { padding: clamp(42px, 6.2vw, 82px) 0 clamp(56px, 8vw, 96px); }
 .guide-narrow { max-width: 760px; }
@@ -358,25 +359,27 @@ h1 { text-wrap: balance; }
 
 .heading-links { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 4px; }
 .eyebrow svg { width: 16px; height: 16px; }
-.home-releases {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-  padding: 8px 0;
-  margin-bottom: clamp(24px, 5vw, 52px);
-  border-top: 1px solid var(--line);
+.home-releases { margin-bottom: clamp(32px, 6vw, 64px); }
+.home-release-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 16px;
 }
-.home-releases a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 0.86rem;
-  font-weight: 650;
+.home-release-card {
+  padding: clamp(20px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
 }
-.home-releases .home-beta-release { color: var(--lime); }
-.home-releases a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.home-release-card-beta { border-color: rgb(217 255 92 / 0.3); }
+.home-release-card-beta .eyebrow { color: var(--lime); }
+.home-release-card .eyebrow { margin-bottom: 8px; }
+.home-release-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.home-release-heading h3 { margin: 0; font-size: 1.65rem; letter-spacing: -0.035em; }
+.home-release-heading time { color: var(--muted); font-size: 0.84rem; }
+.home-release-heading + p { margin-top: 6px; color: var(--muted); }
+.home-release-card .button { margin-top: 15px; }
+.home-all-releases { min-height: 44px; margin-top: 6px; }
 
 .origin-story {
   margin-top: 8px;
@@ -479,6 +482,7 @@ h1 { text-wrap: balance; }
 @media (max-width: 800px) {
   .hero-inner, .docker-guide { grid-template-columns: 1fr; }
   .hero-lead { max-width: 44ch; }
+  .home-highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .site-footer-main { flex-direction: column; }
   .why-cta { align-items: flex-start; flex-direction: column; }
 }

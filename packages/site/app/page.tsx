@@ -2,8 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { JsonLd } from "@/components/json-ld";
-import { getLatestReleases } from "@/lib/github";
-import { IS_BETA } from "@/lib/content";
+import { formatReleaseDate, getLatestReleases } from "@/lib/github";
+import { GITHUB_RELEASES, IS_BETA } from "@/lib/content";
 import { softwareApplicationSchema } from "@/lib/structured-data";
 
 export const revalidate = 300;
@@ -14,6 +14,7 @@ export const metadata = {
 
 export default async function HomePage() {
   const { stable, beta } = await getLatestReleases();
+  const releases = [stable, beta].filter((release) => release !== null);
 
   return (
     <>
@@ -23,13 +24,13 @@ export default async function HomePage() {
           <div className="hero-copy">
             <p className="eyebrow">{IS_BETA ? "Open beta" : "Free · Open source · Self-hosted"}</p>
             <h1>Your movies <span>and TV.</span></h1>
-            <p className="hero-lead">Stream your own library on Android TV and the web.</p>
+            <p className="hero-lead">Stream your own library on Android TV and the web. No subscription or cloud account.</p>
             <div className="hero-actions">
               <Link className="button button-primary" href="/install/">
                 Install MEDIA! <ArrowRight aria-hidden="true" />
               </Link>
-              <Link className="button button-secondary" href="/plex/">
-                Switch from Plex
+              <Link className="button button-secondary" href="/why/">
+                Why MEDIA!
               </Link>
             </div>
           </div>
@@ -51,23 +52,60 @@ export default async function HomePage() {
       <section className="container home-highlights" aria-label="What you can do with MEDIA!">
         <div>
           <h2>Keep your folders</h2>
-          <p>Add your library without moving a file.</p>
+          <p>Add the files you already have without moving them.</p>
+          <Link className="text-link" href="/install/">Setup guide <ArrowRight aria-hidden="true" /></Link>
         </div>
         <div>
-          <h2>Set up household profiles</h2>
-          <p>Separate favorites and progress, with controls for kids.</p>
+          <h2>Keep your Plex progress</h2>
+          <p>Bring your watch history and resume points.</p>
+          <Link className="text-link" href="/plex/">Switch from Plex <ArrowRight aria-hidden="true" /></Link>
         </div>
         <div>
-          <h2>Pick up where you left off</h2>
-          <p>Bring your watch history and resume points from Plex.</p>
+          <h2>Profiles for the household</h2>
+          <p>Keep favorites and progress separate, with controls for kids.</p>
+          <Link className="text-link" href="/docs/#accounts">Profile controls <ArrowRight aria-hidden="true" /></Link>
+        </div>
+        <div>
+          <h2>Audio and subtitles</h2>
+          <p>Switch audio tracks and keep styled subtitles.</p>
+          <Link className="text-link" href="/docs/#tracks-subtitles">Playback details <ArrowRight aria-hidden="true" /></Link>
+        </div>
+        <div>
+          <h2>Download anywhere</h2>
+          <p>Save original movies and episodes to your phone or computer.</p>
+        </div>
+        <div>
+          <h2>Watch together</h2>
+          <p>Share an invite and watch in sync from separate browsers.</p>
+          <a className="text-link" href={`${GITHUB_RELEASES}/tag/v1.1.3-beta.1`}>Try watch parties in beta <ArrowUpRight aria-hidden="true" /></a>
         </div>
       </section>
 
-      <nav className="container home-releases" aria-label="Releases">
-        {stable && <a href={stable.url}>Stable {stable.tag} <ArrowUpRight aria-hidden="true" /></a>}
-        {beta && <a className="home-beta-release" href={beta.url}>Beta {beta.tag} <ArrowUpRight aria-hidden="true" /></a>}
-        <Link href="/changelog/">Changelog <ArrowRight aria-hidden="true" /></Link>
-      </nav>
+      <section className="container home-releases" aria-labelledby="home-releases-title">
+        <h2 className="sr-only" id="home-releases-title">Releases</h2>
+        <div className="home-release-grid">
+          {releases.map((release) => {
+            const date = formatReleaseDate(release.publishedAt);
+            const channel = release.isPrerelease ? "beta" : "stable";
+            return (
+              <article className={`home-release-card home-release-card-${channel}`} key={channel}>
+                <p className="eyebrow">Latest {channel}</p>
+                <div className="home-release-heading">
+                  <h3>{release.tag}</h3>
+                  {date && <time dateTime={release.publishedAt ?? undefined}>{date}</time>}
+                </div>
+                <p>{release.isPrerelease ? "Try new features before they reach stable." : "Recommended for most installs."}</p>
+                <a className="button button-secondary" href={release.url}>
+                  View {channel} release <ArrowUpRight aria-hidden="true" />
+                </a>
+              </article>
+            );
+          })}
+        </div>
+        <Link className="text-link home-all-releases" href="/changelog/">
+          All releases <ArrowRight aria-hidden="true" />
+        </Link>
+      </section>
     </>
   );
 }
