@@ -7,6 +7,7 @@ settings:
 overrides:
   light-my-request: 6.6.0
   esbuild: '>=0.25.12'
+  content-disposition: 2.0.1
 
 importers:
 
@@ -1499,9 +1500,9 @@ packages:
     resolution: {integrity: sha512-NOKm8xhkzAjzFx8B2v5OAHT+u5pRQc2UCa2Vq9jYL/31o2wi9mxBA7LIFs3sV5VSC49z6pEhfbMULvShKj26WA==}
     engines: {node: '>= 6'}
 
-  content-disposition@3.1.0:
-    resolution: {integrity: sha512-6lwVDK9bsenmMu7hxcLuUiu+FzFBDAdfQR1LKbE+SCo7/Qfpm2NG8X9f8AJgumfoVID/4r1stSxcmCeiT7pfkQ==}
-    engines: {node: '>=22'}
+  content-disposition@2.0.1:
+    resolution: {integrity: sha512-e+H0ZXHSWYrENhQzw1LPuP4oF5MzVKmDU6d3hxlvaPEYLLg62MxtQNPRx4SYSuYJSBUgnQIG4HIN2tEtNv7Dog==}
+    engines: {node: '>=18'}
 
   cookie@1.1.1:
     resolution: {integrity: sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ==}
@@ -2986,7 +2987,7 @@ snapshots:
       '@fastify/accept-negotiator': 2.1.2
       '@fastify/error': 4.2.1
       '@fastify/send': 4.2.1
-      content-disposition: 3.1.0
+      content-disposition: 2.0.1
       fastify-plugin: 6.0.1
       fastq: 1.20.3
       glob: 14.0.9
@@ -3704,7 +3705,7 @@ snapshots:
 
   commander@4.1.1: {}
 
-  content-disposition@3.1.0: {}
+  content-disposition@2.0.1: {}
 
   cookie@1.1.1: {}
 

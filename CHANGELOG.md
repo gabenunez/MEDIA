@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.18 - 2026-12-23
+
+> **Beta release.** Restores Node.js 20 compatibility for server upgrades.
+
+### Compatibility
+
+- Pinned `content-disposition` to its CommonJS 2.0.1 release so the hardened `@fastify/static@11` server loads under Node.js 20.
+- Kept Node.js 20 support in package metadata, Docker images, the Linux VPS installer, README, and website build instructions.
+- Fixed candidate API startup failures on hosts that ship Node.js 20.18 instead of requiring a provider-wide runtime upgrade.
+
 ## 1.1.1-beta.17 - 2026-12-23
 
 > **Beta release.** Filled Continue Watching cards and removed the remaining legacy project naming.
