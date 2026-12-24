@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.6 - 2026-12-24
+
+> **Beta release.** Made poster artwork fill its rounded frame at rest instead of shrinking away from the card edges.
+
+### Artwork
+
+- Removed the `93.5%` rest-state scale from shared web and Android TV poster and episode artwork frames.
+- Kept full frame occupancy in every navigation state while preserving the brighter focused state and the uncropped `object-contain` fit.
+- Verified against the Dance Moms and Mickey poster cards from the report: a `223.8px` link now renders a `223.8px` artwork frame instead of `209.3px`.
+
 ## 1.1.2-beta.5 - 2026-12-24
 
 > **Beta release.** Hardened subtitle timing across native player replacements, HLS offset changes, and manual subtitle delays.
