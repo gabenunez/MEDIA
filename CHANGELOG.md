@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.2 - 2026-12-23
+
+> **Beta release.** Added a proper favicon and removed stale cached or deleted profile-image URL 404s.
+
+### Web app
+
+- Added a multi-resolution `16x16`, `32x32`, and `48x48` `favicon.ico` generated from the MEDIA! icon.
+- Declared base-path-aware favicon, SVG, PNG, and Apple touch icon metadata so browsers request `/reel/favicon.ico` instead of a missing origin-root favicon.
+- Stopped the service worker from caching profile lists, settings activity, and profile-avatar image URLs, preventing stale deleted avatar paths from being replayed during navigation.
+
+### Server
+
+- Reconciled profile records on startup and profile-list requests so references to missing avatar files are cleared instead of emitted to clients as guaranteed 404 URLs.
+- Added regression coverage for missing profile pictures and service-worker bypass behavior.
+
 ## 1.1.2-beta.1 - 2026-12-23
 
 > **Beta release.** Stopped HLS remux sessions after playback closes while protecting quick returns and resumed playback.
