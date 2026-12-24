@@ -15,6 +15,11 @@
 - The protection applies to admins, and force pushes and branch deletion are blocked. Do not bypass or weaken it.
 - `beta` is the prerelease branch. Beta release commits and tags may be pushed directly to `beta` using the release workflow below.
 
+# Screenshots
+
+- README and website screenshots must use only the rights-cleared demo library, MEDIA!'s own interface, and generated placeholder artwork. Never include commercial posters, title logos, episode stills, actor images, or other third-party copyrighted media.
+- Before committing screenshot changes, inspect every visible title and image and confirm it comes from the rights-cleared demo library or MEDIA!'s generated fallbacks.
+
 # Releases
 
 - Before cutting a stable release, audit `README.md` and the promotional site in `packages/site` against the changes being released. Update feature lists, screenshots, installation and update instructions, FAQ/docs content, release cards, and structured metadata so nothing is stale.
