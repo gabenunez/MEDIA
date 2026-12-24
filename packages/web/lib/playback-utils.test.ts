@@ -807,6 +807,15 @@ describe("scrubberBufferDisplayWidthPercent", () => {
       }),
     ).toBe(0);
   });
+
+  it("keeps a freshly buffered stream visible past the playhead thumb", () => {
+    const width = scrubberBufferDisplayWidthPercent({
+      startSeconds: 150,
+      endSeconds: 156,
+      durationSeconds: 1245,
+    });
+    expect(width).toBeGreaterThanOrEqual(2.5);
+  });
 });
 
 describe("readAbsoluteScrubberBufferedRanges after a seek", () => {
@@ -864,16 +873,15 @@ describe("resolveAbsoluteScrubberBufferedRanges", () => {
     ).toEqual([{ start: 1424, end: 1448 }]);
   });
 
-  it("extends the HLS bar to the growing playlist edge when MSE is stuck", () => {
+  it("stops the HLS bar at actually buffered media, not the growing playlist edge", () => {
     expect(
       resolveAbsoluteScrubberBufferedRanges({
         ranges: [{ start: 0, end: 18 }],
         elementCurrentTime: 12,
         hlsStartOffset: 1412,
         usingHls: true,
-        availableEndRelative: 90,
       }),
-    ).toEqual([{ start: 1424, end: 1502 }]);
+    ).toEqual([{ start: 1424, end: 1430 }]);
   });
 
   it("does not treat direct-play duration as extra buffer", () => {
@@ -883,9 +891,31 @@ describe("resolveAbsoluteScrubberBufferedRanges", () => {
         elementCurrentTime: 1412,
         hlsStartOffset: 0,
         usingHls: false,
-        availableEndRelative: 7200,
       }),
     ).toEqual([{ start: 1412, end: 1460 }]);
+  });
+
+  it("ignores the HLS seekable edge when reading buffered media", () => {
+    const timeRanges = (...ranges: Array<[number, number]>): TimeRanges => ({
+      length: ranges.length,
+      start: (index) => ranges[index][0],
+      end: (index) => ranges[index][1],
+    });
+    const video = {
+      currentTime: 12,
+      duration: 900,
+      readyState: HTMLMediaElement.HAVE_FUTURE_DATA,
+      seeking: false,
+      buffered: timeRanges([0, 18]),
+      seekable: timeRanges([0, 900]),
+    };
+
+    expect(
+      readAbsoluteScrubberBufferedRanges(video as HTMLVideoElement, {
+        hlsStartOffset: 1412,
+        usingHls: true,
+      }),
+    ).toEqual([{ start: 1424, end: 1430 }]);
   });
 });
 

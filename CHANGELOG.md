@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1-beta.23 - 2026-12-23
+
+> **Beta release.** Fixed the playback seek bar so it shows how much media is actually loaded.
+
+### Playback
+
+- Stored the web scrubber's loaded range from `video.buffered` instead of stretching it to the growing HLS playlist or seekable edge.
+- Kept freshly loaded short buffers visible past the playhead thumb so the bar no longer looks empty while a stream is waiting to play.
+- Added regression coverage for HLS seekable ranges that extend well beyond the media buffered in the browser.
+
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
 ## 1.1.1-beta.22 - 2026-12-23
