@@ -9,7 +9,7 @@
   <a href="https://github.com/gabenunez/MEDIA/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabenunez/MEDIA/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
 </p>
 
-> **MEDIA! 1.1 is here.** Install the latest stable release with Docker, on Linux, or from source.
+> **MEDIA! 1.1.1 is here.** Install the latest stable release with Docker, on Linux, or from source.
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 
@@ -25,7 +25,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | --- | --- |
 | ![MEDIA! web series page with synopsis, season picker, and episode list](packages/site/public/screenshots/web-series.png) | ![MEDIA! Android TV series page with selected episode and resume progress](packages/site/public/screenshots/tv-series.png) |
 
-| Library and download settings | Android TV library settings |
+| Studio library settings | Android TV library settings |
 | --- | --- |
 | ![MEDIA! web Studio settings with tabbed navigation, Media Libraries, and Library Decks](packages/site/public/screenshots/web-settings.png) | ![MEDIA! Android TV settings showing the scan dashboard and live download status](packages/site/public/screenshots/tv-settings.png) |
 
