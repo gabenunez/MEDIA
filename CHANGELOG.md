@@ -1,5 +1,70 @@
 # Changelog
 
+> **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
+
+## 1.1.1 - 2026-12-23
+
+MEDIA! 1.1.1 is the latest stable release. It brings the complete 1.1.1 beta line into the default stable channel, adding local intro and credits skipping, redesigned Studio settings, sharper artwork, security hardening, and playback and update reliability fixes.
+
+### Playback and markers
+
+- Added low-priority background detection for TV intros and movie credits, with per-season intro matching, multi-episode consensus, adaptive scan ranges, and OCR fallback for Previously On recaps.
+- Used embedded Intro, Opening Credits, End Credits, and Credits chapters ahead of inferred markers, and preserved manual marker overrides.
+- Added Playback sessions with Playing and Paused states, profile ownership, watch percentage, time left, last heartbeat, and explicit Transcoding, Remuxing, and Not transcoding labels. Only Owner and Adult profiles can open the combined view.
+- Added Background jobs progress for movie credits, episode credits, season intros, and timeline preview sprites, including current title, stage, and completed totals.
+- Highlighted intro and credits regions on web and TV seek bars and moved the themed Skip intro and Skip credits controls to the bottom right. Skip intro fades after 25% of playback while Skip credits stays available.
+- Opened the next episode prompt when end credits begin while protecting detected post-credits scenes.
+- Fixed HLS master playlist responses, guarded invalid stop requests, corrected service-worker response fallbacks, and made the loaded seekbar range use actual browser-buffered media so short buffers remain visible.
+
+### Notifications and interface
+
+- Replaced the Home TMDB banner and update button with an Up next signal that opens a card stack for persistent update alerts and dismissible setup tasks.
+- Removed the redundant Settings status pill.
+- Removed the edge fade from desktop Home shelves while keeping arrow navigation, and kept catalog carousels paging in whole cards without partial images.
+- Refined profile picker focus and PIN trapping, added arrow-driven web season navigation, aligned episode row thumbnails, removed extra profile picker controls, and made generated episode thumbnails use the correct timeline sprite frame.
+- Preserved the desktop web content width across releases and kept profile picker transitions free of page flashes.
+
+### Settings Studio
+
+- Reorganized web Settings into Libraries, Playback, Connections, and System tabs with individual URLs, preserved legacy deep links, browser history, jump navigation, keyboard navigation, and responsive tab scrolling.
+- Removed the Household tab and added a Profiles shortcut in the Settings header on every tab.
+- Stacked Playback settings in one full-width column and combined watch activity with encoder sessions.
+- Kept every setting visible and mounted across tab switches so unsaved drafts survive navigation, and fixed the sticky tab bar and jump spacing while scrolling.
+- Made the beta update toggle apply immediately on the first click.
+
+### Artwork
+
+- Kept full poster images visible in rounded, borderless frames and filled Continue Watching cards edge to edge with landscape stills.
+- Requested larger cached web and TV artwork on 4K and high-density displays, including original-resolution Home hero art.
+- Restored episode thumbnails with generated timeline-sprite fallbacks and kept SVG placeholders visible until the real image is ready.
+
+### Security and networking
+
+- Hardened subtitle, search, download, delete, streaming, Cast, AirPlay, profile, pairing, and update routes with ownership checks, short-lived media tokens, stricter input validation, and origin checks.
+- Added cross-site write protection, CSP framing restrictions, frame denial, MIME sniffing protection, referrer and permissions policies, HSTS over HTTPS, secure cookies, login JSON cleanup, PIN rate limits, and private authenticated media caching.
+- Removed compressed offline downloads and their server, client, service-worker, navigation, and settings code. Direct original-video downloads remain available on phones, tablets, and desktop.
+- Changed the default port for new installs from 8096 to 1818 while preserving explicitly configured existing ports.
+- Fixed authenticated playback writes behind reverse proxies and completed the remaining MEDIA naming cleanup across environment variables, runtime files, Android TV identifiers, and reverse-proxy examples.
+
+### Updates and reliability
+
+- Moved update checks to the cached projectmedia.app feed, refreshed from GitHub every five minutes, to avoid direct GitHub rate limits.
+- Fixed blue/green failover so staged releases stay active, transient web timeouts retry health checks, and failed promotions remain visible with copyable error reasons and recent log lines.
+- Persisted uploaded profile pictures in the durable data directory across restarts and updates.
+- Kept Node.js 20 compatibility for server upgrades and Docker images.
+
+### Documentation and website
+
+- Updated the README, playback, Docker, reverse-proxy, upgrade, security, and Android TV guides, plus the promotional site feature copy, FAQ, release cards, structured metadata, and screenshots for the 1.1.1 release.
+- Updated the stable release fallback to report MEDIA! 1.1.1 and refreshed the web Settings screenshot with the removed status pill.
+
+### Installing or upgrading
+
+- **Docker:** Use `ghcr.io/gabenunez/media:latest`, or pin `ghcr.io/gabenunez/media:v1.1.1` for reproducible deploys.
+- **Docker updates:** Run `docker compose pull && docker compose up -d`. Config, catalog data, profile pictures, and settings remain in the mounted volumes.
+- **Linux and source installs:** Run `./update.sh` or use **Settings -> System -> Updates**. Updates stage beside the running server and keep the previous release available for rollback and automatic failover.
+- **Beta releases:** Enable **Beta releases** in **Settings -> System -> Updates** to include prerelease builds.
+
 ## 1.1.1-beta.23 - 2026-12-23
 
 > **Beta release.** Fixed the playback seek bar so it shows how much media is actually loaded.
@@ -9,8 +74,6 @@
 - Stored the web scrubber's loaded range from `video.buffered` instead of stretching it to the growing HLS playlist or seekable edge.
 - Kept freshly loaded short buffers visible past the playhead thumb so the bar no longer looks empty while a stream is waiting to play.
 - Added regression coverage for HLS seekable ranges that extend well beyond the media buffered in the browser.
-
-> **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
 ## 1.1.1-beta.22 - 2026-12-23
 
