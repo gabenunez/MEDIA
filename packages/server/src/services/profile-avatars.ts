@@ -41,6 +41,11 @@ export class ProfileAvatarService {
     return legacyProfileAvatarDirectory(this.dataDir);
   }
 
+  isAvailable(avatarPath: string | null | undefined): boolean {
+    const filename = this.filenameFor(avatarPath);
+    return Boolean(filename && resolveProfileAvatarFile(this.dataDir, filename));
+  }
+
   private filenameFor(avatarPath: string | null | undefined): string | null {
     if (!avatarPath?.startsWith("/api/images/")) return null;
     const filename = path.basename(avatarPath);

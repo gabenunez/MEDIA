@@ -4,7 +4,7 @@ import { fileURLToPath, URL } from "node:url";
 import vm from "node:vm";
 import { expect, it, vi } from "vitest";
 
-it("leaves live scan, update, and background job status to the network, even with a public prefix", () => {
+it("leaves live scan, profile, update, and background job status to the network, even with a public prefix", () => {
   const events = new Map<string, (event: unknown) => void>();
   const source = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/sw.js"), "utf8");
   vm.runInNewContext(source, {
@@ -18,7 +18,11 @@ it("leaves live scan, update, and background job status to the network, even wit
   });
   for (const url of [
     "/media-app/api/settings",
+    "/media-app/api/settings/playback-activity",
     "/media-app/api/status",
+    "/media-app/api/profiles",
+    "/media-app/api/profiles/1",
+    "/media-app/api/images/profile-avatar-1-test.webp",
     "/media-app/api/media/42?slim=1",
     "/media-app/api/media/42/logo",
     "/media-app/api/updates/check?force=1",

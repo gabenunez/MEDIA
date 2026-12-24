@@ -156,6 +156,19 @@ export async function profileRoutes(
   const avatarService = new ProfileAvatarService(config.data_dir);
   const pinAttempts = new LoginRateLimiter(Date.now, 5, 15 * 60 * 1000);
 
+  const clearMissingAvatars = async () => {
+    const records = await profileService.listRecords();
+    await Promise.all(
+      records
+        .filter((profile) => profile.avatarPath && !avatarService.isAvailable(profile.avatarPath))
+        .map((profile) => db.update(profiles)
+          .set({ avatarPath: null, updatedAt: new Date() })
+          .where(eq(profiles.id, profile.id))),
+    );
+  };
+
+  await clearMissingAvatars();
+
   app.addContentTypeParser(
     [...PROFILE_AVATAR_MIME_TYPES],
     { parseAs: "buffer", bodyLimit: PROFILE_AVATAR_MAX_BYTES },
@@ -202,6 +215,7 @@ export async function profileRoutes(
 
   app.get("/api/profiles", async (request, reply) => {
     reply.header("Cache-Control", "private, no-store");
+    await clearMissingAvatars();
     const list = await profileService.listSummaries();
     const current = list.length > 0 ? await profileService.current(request) : null;
     return {
