@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.11 - 2026-12-24
+
+> **Beta release.** Marked every fully watched season in the web series picker and kept season pills from clipping between pages.
+
+### Web app
+
+- Added a checkmark to every fully watched season pill, including seasons that are not currently selected, with an accessible fully watched label.
+- Scoped episode watch progress to the active profile so completed-season markers reflect that profile's viewing.
+- Sized season pills to exact whole-pill pages and aligned arrow navigation to those page boundaries so no pill is partially shown.
+
+### Documentation and website
+
+- Updated the README and promotional feature copy with completed-season checks and whole-pill season paging.
+- Updated the website release card for the new beta.
+
 ## 1.1.2-beta.10 - 2026-12-24
 
 > **Beta release.** Backfilled missing IMDb IDs from TMDB so IntroDB lookups run reliably for existing movies and TV shows.
