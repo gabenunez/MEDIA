@@ -171,8 +171,11 @@ export class SubtitleService {
     private db: DatabaseInstance,
     config: AppConfig,
   ) {
-    this.cacheDir = path.join(config.data_dir, "cache", "subtitles");
-    fs.mkdirSync(this.cacheDir, { recursive: true });
+    const configuredCacheDir = path.join(config.data_dir, "cache", "subtitles");
+    fs.mkdirSync(configuredCacheDir, { recursive: true });
+    // Release directories expose data through symlinks. Store canonical paths
+    // in SQLite so cleanup cannot treat durable files as stray after a deploy.
+    this.cacheDir = fs.realpathSync(configuredCacheDir);
   }
 
   async discoverForMovieFile(
@@ -421,6 +424,19 @@ export class SubtitleService {
     }
   }
 
+  private canonicalPath(filePath: string): string {
+    const resolved = path.resolve(filePath);
+    try {
+      return fs.realpathSync(resolved);
+    } catch {
+      try {
+        return path.join(fs.realpathSync(path.dirname(resolved)), path.basename(resolved));
+      } catch {
+        return resolved;
+      }
+    }
+  }
+
   private removeCacheFile(cachePath: string): void {
     if (!fs.existsSync(cachePath)) return;
     try {
@@ -438,8 +454,8 @@ export class SubtitleService {
    */
   private isManagedCacheFile(subtitle: typeof subtitles.$inferSelect): boolean {
     if (subtitle.source === "external") return false;
-    const resolved = path.resolve(subtitle.pathOrIndex);
-    return resolved.startsWith(path.resolve(this.cacheDir) + path.sep);
+    const resolved = this.canonicalPath(subtitle.pathOrIndex);
+    return resolved.startsWith(this.canonicalPath(this.cacheDir) + path.sep);
   }
 
   async deleteSubtitle(id: number): Promise<void> {
@@ -449,7 +465,7 @@ export class SubtitleService {
     if (!subtitle) return;
 
     if (this.isManagedCacheFile(subtitle)) {
-      this.removeCacheFile(subtitle.pathOrIndex);
+      this.removeCacheFile(this.canonicalPath(subtitle.pathOrIndex));
     }
 
     await this.db.delete(subtitles).where(eq(subtitles.id, id));
@@ -705,7 +721,7 @@ export class SubtitleService {
         await this.deleteSubtitle(row.id);
         removed++;
       } else {
-        referenced.add(path.resolve(row.pathOrIndex));
+        referenced.add(this.canonicalPath(row.pathOrIndex));
       }
     }
 

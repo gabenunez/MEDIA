@@ -313,6 +313,8 @@ export function TvWatchView() {
   const progressRef = useRef(0);
   const currentTimeRef = useRef(0);
   const nativeSubtitlesSyncedSessionRef = useRef(-1);
+  const nativeSubtitleSyncGenerationRef = useRef(0);
+  const nativeSubtitleTimingKeyRef = useRef<string | null>(null);
   const activeSubtitleRef = useRef<number | null>(null);
   const streamInfoRef = useRef<StreamInfo | null>(null);
   const titleRef = useRef("");
@@ -1133,12 +1135,25 @@ export function TvWatchView() {
       const info = streamInfoRef.current;
       if (!info || initialResumeSeconds === null || !fileId) return false;
 
+      const syncGeneration = ++nativeSubtitleSyncGenerationRef.current;
+      const syncSession = nativePlaySessionRef.current;
+      const syncEpoch = nativePlaybackEpochRef.current;
       const subtitleId = activeSubtitleRef.current;
       const stream = playbackStream;
       const usingHls = stream.usingHls;
       const syncDelay = subtitleSync.offsetSeconds;
       const subtitleOffset = usingHls ? hlsStartOffsetRef.current : 0;
       const bitmapSelected = subtitles.find((track) => track.id === subtitleId)?.kind === "bitmap";
+      const timingKey =
+        subtitleId == null || bitmapSelected
+          ? `${syncSession}:${syncEpoch}:off`
+          : `${syncSession}:${syncEpoch}:${subtitleId}:${usingHls ? subtitleOffset.toFixed(3) : "direct"}:${syncDelay.toFixed(3)}`;
+      if (
+        nativeSubtitleTimingKeyRef.current === timingKey &&
+        nativeSubtitlesSyncedSessionRef.current === syncSession
+      ) {
+        return true;
+      }
       const subtitleUrl =
         subtitleId != null && !bitmapSelected
           ? toAbsoluteMediaUrl(api.subtitleUrl(subtitleId, subtitleOffset, syncDelay))
@@ -1146,7 +1161,8 @@ export function TvWatchView() {
 
       if (subtitleId == null || bitmapSelected) {
         applyNativeSubtitleTrack({});
-        nativeSubtitlesSyncedSessionRef.current = nativePlaySessionRef.current;
+        nativeSubtitlesSyncedSessionRef.current = syncSession;
+        nativeSubtitleTimingKeyRef.current = timingKey;
         return true;
       }
 
@@ -1157,10 +1173,21 @@ export function TvWatchView() {
           vtt: cachedVtt,
         })
       ) {
-        nativeSubtitlesSyncedSessionRef.current = nativePlaySessionRef.current;
+        nativeSubtitlesSyncedSessionRef.current = syncSession;
+        nativeSubtitleTimingKeyRef.current = timingKey;
         if (!cachedVtt) {
           void prepareWebSubtitleVtt(subtitleId, subtitleOffset, undefined, syncDelay).then((prepared) => {
-            if (activeSubtitleRef.current !== subtitleId || !prepared.ok) return;
+            if (
+              syncGeneration !== nativeSubtitleSyncGenerationRef.current ||
+              nativePlaySessionRef.current !== syncSession ||
+              nativePlaybackEpochRef.current !== syncEpoch ||
+              activeSubtitleRef.current !== subtitleId ||
+              !prepared.ok
+            ) {
+              return;
+            }
+            const currentOffset = usingHlsRef.current ? hlsStartOffsetRef.current : 0;
+            if (Math.abs(currentOffset - subtitleOffset) > 0.05) return;
             applyNativeSubtitleTrack({ subtitleUrl, vtt: prepared.vtt });
           });
         }
@@ -1191,6 +1218,9 @@ export function TvWatchView() {
       nativePlaySessionRef.current += 1;
       nativeErrorHandledSessionRef.current = nativePlaySessionRef.current - 1;
       nativeSubtitlesSyncedSessionRef.current = -1;
+      nativeSubtitleTimingKeyRef.current = null;
+      nativeSubtitleSyncGenerationRef.current += 1;
+      nativeAwaitingFreshEpochRef.current = true;
 
       startNativePlayback({
         url: toAbsoluteMediaUrl(relativeUrl),
@@ -1573,6 +1603,8 @@ export function TvWatchView() {
     nativePaintTimeRef.current = 0;
     nativeErrorHandledSessionRef.current = 0;
     nativeSubtitlesSyncedSessionRef.current = -1;
+    nativeSubtitleTimingKeyRef.current = null;
+    nativeSubtitleSyncGenerationRef.current += 1;
     activeSubtitleRef.current = null;
     menuReturnFocusRef.current = null;
     setAudioMenuOpen(false);
@@ -1874,6 +1906,8 @@ export function TvWatchView() {
       nativePlaySessionRef.current += 1;
       nativeErrorHandledSessionRef.current = nativePlaySessionRef.current - 1;
       nativeSubtitlesSyncedSessionRef.current = -1;
+      nativeSubtitleTimingKeyRef.current = null;
+      nativeSubtitleSyncGenerationRef.current += 1;
       pendingUsingHlsRef.current = usingHls;
       pendingStopOutgoingStreamRef.current =
         qualityHandoff && wasUsingHlsRef.current && !usingHls
@@ -2168,6 +2202,14 @@ export function TvWatchView() {
     streamGeneration,
     syncNativeSubtitles,
   ]);
+
+  useEffect(() => {
+    if (!usesNativePlayer || activeSubtitle == null) return;
+    const interval = window.setInterval(() => {
+      void syncNativeSubtitles({ restartOnFailure: false });
+    }, 1_000);
+    return () => window.clearInterval(interval);
+  }, [activeSubtitle, syncNativeSubtitles, usesNativePlayer]);
 
   useEffect(() => {
     const onPageHide = (event: PageTransitionEvent) => {

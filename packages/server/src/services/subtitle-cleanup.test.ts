@@ -123,6 +123,32 @@ describe("subtitle cleanup", () => {
     expect(rows).toHaveLength(1);
   });
 
+  it("stores downloaded subtitles under the canonical durable cache path", async () => {
+    const aliasRoot = path.join(tmpDir, "release-alias");
+    fs.symlinkSync(tmpDir, aliasRoot, "dir");
+    const aliasService = new SubtitleService(db, { data_dir: aliasRoot } as AppConfig);
+    sqlite
+      .prepare(
+        "INSERT INTO movie_files (id, media_item_id, file_path, created_at) VALUES (9, 1, '/m/live.mkv', 0)",
+      )
+      .run();
+
+    const track = await aliasService.attachWyzieDownload({
+      movieFileId: 9,
+      wyzieId: "durable",
+      language: "English",
+      release: "Test release",
+      rawContent: "1\n00:00:01,000 --> 00:00:02,000\nHello",
+    });
+    const row = sqlite
+      .prepare("SELECT path_or_index FROM subtitles WHERE id = ?")
+      .get(track.id) as { path_or_index: string };
+
+    expect(row.path_or_index).toBe(path.join(fs.realpathSync(cacheDir), "wyzie_9_durable.vtt"));
+    expect(row.path_or_index.startsWith(aliasRoot)).toBe(false);
+    expect(fs.existsSync(row.path_or_index)).toBe(true);
+  });
+
   it("removes stray cache files not referenced by any row", async () => {
     const stray = makeFile(cacheDir, "episode_42_sub_2.vtt");
     const removed = await service.pruneOrphanedSubtitles();
