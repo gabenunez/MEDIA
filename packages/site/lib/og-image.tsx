@@ -464,7 +464,7 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.2", label: "IntroDB, sharper playback, and web polish", color: colors.cyan },
+    { version: "v1.1.3-beta.2", label: "Watch parties and smoother 4K TV playback", color: colors.cyan },
     { version: "v1.1.1", label: "Intro skipping, Studio settings, and security", color: colors.cyan },
     { version: "v1.1.0", label: "Profiles, onboarding, and casting", color: colors.cyanSoft },
   ];

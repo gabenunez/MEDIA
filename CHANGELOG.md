@@ -2,6 +2,26 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.3-beta.2 - 2026-12-24
+
+> **Beta release.** Restored the TV poster focus animation and fixed recurring 4K Android TV buffering caused by an undersized native buffer.
+
+### Android TV playback
+
+- Restored a 160 MB UHD ExoPlayer allocator floor and an 8 second UHD minimum buffer when memory allows, enough for multiple keyframe-aligned 4K HLS segments that can reach roughly 50 MB each.
+- Kept the 24 MB ceiling for low-RAM devices and the tighter HD policy under active memory pressure.
+- Stopped superseded native HLS sessions before recovery starts a new stream at the current position, preventing competing remux processes from accumulating during recovery.
+
+### Artwork
+
+- Restored the 96 percent to 100 percent poster and episode artwork expansion on Android TV focus and web hover while keeping captions and neighboring cards in place.
+- Added regression coverage for the restored focus scale and the 4K multi-segment buffer requirement.
+
+### Documentation and website
+
+- Updated the README, promotional site, playback guide, and Android TV quality checklist for poster focus growth and 4K buffering behavior.
+- Included the latest main documentation, privacy, and rights-cleared screenshot updates in the beta line.
+
 ## 1.1.3-beta.1 - 2026-12-24
 
 > **Beta release.** Optional prerelease build.
