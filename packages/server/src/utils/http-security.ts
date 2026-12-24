@@ -53,6 +53,9 @@ export function isCrossSiteWrite(request: Pick<FastifyRequest, "method" | "heade
 
   const fetchSite = firstHeader(request.headers["sec-fetch-site"]);
   if (fetchSite === "cross-site" || fetchSite === "same-site") return true;
+  // Fetch Metadata is browser-controlled and survives reverse proxies that
+  // rewrite Host without forwarding X-Forwarded-Host.
+  if (fetchSite === "same-origin") return false;
 
   const originHeader = firstHeader(request.headers.origin);
   if (!originHeader) return false;

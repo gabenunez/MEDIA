@@ -78,6 +78,8 @@ export interface UpdateStep {
 export interface UpdateProgress {
   phase: UpdatePhase;
   message: string;
+  /** Detailed, copyable failure reason when phase is failed. */
+  error: string | null;
   releaseTag: string | null;
   startedAt: string | null;
   updatedAt: string | null;
@@ -399,85 +401,79 @@ function writeUpdateProgress(
   );
 }
 
-export function getUpdateProgress(): UpdateProgress | null {
-  if (!isUpdateInProgress()) {
+interface StoredUpdateProgress {
+  phase?: UpdatePhase;
+  message?: string;
+  error?: string | null;
+  releaseTag?: string | null;
+  updatedAt?: string;
+  startedAt?: string;
+}
+
+function readStoredUpdateProgress(): StoredUpdateProgress | null {
+  const progressPath = getUpdateProgressPath();
+  if (!fs.existsSync(progressPath)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(progressPath, "utf8")) as StoredUpdateProgress;
+  } catch {
     return null;
   }
+}
+
+export function getUpdateProgress(): UpdateProgress | null {
+  const updateInProgress = isUpdateInProgress();
+  const stored = readStoredUpdateProgress();
+  if (!updateInProgress && stored?.phase !== "failed") return null;
 
   const logTail = readLogTail();
   const { startedAt: lockStartedAt, releaseTag: lockTag } = readLockMeta();
   const sessionStartedAt = readSessionStartedAt();
 
-  let phase: UpdatePhase = "unknown";
-  let message = "Update in progress...";
-  let releaseTag = lockTag;
-  let updatedAt: string | null = null;
-  let progressStartedAt: string | null = null;
+  let phase: UpdatePhase = stored?.phase ?? "unknown";
+  let message = stored?.message?.trim() || "Update in progress...";
+  let error = stored?.error?.trim() || null;
+  let releaseTag = stored?.releaseTag || lockTag;
+  const updatedAt = stored?.updatedAt ?? null;
+  const progressStartedAt = stored?.startedAt ?? null;
 
-  const progressPath = getUpdateProgressPath();
-  if (fs.existsSync(progressPath)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(progressPath, "utf8")) as {
-        phase?: UpdatePhase;
-        message?: string;
-        releaseTag?: string | null;
-        updatedAt?: string;
-        startedAt?: string;
-      };
-      if (parsed.phase) phase = parsed.phase;
-      if (parsed.message) message = parsed.message;
-      if (parsed.releaseTag) releaseTag = parsed.releaseTag;
-      if (parsed.updatedAt) updatedAt = parsed.updatedAt;
-      if (parsed.startedAt) progressStartedAt = parsed.startedAt;
-    } catch {
-      // fall through to log inference
+  if (updateInProgress) {
+    phase = resolveUpdatePhase(phase, logTail);
+
+    // The lock file stays until the update script exits; never show "complete"
+    // while it is still held, even if stale log lines were misread.
+    if (phase === "complete") {
+      phase = "restarting";
     }
-  }
 
-  const resolvedPhase = resolveUpdatePhase(phase, logTail);
-  phase = resolvedPhase;
-
-  // The lock file stays until the update script exits; never show "complete"
-  // while it is still held, even if stale log lines were misread.
-  if (phase === "complete") {
-    phase = "restarting";
-  }
-
-  let fileMessage: string | null = null;
-  let filePhase: UpdatePhase | null = null;
-  if (fs.existsSync(progressPath)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(progressPath, "utf8")) as {
-        phase?: UpdatePhase;
-        message?: string;
-      };
-      filePhase = parsed.phase ?? null;
-      fileMessage = parsed.message?.trim() || null;
-    } catch {
-      // ignore
+    if (stored?.message?.trim() && stored.phase === phase) {
+      message = stored.message.trim();
+    } else if (
+      message === "Update in progress..." ||
+      message === "Starting update..." ||
+      stored?.phase !== phase
+    ) {
+      message = UPDATE_STEP_LABELS[phase] ?? message;
     }
-  }
-
-  if (fileMessage && filePhase === phase) {
-    message = fileMessage;
-  } else if (
-    message === "Update in progress..." ||
-    message === "Starting update..." ||
-    filePhase !== phase
-  ) {
-    message = UPDATE_STEP_LABELS[phase] ?? message;
+  } else {
+    phase = "failed";
+    if (!error) {
+      error = message.replace(/^Update failed:\s*/i, "").trim() ||
+        "The update failed before reporting a reason.";
+    }
   }
 
   const startedAt = lockStartedAt ?? sessionStartedAt ?? progressStartedAt;
   const startedMs = startedAt ? Date.parse(startedAt) : null;
+  const finishedMs = phase === "failed" && updatedAt ? Date.parse(updatedAt) : Date.now();
   const elapsedMs =
-    startedMs != null && Number.isFinite(startedMs)
-      ? Math.max(0, Date.now() - startedMs)
+    startedMs != null && Number.isFinite(startedMs) && Number.isFinite(finishedMs)
+      ? Math.max(0, finishedMs - startedMs)
       : 0;
 
   return {
     phase,
     message,
+    error,
     releaseTag,
     startedAt,
     updatedAt,
@@ -614,7 +610,7 @@ export async function checkForUpdates(
     partial: Omit<UpdateStatus, "updateProgress">,
   ): UpdateStatus => ({
     ...partial,
-    updateProgress: partial.updateInProgress ? getUpdateProgress() : null,
+    updateProgress: getUpdateProgress(),
   });
 
   if (
@@ -678,6 +674,15 @@ export async function checkForUpdates(
 
   cachedCheck = { at: Date.now(), status: { ...status, updateProgress: null } };
   return status;
+}
+
+export function dismissUpdateFailure(): boolean {
+  if (isUpdateInProgress()) return false;
+  const stored = readStoredUpdateProgress();
+  if (stored?.phase !== "failed") return false;
+  fs.rmSync(getUpdateProgressPath(), { force: true });
+  cachedCheck = null;
+  return true;
 }
 
 export function normalizeReleaseTag(releaseTag: string): string {

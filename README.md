@@ -99,7 +99,7 @@ For development with hot reload, run `./scripts/dev.sh`.
 ### Update
 
 - **Docker:** `docker compose pull && docker compose up -d`
-- **Linux/source installs:** open **Settings → System → Updates**, or run `./update.sh`. Updates build in an isolated release directory, start beside the running server, switch traffic only after release-level health checks pass, drain active streams, and keep the previous release for rollback and automatic failover.
+- **Linux/source installs:** open **Settings → System → Updates**, or run `./update.sh`. Updates build in an isolated release directory, start beside the running server, switch traffic only after release-level health checks pass, drain active streams, and keep the previous release for rollback and automatic failover. If promotion fails, the current version stays online and the update dialog shows the captured error reason with a Copy error button.
 - **Rollback:** `pnpm rollback` promotes the previously active staged release.
 - **Beta releases:** stable releases are used by default. Enable **Beta releases** in **Settings → System → Updates** to include prerelease builds. Update checks use the cached release feed on projectmedia.app, which refreshes from GitHub every five minutes.
 

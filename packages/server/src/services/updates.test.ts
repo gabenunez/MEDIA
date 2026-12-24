@@ -1,6 +1,12 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   checkForUpdates,
+  dismissUpdateFailure,
+  getUpdateProgress,
+  isUpdateInProgress,
   normalizeReleaseTag,
   prepareUpdateApply,
   selectLatestRelease,
@@ -134,5 +140,41 @@ describe("prepareUpdateApply", () => {
     await expect(prepareUpdateApply("v0.1.70")).rejects.toThrow(
       "You are already on the latest release",
     );
+  });
+});
+
+describe("persisted update failures", () => {
+  it("keeps the detailed failure reason after the updater exits and allows dismissal", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "media-update-failure-"));
+    const configDir = path.join(home, ".config", "media-app");
+    fs.mkdirSync(configDir, { recursive: true });
+    const startedAt = "2026-12-24T00:12:36.319Z";
+    const updatedAt = "2026-12-24T00:14:25.448Z";
+    fs.writeFileSync(
+      path.join(configDir, "update-progress.json"),
+      JSON.stringify({
+        phase: "failed",
+        message: "Update failed: Candidate release did not pass health checks",
+        error: "Candidate release did not pass health checks\n\nError [ERR_REQUIRE_ESM]: require() failed",
+        releaseTag: "v1.1.1-beta.17",
+        startedAt,
+        updatedAt,
+      }),
+    );
+    vi.stubEnv("HOME", home);
+    try {
+      expect(isUpdateInProgress()).toBe(false);
+      expect(getUpdateProgress()).toMatchObject({
+        phase: "failed",
+        releaseTag: "v1.1.1-beta.17",
+        error: expect.stringContaining("ERR_REQUIRE_ESM"),
+        elapsedMs: 109129,
+      });
+      expect(dismissUpdateFailure()).toBe(true);
+      expect(getUpdateProgress()).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   });
 });

@@ -69,7 +69,10 @@ function stubApiSource() {
 import http from "node:http";
 import path from "node:path";
 const version = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8")).version;
-if (fs.existsSync(path.resolve(process.cwd(), ".stub-fail"))) process.exit(1);
+if (fs.existsSync(path.resolve(process.cwd(), ".stub-fail"))) {
+  console.error("stub API failed with a deliberate error");
+  process.exit(1);
+}
 const port = Number(process.env.MEDIA_INTERNAL_API_PORT);
 const server = http.createServer((req, res) => {
   if (req.url === "/api/health") {
@@ -556,14 +559,26 @@ describe("release manager blue/green flow", () => {
     };
 
     try {
-      await expect(
-        runCommand(
+      let failure = null;
+      try {
+        await runCommand(
           process.execPath,
           [path.join(install, "scripts/release-manager.mjs"), "update"],
           { ...env, MEDIA_RELEASE_SOURCE_DIR: source },
           install,
-        ),
-      ).rejects.toThrow();
+        );
+      } catch (err) {
+        failure = err;
+      }
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure.message).toContain("stub API failed with a deliberate error");
+      expect(failure.message).toContain("API exited (1)");
+      const saved = JSON.parse(
+        fs.readFileSync(path.join(home, ".config", "media-app", "update-progress.json"), "utf8"),
+      );
+      expect(saved.phase).toBe("failed");
+      expect(saved.error).toContain("stub API failed with a deliberate error");
+      expect(saved.error).toContain("API exited (1)");
       expect(await (await fetch(`http://127.0.0.1:${publicPort}/`)).text()).toBe("legacy");
     } finally {
       if (legacyServer.exitCode === null) legacyServer.kill("SIGKILL");

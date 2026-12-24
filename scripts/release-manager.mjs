@@ -46,6 +46,7 @@ const FLAGS = parseFlags(RAW_ARGS);
 let ownsUpdateLock = false;
 let ownsUpgradeLock = false;
 let progressStartedAt = null;
+let activeReleaseTag = null;
 let DROP_PRIVILEGES = null;
 const SERVICE_IDENTITY = getServiceIdentity();
 DROP_PRIVILEGES = process.getuid?.() === 0 ? SERVICE_IDENTITY : null;
@@ -229,17 +230,89 @@ function cleanupUpdateLock() {
   ownsUpdateLock = false;
 }
 
-function progress(phase, message, releaseTag = null) {
+function progress(phase, message, releaseTag = null, error = null) {
+  if (releaseTag) activeReleaseTag = releaseTag;
   ensureDir(CONFIG_DIR);
   atomicWriteJson(PROGRESS_FILE, {
     phase,
     message,
-    releaseTag,
+    releaseTag: activeReleaseTag,
+    error,
     startedAt: progressStartedAt,
     updatedAt: new Date().toISOString(),
   });
   chownPath(PROGRESS_FILE);
   console.log(`MEDIA_UPDATE_PROGRESS phase=${phase}`);
+}
+
+function stripTerminalCodes(value) {
+  return value.replace(/\x1B\[[0-9;?]*[ -/]*[@-~]/g, "");
+}
+
+function readFileWindow(filePath, offset = 0, maxBytes = 256 * 1024) {
+  try {
+    const stats = fs.statSync(filePath);
+    if (stats.size <= offset) return "";
+    const start = Math.max(offset, stats.size - maxBytes);
+    const length = stats.size - start;
+    const buffer = Buffer.alloc(length);
+    const fd = fs.openSync(filePath, "r");
+    try {
+      fs.readSync(fd, buffer, 0, length, start);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return buffer.toString("utf8");
+  } catch {
+    return "";
+  }
+}
+
+function currentUpdateLogText() {
+  const logPath = path.join(CONFIG_DIR, "update.log");
+  const raw = readFileWindow(logPath, 0, 512 * 1024);
+  const sessionStart = raw.lastIndexOf("--- Update started ");
+  return sessionStart >= 0 ? raw.slice(sessionStart) : raw;
+}
+
+function failureReasonFromText(raw, fallback = "") {
+  const lines = stripTerminalCodes(raw)
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim().length > 0)
+    .filter((line) => !/^MEDIA_UPDATE_PROGRESS phase=/.test(line.trim()))
+    .filter((line) => !/^--- Update started /.test(line.trim()));
+  if (lines.length === 0) return fallback;
+
+  const errorLine = /^(?:[A-Za-z][A-Za-z0-9]*Error)(?: \[[A-Z0-9_]+\])?:|^ERR_[A-Z0-9_]+|^Error:|Cannot find module|ERR_PNPM|error TS\d+|\bELIFECYCLE\b|\bAPI exited \(|\bfailed with exit code\b/i;
+  let anchor = -1;
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    if (errorLine.test(lines[index].trim())) {
+      anchor = index;
+      break;
+    }
+  }
+  if (anchor < 0) {
+    for (let index = lines.length - 1; index >= 0; index -= 1) {
+      if (/\b(error|failed|exited|unhealthy|readiness|timed out)\b/i.test(lines[index])) {
+        anchor = index;
+        break;
+      }
+    }
+  }
+  if (anchor < 0) return lines.slice(-12).join("\n") || fallback;
+
+  const picked = lines.slice(Math.max(0, anchor - 4), Math.min(lines.length, anchor + 18));
+  for (const line of lines.slice(-5)) {
+    if (
+      /\b(API exited|slot failed readiness|command failed|ELIFECYCLE|ERR_|failed with exit code)\b/i.test(line) &&
+      !picked.includes(line)
+    ) {
+      picked.push(line);
+    }
+  }
+  const text = picked.join("\n");
+  return text.length > 4000 ? text.slice(0, 4000).trimEnd() : text;
 }
 
 function acquireUpgradeLock(command) {
@@ -1603,8 +1676,11 @@ async function promoteRelease(release, options = {}) {
 
   log(`Starting ${candidateSlot} slot for ${release.id}...`);
   let ready = false;
+  const candidateLog = path.join(CONFIG_DIR, `slot-${candidateSlot}.log`);
+  const candidateLogOffset = fs.existsSync(candidateLog) ? fs.statSync(candidateLog).size : 0;
+  let candidateLogFile = candidateLog;
   try {
-    startSlotSupervisor(ROOT, {
+    const started = startSlotSupervisor(ROOT, {
       slot: candidateSlot,
       releaseDir: release.releaseDir,
       releaseId: release.id,
@@ -1615,6 +1691,7 @@ async function promoteRelease(release, options = {}) {
       supervisorScript: path.join(release.releaseDir, "scripts", "slot-supervisor.mjs"),
       identity: DROP_PRIVILEGES,
     });
+    candidateLogFile = started.logFile || candidateLog;
     ready = await waitForCandidate(
       release.releaseDir,
       ports.apiPort,
@@ -1624,16 +1701,23 @@ async function promoteRelease(release, options = {}) {
       release.id,
     );
   } catch (err) {
+    const base = err instanceof Error ? err.message : String(err);
+    const detail = failureReasonFromText(readFileWindow(candidateLogFile, candidateLogOffset));
     await stopSlot(candidateSlot).catch(() => undefined);
     writeActiveState(ROOT, workingState);
     cleanupFailedRelease(release);
-    throw err;
+    throw new Error(detail ? `${base}\n\n${detail}` : base);
   }
   if (!ready) {
+    const detail = failureReasonFromText(readFileWindow(candidateLogFile, candidateLogOffset));
     await stopSlot(candidateSlot);
     writeActiveState(ROOT, workingState);
     cleanupFailedRelease(release);
-    throw new Error("Candidate release did not pass health checks");
+    throw new Error(
+      detail
+        ? `Candidate release did not pass health checks\n\n${detail}`
+        : "Candidate release did not pass health checks: the candidate API or web server did not become healthy before the timeout",
+    );
   }
 
   const oldEntry = workingState.slots?.[oldSlot] || {
@@ -1926,11 +2010,19 @@ async function main() {
 
 main()
   .catch((err) => {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error(`Update failed: ${message}`);
+    const baseMessage = err instanceof Error ? err.message : String(err);
+    let reason = baseMessage;
+    if (!baseMessage.includes("Candidate release did not pass health checks")) {
+      const logDetail = failureReasonFromText(currentUpdateLogText());
+      if (logDetail && !reason.includes(logDetail)) {
+        reason = `${reason}\n\nRecent update log:\n${logDetail}`;
+      }
+    }
+    console.error(`Update failed: ${reason}`);
     if (COMMAND === "update") {
       try {
-        progress("failed", `Update failed: ${message}`);
+        const summary = reason.split("\n").find((line) => line.trim())?.trim() || "Unknown error";
+        progress("failed", `Update failed: ${summary}`, activeReleaseTag, reason);
       } catch {
         // ignore
       }

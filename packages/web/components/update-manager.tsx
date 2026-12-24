@@ -19,7 +19,7 @@ import { SettingsSection } from "@/components/settings-shell";
 import { cn } from "@/lib/utils";
 
 export function UpdateManager() {
-  const { status, loading, checking, refresh, setIncludeBetaReleases } = useUpdateStatus();
+  const { status, loading, checking, refresh, setIncludeBetaReleases, dismissUpdateError } = useUpdateStatus();
   const { applying, message, error, applyUpdate } = useApplyUpdate();
   const [savingBetaPreference, setSavingBetaPreference] = useState(false);
   const [optimisticBetaPreference, setOptimisticBetaPreference] = useState<boolean | null>(null);
@@ -33,12 +33,15 @@ export function UpdateManager() {
     status.currentVersion !== status.latestVersion &&
     !status.updateAvailable,
   );
+  const failedProgress = status?.updateProgress?.phase === "failed";
   const needsAttention = Boolean(
-    error || status?.updateAvailable || status?.updateInProgress || status?.updateCheckWarning,
+    error || status?.updateAvailable || status?.updateInProgress || failedProgress || status?.updateCheckWarning,
   );
   const updateStatus = loading
     ? "Checking…"
-    : status?.updateInProgress
+    : failedProgress
+      ? "Update failed"
+      : status?.updateInProgress
       ? "Updating"
       : status?.updateAvailable
         ? status.latestVersion
@@ -167,8 +170,11 @@ export function UpdateManager() {
             <p className="text-sm text-muted-foreground">{betaPreferenceMessage}</p>
           ) : null}
 
-          {status?.updateInProgress && status.updateProgress ? (
-            <UpdateProgressPanel progress={status.updateProgress} />
+          {status?.updateProgress && (status.updateInProgress || failedProgress) ? (
+            <UpdateProgressPanel
+              progress={status.updateProgress}
+              onDismiss={failedProgress ? () => void dismissUpdateError() : undefined}
+            />
           ) : status?.updateInProgress ? (
             <div className="rounded-xl bg-primary/10 px-4 py-3 text-sm">
               <div className="flex items-center gap-2 font-medium text-primary">

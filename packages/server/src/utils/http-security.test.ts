@@ -19,6 +19,23 @@ describe("isCrossSiteWrite", () => {
     expect(write({ host: "media.example", "sec-fetch-site": "same-origin" })).toBe(false);
   });
 
+  it("trusts browser-controlled same-origin metadata when a proxy rewrites Host", () => {
+    expect(
+      write({
+        host: "127.0.0.1:8096",
+        origin: "https://dotpeenge.example",
+        "sec-fetch-site": "same-origin",
+      }),
+    ).toBe(false);
+    expect(
+      write({
+        host: "127.0.0.1:8096",
+        origin: "https://dotpeenge.example",
+        "sec-fetch-site": "cross-site",
+      }),
+    ).toBe(true);
+  });
+
   it("compares Origin to the forwarded public origin", () => {
     expect(
       write({

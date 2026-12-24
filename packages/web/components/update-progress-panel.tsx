@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Circle, Loader2, XCircle } from "lucide-react";
+import { Check, CheckCircle2, Circle, Copy, Loader2, XCircle } from "lucide-react";
 import type { UpdateProgress } from "@/lib/api";
 import { formatElapsed } from "@/lib/update-utils";
 import { cn } from "@/lib/utils";
@@ -24,11 +24,48 @@ function useLiveElapsed(startedAt: string | null, fallbackMs: number): number {
 interface UpdateProgressPanelProps {
   progress: UpdateProgress;
   className?: string;
+  onDismiss?: () => void;
 }
 
-export function UpdateProgressPanel({ progress, className }: UpdateProgressPanelProps) {
+export function UpdateProgressPanel({ progress, className, onDismiss }: UpdateProgressPanelProps) {
   const failed = progress.phase === "failed";
   const elapsedMs = useLiveElapsed(progress.startedAt, progress.elapsedMs);
+  const failureReason = failed
+    ? (progress.error?.trim() ||
+        progress.message.replace(/^Update failed:\s*/i, "").trim() ||
+        "The update failed before reporting a reason.")
+    : null;
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setCopied(false);
+  }, [failureReason]);
+
+  const copyFailure = async () => {
+    if (!failureReason || typeof navigator === "undefined") return;
+    const payload = [
+      "MEDIA! update failed",
+      progress.releaseTag ? `Release: ${progress.releaseTag}` : null,
+      `Reason:\n${failureReason}`,
+    ].filter(Boolean).join("\n\n");
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(payload);
+      } else {
+        const input = document.createElement("textarea");
+        input.value = payload;
+        input.style.position = "fixed";
+        input.style.opacity = "0";
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand("copy");
+        input.remove();
+      }
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <div
@@ -66,6 +103,45 @@ export function UpdateProgressPanel({ progress, className }: UpdateProgressPanel
           ) : null}
         </div>
       </div>
+
+      {failed && failureReason ? (
+        <div className="mt-3 rounded-xl border border-red-400/20 bg-background/55">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-red-300">
+              Error reason
+            </p>
+            <div className="flex items-center gap-1.5">
+              {onDismiss ? (
+                <button
+                  type="button"
+                  onClick={onDismiss}
+                  className="inline-flex h-7 items-center rounded-lg px-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                >
+                  Dismiss
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void copyFailure()}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-white/[0.055] px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {copied ? "Copied" : "Copy error"}
+              </button>
+            </div>
+          </div>
+          <pre
+            data-update-error-reason=""
+            className="max-h-56 select-text overflow-auto whitespace-pre-wrap px-3 pb-3 pt-2 font-mono text-[0.68rem] leading-relaxed text-red-100/90"
+          >
+            {failureReason}
+          </pre>
+        </div>
+      ) : null}
 
       <ol className="mt-4 space-y-2">
         {progress.steps.map((step) => (

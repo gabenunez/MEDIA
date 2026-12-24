@@ -294,6 +294,8 @@ export interface UpdateStep {
 export interface UpdateProgress {
   phase: UpdatePhase;
   message: string;
+  /** Detailed, copyable failure reason when phase is failed. */
+  error: string | null;
   releaseTag: string | null;
   startedAt: string | null;
   updatedAt: string | null;
@@ -1014,6 +1016,10 @@ export const api = {
       "/api/updates/progress",
       { cache: "no-store" },
     ),
+  dismissUpdateFailure: () =>
+    fetchApi<{ success: boolean; dismissed: boolean }>("/api/updates/dismiss", {
+      method: "POST",
+    }),
   saveUpdateSettings: (includeBetaReleases: boolean) =>
     fetchApi<{ success: boolean; includeBetaReleases: boolean }>("/api/settings/updates", {
       method: "PUT",

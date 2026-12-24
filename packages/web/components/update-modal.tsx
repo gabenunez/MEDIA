@@ -16,18 +16,20 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function UpdateModal() {
-  const { status, checking, refresh, modalOpen, closeModal } = useUpdateStatus();
+  const { status, checking, refresh, dismissUpdateError, modalOpen, closeModal } = useUpdateStatus();
   const { applying, message, error, applyUpdate } = useApplyUpdate();
 
   if (!modalOpen) return null;
 
   const releaseDate = formatReleaseDate(status?.publishedAt ?? null);
-  const showProgress = Boolean(status?.updateInProgress && status.updateProgress);
+  const progress = status?.updateProgress ?? null;
+  const failed = progress?.phase === "failed";
+  const showProgress = Boolean(progress && (status?.updateInProgress || failed));
 
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
-      onClick={showProgress ? undefined : closeModal}
+      onClick={status?.updateInProgress ? undefined : closeModal}
     >
       <div
         className="media-dialog flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden"
@@ -36,26 +38,33 @@ export function UpdateModal() {
         <div className="flex shrink-0 items-start justify-between gap-4 px-5 pb-3 pt-5">
           <div>
             <h3 className="text-lg font-semibold">
-              {showProgress ? "Updating MEDIA!" : "Update available"}
+              {failed ? "Update failed" : showProgress ? "Updating MEDIA!" : "Update available"}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              {showProgress
+              {failed
+                ? "Your current version is still online. Copy the error below if you need help."
+                : showProgress
                 ? "MEDIA! stays online while the new release is built and promoted."
                 : status?.latestVersion
                   ? `MEDIA! v${status.latestVersion} is ready to install`
                   : "Checking for the latest release..."}
             </p>
           </div>
-          {!showProgress ? (
+          {!status?.updateInProgress ? (
             <Button variant="ghost" size="icon" onClick={closeModal}>
               <X className="h-4 w-4" />
             </Button>
           ) : null}
         </div>
 
-        {showProgress && status?.updateProgress ? (
+        {showProgress && progress ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-            <UpdateProgressPanel progress={status.updateProgress} />
+            <UpdateProgressPanel
+              progress={progress}
+              onDismiss={failed ? () => {
+                void dismissUpdateError().then(() => closeModal());
+              } : undefined}
+            />
           </div>
         ) : (
           <>

@@ -33,7 +33,7 @@ In-app updates trigger the same flow. Changing `server.public_prefix` from Setti
 - Database backups are written to `data/.deploy/backups/` and the newest five are kept.
 - The candidate's migrations are tested against a snapshot before the live database is touched.
 - Health checks verify the expected release ID through the public gateway, not just an open port.
-- Failed candidate health checks leave the active slot serving.
+- Failed candidate health checks leave the active slot serving and persist the captured candidate error in the update dialog and Settings for copying.
 - A failure after gateway promotion automatically switches back while the previous slot is still alive.
 - If the active slot later stops becoming healthy, the runtime supervisor automatically starts and promotes the previous release without changing the public gateway process.
 - The runtime supervisor is wrapped by a service loop so a crashed supervisor is restarted automatically, including on non-systemd seedboxes.

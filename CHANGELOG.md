@@ -2,6 +2,26 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.19 - 2026-12-23
+
+> **Beta release.** Fixed playback writes behind reverse proxies and made failed upgrades report copyable reasons.
+
+### Playback
+
+- Trusted browser-controlled `Sec-Fetch-Site: same-origin` metadata in the cross-site write guard so playback progress, presence, and stream activity keep working when Apache or nginx rewrites the upstream Host header.
+- Kept cross-site and same-site browser writes blocked, with the Origin and forwarded Host comparison as the fallback when Fetch Metadata is unavailable.
+
+### Updates
+
+- Persisted failed update progress after the updater exits instead of clearing the error when the lock is released.
+- Captured the candidate slot error block and recent build log lines in the saved failure reason.
+- Added a dedicated Error reason panel, Copy error button, and Dismiss control to the update dialog and Settings.
+- Stopped the web client from reloading and hiding a failed update as if it had completed.
+
+### Documentation
+
+- Documented copyable upgrade failure reasons in README, upgrade guide, and website FAQ.
+
 ## 1.1.1-beta.18 - 2026-12-23
 
 > **Beta release.** Restores Node.js 20 compatibility for server upgrades.
