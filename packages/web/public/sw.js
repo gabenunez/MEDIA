@@ -107,6 +107,10 @@ async function networkFirst(request) {
   }
 }
 
+function offlineResponse() {
+  return new Response("Offline", { status: 503, statusText: "Offline" });
+}
+
 async function cacheFirst(request) {
   const cache = await openCache();
   if (cache) {
@@ -117,9 +121,13 @@ async function cacheFirst(request) {
       // Fall back to the network when the Cache API is unavailable.
     }
   }
-  const response = await fetch(request);
-  await safeCachePut(cache, request, response);
-  return response;
+  try {
+    const response = await fetch(request);
+    await safeCachePut(cache, request, response);
+    return response;
+  } catch {
+    return offlineResponse();
+  }
 }
 
 async function staleWhileRevalidate(request) {
@@ -137,6 +145,6 @@ async function staleWhileRevalidate(request) {
       await safeCachePut(cache, request, response);
       return response;
     })
-    .catch(() => cached);
+    .catch(() => cached || offlineResponse());
   return cached || network;
 }

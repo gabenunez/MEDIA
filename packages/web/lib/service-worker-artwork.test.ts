@@ -65,3 +65,34 @@ it("serves watch navigations from the network even when the Cache API cannot ope
   expect(response?.status).toBe(200);
   expect(await response?.text()).toBe("watch page");
 });
+
+
+it("resolves cache misses to a Response when a background fetch is aborted", async () => {
+  const events = new Map<string, (event: unknown) => void>();
+  const source = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/sw.js"), "utf8");
+  vm.runInNewContext(source, {
+    URL,
+    Headers,
+    Response,
+    caches: { open: async () => ({ match: async () => undefined, put: async () => {} }) },
+    fetch: async () => { throw new TypeError("Failed to fetch"); },
+    self: {
+      location: new URL("https://media.example/reel/sw.js"),
+      addEventListener: (name: string, listener: (event: unknown) => void) => events.set(name, listener),
+    },
+  });
+  let responsePromise: Promise<Response> | undefined;
+  events.get("fetch")!({
+    request: {
+      url: "https://media.example/reel/watch/movie/281/?media=356",
+      method: "GET",
+      mode: "cors",
+      headers: new Headers(),
+    },
+    respondWith: (promise: Promise<Response>) => { responsePromise = promise; },
+  });
+  expect(responsePromise).toBeTruthy();
+  const response = await responsePromise;
+  expect(response).toBeInstanceOf(Response);
+  expect(response?.status).toBe(503);
+});

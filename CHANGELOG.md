@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.21 - 2026-12-23
+
+> **Beta release.** Prevented service-worker fetch handlers from resolving to a non-Response value.
+
+### Offline app shell
+
+- Changed the stale-while-revalidate fallback to return a valid offline Response when the network aborts and no cached copy exists.
+- Caught network failures in the cache-first path so static asset requests also resolve to a Response.
+- Removed the uncaught `Failed to convert value to 'Response'` service-worker rejection during watch-page navigation.
+
 ## 1.1.1-beta.20 - 2026-12-23
 
 > **Beta release.** Fixed invalid stream stop requests, service-worker navigation failures, and prefixed the Apple touch icon.
