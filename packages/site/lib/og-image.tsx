@@ -464,7 +464,7 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.2-beta.7", label: "IntroDB timestamps and episode UI fixes", color: colors.cyan },
+    { version: "v1.1.2-beta.8", label: "Persistent IntroDB pass and local analysis queue", color: colors.cyan },
     { version: "v1.1.1", label: "Intro skipping, Studio settings, and security", color: colors.cyan },
     { version: "v1.1.0", label: "Profiles, onboarding, and casting", color: colors.cyanSoft },
   ];

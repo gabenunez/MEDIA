@@ -2,6 +2,27 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.8 - 2026-12-24
+
+> **Beta release.** Split playback marker work into a persisted IntroDB pass followed by local analysis, and preserved completed results across updates and restarts.
+
+### Playback
+
+- Runs IntroDB as a complete initial pass across movies and episodes before any local fallback jobs begin.
+- Queues only unresolved movie credits, episode credits, and season intros for chapter, audio, visual, and OCR analysis.
+- Stored IntroDB completion separately from local analysis so restarts and future upgrades resume unfinished files instead of starting over.
+- Treated compatible local credits and intro results from earlier analyzer versions as valid and migrated their stored versions forward instead of invalidating the whole library on update.
+
+### Background jobs
+
+- Added IntroDB lookup progress and current IntroDB movie or episode activity to Settings → Playback → Background jobs.
+- Kept local movie credits, episode credits, and season intro counts visible for the remaining queue.
+
+### Persistence
+
+- Verified the catalog database remains shared across regular staged release updates and survives container replacement through Docker's mounted `/data` volume.
+- Added migration coverage that confirms compatible completed marker results survive the IntroDB pass upgrade.
+
 ## 1.1.2-beta.7 - 2026-12-24
 
 > **Beta release.** Added IntroDB timestamp lookup, removed the episode-artwork placeholder flash, and made overflowing web episode lists visibly scrollable.
