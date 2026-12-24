@@ -108,8 +108,9 @@ export const TvFocusButton = forwardRef<
   ComponentProps<"button"> & {
     variant?: "default" | "card" | "nav" | "chip" | "watch";
     selected?: boolean;
+    completed?: boolean;
   }
->(function TvFocusButton({ className, variant = "default", selected, children, ...props }, ref) {
+>(function TvFocusButton({ className, variant = "default", selected, completed, children, ...props }, ref) {
   const statusOnly = variant === "watch";
   return (
     <button
@@ -120,6 +121,7 @@ export const TvFocusButton = forwardRef<
       aria-pressed={statusOnly ? undefined : selected}
       className={cn(variantClassName(variant), className)}
       {...choiceProps(selected, statusOnly)}
+      data-tv-complete={completed ? "" : undefined}
       {...props}
     >
       {children}

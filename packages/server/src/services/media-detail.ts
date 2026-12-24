@@ -90,6 +90,7 @@ export async function loadTvSeasonsWithEpisodes(
   const progressRows = episodeIds.length
     ? await db.query.watchProgress.findMany({
         where: and(
+          eq(watchProgress.profileId, profileId),
           eq(watchProgress.itemType, "episode"),
           inArray(watchProgress.itemId, episodeIds),
         ),

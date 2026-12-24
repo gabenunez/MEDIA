@@ -43,7 +43,7 @@ import { api } from "@/lib/api";
 import { hasAndroidUhdDisplay } from "@/lib/android-bridge";
 import { useHighResolutionArtwork, useWebHdArtwork } from "@/lib/use-web-hd-artwork";
 import type { MediaItem } from "@/lib/api";
-import type { MediaDetail } from "@/app/media/types";
+import type { MediaDetail, MediaEpisode } from "@/app/media/types";
 import { useMediaPageData } from "@/lib/use-media-page-data";
 import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
@@ -417,6 +417,19 @@ function TvMediaViewContent({
   const [episodeWatchedOverrides, setEpisodeWatchedOverrides] = useState<
     Record<number, boolean>
   >({});
+  const episodeIsWatched = useCallback((episode: MediaEpisode) =>
+    episodeWatchedOverrides[episode.id] ?? isWatchCompleted(
+      episode.watchProgress?.positionMs,
+      episode.watchProgress?.durationMs ?? episode.durationMs,
+    ),
+  [episodeWatchedOverrides]);
+  const fullyWatchedSeasonIds = useMemo(() => new Set(
+    seasons
+      .filter((option) =>
+        option.episodes.length > 0 && option.episodes.every(episodeIsWatched),
+      )
+      .map((option) => option.id),
+  ), [episodeIsWatched, seasons]);
   const initializedMediaIdRef = useRef<number | null>(null);
   const initializedEpisodeScrollRef = useRef<number | null>(null);
 
@@ -519,12 +532,7 @@ function TvMediaViewContent({
   const backdrop = rawBackdrop && !failedArtwork.has(rawBackdrop) ? rawBackdrop : null;
   const posterAvailable = posterUrl && !failedArtwork.has(posterUrl) ? posterUrl : null;
   const originalBackdrop = api.imageUrl(media.backdropPath, { hd: "original" });
-  const watchedEpisodeCount = episodes.filter((ep) =>
-    episodeWatchedOverrides[ep.id] ?? isWatchCompleted(
-      ep.watchProgress?.positionMs,
-      ep.watchProgress?.durationMs ?? ep.durationMs,
-    ),
-  ).length;
+  const watchedEpisodeCount = episodes.filter(episodeIsWatched).length;
   const movieDuration = media.watchProgress?.durationMs ?? movieFile?.durationMs;
   const moviePosition = media.watchProgress?.positionMs;
   const movieCanResume = Boolean(
@@ -540,8 +548,7 @@ function TvMediaViewContent({
   const actionEpisodeDurationMs =
     actionEpisode?.watchProgress?.durationMs ?? actionEpisode?.durationMs;
   const actionEpisodeWatched = actionEpisode
-    ? episodeWatchedOverrides[actionEpisode.id] ??
-      isWatchCompleted(actionEpisode.watchProgress?.positionMs, actionEpisodeDurationMs)
+    ? episodeIsWatched(actionEpisode)
     : false;
   const actionEpisodeCanRestart = Boolean(
     actionEpisode &&
@@ -749,6 +756,7 @@ function TvMediaViewContent({
                 <WebSeasonPicker
                   seasons={seasons}
                   selectedSeasonId={season?.id ?? null}
+                  completedSeasonIds={fullyWatchedSeasonIds}
                   onSelect={(option, button) => {
                     if (option.id === season?.id) return;
                     seasonSwitchRef.current = button;
@@ -807,9 +815,7 @@ function TvMediaViewContent({
                           ((ep.watchProgress?.positionMs ?? 0) / episodeDurationMs) * 100,
                         )
                       : 0;
-                  const episodeWatched =
-                    episodeWatchedOverrides[ep.id] ??
-                    isWatchCompleted(ep.watchProgress?.positionMs, episodeDurationMs);
+                  const episodeWatched = episodeIsWatched(ep);
                   const timeLeft = episodeCanResume && !episodeWatched
                     ? episodeStatusLabel(ep.watchProgress?.positionMs, episodeDurationMs, true)
                     : null;

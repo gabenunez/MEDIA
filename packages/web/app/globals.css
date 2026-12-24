@@ -1337,7 +1337,8 @@
     pointer-events: none;
   }
 
-  :is(.tv-ui, .catalog-ui) [data-tv-choice][data-tv-selected] > .tv-choice-mark {
+  :is(.tv-ui, .catalog-ui) [data-tv-choice][data-tv-selected] > .tv-choice-mark,
+  :is(.tv-ui, .catalog-ui) [data-tv-choice][data-tv-complete] > .tv-choice-mark {
     visibility: visible;
   }
 

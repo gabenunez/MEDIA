@@ -105,4 +105,78 @@ describe("WebSeasonPicker", () => {
       await act(async () => root.unmount());
     }
   });
+
+  it("marks every fully watched season even when another season is selected", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(WebSeasonPicker, {
+          seasons,
+          selectedSeasonId: 1,
+          completedSeasonIds: new Set([2, 4]),
+          onSelect: vi.fn(),
+        }));
+      });
+      const buttons = Array.from(
+        container.querySelectorAll<HTMLButtonElement>("[data-web-season-option]"),
+      );
+      expect(buttons[0]?.hasAttribute("data-tv-selected")).toBe(true);
+      expect(buttons[0]?.hasAttribute("data-tv-complete")).toBe(false);
+      expect(buttons[1]?.hasAttribute("data-tv-selected")).toBe(false);
+      expect(buttons[1]?.hasAttribute("data-tv-complete")).toBe(true);
+      expect(buttons[1]?.getAttribute("aria-label")).toBe("Season 2, fully watched");
+      expect(buttons[3]?.hasAttribute("data-tv-complete")).toBe(true);
+      expect(buttons[2]?.hasAttribute("data-tv-complete")).toBe(false);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("fits whole season pills to each page instead of clipping the next pill", async () => {
+    const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.hasAttribute("data-web-season-row") ? 550 : 0;
+      },
+    });
+    const rect = (width: number) => ({
+      x: 0, y: 0, width, height: 40, top: 0, left: 0, right: width, bottom: 40,
+      toJSON: () => ({}),
+    }) as DOMRect;
+    const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(() => rect(0));
+    const buttonRectSpy = vi.spyOn(HTMLButtonElement.prototype, "getBoundingClientRect")
+      .mockImplementation(() => rect(100));
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(WebSeasonPicker, {
+          seasons,
+          selectedSeasonId: 1,
+          onSelect: vi.fn(),
+        }));
+      });
+      const buttons = Array.from(
+        container.querySelectorAll<HTMLButtonElement>("[data-web-season-option]"),
+      );
+      expect(buttons).toHaveLength(8);
+      const widths = buttons.map((button) => button.style.width);
+      expect(new Set(widths).size).toBe(1);
+      expect(Number.parseFloat(widths[0]!) * 6).toBeCloseTo(550, 2);
+    } finally {
+      await act(async () => root.unmount());
+      rectSpy.mockRestore();
+      buttonRectSpy.mockRestore();
+      if (originalClientWidth) {
+        Object.defineProperty(HTMLElement.prototype, "clientWidth", originalClientWidth);
+      } else {
+        delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+      }
+    }
+  });
 });
