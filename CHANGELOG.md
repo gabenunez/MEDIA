@@ -2,6 +2,19 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.2-beta.5 - 2026-12-24
+
+> **Beta release.** Hardened subtitle timing across native player replacements, HLS offset changes, and manual subtitle delays.
+
+### Subtitles
+
+- Invalidated pending native subtitle applications whenever a new player session, playback epoch, HLS offset, or sync delay replaces the old timeline.
+- Added a generation guard so a late asynchronous VTT load from an earlier session cannot overwrite the current subtitle timestamps.
+- Added a one-second timing watchdog that reapplies the subtitle overlay when the active session, epoch, HLS offset, track, or sync delay no longer matches what was last sent to ExoPlayer.
+- Verified with a forced native HLS restart that cues are shifted from absolute file time onto the replacement player's relative timeline before being sent through the subtitle bridge.
+- Canonicalized the managed subtitle cache directory before writing database paths so downloaded and extracted subtitles remain on the durable data volume across release updates.
+- Added regression coverage for HLS-relative subtitle replay and durable subtitle cache paths through release-directory symlinks.
+
 ## 1.1.2-beta.4 - 2026-12-24
 
 > **Beta release.** Hardened the Android TV seekbar against stale native player snapshots and stream-restart timeline lag.
