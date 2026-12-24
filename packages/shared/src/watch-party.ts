@@ -21,3 +21,7 @@ export interface WatchPartyHost {
   id: string;
   hostKey: string;
 }
+
+export interface WatchPartyHostStatus {
+  guestCount: number;
+}

@@ -73,7 +73,12 @@ export function WatchPartyDialog({
             </div>
           )}
           {copyFailed && <p role="status" className="mt-2 text-sm text-zinc-300">Select and copy the link above.</p>}
-          {party.reconnecting && <p role="status" className="mt-2 text-sm text-zinc-300">Reconnecting to the party…</p>}
+          {id && (
+            <p role="status" className="mt-3 text-sm text-zinc-300">
+              {party.reconnecting ? "Reconnecting to the party…"
+                : party.guestCountLabel ? `${party.guestCountLabel} connected` : "Checking who’s connected…"}
+            </p>
+          )}
           {party.message && <p role="alert" className="mt-3 text-sm text-red-300">{party.message}</p>}
           <div className="mt-5 flex flex-wrap justify-end gap-2">
             {id ? (

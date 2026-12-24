@@ -8,6 +8,7 @@
 
 - Added watch parties for movies and episodes in the web player. Share an invite so guests on the same server can join and follow the host’s play, pause, and seeks.
 - Guests use their existing server access and profile, and can choose their own volume, subtitles, and quality.
+- Hosts see how many guests are connected in the invite dialog and player toolbar.
 
 ## 1.1.2 - 2026-12-24
 

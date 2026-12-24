@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { WatchPartyHost, WatchPartyPlayback, WatchType } from "@media-app/shared";
+import { createPlaybackPresenceSessionId } from "./use-playback-presence";
 import {
   PARTY_POLL_MS,
   type TimedWatchParty,
@@ -41,6 +42,7 @@ export function useWatchPartyHost(readPlayback: () => WatchPartyPlayback) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [reconnecting, setReconnecting] = useState(false);
+  const [guestCount, setGuestCount] = useState<number | null>(null);
   const hostRef = useRef<WatchPartyHost | null>(null);
   const readRef = useRef(readPlayback);
   const lifetime = useRef<AbortSignal | null>(null);
@@ -69,13 +71,17 @@ export function useWatchPartyHost(readPlayback: () => WatchPartyPlayback) {
     let stopped = false;
     const stop = pollParty(async () => {
       try {
-        await watchPartyApi.update(host, readRef.current());
-        if (!stopped) setReconnecting(false);
+        const result = await watchPartyApi.update(host, readRef.current());
+        if (!stopped && hostRef.current === host) {
+          setGuestCount(result.guestCount);
+          setReconnecting(false);
+        }
       } catch (error) {
         if (stopped || hostRef.current !== host) return;
         if (error instanceof WatchPartyError && error.unavailable) {
           hostRef.current = null;
           setHost(null);
+          setGuestCount(null);
           setMessage(error.message);
           setReconnecting(false);
         } else {
@@ -98,6 +104,7 @@ export function useWatchPartyHost(readPlayback: () => WatchPartyPlayback) {
         return false;
       }
       hostRef.current = room;
+      setGuestCount(null);
       setHost(room);
       return true;
     } catch (error) {
@@ -125,10 +132,14 @@ export function useWatchPartyHost(readPlayback: () => WatchPartyPlayback) {
     }
     hostRef.current = null;
     setHost(null);
+    setGuestCount(null);
     setReconnecting(false);
   }
 
-  return { host, pending, message, reconnecting, start, end };
+  const guestCountLabel = guestCount === null || reconnecting
+    ? null
+    : `${guestCount} ${guestCount === 1 ? "guest" : "guests"}`;
+  return { host, pending, message, reconnecting, guestCountLabel, start, end };
 }
 
 export function useWatchPartyGuest(initial: TimedWatchParty | undefined) {
@@ -138,15 +149,34 @@ export function useWatchPartyGuest(initial: TimedWatchParty | undefined) {
   useEffect(() => {
     if (!id) return;
     let stopped = false;
+    let guestId: string | null = createPlaybackPresenceSessionId();
+    const leave = () => {
+      const previous = guestId;
+      guestId = null;
+      if (previous) void watchPartyApi.leave(id, previous).catch(() => {});
+    };
+    const onPageShow = () => {
+      if (!stopped && guestId === null) guestId = createPlaybackPresenceSessionId();
+    };
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", onPageShow);
     const stop = pollParty(async () => {
+      const joining = guestId;
+      if (!joining) return;
       try {
-        const latest = await watchPartyApi.read(id);
-        if (stopped) return;
+        const latest = await watchPartyApi.syncGuest(id, joining);
+        if (joining !== guestId) {
+          // A heartbeat already in flight can arrive after the first leave.
+          void watchPartyApi.leave(id, joining).catch(() => {});
+          return;
+        }
         setRoom(latest);
         setStatus(latest.snapshot.hostConnected ? "connected" : "reconnecting");
       } catch (error) {
-        if (stopped) return;
+        if (stopped || joining !== guestId) return;
         if (error instanceof WatchPartyError && error.unavailable) {
+          stopped = true;
+          guestId = null;
           setStatus("ended");
           stop();
         } else {
@@ -154,7 +184,13 @@ export function useWatchPartyGuest(initial: TimedWatchParty | undefined) {
         }
       }
     });
-    return () => { stopped = true; stop(); };
+    return () => {
+      stopped = true;
+      stop();
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", onPageShow);
+      leave();
+    };
   }, [id]);
   return { room, status };
 }

@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import {
   WATCH_PARTY_HOST_HOLD_MS,
   WATCH_PARTY_ID_PATTERN,
+  type WatchPartyHostStatus,
   type WatchPartyPlayback,
   type WatchPartySnapshot,
   type WatchType,
@@ -14,6 +15,8 @@ import { mediaItems } from "../db/schema.js";
 import { ProfileService } from "../services/profiles.js";
 
 const MAX_PARTIES = 64;
+const MAX_GUESTS_PER_PARTY = 128;
+const GUEST_EXPIRY_MS = 30_000;
 const HOST_EXPIRY_MS = 120_000;
 const MAX_PARTY_AGE_MS = 8 * 60 * 60_000;
 const MAX_POSITION_SECONDS = 24 * 60 * 60;
@@ -30,6 +33,7 @@ interface Party {
   createdAt: number;
   updatedAt: number;
   playback: WatchPartyPlayback;
+  guests: Map<string, number>;
 }
 
 interface PartyParams {
@@ -63,6 +67,12 @@ function snapshot(party: Party, now: number): WatchPartySnapshot {
     positionSeconds: positionSeconds +
       (playing ? Math.min(age, WATCH_PARTY_HOST_HOLD_MS) / 1000 : 0),
   };
+}
+
+function pruneGuests(party: Party, now: number): void {
+  for (const [id, lastSeen] of party.guests) {
+    if (now - lastSeen >= GUEST_EXPIRY_MS) party.guests.delete(id);
+  }
 }
 
 export async function watchPartyRoutes(app: FastifyInstance, db: DatabaseInstance) {
@@ -140,7 +150,7 @@ export async function watchPartyRoutes(app: FastifyInstance, db: DatabaseInstanc
       const hostKey = randomBytes(16);
       rooms.set(id, {
         id, hostKey, hostProfileId: profile.id, type, fileId, mediaId: media.id,
-        title: media.title, createdAt: now, updatedAt: now, playback,
+        title: media.title, createdAt: now, updatedAt: now, playback, guests: new Map(),
       });
       return reply.code(201).send({ id, hostKey: hostKey.toString("hex") });
     },
@@ -149,6 +159,33 @@ export async function watchPartyRoutes(app: FastifyInstance, db: DatabaseInstanc
   app.get<{ Params: PartyParams }>("/api/watch-parties/:id", async (request, reply) => {
     const party = await permittedRoom(request, reply);
     if (party) return snapshot(party, performance.now());
+  });
+
+  app.put<{ Params: PartyParams }>("/api/watch-parties/:id/guest", async (request, reply) => {
+    const party = await permittedRoom(request, reply);
+    if (!party) return;
+    const guestId = request.headers["x-media-party-guest"];
+    if (typeof guestId !== "string" || !WATCH_PARTY_ID_PATTERN.test(guestId)) {
+      return reply.code(400).send({ error: "Invalid watch party guest." });
+    }
+    const now = performance.now();
+    pruneGuests(party, now);
+    if (!party.guests.has(guestId) && party.guests.size >= MAX_GUESTS_PER_PARTY) {
+      return reply.code(429).send({ error: "This watch party is full." });
+    }
+    party.guests.set(guestId, now);
+    return snapshot(party, now);
+  });
+
+  app.delete<{ Params: PartyParams }>("/api/watch-parties/:id/guest", async (request, reply) => {
+    const party = await permittedRoom(request, reply);
+    if (!party) return;
+    const guestId = request.headers["x-media-party-guest"];
+    if (typeof guestId !== "string" || !WATCH_PARTY_ID_PATTERN.test(guestId)) {
+      return reply.code(400).send({ error: "Invalid watch party guest." });
+    }
+    party.guests.delete(guestId);
+    return reply.code(204).send();
   });
 
   app.put<{ Params: PartyParams; Body: WatchPartyPlayback }>(
@@ -161,7 +198,8 @@ export async function watchPartyRoutes(app: FastifyInstance, db: DatabaseInstanc
       if (!playback) return reply.code(400).send({ error: "Invalid watch party playback." });
       party.playback = playback;
       party.updatedAt = performance.now();
-      return reply.code(204).send();
+      pruneGuests(party, party.updatedAt);
+      return { guestCount: party.guests.size } satisfies WatchPartyHostStatus;
     },
   );
 

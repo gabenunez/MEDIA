@@ -39,7 +39,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "How do I start a watch party?",
     answer:
-      "On the web beta, open a movie or episode and select Watch party → Start watch party in the player. Share the invite and press Play when everyone is ready. Guests follow the host’s play, pause, and seek controls. They need to reach and sign in to the same MEDIA! server if it requires a password, and profile restrictions still apply. The party lasts for one movie or episode and ends when the host ends it or closes the tab.",
+      "On the web beta, open a movie or episode and select Watch party → Start watch party in the player. Share the invite and check the live guest count before you press Play. Guests follow the host’s play, pause, and seek controls. They need to reach and sign in to the same MEDIA! server if it requires a password, and profile restrictions still apply. The party lasts for one movie or episode and ends when the host ends it or closes the tab.",
   },
   {
     id: "hardware",

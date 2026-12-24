@@ -1960,10 +1960,15 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
                   className={cn("watch-control-btn shrink-0", party.host && "border-primary/70 bg-primary/15 text-white")}
                   onClick={() => setPartyDialogOpen(true)}
                   aria-label="Watch party"
+                  aria-description={party.guestCountLabel ? `${party.guestCountLabel} connected` : undefined}
                   aria-haspopup="dialog"
                 >
                   <Users className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">{party.host ? "Hosting party" : "Watch party"}</span>
+                  {party.host && party.guestCountLabel ? (
+                    <span>{party.guestCountLabel}</span>
+                  ) : (
+                    <span className="hidden sm:inline">{party.host ? "Hosting party" : "Watch party"}</span>
+                  )}
                 </Button>
               </WatchControlHint>
             )}

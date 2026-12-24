@@ -1,4 +1,4 @@
-import type { WatchPartyHost, WatchPartyPlayback, WatchPartySnapshot, WatchType } from "@media-app/shared";
+import type { WatchPartyHost, WatchPartyHostStatus, WatchPartyPlayback, WatchPartySnapshot, WatchType } from "@media-app/shared";
 import { apiUrl } from "./api";
 
 export const PARTY_POLL_MS = 850;
@@ -15,10 +15,10 @@ export class WatchPartyError extends Error {
 
 async function partyRequest<T>(
   id: string | null,
-  { host, body, ...options }: RequestInit & { host?: WatchPartyHost; body?: string } = {},
+  { host, guestId, body, ...options }: RequestInit & { host?: WatchPartyHost; guestId?: string; body?: string } = {},
 ): Promise<T> {
   const path = id ? `/api/watch-parties/${encodeURIComponent(id)}` : "/api/watch-parties";
-  const res = await fetch(apiUrl(path), {
+  const res = await fetch(apiUrl(guestId ? `${path}/guest` : path), {
     cache: "no-store",
     credentials: "include",
     signal: AbortSignal.timeout(4500),
@@ -27,6 +27,7 @@ async function partyRequest<T>(
     headers: {
       ...(body ? { "Content-Type": "application/json" } : {}),
       ...(host ? { "X-Media-Party-Host": host.hostKey } : {}),
+      ...(guestId ? { "X-Media-Party-Guest": guestId } : {}),
     },
   });
   if (!res.ok) {
@@ -42,24 +43,29 @@ export interface TimedWatchParty {
   estimatedTransitSeconds: number;
 }
 
+async function readTimedParty(id: string, guestId?: string): Promise<TimedWatchParty> {
+  const startedAt = performance.now();
+  const snapshot = await partyRequest<WatchPartySnapshot>(id, guestId ? { method: "PUT", guestId } : {});
+  const receivedAt = performance.now();
+  return {
+    snapshot,
+    receivedAt,
+    estimatedTransitSeconds: Math.min(0.5, (receivedAt - startedAt) / 2000),
+  };
+}
+
 export const watchPartyApi = {
   create: (type: WatchType, fileId: number, playback: WatchPartyPlayback) =>
     partyRequest<WatchPartyHost>(null, {
       method: "POST",
       body: JSON.stringify({ type, fileId, playback }),
     }),
-  async read(id: string): Promise<TimedWatchParty> {
-    const startedAt = performance.now();
-    const snapshot = await partyRequest<WatchPartySnapshot>(id);
-    const receivedAt = performance.now();
-    return {
-      snapshot,
-      receivedAt,
-      estimatedTransitSeconds: Math.min(0.5, (receivedAt - startedAt) / 2000),
-    };
-  },
+  read: (id: string) => readTimedParty(id),
+  syncGuest: (id: string, guestId: string) => readTimedParty(id, guestId),
+  leave: (id: string, guestId: string) =>
+    partyRequest<void>(id, { method: "DELETE", guestId, keepalive: true }),
   update: (host: WatchPartyHost, playback: WatchPartyPlayback) =>
-    partyRequest<void>(host.id, { method: "PUT", host, body: JSON.stringify(playback) }),
+    partyRequest<WatchPartyHostStatus>(host.id, { method: "PUT", host, body: JSON.stringify(playback) }),
   end: (host: WatchPartyHost, keepalive = false) =>
     partyRequest<void>(host.id, { method: "DELETE", host, keepalive }),
 };

@@ -63,7 +63,7 @@ describe("watch party routes", () => {
     expect((await app.inject({ method: "PUT", url, payload, headers: { "x-media-party-host": id } })).statusCode).toBe(403);
     expect((await app.inject({ method: "DELETE", url })).statusCode).toBe(403);
     const headers = { "x-media-party-host": hostKey };
-    expect((await app.inject({ method: "PUT", url, headers, payload })).statusCode).toBe(204);
+    expect((await app.inject({ method: "PUT", url, headers, payload })).json()).toEqual({ guestCount: 0 });
     expect((await app.inject({ method: "GET", url })).json()).toMatchObject(payload);
     expect((await app.inject({ method: "DELETE", url, headers })).statusCode).toBe(204);
     expect((await app.inject({ method: "GET", url })).statusCode).toBe(404);
@@ -76,6 +76,9 @@ describe("watch party routes", () => {
     const url = `/api/watch-parties/${movie.id}`;
     expect(isPublicPath(url, true)).toBe(false);
     expect((await app.inject({ method: "GET", url, headers })).statusCode).toBe(404);
+    expect((await app.inject({ method: "PUT", url: `${url}/guest`,
+      headers: { ...headers, "x-media-party-guest": "a".repeat(32) },
+    })).statusCode).toBe(404);
     expect((await app.inject({ method: "POST", url: "/api/watch-parties", headers,
       payload: { type: "movie", fileId: 10, playback: { positionSeconds: 0, playing: false } },
     })).statusCode).toBe(404);
@@ -102,11 +105,55 @@ describe("watch party routes", () => {
     const payload = { positionSeconds: 55, playing: false };
     expect((await app.inject({ method: "PUT", url, payload,
       headers: { "x-media-party-host": hostKey },
-    })).statusCode).toBe(204);
+    })).statusCode).toBe(200);
     expect((await app.inject({ method: "GET", url })).json()).toMatchObject({
       ...payload, hostConnected: true,
     });
     clock.mockReturnValue(131_001);
     expect((await app.inject({ method: "GET", url })).statusCode).toBe(404);
+  });
+
+  it("counts only joined guests, keeps heartbeats idempotent, and removes departures", async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const { id, hostKey } = await create();
+    const url = `/api/watch-parties/${id}`;
+    const hostStatus = async () => {
+      const res = await app.inject({
+        method: "PUT", url,
+        headers: { "x-media-party-host": hostKey },
+        payload: { positionSeconds: 45, playing: false },
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json();
+    };
+    const guest = (guestId: string, method: "PUT" | "DELETE" = "PUT") => app.inject({
+      method, url: `${url}/guest`, headers: { "x-media-party-guest": guestId },
+    });
+    const a = "a".repeat(32);
+    const b = "b".repeat(32);
+    const c = "c".repeat(32);
+
+    // Reading an invitation doesn't count as joining.
+    expect((await app.inject({ method: "GET", url })).statusCode).toBe(200);
+    expect(await hostStatus()).toEqual({ guestCount: 0 });
+    const first = await guest(a);
+    expect(first.statusCode).toBe(200);
+    expect(first.json()).toMatchObject({ id, positionSeconds: 45, playing: false });
+    expect(first.json()).not.toHaveProperty("guestCount");
+    await guest(a);
+    expect(await hostStatus()).toEqual({ guestCount: 1 });
+    await guest(b);
+    await guest(c);
+    expect(await hostStatus()).toEqual({ guestCount: 3 });
+    expect((await guest(c, "DELETE")).statusCode).toBe(204);
+    expect(await hostStatus()).toEqual({ guestCount: 2 });
+
+    // A guest still sending heartbeats stays counted when another drops out.
+    clock.mockReturnValue(20_000);
+    await guest(b);
+    clock.mockReturnValue(31_000);
+    expect(await hostStatus()).toEqual({ guestCount: 1 });
+    await guest(a);
+    expect(await hostStatus()).toEqual({ guestCount: 2 });
   });
 });
