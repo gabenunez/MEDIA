@@ -9,7 +9,7 @@ describe("toAbsoluteMediaUrl", () => {
   });
 
   it("absolutizes already-prefixed api paths without doubling the base path", async () => {
-    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/reel");
+    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/media-app");
     vi.resetModules();
 
     globalThis.window = {
@@ -17,11 +17,11 @@ describe("toAbsoluteMediaUrl", () => {
     } as Window & typeof globalThis;
 
     const { toAbsoluteMediaUrl } = await import("./android-bridge");
-    expect(toAbsoluteMediaUrl("/reel/api/stream/42?type=movie")).toBe(
-      "https://media.example/reel/api/stream/42?type=movie",
+    expect(toAbsoluteMediaUrl("/media-app/api/stream/42?type=movie")).toBe(
+      "https://media.example/media-app/api/stream/42?type=movie",
     );
     expect(toAbsoluteMediaUrl("/api/stream/42?type=movie")).toBe(
-      "https://media.example/reel/api/stream/42?type=movie",
+      "https://media.example/media-app/api/stream/42?type=movie",
     );
   });
 });

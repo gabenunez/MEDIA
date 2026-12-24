@@ -15,8 +15,8 @@ MEDIA_BRANCH="${MEDIA_BRANCH:-main}"
 MEDIA_INSTALL_DIR="${MEDIA_INSTALL_DIR:-/opt/media-app}"
 
 resolve_source_dir() {
-  if [[ -n "${REEL_SOURCE_DIR:-}" ]] && [[ -f "${REEL_SOURCE_DIR}/scripts/update.sh" ]]; then
-    printf '%s' "$REEL_SOURCE_DIR"
+  if [[ -n "${MEDIA_SOURCE_DIR:-}" ]] && [[ -f "${MEDIA_SOURCE_DIR}/scripts/update.sh" ]]; then
+    printf '%s' "$MEDIA_SOURCE_DIR"
     return 0
   fi
 
@@ -39,7 +39,7 @@ resolve_source_dir() {
 
 SOURCE_DIR=""
 if SOURCE_DIR="$(resolve_source_dir)"; then
-  export REEL_SOURCE_DIR="$SOURCE_DIR"
+  export MEDIA_SOURCE_DIR="$SOURCE_DIR"
   exec bash "$SOURCE_DIR/scripts/update.sh" "$@"
 fi
 
@@ -52,8 +52,8 @@ TMP_DIR="$(mktemp -d)"
 cleanup() { rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
 
-git clone --depth 1 --branch "$MEDIA_BRANCH" "$MEDIA_REPO" "$TMP_DIR/reel"
+git clone --depth 1 --branch "$MEDIA_BRANCH" "$MEDIA_REPO" "$TMP_DIR/media-app"
 
-export REEL_SOURCE_DIR="$TMP_DIR/reel"
+export MEDIA_SOURCE_DIR="$TMP_DIR/media-app"
 export MEDIA_INSTALL_DIR
-exec bash "$TMP_DIR/reel/scripts/update.sh" "$@"
+exec bash "$TMP_DIR/media-app/scripts/update.sh" "$@"

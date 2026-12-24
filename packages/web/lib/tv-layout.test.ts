@@ -227,8 +227,10 @@ describe("web desktop max-width container", () => {
     expect(row).not.toMatch(/mask-image:/);
   });
 
-  it("fills the rounded poster frame without an inset border while keeping artwork uncropped and HD", () => {
+  it("fills rounded poster frames without an inset border and keeps the default artwork uncropped", () => {
     const poster = readFileSync(path.join(webRoot, "components/tv/tv-poster.tsx"), "utf8");
+    const continuePoster = readFileSync(path.join(webRoot, "components/catalog/continue-poster.tsx"), "utf8");
+    const continueView = readFileSync(path.join(webRoot, "components/catalog/continue-view.tsx"), "utf8");
     expect(poster).toContain("useHighResolutionArtwork()");
     expect(poster).not.toContain("onTvHome && (hasAndroidUhdDisplay()");
     expect(poster).toContain("tv-poster-art relative overflow-hidden bg-muted");
@@ -236,8 +238,10 @@ describe("web desktop max-width container", () => {
     expect(poster).not.toContain("rounded-[11px]");
     expect(poster).not.toContain("rounded-[7px]");
     expect(poster).not.toContain("poster-shadow");
-    expect(poster).toContain('"object-contain"');
-    expect(poster).not.toContain("object-cover");
+    expect(poster).toContain('artworkFit = "contain"');
+    expect(poster).toContain('artworkFit === "cover" ? "object-cover" : "object-contain"');
+    expect(continuePoster).toContain('artworkFit={fillArtwork ? "cover" : "contain"}');
+    expect(continueView).toContain("fillArtwork");
   });
 
   it("keeps TV catalog geometry full-width", () => {

@@ -2,29 +2,29 @@
 # Shared terminal UI helpers for MEDIA! scripts
 
 if [[ -t 1 ]]; then
-  REEL_BOLD='\033[1m'
-  REEL_DIM='\033[2m'
-  REEL_GREEN='\033[0;32m'
-  REEL_CYAN='\033[0;36m'
-  REEL_YELLOW='\033[1;33m'
-  REEL_RED='\033[0;31m'
-  REEL_RESET='\033[0m'
+  MEDIA_BOLD='\033[1m'
+  MEDIA_DIM='\033[2m'
+  MEDIA_GREEN='\033[0;32m'
+  MEDIA_CYAN='\033[0;36m'
+  MEDIA_YELLOW='\033[1;33m'
+  MEDIA_RED='\033[0;31m'
+  MEDIA_RESET='\033[0m'
 else
-  REEL_BOLD='' REEL_DIM='' REEL_GREEN='' REEL_CYAN=''
-  REEL_YELLOW='' REEL_RED='' REEL_RESET=''
+  MEDIA_BOLD='' MEDIA_DIM='' MEDIA_GREEN='' MEDIA_CYAN=''
+  MEDIA_YELLOW='' MEDIA_RED='' MEDIA_RESET=''
 fi
 
 media_step=0
 media_step() {
   media_step=$((media_step + 1))
   echo ""
-  echo -e "${REEL_BOLD}${REEL_CYAN}[$media_step]${REEL_RESET} ${REEL_BOLD}$1${REEL_RESET}"
-  echo -e "${REEL_DIM}$(printf '%.0s─' {1..60})${REEL_RESET}"
+  echo -e "${MEDIA_BOLD}${MEDIA_CYAN}[$media_step]${MEDIA_RESET} ${MEDIA_BOLD}$1${MEDIA_RESET}"
+  echo -e "${MEDIA_DIM}$(printf '%.0s─' {1..60})${MEDIA_RESET}"
 }
 
-media_ok()   { echo -e "  ${REEL_GREEN}✓${REEL_RESET} $1"; }
-media_warn() { echo -e "  ${REEL_YELLOW}!${REEL_RESET} $1"; }
-media_fail() { echo -e "  ${REEL_RED}✗${REEL_RESET} $1"; exit 1; }
+media_ok()   { echo -e "  ${MEDIA_GREEN}✓${MEDIA_RESET} $1"; }
+media_warn() { echo -e "  ${MEDIA_YELLOW}!${MEDIA_RESET} $1"; }
+media_fail() { echo -e "  ${MEDIA_RED}✗${MEDIA_RESET} $1"; exit 1; }
 
 media_confirm() {
   local __question="$1"
@@ -32,11 +32,11 @@ media_confirm() {
     return 0
   fi
   local __answer
-  read -rp "$(echo -e "  ${REEL_BOLD}?${REEL_RESET} $__question [Y/n]: ")" __answer
+  read -rp "$(echo -e "  ${MEDIA_BOLD}?${MEDIA_RESET} $__question [Y/n]: ")" __answer
   [[ "${__answer:-Y}" =~ ^[Yy]?$ ]]
 }
 
-reel_need_sudo() {
+media_need_sudo() {
   if [[ "$EUID" -eq 0 ]]; then
     MEDIA_SUDO=""
   elif command -v sudo >/dev/null 2>&1; then
@@ -64,13 +64,20 @@ media_version_label() {
 }
 
 media_config_dir() {
-  if [[ -d "${HOME}/.config/media-app" ]]; then
-    printf '%s' "${HOME}/.config/media-app"
-  elif [[ -d "${HOME}/.config/reel" ]]; then
-    printf '%s' "${HOME}/.config/reel"
-  else
-    printf '%s' "${HOME}/.config/media-app"
+  local preferred="${HOME}/.config/media-app"
+  if [[ -d "$preferred" ]]; then
+    printf '%s' "$preferred"
+    return 0
   fi
+  local candidate
+  for candidate in "${HOME}"/.config/*; do
+    [[ -d "$candidate" ]] || continue
+    if [[ -f "$candidate/update-progress.json" || -f "$candidate/updating.lock" || -f "$candidate/restart.log" ]]; then
+      printf '%s' "$candidate"
+      return 0
+    fi
+  done
+  printf '%s' "$preferred"
 }
 
 # Read a value from config.yaml's `server:` block. Usage:
@@ -121,5 +128,5 @@ media_progress() {
   " "$phase" "$message" "$tag" "$progress_dir/update-progress.json" "$started_ms" 2>/dev/null \
     || printf '{"phase":"%s","message":"%s","releaseTag":"%s","updatedAt":"%s"}\n' \
       "$phase" "$message" "$tag" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$progress_dir/update-progress.json"
-  echo "REEL_UPDATE_PROGRESS phase=$phase"
+  echo "MEDIA_UPDATE_PROGRESS phase=$phase"
 }

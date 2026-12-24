@@ -85,7 +85,6 @@ describe("remembered TV sessions", () => {
     expect(web.statusCode).toBe(200);
     expect(tv.headers["set-cookie"]).toEqual([
       expect.stringContaining("Max-Age=34560000; Secure"),
-      expect.stringContaining("Max-Age=34560000; Secure"),
     ]);
     expect(web.cookies.find((entry) => entry.name === SESSION_COOKIE)?.maxAge).toBe(2592000);
 
@@ -159,7 +158,6 @@ describe("remembered TV sessions", () => {
     });
     expect(updated.statusCode).toBe(200);
     expect(updated.headers["set-cookie"]).toEqual([
-      expect.stringContaining("; Secure"),
       expect.stringContaining("; Secure"),
     ]);
   });

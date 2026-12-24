@@ -3,12 +3,13 @@ import type { ContinueWatchingItem } from "@/lib/api";
 import { routes } from "@/lib/routes";
 import { canResumePlayback, formatWatchLength } from "@/lib/utils";
 
-export function ContinuePoster({ item, layout, priority, homeShelf = false, showTimeLeft = false }: {
+export function ContinuePoster({ item, layout, priority, homeShelf = false, showTimeLeft = false, fillArtwork = false }: {
   item: ContinueWatchingItem;
   layout?: "row" | "grid" | "landscape";
   priority?: boolean;
   homeShelf?: boolean;
   showTimeLeft?: boolean;
+  fillArtwork?: boolean;
 }) {
   const episodeInTitle = !showTimeLeft && layout === "landscape" && item.subtitle;
   const timeLeft = showTimeLeft && canResumePlayback(item.positionMs, item.durationMs) && item.durationMs
@@ -29,6 +30,7 @@ export function ContinuePoster({ item, layout, priority, homeShelf = false, show
       }}
       href={routes.watch(item.itemType, item.itemId, item.mediaId)}
       layout={layout}
+      artworkFit={fillArtwork ? "cover" : "contain"}
       homeShelf={homeShelf}
       priority={priority}
       progress={item.percent}

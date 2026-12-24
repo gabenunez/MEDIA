@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MOVIES="${REEL_TEST_MOVIES:-/tmp/reel-movies}"
-TV="${REEL_TEST_TV:-/tmp/reel-tv}"
+MOVIES="${MEDIA_TEST_MOVIES:-/tmp/media-movies}"
+TV="${MEDIA_TEST_TV:-/tmp/media-tv}"
 
 if ! command -v ffmpeg >/dev/null 2>&1; then
   echo "ffmpeg is required. Install with: brew install ffmpeg"

@@ -161,7 +161,7 @@ export function getCastBaseUrl(
   return withPublicPrefix(config, `${protocol}://${host}`);
 }
 
-/** Prefix an origin or path with server.public_prefix (e.g. /reel). */
+/** Prefix an origin or path with server.public_prefix (e.g. /media-app). */
 export function withPublicPrefix(config: AppConfig, value: string): string {
   const prefix = normalizePublicPrefix(config.server.public_prefix);
   if (!prefix) return value;

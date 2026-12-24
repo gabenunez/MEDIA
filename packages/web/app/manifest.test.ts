@@ -14,18 +14,18 @@ describe("web app manifest", () => {
     vi.unstubAllEnvs();
   });
 
-  it("prefixes start_url, scope, and icons under /reel", async () => {
-    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/reel");
+  it("prefixes start_url, scope, and icons under /media-app", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BASE_PATH", "/media-app");
     vi.resetModules();
     const { default: manifest } = await import("./manifest");
     const result = manifest();
-    expect(result.start_url).toBe("/reel/");
-    expect(result.scope).toBe("/reel/");
-    expect(result.id).toBe("/reel/");
+    expect(result.start_url).toBe("/media-app/");
+    expect(result.scope).toBe("/media-app/");
+    expect(result.id).toBe("/media-app/");
     expect(result.icons?.map((icon) => icon.src)).toEqual([
-      "/reel/icons/icon-192.png",
-      "/reel/icons/icon-512.png",
-      "/reel/icons/icon-512-maskable.png",
+      "/media-app/icons/icon-192.png",
+      "/media-app/icons/icon-512.png",
+      "/media-app/icons/icon-512-maskable.png",
     ]);
     vi.unstubAllEnvs();
   });

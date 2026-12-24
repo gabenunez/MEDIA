@@ -483,7 +483,7 @@ describe("release manager blue/green flow", () => {
       const runtimePid = Number(
         (() => {
           try {
-            return fs.readFileSync(path.join(home, ".config/media-app/reel.pid"), "utf8");
+            return fs.readFileSync(path.join(home, ".config/media-app/media.pid"), "utf8");
           } catch {
             return "0";
           }
@@ -730,15 +730,15 @@ describe("release manager blue/green flow", () => {
       await stopPid(status.gateway.pid);
       await stopPid(status.slots.green.pid);
     } catch (err) {
-      const reelLog = (() => {
-        try { return fs.readFileSync(path.join(home, ".config/media-app/reel.log"), "utf8"); }
+      const mediaLog = (() => {
+        try { return fs.readFileSync(path.join(home, ".config/media-app/media.log"), "utf8"); }
         catch { return ""; }
       })();
       const slotLog = (() => {
         try { return fs.readFileSync(path.join(home, ".config/media-app/slot-green.log"), "utf8"); }
         catch { return ""; }
       })();
-      throw new Error(`${err instanceof Error ? err.message : err}\n--- reel ---\n${reelLog}\n--- slot ---\n${slotLog}`);
+      throw new Error(`${err instanceof Error ? err.message : err}\n--- media ---\n${mediaLog}\n--- slot ---\n${slotLog}`);
     } finally {
       if (legacyServer.exitCode === null) legacyServer.kill("SIGKILL");
     }
@@ -868,7 +868,7 @@ describe("release manager blue/green flow", () => {
 
       fs.writeFileSync(
         path.join(install, "config.yaml"),
-        "server:\n  port: 8096\n  host: 127.0.0.1\n  public_prefix: /reel\n\ndata_dir: ./data\n",
+        "server:\n  port: 8096\n  host: 127.0.0.1\n  public_prefix: /media-app\n\ndata_dir: ./data\n",
       );
       await runCommand(
         process.execPath,
@@ -879,7 +879,7 @@ describe("release manager blue/green flow", () => {
       expect((await waitForHealth(publicPort, 20_000, "2.0.0")).version).toBe("2.0.0");
       const prefixed = await fetch(`http://127.0.0.1:${publicPort}/`, { redirect: "manual" });
       expect(prefixed.status).toBe(302);
-      expect(prefixed.headers.get("location")).toBe("/reel/");
+      expect(prefixed.headers.get("location")).toBe("/media-app/");
       const prefixedStatus = JSON.parse(
         await runCommand(
           process.execPath,
@@ -888,7 +888,7 @@ describe("release manager blue/green flow", () => {
           install,
         ),
       );
-      expect(prefixedStatus.state.publicPrefix).toBe("/reel");
+      expect(prefixedStatus.state.publicPrefix).toBe("/media-app");
       expect(prefixedStatus.gateway.pid).toBe(gatewayPid);
 
       await runCommand(

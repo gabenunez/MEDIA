@@ -14,8 +14,8 @@
 #
 set -euo pipefail
 
-MOVIES="${MEDIA_DEMO_MOVIES:-${REEL_TEST_MOVIES:-/tmp/reel-movies}}"
-TV="${MEDIA_DEMO_TV:-${REEL_TEST_TV:-/tmp/reel-tv}}"
+MOVIES="${MEDIA_DEMO_MOVIES:-${MEDIA_TEST_MOVIES:-/tmp/media-movies}}"
+TV="${MEDIA_DEMO_TV:-${MEDIA_TEST_TV:-/tmp/media-tv}}"
 TV_SHOW_DIR="$TV/Blender Open Movies"
 
 for tool in curl node; do

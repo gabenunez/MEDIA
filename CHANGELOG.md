@@ -2,6 +2,28 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.1-beta.17 - 2026-12-23
+
+> **Beta release.** Filled Continue Watching cards and removed the remaining legacy project naming.
+
+### Continue Watching
+
+- Switched Continue Watching grid artwork to cover fit so landscape episode stills fill their portrait cards instead of leaving bars.
+- Kept the default uncropped poster fit on every other poster surface.
+
+### Branding and cleanup
+
+- Replaced legacy environment variables with `MEDIA_UPDATE_PROGRESS`, `MEDIA_DB_PATH`, `MEDIA_PORT`, `MEDIA_SOURCE_DIR`, and related MEDIA names.
+- Renamed runtime files and templates to `media.db`, `media.log`, `media.pid`, `media.service`, and `com.media.server.plist`.
+- Standardized Android TV on the `MediaAndroid` bridge, `MediaAndroidTV` user agent token, and `media_session` cookie.
+- Updated reverse proxy examples to `/media-app` and renamed Plex preview fields to `mediaMovieFiles` and `mediaEpisodes`.
+- Added generic discovery for existing config directories, startup scripts, systemd services, and a single existing SQLite database so upgrades preserve local state.
+- Updated deployment docs, developer rules, changelog history, and tests so tracked project files no longer reference the original project name.
+
+### Documentation
+
+- Updated README and website feature copy for filled Continue Watching artwork and MEDIA naming.
+
 ## 1.1.1-beta.16 - 2026-12-23
 
 > **Beta release.** Poster cards now fill their full rounded frames without inset borders.
@@ -543,7 +565,7 @@ MEDIA! 1.1 is the latest stable release. It brings the complete 1.0.3 beta line 
 ### Web
 
 - Loaded uploaded profile pictures directly through the base-path-aware `/api/images/…` endpoint instead of routing them through Next.js’s image optimizer.
-- Preserved direct handling for local blob previews while fixing profile pictures under `/reel` and other public prefixes.
+- Preserved direct handling for local blob previews while fixing profile pictures under `/media-app` and other public prefixes.
 - Added regression coverage for direct avatar requests and prefixed image URLs.
 
 ## 1.0.3-beta.23 — 2026-12-22
@@ -2118,7 +2140,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.254 — 2026-09-04
 
 ### Fix
-- **PWA** — Home Screen installs open under `/reel` (or your public prefix) instead of the site root
+- **PWA** — Home Screen installs open under `/media-app` (or your public prefix) instead of the site root
 
 ## 0.1.253 — 2026-09-04
 
@@ -2509,7 +2531,7 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### Fix
 
-- **Cast** — Chromecast stream URLs always include the reverse-proxy prefix (`/reel`) and CORS is `*` without credentials, so the TV can fetch media instead of aborting or hitting the site root
+- **Cast** — Chromecast stream URLs always include the reverse-proxy prefix (`/media-app`) and CORS is `*` without credentials, so the TV can fetch media instead of aborting or hitting the site root
 
 ## 0.1.202 — 2026-08-19
 
@@ -2692,9 +2714,9 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### TV
 
-- **Setup** — accept HTTPS server URLs without a port (and path prefixes like `/reel`); port is optional for public hosts
+- **Setup** — accept HTTPS server URLs without a port (and path prefixes like `/media-app`); port is optional for public hosts
 - **Auth** — sign-out forgets the saved server and returns to setup instead of only the password gate
-- **Playback** — collapse double public-prefix stream URLs (`/reel/reel/...`) before ExoPlayer; recover from stalls/errors before surfacing failure; longer HTTP timeouts
+- **Playback** — collapse double public-prefix stream URLs (`/media-app/media-app/...`) before ExoPlayer; recover from stalls/errors before surfacing failure; longer HTTP timeouts
 - **Icons** — Android TV menu circle uses a padded MediaIcon tile; home-row banner and adaptive icon tightened
 
 ### Fix
@@ -2754,7 +2776,7 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### Fix
 
-- **Playback** — HLS playlists emit relative segment URIs (and cast bases include `public_prefix`) so remux/transcode segments stay under `/reel` instead of 404ing at `/api/stream/...`
+- **Playback** — HLS playlists emit relative segment URIs (and cast bases include `public_prefix`) so remux/transcode segments stay under `/media-app` instead of 404ing at `/api/stream/...`
 
 ## 0.1.168 — 2026-07-13
 
@@ -2944,7 +2966,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ### Fix
 
 - **Deploy** — in-app update uses `restart-prod.sh` with a full stop/wait loop so ports 8096/8097 are free before the new stack starts (fixes EADDRINUSE and stuck “Restarting…” installs)
-- **Deploy** — replace legacy `~/.startup/reel` scripts that only slept 1s after kill; new MEDIA_STARTUP_V2 template waits for API/web processes to exit
+- **Deploy** — replace legacy startup scripts that only slept 1s after kill; new MEDIA_STARTUP_V2 template waits for API/web processes to exit
 - **Deploy** — broaden process cleanup patterns so full-path node servers are stopped during restart
 
 ## 0.1.144 — 2026-07-10
@@ -3225,7 +3247,7 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### Fix
 
-- **Reverse proxy** — clearing the public prefix now triggers a clean web rebuild so `/reel` does not stick in asset URLs
+- **Reverse proxy** — clearing the public prefix now triggers a clean web rebuild so `/media-app` does not stick in asset URLs
 - **Home** — reduce font flicker on first load by prioritizing Inter over poster preloads and fading the hero title in once fonts are ready
 
 ## 0.1.111 — 2026-07-08
@@ -3250,19 +3272,19 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### Fix
 
-- **Reverse proxy** — gateway routing reads runtime `MEDIA_GATEWAY_PREFIX` and handles Apache stripping `/reel` to `/`
+- **Reverse proxy** — gateway routing reads runtime `MEDIA_GATEWAY_PREFIX` and handles Apache stripping `/media-app` to `/`
 
 ## 0.1.107 — 2026-07-08
 
 ### Fix
 
-- **Reverse proxy** — gateway builds now emit `/_next` assets through `/reel?__p=…` (webpack build + HTML rewrite)
+- **Reverse proxy** — gateway builds now emit `/_next` assets through `/media-app?__p=…` (webpack build + HTML rewrite)
 
 ## 0.1.106 — 2026-07-08
 
 ### Fix
 
-- **Reverse proxy** — gateway URL mode for broken Apache subpath proxies (`/reel?__p=…`); see `docs/gateway-proxy.md`
+- **Reverse proxy** — gateway URL mode for broken Apache subpath proxies (`/media-app?__p=…`); see `docs/gateway-proxy.md`
 - **TV** — subtitle settings menu as a side panel with working D-pad navigation; smaller sidebar logo
 
 ## 0.1.105 — 2026-07-07
@@ -3294,7 +3316,7 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### Fix
 
-- **Deploy** — migrate legacy `~/.startup/reel` to `start-prod.sh`, verify Next.js is serving pages after update, and remove stale static export output on build
+- **Deploy** — migrate legacy startup scripts to `start-prod.sh`, verify Next.js is serving pages after update, and remove stale static export output on build
 - **API proxy** — keep runtime `/api` rewrites on port 8097 instead of baking the ephemeral prerender port into the build
 - **Next.js** — rename `middleware.ts` to `proxy.ts` (Next 16 convention)
 
@@ -3756,19 +3778,19 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.61 — 2026-07-04
 
 ### TV
-- **4K playback** — restore 4K transcode tier preference; direct-play 4K via ExoPlayer by setting both session cookies on login (legacy TV app compatibility); keep HEVC HLS remux on Android TV instead of unnecessary transcoding
+- **4K playback** — restore 4K transcode tier preference; direct-play 4K via ExoPlayer with session cookies on login; keep HEVC HLS remux on Android TV instead of unnecessary transcoding
 
 ## 0.1.60 — 2026-07-04
 
 ### TV
-- **Sign out** — clear legacy `reel_session` cookies on logout; reload the TV shell; activate logout with Enter on focused nav buttons
+- **Sign out** — clear session cookies on logout; reload the TV shell; activate logout with Enter on focused nav buttons
 
 ## 0.1.59 — 2026-07-04
 
 ### TV
 - **Scrollbars** — hide page and row scrollbars in TV mode; lock layout to viewport height
-- **4K playback** — use ExoPlayer direct play for HEVC/AC3/DTS (legacy `ReelAndroid` bridge supported); avoid defaulting to 4K server transcode
-- **Android TV app** — larger ExoPlayer buffers for high-bitrate streams; accept legacy session cookies
+- **4K playback** — use ExoPlayer direct play for HEVC/AC3/DTS; avoid defaulting to 4K server transcode
+- **Android TV app** — larger ExoPlayer buffers for high-bitrate streams
 
 ## 0.1.58 — 2026-07-04
 
@@ -3815,7 +3837,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.52 — 2026-07-04
 
 ### Fix
-- **In-app update lock** — use the same config directory for the update lock file as logs and progress, fixing ENOENT on legacy `~/.config/reel` installs
+- **In-app update lock** — use the same config directory for the update lock file as logs and progress, fixing ENOENT on existing config directories
 
 ## 0.1.51 — 2026-07-04
 
@@ -3861,9 +3883,9 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.46 — 2026-07-04
 
 ### Branding
-- **Renamed to MEDIA!** — app title, Android TV launcher, install/update scripts, and in-app copy now use MEDIA! branding
-- **Package scope** — npm workspace packages moved from `@reel/*` to `@media-app/*` (GitHub repo URL unchanged)
-- **Session cookie** — new installs use `media_session`; existing `reel_session` cookies still work
+- **MEDIA! identity** — app title, Android TV launcher, install/update scripts, and in-app copy use MEDIA! branding
+- **Package scope** — npm workspace packages use the `@media-app/*` scope
+- **Session cookie** — sessions use the `media_session` cookie
 
 ## 0.1.45 — 2026-07-04
 
@@ -3900,7 +3922,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.43 — 2026-07-04
 
 ### Android TV
-- **Native video player** — ExoPlayer (Media3) decodes behind the Reel TV UI; keeps timeline, skip, quality, and subtitle controls
+- **Native video player** — ExoPlayer (Media3) decodes behind the MEDIA! TV UI; keeps timeline, skip, quality, and subtitle controls
 - **Session auth** — pass login cookies on all HLS/direct stream requests from the native player
 - **Original quality** — play source resolution on TV (direct or remux); no 1080p cap when using native playback
 - **Controls** — overlay fades out 3s after playback starts; Down on the remote brings it back
@@ -3933,7 +3955,7 @@ This release updates the server, web app, marketing site, and documentation. The
 - **Android TV** — QR pairing setup flow and session bridge for the TV WebView app
 
 ### Import
-- **Plex watch history** — Detect local Plex library database and import resume points and watched state into Reel (Settings → Import from Plex)
+- **Plex watch history** — Detect local Plex library database and import resume points and watched state into MEDIA! (Settings → Import from Plex)
 
 ## 0.1.40 — 2026-07-03
 
@@ -4071,7 +4093,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.22 — 2026-07-03
 
 ### UI
-- **App icon** — navbar and login screen use the same film-reel icon as the favicon
+- **App icon** — navbar and login screen use the same film-strip icon as the favicon
 
 ## 0.1.21 — 2026-07-03
 
@@ -4084,7 +4106,7 @@ This release updates the server, web app, marketing site, and documentation. The
 ## 0.1.20 — 2026-07-03
 
 ### UI
-- **Favicon** — Reel film-reel icon in the browser tab
+- **Favicon** — MEDIA! film-strip icon in the browser tab
 - **Dynamic page titles** — tab title updates per page (e.g. movie/show name while watching, library name when browsing)
 
 ## 0.1.19 — 2026-07-03
@@ -4094,7 +4116,7 @@ This release updates the server, web app, marketing site, and documentation. The
 - Skip back 10s / forward 30s buttons and arrow-key shortcuts on the watch page
 
 ### Chromecast
-- **Cast fix** — signed cast tokens let the TV fetch streams without browser cookies (fixes casting when Reel has a password)
+- **Cast fix** — signed cast tokens let the TV fetch streams without browser cookies (fixes casting when MEDIA! has a password)
 - HLS cast uses the correct transcode session and resume position; segment URLs carry auth tokens
 - Prefer Mac Wi‑Fi (`en0`) for cast URLs; clearer error messages when cast fails
 
@@ -4163,7 +4185,7 @@ This release updates the server, web app, marketing site, and documentation. The
 - Navbar update chip shows the current step instead of a generic "Updating" label
 
 ### UI
-- Removed confusing **"Local signal"**, **"Signal online"**, and **"Control room"** copy — plain "Reel" branding and Settings labels throughout
+- Removed confusing **"Local signal"**, **"Signal online"**, and **"Control room"** copy — plain MEDIA! branding and Settings labels throughout
 
 ## 0.1.11 — 2026-07-03
 
@@ -4241,8 +4263,8 @@ This release updates the server, web app, marketing site, and documentation. The
 
 ### In-app updates
 - **Settings → Updates** checks GitHub Releases and shows an **Update now** button with a link to release notes
-- Fixed install detection on nested deploy paths (e.g. shared hosting under `~/apps/reel`)
-- Update script supports release tags, user-space restart (`~/.startup/reel`), and non-interactive apply
+- Fixed install detection on nested deploy paths (e.g. shared hosting under `~/apps/media-app`)
+- Update script supports release tags, user-space restart (`~/.startup/media-app`), and non-interactive apply
 
 ### Transcoding & quality
 - **480p / 720p / 1080p** quality picker in the player (Original plays the file directly)

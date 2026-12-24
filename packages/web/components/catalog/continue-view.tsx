@@ -21,7 +21,7 @@ export function ContinueView({
       describe={(total) => total ? `${total} in progress` : undefined}
       empty="Nothing in progress yet."
       emptyAction={{ href: routes.home(), label: "Browse home" }}
-      renderItem={(item, index) => <ContinuePoster key={item.id} item={item} layout="grid" priority={index < 8} />}
+      renderItem={(item, index) => <ContinuePoster key={item.id} item={item} layout="grid" priority={index < 8} fillArtwork />}
     />
   );
 }

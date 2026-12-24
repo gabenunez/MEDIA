@@ -33,9 +33,9 @@ afterEach(() => {
 
 describe("profile avatar cache", () => {
   it("adds the public prefix and keeps absolute previews unchanged", () => {
-    vi.stubEnv("MEDIA_PUBLIC_PREFIX", "/reel");
+    vi.stubEnv("MEDIA_PUBLIC_PREFIX", "/media-app");
     expect(resolveProfileAvatarUrl("/api/images/profile-avatar-1.webp"))
-      .toBe("/reel/api/images/profile-avatar-1.webp");
+      .toBe("/media-app/api/images/profile-avatar-1.webp");
     expect(resolveProfileAvatarUrl("blob:profile-preview")).toBe("blob:profile-preview");
     expect(resolveProfileAvatarUrl(null)).toBeNull();
   });

@@ -12,18 +12,18 @@ it("leaves live scan, update, and background job status to the network, even wit
     caches: { open: async () => ({ match: async () => undefined, put: async () => {} }) },
     fetch: async () => new Response(null, { status: 204 }),
     self: {
-      location: new URL("https://media.example/reel/sw.js"),
+      location: new URL("https://media.example/media-app/sw.js"),
       addEventListener: (name: string, listener: (event: unknown) => void) => events.set(name, listener),
     },
   });
   for (const url of [
-    "/reel/api/settings",
-    "/reel/api/status",
-    "/reel/api/media/42?slim=1",
-    "/reel/api/media/42/logo",
-    "/reel/api/updates/check?force=1",
-    "/reel/api/updates/progress",
-    "/reel/api/background-jobs",
+    "/media-app/api/settings",
+    "/media-app/api/status",
+    "/media-app/api/media/42?slim=1",
+    "/media-app/api/media/42/logo",
+    "/media-app/api/updates/check?force=1",
+    "/media-app/api/updates/progress",
+    "/media-app/api/background-jobs",
   ]) {
     const respondWith = vi.fn();
     events.get("fetch")!({

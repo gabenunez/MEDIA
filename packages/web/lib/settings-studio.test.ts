@@ -55,7 +55,7 @@ describe("Settings Studio navigation", () => {
     expect(settingsStudioTabForHash("#unknown")).toBeNull();
     expect(settingsStudioTabPath("connections")).toBe("/settings/connections/");
     expect(settingsStudioTabForPath("/settings/playback/")).toBe("playback");
-    expect(settingsStudioTabForPath("/reel/settings/system")).toBe("system");
+    expect(settingsStudioTabForPath("/media-app/settings/system")).toBe("system");
     expect(settingsStudioTabForPath("/settings/")).toBeNull();
     expect(settingsStudioTabForPath("/settings/unknown/")).toBeNull();
     expect(isSettingsStudioTabId("household")).toBe(false);

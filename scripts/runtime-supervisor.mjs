@@ -157,7 +157,7 @@ function ensureActiveState(config) {
 }
 
 function spawnGateway(config) {
-  const logFile = path.join(resolveConfigDir(), "reel.log");
+  const logFile = path.join(resolveConfigDir(), "media.log");
   ensureDir(path.dirname(logFile));
   const logFd = fs.openSync(logFile, "a");
   const child = spawn(process.execPath, [path.join(ROOT, "scripts", "public-gateway.mjs")], {
@@ -658,7 +658,7 @@ function pruneLogs() {
   if (!fs.existsSync(script)) return;
   const configDir = resolveConfigDir();
   const retentionDays = process.env.MEDIA_LOG_RETENTION_DAYS || "30";
-  for (const name of ["reel.log", "slot-blue.log", "slot-green.log", "update.log"]) {
+  for (const name of ["media.log", "slot-blue.log", "slot-green.log", "update.log"]) {
     const file = path.join(configDir, name);
     if (!fs.existsSync(file)) continue;
     const child = spawn(process.execPath, [script, file, retentionDays], {

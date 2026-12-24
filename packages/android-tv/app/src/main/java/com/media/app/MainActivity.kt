@@ -167,7 +167,6 @@ class MainActivity : AppCompatActivity() {
 
         val bridge = MediaAndroidBridge(hasUhdDisplay())
         webView.addJavascriptInterface(bridge, "MediaAndroid")
-        webView.addJavascriptInterface(bridge, "ReelAndroid")
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -349,7 +348,7 @@ class MainActivity : AppCompatActivity() {
     private fun clearSessionCookie() {
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
-        for (name in listOf("media_session", "reel_session")) {
+        for (name in listOf("media_session")) {
             cookieManager.setCookie(serverUrl, "$name=; Max-Age=0")
             cookieManager.setCookie(serverUrl, "$name=; Path=/; Max-Age=0")
         }

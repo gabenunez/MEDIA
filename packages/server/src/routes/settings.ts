@@ -73,7 +73,7 @@ function normalizePublicPrefixInput(value: unknown): string {
     !/^\/[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*$/.test(trimmed) ||
     trimmed.split("/").some((segment) => segment === "." || segment === "..")
   ) {
-    throw new Error("public_prefix must look like /reel");
+    throw new Error("public_prefix must start with /");
   }
   return normalizePublicPrefix(trimmed);
 }

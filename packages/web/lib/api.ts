@@ -209,8 +209,8 @@ export interface PlexImportPreview {
   resumeEntries: number;
   watchedEntries: number;
   matchableEntries: number;
-  reelMovieFiles: number;
-  reelEpisodes: number;
+  mediaMovieFiles: number;
+  mediaEpisodes: number;
   warning?: string;
 }
 
@@ -482,7 +482,7 @@ export interface StreamInfo {
 export interface AuthStatus {
   required: boolean;
   authenticated: boolean;
-  /** Present when server.public_prefix is configured (e.g. /reel). */
+  /** Present when server.public_prefix is configured (e.g. /media-app). */
   publicPrefix?: string;
 }
 

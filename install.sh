@@ -7,8 +7,8 @@
 #   MEDIA_REPO=https://github.com/gabenunez/MEDIA.git
 #   MEDIA_BRANCH=main
 #   MEDIA_INSTALL_DIR=/opt/media-app
-#   REEL_PORT=1818
-#   MEDIA_USER=reel
+#   MEDIA_PORT=1818
+#   MEDIA_USER=media
 #   MEDIA_NONINTERACTIVE=1
 
 set -euo pipefail
@@ -18,8 +18,8 @@ MEDIA_BRANCH="${MEDIA_BRANCH:-main}"
 MEDIA_INSTALL_DIR="${MEDIA_INSTALL_DIR:-/opt/media-app}"
 
 resolve_source_dir() {
-  if [[ -n "${REEL_SOURCE_DIR:-}" ]] && [[ -f "${REEL_SOURCE_DIR}/scripts/install-vps.sh" ]]; then
-    printf '%s' "$REEL_SOURCE_DIR"
+  if [[ -n "${MEDIA_SOURCE_DIR:-}" ]] && [[ -f "${MEDIA_SOURCE_DIR}/scripts/install-vps.sh" ]]; then
+    printf '%s' "$MEDIA_SOURCE_DIR"
     return 0
   fi
 
@@ -42,7 +42,7 @@ resolve_source_dir() {
 
 SOURCE_DIR=""
 if SOURCE_DIR="$(resolve_source_dir)"; then
-  export REEL_SOURCE_DIR="$SOURCE_DIR"
+  export MEDIA_SOURCE_DIR="$SOURCE_DIR"
   exec bash "$SOURCE_DIR/scripts/install-vps.sh" "$@"
 fi
 
@@ -56,8 +56,8 @@ cleanup() { rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
 
 echo "Downloading MEDIA!..."
-git clone --depth 1 --branch "$MEDIA_BRANCH" "$MEDIA_REPO" "$TMP_DIR/reel"
+git clone --depth 1 --branch "$MEDIA_BRANCH" "$MEDIA_REPO" "$TMP_DIR/media-app"
 
-export REEL_SOURCE_DIR="$TMP_DIR/reel"
+export MEDIA_SOURCE_DIR="$TMP_DIR/media-app"
 export MEDIA_INSTALL_DIR
-exec bash "$TMP_DIR/reel/scripts/install-vps.sh" "$@"
+exec bash "$TMP_DIR/media-app/scripts/install-vps.sh" "$@"

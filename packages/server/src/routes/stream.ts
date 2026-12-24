@@ -1024,7 +1024,7 @@ export async function streamRoutes(
             );
           }
           // Prefer relative URIs so reverse-proxy prefixes on the playlist URL
-          // (e.g. /reel/api/stream/.../master.m3u8) carry through to segments.
+          // (e.g. /media-app/api/stream/.../master.m3u8) carry through to segments.
           // Absolute /api/stream/... paths bypass the proxy and 404 at the site root.
           return `${match}?${query}`;
         },

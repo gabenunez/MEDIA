@@ -49,16 +49,16 @@ describe("ProfileAvatar", () => {
   });
 
   it("includes the public prefix on direct profile picture requests", () => {
-    vi.stubEnv("MEDIA_PUBLIC_PREFIX", "/reel");
+    vi.stubEnv("MEDIA_PUBLIC_PREFIX", "/media-app");
     const html = renderToStaticMarkup(createElement(ProfileAvatar, {
       name: "Gabe",
       src: "/api/images/profile-avatar-1-test.webp",
     }));
 
-    expect(html).toContain('src="/reel/api/images/profile-avatar-1-test.webp"');
+    expect(html).toContain('src="/media-app/api/images/profile-avatar-1-test.webp"');
     expect(html).toContain('data-optimized="false"');
     expect(image.props).toMatchObject({
-      src: "/reel/api/images/profile-avatar-1-test.webp",
+      src: "/media-app/api/images/profile-avatar-1-test.webp",
       unoptimized: true,
     });
   });

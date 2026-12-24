@@ -324,10 +324,24 @@ export function getConfiguredPaths(root, configPath = path.join(root, "config.ya
 }
 
 export function resolveConfigDir(home = process.env.HOME || "") {
-  const mediaApp = path.join(home, ".config", "media-app");
+  const configRoot = path.join(home, ".config");
+  const mediaApp = path.join(configRoot, "media-app");
   if (fs.existsSync(mediaApp)) return mediaApp;
-  const legacy = path.join(home, ".config", "reel");
-  if (fs.existsSync(legacy)) return legacy;
+
+  try {
+    const existing = fs.readdirSync(configRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name !== "media-app")
+      .map((entry) => path.join(configRoot, entry.name))
+      .find((dir) =>
+        fs.existsSync(path.join(dir, "update-progress.json")) ||
+        fs.existsSync(path.join(dir, "updating.lock")) ||
+        fs.existsSync(path.join(dir, "restart.log")),
+      );
+    if (existing) return existing;
+  } catch {
+    // Fall through to the current directory when ~/.config is unavailable.
+  }
+
   return mediaApp;
 }
 

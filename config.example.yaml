@@ -1,7 +1,7 @@
 server:
   port: 1818
   host: 0.0.0.0
-  # public_prefix: /reel
+  # public_prefix: /media-app
 
 libraries:
   - name: Movies

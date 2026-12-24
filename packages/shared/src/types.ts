@@ -22,7 +22,7 @@ export interface LibraryConfig {
 export interface ServerConfig {
   port: number;
   host: string;
-  /** Reverse-proxy public path prefix (e.g. /reel). */
+  /** Reverse-proxy public path prefix (e.g. /media-app). */
   public_prefix?: string;
 }
 

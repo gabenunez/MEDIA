@@ -5,13 +5,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ServerOriginTest {
-    private val server = "https://media.example.com/reel"
+    private val server = "https://media.example.com/media-app"
 
     @Test
     fun acceptsOnlyTheConfiguredOrigin() {
         assertTrue(ServerOrigin.matches("https://media.example.com/api/stream/1", server, false))
         assertTrue(ServerOrigin.matches("/api/subtitles/2", server, false))
-        assertTrue(ServerOrigin.matches("https://MEDIA.example.com:443/reel/api/stream/1", server, false))
+        assertTrue(ServerOrigin.matches("https://MEDIA.example.com:443/media-app/api/stream/1", server, false))
     }
 
     @Test

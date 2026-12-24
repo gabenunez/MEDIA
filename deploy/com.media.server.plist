@@ -16,9 +16,9 @@
   <key>KeepAlive</key>
   <true/>
   <key>StandardOutPath</key>
-  <string>/tmp/reel-server.log</string>
+  <string>/tmp/media-server.log</string>
   <key>StandardErrorPath</key>
-  <string>/tmp/reel-server.err</string>
+  <string>/tmp/media-server.err</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key>

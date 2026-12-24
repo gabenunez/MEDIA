@@ -5,8 +5,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DATA_DIR="${REEL_DATA_DIR:-$ROOT/data}"
-TRANSCODE_DIR="${REEL_TRANSCODE_DIR:-$DATA_DIR/transcode-cache}"
+DATA_DIR="${MEDIA_DATA_DIR:-$ROOT/data}"
+TRANSCODE_DIR="${MEDIA_TRANSCODE_DIR:-$DATA_DIR/transcode-cache}"
 LIVE=0
 
 if [[ "${1:-}" == "--live" ]]; then
@@ -48,8 +48,8 @@ echo "Removing build caches"
 add_freed "$ROOT/.turbo/cache"
 add_freed "$ROOT/packages/web/.next"
 
-if command -v sqlite3 >/dev/null && [[ -f "$DATA_DIR/reel.db" ]]; then
-  sqlite3 "$DATA_DIR/reel.db" "PRAGMA wal_checkpoint(TRUNCATE);"
+if command -v sqlite3 >/dev/null && [[ -f "$DATA_DIR/media.db" ]]; then
+  sqlite3 "$DATA_DIR/media.db" "PRAGMA wal_checkpoint(TRUNCATE);"
   echo "SQLite WAL checkpoint complete"
 fi
 

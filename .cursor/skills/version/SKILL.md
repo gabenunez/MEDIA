@@ -1,7 +1,7 @@
 ---
 name: version
 description: >-
-  Cut a semver release for MEDIA!/Reel: bump package versions, write CHANGELOG,
+  Cut a semver release for MEDIA!: bump package versions, write CHANGELOG,
   commit, tag, push, and publish GitHub release. Use when the user says /version,
   cut the version, release, bump version, tag and push, or publish a new version.
 disable-model-invocation: true

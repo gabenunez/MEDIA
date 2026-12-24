@@ -126,8 +126,8 @@ prepare_install_dir() {
   step "Preparing install directory"
 
   prompt MEDIA_INSTALL_DIR "Install directory" "${MEDIA_INSTALL_DIR:-/opt/media-app}"
-  prompt MEDIA_USER "Linux user to run MEDIA!" "${MEDIA_USER:-reel}"
-  prompt REEL_PORT "Port" "${REEL_PORT:-1818}"
+  prompt MEDIA_USER "Linux user to run MEDIA!" "${MEDIA_USER:-media}"
+  prompt MEDIA_PORT "Port" "${MEDIA_PORT:-1818}"
 
   if [[ ! -d "$MEDIA_INSTALL_DIR" ]]; then
     $SUDO mkdir -p "$MEDIA_INSTALL_DIR"
@@ -148,7 +148,7 @@ sync_source() {
 
   MEDIA_REPO="${MEDIA_REPO:-https://github.com/gabenunez/MEDIA.git}"
   MEDIA_BRANCH="${MEDIA_BRANCH:-main}"
-  local source_dir="${REEL_SOURCE_DIR:-}"
+  local source_dir="${MEDIA_SOURCE_DIR:-}"
 
   if [[ -n "$source_dir" ]] && [[ "$(cd "$source_dir" && pwd)" == "$(cd "$MEDIA_INSTALL_DIR" && pwd)" ]]; then
     ok "Using existing source at $MEDIA_INSTALL_DIR"
@@ -172,14 +172,14 @@ write_config() {
   fi
 
   local movies_path tv_path
-  prompt movies_path "Movies folder (type 'skip' to configure later)" "${REEL_MOVIES_PATH:-/srv/reel/movies}"
-  prompt tv_path "TV folder (type 'skip' to configure later)" "${REEL_TV_PATH:-/srv/reel/tv}"
+  prompt movies_path "Movies folder (type 'skip' to configure later)" "${MEDIA_MOVIES_PATH:-/srv/media/movies}"
+  prompt tv_path "TV folder (type 'skip' to configure later)" "${MEDIA_TV_PATH:-/srv/media/tv}"
   [[ "$movies_path" == "skip" ]] && movies_path=""
   [[ "$tv_path" == "skip" ]] && tv_path=""
 
   $SUDO -u "$MEDIA_USER" bash -c "cat > '$MEDIA_INSTALL_DIR/config.yaml'" <<EOF
 server:
-  port: ${REEL_PORT}
+  port: ${MEDIA_PORT}
   host: 0.0.0.0
 
 libraries:
@@ -244,7 +244,7 @@ install_systemd_service() {
   local node_bin
   node_bin="$(command -v node)"
 
-  $SUDO tee /etc/systemd/system/reel.service >/dev/null <<EOF
+  $SUDO tee /etc/systemd/system/media.service >/dev/null <<EOF
 [Unit]
 Description=MEDIA! Media Server
 After=network.target
@@ -266,15 +266,15 @@ WantedBy=multi-user.target
 EOF
 
   $SUDO systemctl daemon-reload
-  $SUDO systemctl enable reel.service
-  $SUDO systemctl restart reel.service
+  $SUDO systemctl enable media.service
+  $SUDO systemctl restart media.service
 
   sleep 2
-  if $SUDO systemctl is-active --quiet reel.service; then
+  if $SUDO systemctl is-active --quiet media.service; then
     ok "Service running"
   else
     warn "Service failed to start. Check logs:"
-    echo -e "    ${DIM}sudo journalctl -u reel -n 50 --no-pager${RESET}"
+    echo -e "    ${DIM}sudo journalctl -u media -n 50 --no-pager${RESET}"
     exit 1
   fi
 }
@@ -282,9 +282,9 @@ EOF
 maybe_open_firewall() {
   if command -v ufw >/dev/null 2>&1 && $SUDO ufw status 2>/dev/null | grep -q "Status: active"; then
     step "Firewall"
-    if confirm "Allow port ${REEL_PORT} through ufw?"; then
-      $SUDO ufw allow "${REEL_PORT}/tcp"
-      ok "Port ${REEL_PORT} opened"
+    if confirm "Allow port ${MEDIA_PORT} through ufw?"; then
+      $SUDO ufw allow "${MEDIA_PORT}/tcp"
+      ok "Port ${MEDIA_PORT} opened"
     fi
   fi
 }
@@ -300,9 +300,9 @@ print_success() {
   echo -e "${GREEN}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
   echo ""
   echo -e "  ${BOLD}Open in your browser:${RESET}"
-  echo -e "    ${CYAN}http://${lan_ip}:${REEL_PORT}${RESET}"
+  echo -e "    ${CYAN}http://${lan_ip}:${MEDIA_PORT}${RESET}"
   if [[ "$public_ip" != "$lan_ip" ]] && [[ "$public_ip" != "YOUR_SERVER_IP" ]]; then
-    echo -e "    ${CYAN}http://${public_ip}:${REEL_PORT}${RESET}  ${DIM}(public IP)${RESET}"
+    echo -e "    ${CYAN}http://${public_ip}:${MEDIA_PORT}${RESET}  ${DIM}(public IP)${RESET}"
   fi
   echo ""
   echo -e "  ${BOLD}Next steps:${RESET}"
@@ -312,9 +312,9 @@ print_success() {
   echo ""
   echo -e "  ${BOLD}Useful commands:${RESET}"
   echo -e "    ${DIM}curl -fsSL https://raw.githubusercontent.com/gabenunez/MEDIA/main/update.sh | bash${RESET}  — zero-downtime update"
-  echo -e "    ${DIM}sudo systemctl status reel${RESET}   — check status"
-  echo -e "    ${DIM}sudo systemctl restart reel${RESET}  — restart after config changes"
-  echo -e "    ${DIM}sudo journalctl -u reel -f${RESET}  — live logs"
+  echo -e "    ${DIM}sudo systemctl status media${RESET}   — check status"
+  echo -e "    ${DIM}sudo systemctl restart media${RESET}  — restart after config changes"
+  echo -e "    ${DIM}sudo journalctl -u media -f${RESET}  — live logs"
   echo ""
 }
 

@@ -1104,7 +1104,7 @@ class NativePlayerManager(
             if (!sessionToken.isNullOrBlank()) {
                 connection.setRequestProperty(
                     "Cookie",
-                    "media_session=$sessionToken; reel_session=$sessionToken",
+                    "media_session=$sessionToken",
                 )
             }
             connection.inputStream.bufferedReader().use { it.readText() }

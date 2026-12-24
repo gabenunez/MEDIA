@@ -321,8 +321,42 @@ export function loadConfig(): AppConfig {
   return new ConfigManager().get();
 }
 
+function isSqliteDatabase(filePath: string): boolean {
+  try {
+    const fd = fs.openSync(filePath, "r");
+    const header = Buffer.alloc(16);
+    const bytes = fs.readSync(fd, header, 0, header.length, 0);
+    fs.closeSync(fd);
+    return bytes === 16 && header.toString("utf8") === "SQLite format 3\0";
+  } catch {
+    return false;
+  }
+}
+
+/** Use media.db and migrate a single existing SQLite file from an older name. */
 export function getDbPath(config: AppConfig): string {
-  return path.join(config.data_dir, "reel.db");
+  const target = path.join(config.data_dir, "media.db");
+  if (fs.existsSync(target)) return target;
+
+  try {
+    const candidates = fs.readdirSync(config.data_dir)
+      .filter((name) => name.endsWith(".db") && !name.endsWith(".bak"))
+      .map((name) => path.join(config.data_dir, name))
+      .filter((file) => fs.statSync(file).isFile() && isSqliteDatabase(file));
+    if (candidates.length === 1) {
+      const [source] = candidates;
+      fs.renameSync(source, target);
+      for (const suffix of ["-wal", "-shm"]) {
+        if (fs.existsSync(`${source}${suffix}`)) {
+          fs.renameSync(`${source}${suffix}`, `${target}${suffix}`);
+        }
+      }
+    }
+  } catch {
+    // Leave initialization to SQLite when the data directory is unavailable.
+  }
+
+  return target;
 }
 
 export function getWebOutPath(): string {

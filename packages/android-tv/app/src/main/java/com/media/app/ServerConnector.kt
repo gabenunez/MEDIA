@@ -13,7 +13,7 @@ data class ConnectResult(
     val error: String? = null,
     val sessionToken: String? = null,
     val passwordRequired: Boolean = false,
-    /** Server base URL including public_prefix when configured (e.g. http://host:1818/reel). */
+    /** Server base URL including public_prefix when configured (e.g. http://host:1818/media-app). */
     val serverUrl: String? = null,
 )
 
@@ -183,15 +183,14 @@ object ServerConnector {
 
         for (part in setCookie.split(";")) {
             val trimmed = part.trim()
-            for (prefix in listOf("media_session=", "reel_session=")) {
-                if (!trimmed.startsWith(prefix)) continue
-                val raw = trimmed.removePrefix(prefix).trim()
-                if (raw.isEmpty() || raw == "deleted") continue
-                return try {
-                    URLDecoder.decode(raw, Charsets.UTF_8.name())
-                } catch (_: Exception) {
-                    raw
-                }
+            val prefix = "media_session="
+            if (!trimmed.startsWith(prefix)) continue
+            val raw = trimmed.removePrefix(prefix).trim()
+            if (raw.isEmpty() || raw == "deleted") continue
+            return try {
+                URLDecoder.decode(raw, Charsets.UTF_8.name())
+            } catch (_: Exception) {
+                raw
             }
         }
 
@@ -229,7 +228,7 @@ object ServerConnector {
             if (!sessionToken.isNullOrBlank()) {
                 connection.setRequestProperty(
                     "Cookie",
-                    "media_session=$sessionToken; reel_session=$sessionToken",
+                    "media_session=$sessionToken",
                 )
             }
             try {
@@ -262,7 +261,7 @@ object ServerConnector {
             if (!sessionToken.isNullOrBlank()) {
                 connection.setRequestProperty(
                     "Cookie",
-                    "media_session=$sessionToken; reel_session=$sessionToken",
+                    "media_session=$sessionToken",
                 )
             }
             try {
@@ -289,7 +288,7 @@ object ServerConnector {
             if (!sessionToken.isNullOrBlank()) {
                 connection.setRequestProperty(
                     "Cookie",
-                    "media_session=$sessionToken; reel_session=$sessionToken",
+                    "media_session=$sessionToken",
                 )
             }
             try {
@@ -309,7 +308,7 @@ object ServerConnector {
             if (!sessionToken.isNullOrBlank()) {
                 connection.setRequestProperty(
                     "Cookie",
-                    "media_session=$sessionToken; reel_session=$sessionToken",
+                    "media_session=$sessionToken",
                 )
             }
             try {

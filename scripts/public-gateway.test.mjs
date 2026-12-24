@@ -20,7 +20,7 @@ describe("running the gateway script", () => {
         MEDIA_HOST: "127.0.0.1",
         MEDIA_GATEWAY_PORT: "0",
         MEDIA_WEB_UPSTREAM_PORT: "1",
-        MEDIA_PUBLIC_PREFIX: "/reel",
+        MEDIA_PUBLIC_PREFIX: "/media-app",
       },
     });
     try {
@@ -47,12 +47,12 @@ describe("running the gateway script", () => {
   });
 });
 
-const withPrefix = { publicPrefix: "/reel", apiEnabled: true };
+const withPrefix = { publicPrefix: "/media-app", apiEnabled: true };
 
 describe("normalizePublicPrefix", () => {
   it("normalizes slashes and empty values", () => {
-    expect(normalizePublicPrefix("reel/")).toBe("/reel");
-    expect(normalizePublicPrefix("/reel")).toBe("/reel");
+    expect(normalizePublicPrefix("media-app/")).toBe("/media-app");
+    expect(normalizePublicPrefix("/media-app")).toBe("/media-app");
     expect(normalizePublicPrefix("/")).toBe("");
     expect(normalizePublicPrefix(undefined)).toBe("");
   });
@@ -62,16 +62,16 @@ describe("resolveRoute", () => {
   it("redirects the origin root into the prefix, keeping the query", () => {
     expect(resolveRoute("/?a=1", withPrefix)).toEqual({
       kind: "redirect",
-      location: "/reel/?a=1",
+      location: "/media-app/?a=1",
     });
   });
 
   it("sends prefixed API calls to Fastify without the prefix", () => {
-    expect(resolveRoute("/reel/api/stream/12?type=movie&castToken=a%2Bb", withPrefix)).toEqual({
+    expect(resolveRoute("/media-app/api/stream/12?type=movie&castToken=a%2Bb", withPrefix)).toEqual({
       kind: "api",
       path: "/api/stream/12?type=movie&castToken=a%2Bb",
     });
-    expect(resolveRoute("/reel/api", withPrefix)).toEqual({ kind: "api", path: "/api" });
+    expect(resolveRoute("/media-app/api", withPrefix)).toEqual({ kind: "api", path: "/api" });
   });
 
   it("keeps unprefixed /api reachable for Android TV pairing", () => {
@@ -83,12 +83,12 @@ describe("resolveRoute", () => {
 
   it("leaves pages, Next assets, and look-alike paths on Next", () => {
     for (const url of [
-      "/reel/",
-      "/reel/media/12/",
-      "/reel/_next/image?url=%2Fapi%2Fimages%2Fa.jpg&w=640&q=75",
-      "/reel/internal/revalidate/",
-      "/reel/apix",
-      "/reel/api-docs",
+      "/media-app/",
+      "/media-app/media/12/",
+      "/media-app/_next/image?url=%2Fapi%2Fimages%2Fa.jpg&w=640&q=75",
+      "/media-app/internal/revalidate/",
+      "/media-app/apix",
+      "/media-app/api-docs",
       "/apix",
       "/other/api/health",
     ]) {
@@ -97,9 +97,9 @@ describe("resolveRoute", () => {
   });
 
   it("keeps the old all-to-Next behavior when no API port is configured", () => {
-    expect(resolveRoute("/reel/api/health", { publicPrefix: "/reel" })).toEqual({
+    expect(resolveRoute("/media-app/api/health", { publicPrefix: "/media-app" })).toEqual({
       kind: "web",
-      path: "/reel/api/health",
+      path: "/media-app/api/health",
     });
   });
 });

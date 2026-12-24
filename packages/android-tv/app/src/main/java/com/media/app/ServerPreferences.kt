@@ -40,8 +40,8 @@ object ServerPreferences {
      * Build a server base URL from the setup/pairing fields.
      *
      * Supports:
-     * - Full URLs with or without an explicit port: `https://host/reel`
-     * - Host + optional path without scheme: `host/reel` → `https://host/reel` (public hosts)
+     * - Full URLs with or without an explicit port: `https://host/media-app`
+     * - Host + optional path without scheme: `host/media-app` → `https://host/media-app` (public hosts)
      * - LAN hosts with empty port → `http://host:1818`
      * - Explicit port field when the address has no scheme
      */

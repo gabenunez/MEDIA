@@ -23,14 +23,14 @@ object AuthSession {
 
     fun requestHeaders(token: String?): Map<String, String> {
         if (token.isNullOrBlank()) return emptyMap()
-        return mapOf("Cookie" to "media_session=$token; reel_session=$token")
+        return mapOf("Cookie" to "media_session=$token")
     }
 
     fun webViewCookies(serverUrl: String, token: String): List<String> {
         val lifetime = if (token.startsWith("tv_")) "; Max-Age=$TV_COOKIE_MAX_AGE_SECONDS" else ""
         val secure = if (serverUrl.startsWith("https://", ignoreCase = true)) "; Secure" else ""
         val attrs = "Path=/; HttpOnly; SameSite=Lax$lifetime$secure"
-        return listOf("media_session=$token; $attrs", "reel_session=$token; $attrs")
+        return listOf("media_session=$token; $attrs")
     }
 
     /** Try path variants — CookieManager can miss cookies when the saved URL omits `/`. */
@@ -63,12 +63,11 @@ object AuthSession {
 
         for (part in cookieHeader.split(";")) {
             val trimmed = part.trim()
-            for (prefix in listOf("media_session=", "reel_session=")) {
-                if (trimmed.startsWith(prefix)) {
-                    val value = trimmed.removePrefix(prefix).trim()
-                    if (value.isNotEmpty() && value != "deleted") {
-                        return value
-                    }
+            val prefix = "media_session="
+            if (trimmed.startsWith(prefix)) {
+                val value = trimmed.removePrefix(prefix).trim()
+                if (value.isNotEmpty() && value != "deleted") {
+                    return value
                 }
             }
         }

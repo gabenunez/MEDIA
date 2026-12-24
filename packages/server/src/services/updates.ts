@@ -14,9 +14,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_UPDATE_FEED_URL = "https://www.projectmedia.app/api/update-feed/";
 
 function updateFeedUrl(): string {
-  return process.env.MEDIA_UPDATE_FEED_URL?.trim() ||
-    process.env.REEL_UPDATE_FEED_URL?.trim() ||
-    DEFAULT_UPDATE_FEED_URL;
+  return process.env.MEDIA_UPDATE_FEED_URL?.trim() || DEFAULT_UPDATE_FEED_URL;
 }
 const CHECK_CACHE_MS = 15 * 60 * 1000;
 const REMOTE_FETCH_TIMEOUT_MS = 8_000;
@@ -114,7 +112,7 @@ function findInstallDirFrom(startDir: string): string | null {
     if (fs.existsSync(pkgPath)) {
       try {
         const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as { name?: string };
-        if ((pkg.name === "media-app" || pkg.name === "reel") && fs.existsSync(updateScript)) {
+        if (pkg.name === "media-app" && fs.existsSync(updateScript)) {
           return dir;
         }
       } catch {
@@ -134,9 +132,6 @@ export function detectInstallDir(): string {
   if (process.env.MEDIA_INSTALL_DIR?.trim()) {
     return process.env.MEDIA_INSTALL_DIR.trim();
   }
-  if (process.env.REEL_INSTALL_DIR?.trim()) {
-    return process.env.REEL_INSTALL_DIR.trim();
-  }
 
   const fromCwd = findInstallDirFrom(process.cwd());
   if (fromCwd) return fromCwd;
@@ -146,9 +141,6 @@ export function detectInstallDir(): string {
 
   if (fs.existsSync("/opt/media-app/scripts/update.sh")) {
     return "/opt/media-app";
-  }
-  if (fs.existsSync("/opt/reel/scripts/update.sh")) {
-    return "/opt/reel";
   }
 
   return process.cwd();
@@ -305,7 +297,7 @@ function readSessionStartedAt(): string | null {
 function inferPhaseFromLog(lines: string[]): UpdatePhase {
   // Authoritative progress markers emitted by scripts/update.sh
   for (let i = lines.length - 1; i >= 0; i--) {
-    const marker = lines[i].match(/REEL_UPDATE_PROGRESS phase=(\w+)/i);
+    const marker = lines[i].match(/MEDIA_UPDATE_PROGRESS phase=(\w+)/i);
     if (marker?.[1]) {
       const phase = marker[1].toLowerCase() as UpdatePhase;
       if (phase in UPDATE_STEP_LABELS) return phase;
@@ -774,13 +766,9 @@ export function triggerUpdate(releaseTag: string, installDir = detectInstallDir(
     env: {
       ...process.env,
       MEDIA_NONINTERACTIVE: "1",
-      REEL_NONINTERACTIVE: "1",
       MEDIA_RELEASE_TAG: releaseTag,
-      REEL_RELEASE_TAG: releaseTag,
       MEDIA_INSTALL_DIR: installDir,
-      REEL_INSTALL_DIR: installDir,
       MEDIA_REPO: `https://github.com/${GITHUB_REPO}.git`,
-      REEL_REPO: `https://github.com/${GITHUB_REPO}.git`,
       GIT_TERMINAL_PROMPT: "0",
       HOME: home,
       PATH: pathEnv,

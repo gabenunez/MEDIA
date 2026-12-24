@@ -99,8 +99,8 @@ beforeEach(() => {
     resumeEntries: 0,
     watchedEntries: 0,
     matchableEntries: 0,
-    reelMovieFiles: 0,
-    reelEpisodes: 0,
+    mediaMovieFiles: 0,
+    mediaEpisodes: 0,
     warning: "No Plex database found",
   });
 });

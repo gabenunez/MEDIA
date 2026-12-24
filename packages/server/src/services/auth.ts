@@ -4,7 +4,6 @@ import path from "node:path";
 import type { FastifyRequest } from "fastify";
 import { and, eq, lte } from "drizzle-orm";
 import {
-  LEGACY_SESSION_COOKIE,
   MEDIA_INTERNAL_HEADER,
   SESSION_COOKIE,
   mediaInternalTokenMatches,
@@ -246,7 +245,7 @@ export class AuthService {
 
     for (const part of cookieHeader.split(";")) {
       const [name, ...rest] = part.trim().split("=");
-      if (name === SESSION_COOKIE || name === LEGACY_SESSION_COOKIE) {
+      if (name === SESSION_COOKIE) {
         try {
           const token = decodeURIComponent(rest.join("="));
           if (token) return token;
@@ -275,22 +274,15 @@ export class AuthService {
       : Math.floor(SESSION_TTL_MS / 1000);
     const value = encodeURIComponent(token);
     const attrs = `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
-    return [
-      `${SESSION_COOKIE}=${value}; ${attrs}`,
-      `${LEGACY_SESSION_COOKIE}=${value}; ${attrs}`,
-    ];
+    return [`${SESSION_COOKIE}=${value}; ${attrs}`];
   }
 
   clearSessionCookie(): string {
     return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
   }
 
-  clearLegacySessionCookie(): string {
-    return `${LEGACY_SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
-  }
-
   clearAllSessionCookies(): string[] {
-    return [this.clearSessionCookie(), this.clearLegacySessionCookie()];
+    return [this.clearSessionCookie()];
   }
 
   createCastToken(grant: CastTokenGrant): string {

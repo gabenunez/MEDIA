@@ -46,8 +46,8 @@ export interface PlexImportPreview {
   resumeEntries: number;
   watchedEntries: number;
   matchableEntries: number;
-  reelMovieFiles: number;
-  reelEpisodes: number;
+  mediaMovieFiles: number;
+  mediaEpisodes: number;
   warning?: string;
 }
 
@@ -63,16 +63,16 @@ export interface PlexImportResult {
   };
 }
 
-interface ReelMediaTarget {
+interface MediaTarget {
   itemType: "movie" | "episode";
   itemId: number;
   durationMs: number | null;
 }
 
-interface ReelMediaIndex {
-  byPath: Map<string, ReelMediaTarget>;
-  byBasename: Map<string, ReelMediaTarget[]>;
-  movieByTmdb: Map<number, ReelMediaTarget>;
+interface MediaIndex {
+  byPath: Map<string, MediaTarget>;
+  byBasename: Map<string, MediaTarget[]>;
+  movieByTmdb: Map<number, MediaTarget>;
   movieFileCount: number;
   episodeCount: number;
 }
@@ -411,10 +411,10 @@ function readPlexWatchEntries(dbPath: string): PlexWatchEntry[] {
   }
 }
 
-async function buildReelMediaIndex(db: DatabaseInstance): Promise<ReelMediaIndex> {
-  const byPath = new Map<string, ReelMediaTarget>();
-  const byBasename = new Map<string, ReelMediaTarget[]>();
-  const movieByTmdb = new Map<number, ReelMediaTarget>();
+async function buildMediaIndex(db: DatabaseInstance): Promise<MediaIndex> {
+  const byPath = new Map<string, MediaTarget>();
+  const byBasename = new Map<string, MediaTarget[]>();
+  const movieByTmdb = new Map<number, MediaTarget>();
 
   const movies = await db
     .select({
@@ -424,7 +424,7 @@ async function buildReelMediaIndex(db: DatabaseInstance): Promise<ReelMediaIndex
     })
     .from(movieFiles);
   for (const file of movies) {
-    const target: ReelMediaTarget = {
+    const target: MediaTarget = {
       itemType: "movie",
       itemId: file.id,
       durationMs: file.durationMs ?? null,
@@ -445,7 +445,7 @@ async function buildReelMediaIndex(db: DatabaseInstance): Promise<ReelMediaIndex
     })
     .from(tvEpisodes);
   for (const episode of episodes) {
-    const target: ReelMediaTarget = {
+    const target: MediaTarget = {
       itemType: "episode",
       itemId: episode.id,
       durationMs: episode.durationMs ?? null,
@@ -488,8 +488,8 @@ async function buildReelMediaIndex(db: DatabaseInstance): Promise<ReelMediaIndex
 
 function matchPlexEntry(
   entry: PlexWatchEntry,
-  index: ReelMediaIndex,
-): ReelMediaTarget | null {
+  index: MediaIndex,
+): MediaTarget | null {
   const normalized = normalizeMediaPath(entry.filePath);
   const direct = index.byPath.get(normalized);
   if (direct) return direct;
@@ -509,7 +509,7 @@ function matchPlexEntry(
   return null;
 }
 
-function countMatchable(entries: PlexWatchEntry[], index: ReelMediaIndex): number {
+function countMatchable(entries: PlexWatchEntry[], index: MediaIndex): number {
   let count = 0;
   for (const entry of entries) {
     if (matchPlexEntry(entry, index)) count += 1;
@@ -531,14 +531,14 @@ export async function previewPlexImport(
       resumeEntries: 0,
       watchedEntries: 0,
       matchableEntries: 0,
-      reelMovieFiles: 0,
-      reelEpisodes: 0,
+      mediaMovieFiles: 0,
+      mediaEpisodes: 0,
       warning: detection.warning,
     };
   }
 
   const entries = readPlexWatchEntries(detection.dbPath);
-  const index = await buildReelMediaIndex(db);
+  const index = await buildMediaIndex(db);
 
   return {
     detected: true,
@@ -550,8 +550,8 @@ export async function previewPlexImport(
       (entry) => entry.viewCount > 0 && entry.viewOffsetMs <= 0,
     ).length,
     matchableEntries: countMatchable(entries, index),
-    reelMovieFiles: index.movieFileCount,
-    reelEpisodes: index.episodeCount,
+    mediaMovieFiles: index.movieFileCount,
+    mediaEpisodes: index.episodeCount,
     warning:
       "Stop Plex Media Server before importing for the most consistent read. MEDIA! only updates progress for files already in your libraries.",
   };
@@ -567,7 +567,7 @@ export async function importPlexWatchProgress(
   }
 
   const entries = readPlexWatchEntries(detection.dbPath);
-  const index = await buildReelMediaIndex(db);
+  const index = await buildMediaIndex(db);
 
   let imported = 0;
   let updated = 0;

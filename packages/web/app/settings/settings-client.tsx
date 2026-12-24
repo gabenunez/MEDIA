@@ -697,7 +697,7 @@ export function SettingsClient({
                   description={
                     <>
                       Public URL prefix when MEDIA! is served behind Apache or nginx (for example{" "}
-                      <code className="text-foreground">/reel</code>). Leave empty when using the direct
+                      <code className="text-foreground">/media-app</code>). Leave empty when using the direct
                       port URL.
                     </>
                   }
@@ -711,7 +711,7 @@ export function SettingsClient({
                         id="public-prefix"
                         value={publicPrefix}
                         onChange={(event) => setPublicPrefix(event.target.value)}
-                        placeholder="/reel"
+                        placeholder="/media-app"
                         autoComplete="off"
                         spellCheck={false}
                       />
@@ -821,8 +821,8 @@ export function SettingsClient({
                       />
                       <StatusRow
                         label="MEDIA! library"
-                        ok={plexPreview.reelMovieFiles + plexPreview.reelEpisodes > 0}
-                        okText={`${plexPreview.reelMovieFiles} movies / ${plexPreview.reelEpisodes} episodes`}
+                        ok={plexPreview.mediaMovieFiles + plexPreview.mediaEpisodes > 0}
+                        okText={`${plexPreview.mediaMovieFiles} movies / ${plexPreview.mediaEpisodes} episodes`}
                         failText="No scanned media yet"
                       />
                     </div>

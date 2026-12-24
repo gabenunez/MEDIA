@@ -16,7 +16,7 @@ function gridCues(count: number, columns = 10, width = 160, height = 90): SeekTh
 describe("buildEpisodeSpriteStyle", () => {
   it("crops a complete middle frame from a multi-row timeline sprite", () => {
     const style = buildEpisodeSpriteStyle(
-      "/reel/api/stream/4588/thumbnails/sprite.webp?type=episode",
+      "/media-app/api/stream/4588/thumbnails/sprite.webp?type=episode",
       gridCues(170),
       4588,
     );

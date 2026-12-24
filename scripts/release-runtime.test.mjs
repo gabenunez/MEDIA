@@ -51,7 +51,7 @@ describe("release runtime state", () => {
     const state = {
       generation: 7,
       activeSlot: "green",
-      publicPrefix: "/reel",
+      publicPrefix: "/media-app",
       slots: { green: { apiPort: 8116, webPort: 8117 } },
     };
     writeActiveState(dir, state);
@@ -59,7 +59,7 @@ describe("release runtime state", () => {
     expect(gatewayRouteForState(state)).toEqual({
       slot: "green",
       generation: 7,
-      publicPrefix: "/reel",
+      publicPrefix: "/media-app",
       apiPort: 8116,
       webPort: 8117,
     });

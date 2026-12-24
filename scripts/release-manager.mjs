@@ -54,12 +54,34 @@ const CONFIG_DIR = resolveConfigDir(RUNTIME_HOME);
 const UPDATE_LOCK = path.join(CONFIG_DIR, "updating.lock");
 const PROGRESS_FILE = path.join(CONFIG_DIR, "update-progress.json");
 
+function resolveSystemdService() {
+  const preferred = "/etc/systemd/system/media.service";
+  if (fs.existsSync(preferred)) return preferred;
+  try {
+    for (const name of fs.readdirSync("/etc/systemd/system").filter((entry) => entry.endsWith(".service"))) {
+      const candidate = path.join("/etc/systemd/system", name);
+      try {
+        const contents = fs.readFileSync(candidate, "utf8");
+        if (contents.includes("MEDIA! Media Server") || contents.includes("scripts/start-prod.sh")) {
+          return candidate;
+        }
+      } catch {
+        // Ignore unreadable service units and keep scanning.
+      }
+    }
+  } catch {
+    // Not running on a systemd host.
+  }
+  return null;
+}
+
 function getServiceIdentity() {
   if (process.getuid?.() !== 0) return null;
   let name = process.env.MEDIA_USER?.trim() || "";
-  if (!name && fs.existsSync("/etc/systemd/system/reel.service")) {
+  const service = resolveSystemdService();
+  if (!name && service) {
     try {
-      const unit = fs.readFileSync("/etc/systemd/system/reel.service", "utf8");
+      const unit = fs.readFileSync(service, "utf8");
       name = unit.match(/^User=(.+)$/m)?.[1]?.trim() || "";
     } catch {
       // ignore
@@ -217,7 +239,7 @@ function progress(phase, message, releaseTag = null) {
     updatedAt: new Date().toISOString(),
   });
   chownPath(PROGRESS_FILE);
-  console.log(`REEL_UPDATE_PROGRESS phase=${phase}`);
+  console.log(`MEDIA_UPDATE_PROGRESS phase=${phase}`);
 }
 
 function acquireUpgradeLock(command) {
@@ -511,9 +533,36 @@ function pruneBackups() {
   }
 }
 
+function isSqliteDatabase(filePath) {
+  try {
+    const fd = fs.openSync(filePath, "r");
+    const header = Buffer.alloc(16);
+    const bytes = fs.readSync(fd, header, 0, header.length, 0);
+    fs.closeSync(fd);
+    return bytes === 16 && header.toString("utf8") === "SQLite format 3\0";
+  } catch {
+    return false;
+  }
+}
+
+function findExistingDatabase(dataDir) {
+  const preferred = path.join(dataDir, "media.db");
+  if (fs.existsSync(preferred)) return preferred;
+  try {
+    const candidates = fs.readdirSync(dataDir)
+      .filter((name) => name.endsWith(".db") && !name.endsWith(".bak"))
+      .map((name) => path.join(dataDir, name))
+      .filter((file) => fs.statSync(file).isFile() && isSqliteDatabase(file));
+    if (candidates.length === 1) return candidates[0];
+  } catch {
+    // No readable data directory yet.
+  }
+  return preferred;
+}
+
 async function preflightAndBackupDatabase(appDir, releaseId) {
   const { dataDir } = getConfiguredPaths(ROOT);
-  const dbPath = path.join(dataDir, "reel.db");
+  const dbPath = findExistingDatabase(dataDir);
   if (!fs.existsSync(dbPath)) return null;
 
   ensureDir(PATHS.preflightDir);
@@ -522,7 +571,7 @@ async function preflightAndBackupDatabase(appDir, releaseId) {
   await backupDatabase(appDir, dbPath, snapshot);
   const result = runCommandCapture(process.execPath, ["packages/server/dist/db/migrate.js"], {
     cwd: appDir,
-    env: { ...process.env, REEL_DB_PATH: snapshot },
+    env: { ...process.env, MEDIA_DB_PATH: snapshot },
     dropPrivileges: true,
   });
   fs.rmSync(snapshot, { force: true });
@@ -534,7 +583,7 @@ async function preflightAndBackupDatabase(appDir, releaseId) {
     );
   }
 
-  const backup = path.join(PATHS.backupsDir, `reel-${releaseId}-${Date.now()}.db`);
+  const backup = path.join(PATHS.backupsDir, `media-${releaseId}-${Date.now()}.db`);
   await backupDatabase(appDir, dbPath, backup);
   pruneBackups();
   log(`Database backup: ${backup}`);
@@ -874,7 +923,7 @@ async function stopNewRuntimeProcesses(preserveGateway = false, stopSystemd = tr
   const servicePid = Number(
     (() => {
       try {
-        return fs.readFileSync(path.join(CONFIG_DIR, "reel.pid"), "utf8");
+        return fs.readFileSync(path.join(CONFIG_DIR, "media.pid"), "utf8");
       } catch {
         return "0";
       }
@@ -902,7 +951,7 @@ async function startLegacyFallback(publicPort, publicPrefix, backupDir, restoreS
   await stopNewRuntimeProcesses();
   restoreLegacyControl(backupDir);
   ensureDir(CONFIG_DIR);
-  const logFile = path.join(CONFIG_DIR, "reel.log");
+  const logFile = path.join(CONFIG_DIR, "media.log");
   const logFd = fs.openSync(logFile, "a");
   const child = spawn("/bin/bash", [path.join(ROOT, "scripts", "start-prod.sh")], {
     cwd: ROOT,
@@ -914,7 +963,7 @@ async function startLegacyFallback(publicPort, publicPrefix, backupDir, restoreS
   child.unref();
   fs.closeSync(logFd);
   chownPath(logFile);
-  fs.writeFileSync(path.join(CONFIG_DIR, "reel.pid"), `${child.pid}\n`);
+  fs.writeFileSync(path.join(CONFIG_DIR, "media.pid"), `${child.pid}\n`);
   return waitForPublicHealth(
     publicPort,
     publicPrefix,
@@ -929,7 +978,7 @@ async function startDirectGatewayFallback(
   gatewayScript = path.join(ROOT, "scripts", "public-gateway.mjs"),
 ) {
   ensureDir(CONFIG_DIR);
-  const logFile = path.join(CONFIG_DIR, "reel.log");
+  const logFile = path.join(CONFIG_DIR, "media.log");
   const logFd = fs.openSync(logFile, "a");
   const child = spawn(process.execPath, [gatewayScript], {
     cwd: ROOT,
@@ -977,7 +1026,7 @@ async function launchEmergencyGateway(release, state) {
   fs.rmSync(PATHS.gatewaySocket, { force: true });
   fs.rmSync(PATHS.gatewayInfo, { force: true });
   ensureDir(CONFIG_DIR);
-  const logFile = path.join(CONFIG_DIR, "reel.log");
+  const logFile = path.join(CONFIG_DIR, "media.log");
   const logFd = fs.openSync(logFile, "a");
   const child = spawn(
     process.execPath,
@@ -1100,14 +1149,17 @@ function listenerPidsFromProc(port) {
 }
 
 function usesSystemd() {
-  return fs.existsSync("/etc/systemd/system/reel.service");
+  return Boolean(resolveSystemdService());
 }
 
 function runSystemctl(action) {
-  const direct = runCommandCapture("systemctl", [action, "reel.service"]);
+  const service = resolveSystemdService();
+  if (!service) return false;
+  const unit = path.basename(service);
+  const direct = runCommandCapture("systemctl", [action, unit]);
   if (direct.status === 0) return true;
   if (process.getuid?.() !== 0) {
-    const sudo = runCommandCapture("sudo", ["-n", "systemctl", action, "reel.service"]);
+    const sudo = runCommandCapture("sudo", ["-n", "systemctl", action, unit]);
     if (sudo.status === 0) return true;
   }
   return false;
@@ -1123,9 +1175,8 @@ async function stopLegacyStack(publicPort) {
   // Re-scanning listeners after cutover would otherwise kill our new gateway.
   const pidCandidates = new Set();
   for (const file of [
-    path.join(CONFIG_DIR, "reel.pid"),
-    path.join(process.env.HOME || "", ".config", "media-app", "reel.pid"),
-    path.join(process.env.HOME || "", ".config", "reel", "reel.pid"),
+    path.join(CONFIG_DIR, "media.pid"),
+    path.join(process.env.HOME || "", ".config", "media-app", "media.pid"),
     path.join(ROOT, "data", ".start-prod.lock", "pid"),
   ]) {
     try {
@@ -1165,16 +1216,35 @@ async function stopLegacyStack(publicPort) {
 
 function writeStartupScript() {
   const startupDir = path.join(RUNTIME_HOME, ".startup");
-  const startup = path.join(startupDir, "reel");
-  if (!fs.existsSync(startupDir) && !fs.existsSync(startup)) return;
+  if (!fs.existsSync(startupDir)) return;
+  let startup = path.join(startupDir, "media");
+  if (!fs.existsSync(startup)) {
+    try {
+      const existing = fs.readdirSync(startupDir, { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.join(startupDir, entry.name))
+        .find((file) => {
+          try {
+            const contents = fs.readFileSync(file, "utf8");
+            return contents.includes("MEDIA_STARTUP_") || contents.includes("scripts/start-prod.sh");
+          } catch {
+            return false;
+          }
+        });
+      if (!existing) return;
+      startup = existing;
+    } catch {
+      return;
+    }
+  }
   ensureDir(startupDir);
   const content = `#!/usr/bin/env bash
 # MEDIA_STARTUP_V3 — stable runtime supervisor seedbox boot.
 set -euo pipefail
 export PATH="\${HOME}/node/bin:\${PATH:-}"
 INSTALL="${ROOT}"
-PID_FILE="\${HOME}/.config/media-app/reel.pid"
-LOG_FILE="\${HOME}/.config/media-app/reel.log"
+PID_FILE="\${HOME}/.config/media-app/media.pid"
+LOG_FILE="\${HOME}/.config/media-app/media.log"
 mkdir -p "\${HOME}/.config/media-app"
 old_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
 if [[ -n "$old_pid" ]] && kill -0 "$old_pid" 2>/dev/null; then
@@ -1235,7 +1305,7 @@ async function startStableRuntime(
 
   const spawnProcess = (command, args, pidFile = null) => {
     ensureDir(CONFIG_DIR);
-    const logFile = path.join(CONFIG_DIR, "reel.log");
+    const logFile = path.join(CONFIG_DIR, "media.log");
     ensureDir(path.dirname(logFile));
     const logFd = fs.openSync(logFile, "a");
     const child = spawn(command, args, {
@@ -1257,14 +1327,14 @@ async function startStableRuntime(
   const servicePid = spawnProcess(
     "/bin/bash",
     [path.join(ROOT, "scripts", "start-prod.sh")],
-    path.join(CONFIG_DIR, "reel.pid"),
+    path.join(CONFIG_DIR, "media.pid"),
   );
   if (await waitSpawned(servicePid)) return true;
   await stopNewRuntimeProcesses(options.preserveGateway === true);
 
   const runtimePid = spawnProcess(process.execPath, [
     path.join(ROOT, "scripts", "runtime-supervisor.mjs"),
-  ], path.join(CONFIG_DIR, "reel.pid"));
+  ], path.join(CONFIG_DIR, "media.pid"));
   if (await waitSpawned(runtimePid)) return true;
   await stopNewRuntimeProcesses(options.preserveGateway === true);
   return false;
