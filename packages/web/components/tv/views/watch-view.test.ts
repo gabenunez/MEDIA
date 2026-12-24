@@ -94,10 +94,16 @@ function nativeWatchHarness(
         mediaRemoteCanceled: flags.canceled,
       }));
     });
-  const report = (currentTime: number, isBuffering = false, buffered = 600) => act(async () => {
+  const report = (
+    currentTime: number,
+    isBuffering = false,
+    buffered = 600,
+    extra: { playbackEpoch?: number } = {},
+  ) => act(async () => {
     window.__mediaNativePlayer?.onState?.({
       currentTime, duration: overrides?.durationMs ? overrides.durationMs / 1000 : 600, buffered,
       isPlaying: !isBuffering, isBuffering, ready: true,
+      ...extra,
     });
   });
   const advance = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
@@ -118,6 +124,27 @@ function nativeWatchHarness(
   };
   return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setAudioTrack, setWebOverlayAlpha, raiseWebOverlay, mount, dispose };
 }
+
+it("ignores late native snapshots while the visible scrubber tracks the replacement player", async () => {
+  const { mount, dispose, container, report, advance } = nativeWatchHarness(undefined, {
+    durationMs: 600_000,
+  });
+  try {
+    await mount();
+    await report(100, false, 600, { playbackEpoch: 3 });
+    await advance(300);
+    const timeText = () => container.querySelector(".watch-scrub-time")?.textContent ?? "";
+    expect(timeText()).toContain("1:40");
+
+    // A replacement ExoPlayer advances, then the outgoing epoch arrives late.
+    await report(121, false, 600, { playbackEpoch: 4 });
+    await report(101, false, 600, { playbackEpoch: 3 });
+    await advance(300);
+    expect(timeText()).toContain("2:01");
+  } finally {
+    await dispose();
+  }
+});
 
 it("auto-focuses TV skip actions when chrome is hidden and keeps them reachable from the scrubber", async () => {
   const markers: PlaybackMarker[] = [{

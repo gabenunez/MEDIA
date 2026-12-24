@@ -9,6 +9,7 @@ import {
   isWatchBackKey,
   isWatchConfirmKey,
   nudgeScrubPreviewPercent,
+  resolveNativePlaybackEpochState,
   resolveScrubCommitDecision,
   resolveTvSeekPlan,
   resolveWatchBackAction,
@@ -25,6 +26,37 @@ import {
 } from "./tv-watch-player";
 
 const webRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
+describe("native playback epoch guard", () => {
+  it("rejects late snapshots from the outgoing player while awaiting a replacement", () => {
+    expect(resolveNativePlaybackEpochState({
+      incomingEpoch: 4,
+      currentEpoch: 4,
+      awaitingFreshEpoch: true,
+    })).toEqual({ accept: false, currentEpoch: 4, awaitingFreshEpoch: true });
+  });
+
+  it("accepts the replacement epoch and then rejects older out-of-order snapshots", () => {
+    expect(resolveNativePlaybackEpochState({
+      incomingEpoch: 5,
+      currentEpoch: 4,
+      awaitingFreshEpoch: true,
+    })).toEqual({ accept: true, currentEpoch: 5, awaitingFreshEpoch: false });
+    expect(resolveNativePlaybackEpochState({
+      incomingEpoch: 4,
+      currentEpoch: 5,
+      awaitingFreshEpoch: false,
+    })).toEqual({ accept: false, currentEpoch: 5, awaitingFreshEpoch: false });
+  });
+
+  it("keeps accepting older APK states that do not report an epoch", () => {
+    expect(resolveNativePlaybackEpochState({
+      incomingEpoch: undefined,
+      currentEpoch: 5,
+      awaitingFreshEpoch: true,
+    })).toEqual({ accept: true, currentEpoch: 5, awaitingFreshEpoch: false });
+  });
+});
 
 describe("watch skip amounts", () => {
   it("skips 10s back and 30s forward", () => {

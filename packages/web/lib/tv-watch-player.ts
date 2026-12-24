@@ -281,6 +281,40 @@ export function resolveTvSeekPlan(options: {
   };
 }
 
+export interface NativePlaybackEpochState {
+  accept: boolean;
+  currentEpoch: number;
+  awaitingFreshEpoch: boolean;
+}
+
+/**
+ * Native player callbacks can arrive after a replacement ExoPlayer has already
+ * started. Wait for the new player's higher epoch and reject late snapshots so
+ * an old timeline cannot overwrite the live playhead or HLS offset.
+ */
+export function resolveNativePlaybackEpochState(options: {
+  incomingEpoch: number | undefined;
+  currentEpoch: number;
+  awaitingFreshEpoch: boolean;
+}): NativePlaybackEpochState {
+  const currentEpoch = Math.max(0, options.currentEpoch);
+  const incoming = options.incomingEpoch;
+  if (typeof incoming !== "number" || !Number.isFinite(incoming)) {
+    return { accept: true, currentEpoch, awaitingFreshEpoch: false };
+  }
+  if (options.awaitingFreshEpoch && incoming <= currentEpoch) {
+    return { accept: false, currentEpoch, awaitingFreshEpoch: true };
+  }
+  if (incoming < currentEpoch) {
+    return { accept: false, currentEpoch, awaitingFreshEpoch: false };
+  }
+  return {
+    accept: true,
+    currentEpoch: incoming,
+    awaitingFreshEpoch: false,
+  };
+}
+
 export function watchMediaKeyIntent(
   key: string,
 ): "play" | "pause" | "toggle" | null {
