@@ -36,6 +36,7 @@ import {
   resolvePlaybackStream,
   posterPathForWatchItem,
   previewPathForWatchItem,
+  updateNativeMidBufferWatchdog,
   shouldFailThroughContinuousMidBuffer,
   NEXT_EPISODE_COUNTDOWN_SECONDS,
   type PlaybackMediaDetail,
@@ -1435,20 +1436,17 @@ export function TvWatchView() {
         // where ready was momentary STATE_READY (mutually exclusive with buffering).
         const midBuffering =
           state.isBuffering && (state.ready || playbackHasBegunRef.current);
-        if (midBuffering) {
-          if (nativeMidBufferStartedAtRef.current == null || state.isBufferingProgressing) {
-            // An active refill is not the hung bridge this backup watchdog handles.
-            nativeMidBufferStartedAtRef.current = Date.now();
-          }
-        } else {
-          nativeMidBufferStartedAtRef.current = null;
-        }
+        const nowMs = Date.now();
+        nativeMidBufferStartedAtRef.current = updateNativeMidBufferWatchdog(
+          nativeMidBufferStartedAtRef.current,
+          { buffering: midBuffering, progressing: state.isBufferingProgressing, nowMs },
+        );
         if (
           shouldFailThroughContinuousMidBuffer({
             bufferingMidPlayback: midBuffering,
             bufferingStartedAtMs: nativeMidBufferStartedAtRef.current,
             lastUserSeekAtMs: lastNativeUserSeekAtRef.current,
-            nowMs: Date.now(),
+            nowMs,
           })
         ) {
           // Backup for hung BUFFERING that never trips native onError (older APK
