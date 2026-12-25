@@ -20,7 +20,7 @@ Native Android TV playback continues to use ExoPlayer's native codec path, which
 
 Android TV sizes ExoPlayer's buffer from available heap and system memory. Original 4K streams start buffering at the saved playback position and wait for up to 8 seconds of video before they start, depending on device memory. Recovery after a stall can wait for up to 10 seconds. This gives high bitrate scenes room to play through short drops in download speed without changing video quality. On devices with enough memory, UHD keeps a 160 MB allocator floor for large HLS segments and can buffer a minute or more within its byte limit. Low-RAM devices remain capped at 24 MB. Progressive reads use bounded HTTP ranges with a 20 second socket read timeout and a 25 second budget across active I/O calls. Intentional pauses while the playback buffer is full do not count. When native recovery restarts an HLS stream at the current position, MEDIA! stops the superseded remux session first so old encoders do not compete with the replacement.
 
-## Watch parties (web beta)
+## Watch parties on the web
 
 1. Play a movie or episode in the web player and select **Watch party → Start watch party**. The video pauses at your current spot.
 2. Copy the invite link and send it to your guests. They open it in a browser, sign in if your server requires it, and select **Join party**. A browser may ask them to select **Play to join the host** before it can start video with sound.

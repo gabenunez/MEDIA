@@ -2,6 +2,17 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.3 - 2026-12-25
+
+MEDIA! 1.1.3 brings web watch parties, live download cards, and smoother original 4K playback on Android TV to the stable channel.
+
+- **Watch together in the browser.** Share a movie or episode with guests who can access your MEDIA! server. Guests follow the host’s play, pause, and seeks, and the host can see how many people have joined.
+- **See downloads as soon as they begin.** Downloads from a configured folder appear on Home, Recently Added, and the matching library. Completed files are linked and scanned automatically. Incomplete downloads are hidden from child profiles.
+- **Keep original 4K quality on Android TV.** The TV app builds a reserve at your saved position and lets the buffer refill without treating a normal loading pause as a network timeout. There is no automatic fallback to 1080p.
+- **Bring back poster focus.** Posters and episode art expand on Android TV focus and web hover without moving neighboring cards or captions.
+
+Get the Android TV playback changes with app version **1.5.43**. For server updates, use **Settings → System → Updates** on Linux or source installs, or pull `ghcr.io/gabenunez/media:v1.1.3` and recreate your Docker container. Keep your existing data and configuration mounts.
+
 ## 1.1.3-beta.3 - 2026-12-25
 
 > **Beta release.** Downloads now appear while they are active and enter the library automatically when finished, while 4K Android TV playback can use a deeper source-quality buffer.
@@ -59,7 +70,7 @@ To try it, open a movie or episode in the web player and select **Watch party**.
 
 ## 1.1.2 - 2026-12-24
 
-MEDIA! 1.1.2 is the latest stable release. It brings the complete 1.1.2 beta line into the default stable channel, adding IntroDB playback markers, resumable background analysis, more reliable playback and subtitles, sharper artwork, and a clearer web season picker.
+MEDIA! 1.1.2 brought the complete 1.1.2 beta line into the default stable channel, adding IntroDB playback markers, resumable background analysis, more reliable playback and subtitles, sharper artwork, and a clearer web season picker.
 
 ### Playback and markers
 
