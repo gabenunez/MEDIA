@@ -351,17 +351,17 @@ it("preserves seek bar markers and shows a full countdown when resuming inside c
     expect(seekTo).toHaveBeenLastCalledWith(90_000);
     await report(90);
 
-    await report(520);
+    await report(500.007); // A fractional native clock tick must still start at 15.
     expect(container.querySelector('[data-tv-skip-marker="credits"]')).toBeNull();
     const nextEpisode = container.querySelector('[data-tv-watch-next-episode]');
     expect(nextEpisode?.textContent).toContain("Next episode playing in 15 seconds");
     expect(nextEpisode?.textContent).toContain("S5E2");
 
     await advance(2_000);
-    await report(525);
+    await report(505.007);
     expect(container.querySelector('[data-tv-watch-next-episode]')?.textContent)
       .toContain("Next episode playing in 10 seconds");
-    await report(535);
+    await report(515.007);
     expect(useRouter().replace).toHaveBeenCalledWith("/watch/episode/43/?media=37&start=0");
   } finally {
     await dispose();

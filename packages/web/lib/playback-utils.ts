@@ -1611,7 +1611,7 @@ export function nextEpisodePromptRemaining(options: {
 }): { remaining: number | null; autoAdvance: boolean } {
   const { absoluteSeconds, durationSeconds, creditsStartSeconds = null } = options;
   if (creditsStartSeconds != null && absoluteSeconds >= creditsStartSeconds - 0.05) {
-    const untilNext = creditsStartSeconds + NEXT_EPISODE_COUNTDOWN_SECONDS - absoluteSeconds;
+    const untilNext = NEXT_EPISODE_COUNTDOWN_SECONDS - Math.max(0, absoluteSeconds - creditsStartSeconds);
     if (untilNext <= 0.05) return { remaining: 0, autoAdvance: true };
     return {
       remaining: Math.min(untilNext, Math.max(0, durationSeconds - absoluteSeconds)),
