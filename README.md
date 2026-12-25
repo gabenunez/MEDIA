@@ -151,7 +151,7 @@ The Android TV client is a lightweight native shell that connects to your MEDIA!
 
 ![MEDIA! Android TV quick setup with phone pairing and manual server connection](packages/site/public/screenshots/tv-setup.png)
 
-**Requirements:** JDK 17+, Android SDK, ADB, and a TV on the same network as your server.
+**Requirements:** JDK 17+, Android SDK Platform 35, ADB, and a TV on the same network as your server.
 
 Build the sideload APK:
 

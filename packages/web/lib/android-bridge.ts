@@ -40,6 +40,8 @@ export interface NativePlaybackState {
   bufferedRanges?: Array<{ start: number; end: number }>;
   isPlaying: boolean;
   isBuffering: boolean;
+  /** The native 4K player is still receiving playable samples during a refill. */
+  isBufferingProgressing?: boolean;
   /**
    * Sticky: true after ExoPlayer has reached READY at least once this session.
    * Combined with isBuffering this means mid-playback rebuffer (not cold start).

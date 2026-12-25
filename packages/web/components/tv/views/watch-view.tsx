@@ -1436,7 +1436,8 @@ export function TvWatchView() {
         const midBuffering =
           state.isBuffering && (state.ready || playbackHasBegunRef.current);
         if (midBuffering) {
-          if (nativeMidBufferStartedAtRef.current == null) {
+          if (nativeMidBufferStartedAtRef.current == null || state.isBufferingProgressing) {
+            // An active refill is not the hung bridge this backup watchdog handles.
             nativeMidBufferStartedAtRef.current = Date.now();
           }
         } else {
@@ -1470,8 +1471,7 @@ export function TvWatchView() {
           if (!midBuffering) {
             setBufferingMidPlayback(false);
           } else {
-            // Native APK counts clustered rebuffers and fails through via onError.
-            // Only paint the buffering UI here (debounced).
+            // The native player handles recovery. Only paint the buffering UI here.
             nativeMidBufferDebounceRef.current = setTimeout(() => {
               nativeMidBufferDebounceRef.current = null;
               setBufferingMidPlayback(true);

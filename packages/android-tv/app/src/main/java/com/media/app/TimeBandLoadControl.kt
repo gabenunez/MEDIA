@@ -1,5 +1,6 @@
 package com.media.app
 
+import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
@@ -42,6 +43,7 @@ class TimeBandLoadControl private constructor(
     bufferForPlaybackAfterRebufferMs: Int,
     targetBufferBytes: Int,
     private val maxAllocatedBytes: Int,
+    private val adaptiveUhdBuffering: Boolean,
     backBufferDurationMs: Int,
     retainBackBufferFromKeyframe: Boolean,
 ) : DefaultLoadControl(
@@ -57,13 +59,32 @@ class TimeBandLoadControl private constructor(
     ) {
     private val minBufferUs = Util.msToUs(minBufferMs.toLong())
     private val maxBufferUs = Util.msToUs(maxBufferMs.toLong())
+    private val playbackReserve = if (adaptiveUhdBuffering) {
+        UhdPlaybackReserve(
+            normalStartUs = Util.msToUs(bufferForPlaybackMs.toLong()),
+            normalRebufferUs = Util.msToUs(bufferForPlaybackAfterRebufferMs.toLong()),
+        )
+    } else null
     private var isLoading = false
+    private var pausedAtBufferedUs = 0L
 
     fun allocatedBytes(): Long = allocator.totalBytesAllocated.toLong()
 
     override fun onPrepared(playerId: PlayerId) {
         isLoading = false
+        pausedAtBufferedUs = 0L
+        playbackReserve?.reset()
         super.onPrepared(playerId)
+    }
+
+    override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
+        val reserve = playbackReserve ?: return super.shouldStartPlayback(parameters)
+        return reserve.shouldStart(
+            bufferedUs = Util.getPlayoutDurationForMediaDuration(parameters.bufferedDurationUs, parameters.playbackSpeed),
+            atCapacity = allocatedBytes() >= maxAllocatedBytes.toLong(),
+            rebuffering = parameters.rebuffering,
+            nowMs = SystemClock.elapsedRealtime(),
+        )
     }
 
     override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
@@ -85,8 +106,10 @@ class TimeBandLoadControl private constructor(
                 allocatedBytes = allocatedBytes(),
                 maxAllocatedBytes = maxAllocatedBytes.toLong(),
                 wasLoading = wasLoading,
+                pausedAtBufferedUs = pausedAtBufferedUs,
             )
         if (isLoading != wasLoading) {
+            pausedAtBufferedUs = if (adaptiveUhdBuffering && !isLoading) parameters.bufferedDurationUs else 0L
             val bufferedMs = parameters.bufferedDurationUs / 1000L
             PlaybackDiag.onLoadControl(isLoading, bufferedMs, allocatedBytes())
         }
@@ -102,6 +125,7 @@ class TimeBandLoadControl private constructor(
             targetBufferBytes: Int,
             backBufferDurationMs: Int,
             maxAllocatedBytes: Int = targetBufferBytes,
+            adaptiveUhdBuffering: Boolean = false,
         ): TimeBandLoadControl {
             val afterRebuffer = min(bufferForPlaybackAfterRebufferMs, minBufferMs).coerceAtLeast(500)
             val playback = min(bufferForPlaybackMs, afterRebuffer).coerceAtLeast(500)
@@ -114,6 +138,7 @@ class TimeBandLoadControl private constructor(
                 afterRebuffer,
                 targetBufferBytes,
                 maxAllocatedBytes,
+                adaptiveUhdBuffering,
                 backBufferDurationMs,
                 retainBackBufferFromKeyframe = true,
             )

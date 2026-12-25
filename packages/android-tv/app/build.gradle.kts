@@ -31,7 +31,7 @@ if (uploadSigningValues.any { !it.isNullOrBlank() } && !hasUploadSigning) {
 
 android {
     namespace = "com.media.app"
-    compileSdk = 34
+    compileSdk = 35
 
     signingConfigs {
         if (hasUploadSigning) {
@@ -48,8 +48,8 @@ android {
         applicationId = "com.media.app"
         minSdk = 21
         targetSdk = 34
-        versionCode = 59
-        versionName = "1.5.43"
+        versionCode = 60
+        versionName = "1.5.44"
         resValue("bool", "publish_launcher_watch_next", "true")
         resValue("bool", "allow_cleartext_server", "true")
         ndk {
@@ -112,7 +112,8 @@ dependencies {
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.google.zxing:core:3.5.3")
 
-    val media3Version = "1.4.1"
+    // 1.6 fixes duplicate HEVC samples at the end of MPEG-TS HLS segments.
+    val media3Version = "1.6.1"
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
     implementation("androidx.media3:media3-ui:$media3Version")

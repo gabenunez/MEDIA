@@ -59,6 +59,7 @@ class NativePlayerManager(
     private var playbackEnded = false
     private var lastPlaybackPositionMs = 0L
     private var lastPlaybackProgressAtMs = 0L
+    private val bufferRefillProgress = BufferRefillProgress()
     private var stallRecoveryAttempts = 0
     private var stallRecoveryPending = false
     private var playbackFailureReported = false
@@ -154,6 +155,7 @@ class NativePlayerManager(
         playbackEnded = false
         lastPlaybackPositionMs = 0L
         lastPlaybackProgressAtMs = System.currentTimeMillis()
+        bufferRefillProgress.clear()
         stallRecoveryAttempts = 0
         stallRecoveryPending = false
         playbackFailureReported = false
@@ -194,12 +196,9 @@ class NativePlayerManager(
                 chunkBytes = setup.progressiveChunkBytes,
                 allowCleartext = allowCleartextServer,
             )
-        // Time-band LoadControl (see TimeBandLoadControl): fill to max, pause
-        // until min, refill. DefaultLoadControl also stops when the byte target
-        // is hit once buffered>=min — that collapsed this band into min-watermark
-        // Range thrash on high-bitrate progressive (mid-play BUFFERING on a
-        // stable LAN). TimeBandLoadControl only pauses at maxBufferMs, with a
-        // hard allocator ceiling after min for heap safety.
+        // Fill until the time or byte limit, then leave room before refilling.
+        // For UHD direct play, refill above the emergency low watermark when
+        // enough memory has been freed to avoid repeatedly reopening ranges.
         activeLoadControl = setup.loadControl
         activeTransferStallAheadMs = setup.transferStallAheadMs
         val loadControl = setup.loadControl
@@ -522,6 +521,7 @@ class NativePlayerManager(
         playbackEnded = false
         lastPlaybackPositionMs = incoming.currentPosition
         lastPlaybackProgressAtMs = System.currentTimeMillis()
+        bufferRefillProgress.clear()
         stallRecoveryAttempts = 0
         stallRecoveryPending = false
         playbackFailureReported = false
@@ -654,6 +654,7 @@ class NativePlayerManager(
                 profile.targetBufferBytes,
                 profile.backBufferMs,
                 profile.targetBufferBytes,
+                adaptiveUhdBuffering = payload.isUhd && !payload.isHls,
             )
         return LoadControlSetup(
             loadControl = loadControl,
@@ -751,6 +752,7 @@ class NativePlayerManager(
         cancelStallRecovery()
         didAttemptSoftStallRecovery = false
         lastUserSeekAtMs = System.currentTimeMillis()
+        bufferRefillProgress.clear()
         PlaybackDiag.onSeek(
             targetMs = targetMs,
             fromMs = exoPlayer.currentPosition,
@@ -1213,9 +1215,17 @@ class NativePlayerManager(
         val currentPositionMs = exoPlayer.currentPosition
         val playbackState = exoPlayer.playbackState
         val buffering = playbackState == Player.STATE_BUFFERING
-        val stalledClockMs = now - lastPlaybackProgressAtMs
         val aheadMs = bufferAheadMs(exoPlayer)
         val allocBytes = activeLoadControl?.allocatedBytes() ?: 0L
+        val progressiveUhd = currentPayload?.let { it.isUhd && !it.isHls } == true
+        val bufferingProgressing = bufferRefillProgress.update(
+            refilling = progressiveUhd && buffering && exoPlayer.playWhenReady,
+            bufferedEndMs = currentPositionMs + aheadMs,
+            nowMs = now,
+        )
+        // A source that is supplying more playable 4K samples is bandwidth
+        // limited, not stuck. Restart only after that progress stops.
+        val stalledClockMs = now - maxOf(lastPlaybackProgressAtMs, bufferRefillProgress.lastAdvanceAtMs ?: 0L)
 
         // Viewer wants play but the pipeline went IDLE (error cleared poorly,
         // or a subtitle swap left us unprepared) — rebuild instead of spinning.
@@ -1280,7 +1290,9 @@ class NativePlayerManager(
                 "Mid-playback BUFFERING aheadMs=$aheadMs posMs=$currentPositionMs " +
                     "bufferedMs=${exoPlayer.bufferedPosition} state=$playbackState",
             )
-            noteMidPlaybackRebuffer(now)
+            // Remux sends the same 4K video, and running it beside a filling
+            // progressive stream takes bandwidth away from both requests.
+            if (!progressiveUhd) noteMidPlaybackRebuffer(now)
         } else if (wasBuffering && !buffering) {
             PlaybackDiag.onBufferingEnd(currentPositionMs, aheadMs)
         }
@@ -1288,7 +1300,11 @@ class NativePlayerManager(
 
         if (hasReachedReady) {
             reportFrameDrops(exoPlayer, aheadMs)
-            maybeRecoverStalledTransfer(exoPlayer, now, aheadMs, buffering)
+            if (bufferingProgressing) {
+                transferStallSinceMs = 0L
+            } else {
+                maybeRecoverStalledTransfer(exoPlayer, now, aheadMs, buffering)
+            }
             PlaybackDiag.maybeHealth(
                 nowMs = now,
                 posMs = currentPositionMs,
@@ -1313,6 +1329,7 @@ class NativePlayerManager(
             .put("bufferedRanges", buildBufferedRanges(exoPlayer))
             .put("isPlaying", exoPlayer.isPlaying)
             .put("isBuffering", buffering)
+            .put("isBufferingProgressing", bufferingProgressing)
             // Sticky: web treats ready&&buffering as "mid-playback rebuffer".
             // ExoPlayer STATE_READY and STATE_BUFFERING are mutually exclusive,
             // so a momentary ready flag made mid-buffer UI impossible.
