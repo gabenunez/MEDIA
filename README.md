@@ -13,6 +13,8 @@
 
 The faster 4K resume in [1.1.5](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.5) uses TV app **1.5.45**. It limits how long the TV waits for extra buffer and continues filling it during playback at the original quality.
 
+**Android TV beta:** [1.1.6-beta.1](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.6-beta.1) shows Skip theme automatically and opens the animated next-episode card at the start of the credits.
+
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 
 [Website](https://www.projectmedia.app) · [Install](#install) · [Docs & FAQ](https://www.projectmedia.app/docs/) · [Features](#features) · [Plex migration](#switching-from-plex) · [Android TV](#android-tv-app) · [Development](#development) · [Privacy](https://www.projectmedia.app/privacy/) · [Changelog](CHANGELOG.md)
@@ -40,7 +42,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **Complete artwork** | Posters and episode stills expand to fill their frames on TV focus and web hover while keeping the full image visible. 4K displays receive sharper artwork, timeline sprites load immediately, and generated placeholders cover missing images. |
 | **Guided setup** | A welcome transition leads through reversible multi-folder setup, Docker shared-folder shortcuts, optional tested API keys, and a ready celebration that fades into your library. |
 | **Full playback** | Direct play, HLS remuxing, hardware transcoding, quality selection, multiple audio tracks, styled and bitmap subtitles, chapters, previews, and per-device theme music controls. |
-| **Intro and credits** | IntroDB timestamps are checked first for intros, recaps, outros, and post-credits scenes. Local detection provides fallback, with seek-bar regions, skip controls, and next-episode prompts. |
+| **Intro and credits** | IntroDB timestamps are checked first for intros, recaps, outros, and post-credits scenes. Local detection fills gaps and the seek bar marks each region. On Android TV beta, Skip theme appears automatically and episode credits open the next-episode card. |
 | **Libraries and profiles** | Organize movies and TV into libraries or custom Decks, mark favorites, and keep separate watch history for Owner, Adult, and Kids profiles with PINs, ratings, and avatars. |
 | **Web watch parties** | Share an invite for one movie or episode and see how many guests are connected. Guests with access to the same MEDIA! server follow the host’s play, pause, and seek controls. See the [watch party guide](docs/playback.md#watch-parties-on-the-web). |
 | **Live activity and alerts** | Up next notifications surface updates and setup tasks. Active downloads appear immediately as catalog cards and are linked into the matching library automatically when finished. Scans, playback sessions, and background marker jobs show live progress, with state preserved across restarts and upgrades. |

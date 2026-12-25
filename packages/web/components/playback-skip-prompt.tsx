@@ -35,7 +35,7 @@ export function PlaybackSkipPrompt({
   }, [faded]);
 
   if (!marker) return null;
-  const label = marker.kind === "intro" ? "Skip intro" : "Skip credits";
+  const label = marker.kind === "intro" ? (tv ? "Skip theme" : "Skip intro") : "Skip credits";
   const content = (
     <>
       <span className="watch-skip-icon" aria-hidden="true">

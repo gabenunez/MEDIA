@@ -97,6 +97,7 @@ function nativeWatchHarness(
     opensubtitlesConfigured: overrides?.opensubtitlesConfigured ?? false,
     wyzieConfigured: overrides?.wyzieConfigured ?? false,
   });
+  vi.mocked(useRouter().replace).mockReset();
   const startingUrl = window.location.href;
   window.history.replaceState(null, "", "/watch/movie/42/");
   document.documentElement.setAttribute("data-tv-watch-active", "");
@@ -167,6 +168,42 @@ it("ignores late native snapshots while the visible scrubber tracks the replacem
   }
 });
 
+it("reveals and focuses the theme on a native clock tick with chrome hidden", async () => {
+  const { mount, dispose, container, chrome, press, report, advance, seekTo, setWebOverlayAlpha, raiseWebOverlay } =
+    nativeWatchHarness(undefined, { type: "episode", markers: [{
+      kind: "intro", startMs: 60_000, endMs: 90_000, skipToMs: 90_000,
+      confidence: 0.95, source: "hybrid",
+    }] });
+  window.history.replaceState(null, "", "/watch/episode/42/");
+  try {
+    await mount();
+    await report(59.9);
+    await advance(10_000);
+    expect(chrome()).toBe("hidden");
+    await advance(150);
+    expect(setWebOverlayAlpha).toHaveBeenLastCalledWith(0);
+    expect(container.querySelector("[data-tv-skip-marker]")).toBeNull();
+    raiseWebOverlay.mockClear();
+
+    await report(60);
+    await advance(60);
+    const skip = container.querySelector('[data-tv-skip-marker="intro"]');
+    expect(skip?.textContent).toContain("Skip theme");
+    expect(raiseWebOverlay).toHaveBeenCalled();
+    expect(skip?.hasAttribute("data-tv-focused")).toBe(true);
+    expect(chrome()).toBe("hidden");
+
+    await press("Enter");
+    expect(seekTo).toHaveBeenLastCalledWith(90_000);
+    await report(90);
+    await advance(300);
+    expect(container.querySelector("[data-tv-skip-marker]")).toBeNull();
+    expect(setWebOverlayAlpha).toHaveBeenLastCalledWith(0);
+  } finally {
+    await dispose();
+  }
+});
+
 it("auto-focuses TV skip actions when chrome is hidden and keeps them reachable from the scrubber", async () => {
   const markers: PlaybackMarker[] = [{
     kind: "intro",
@@ -212,7 +249,7 @@ it("auto-focuses TV skip actions when chrome is hidden and keeps them reachable 
   }
 });
 
-it("auto-focuses Skip credits and moves between it and the next episode actions", async () => {
+it("opens the animated next episode card at the credits without a remote keypress", async () => {
   const markers: PlaybackMarker[] = [{
     kind: "credits",
     startMs: 480_000,
@@ -221,13 +258,13 @@ it("auto-focuses Skip credits and moves between it and the next episode actions"
     confidence: 0.92,
     source: "hybrid",
   }];
-  const { mount, dispose, container, press, report, advance, seekTo } = nativeWatchHarness(undefined, {
+  const { mount, dispose, container, press, report, advance, chrome, raiseWebOverlay } = nativeWatchHarness(undefined, {
     type: "episode",
     markers,
   });
   vi.spyOn(api, "getMedia").mockResolvedValue({
     id: 37,
-    title: "Dance Moms",
+    title: "Test show",
     seasons: [{ seasonNumber: 5, episodes: [
       { id: 42, episodeNumber: 1, title: "Opening" },
       { id: 43, episodeNumber: 2, title: "Next" },
@@ -236,25 +273,40 @@ it("auto-focuses Skip credits and moves between it and the next episode actions"
   window.history.replaceState(null, "", "/watch/episode/42/?media=37");
   try {
     await mount();
-    await report(481);
+    await report(479);
+    await advance(10_000);
+    expect(chrome()).toBe("hidden");
+    expect(container.querySelector("[data-tv-watch-next-episode]")).toBeNull();
+    raiseWebOverlay.mockClear();
+
+    await report(480);
     await advance(60);
-    const skip = () => container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="credits"]');
+    const card = () => container.querySelector("[data-tv-watch-next-episode]");
     const focused = () => container.querySelector<HTMLElement>("[data-tv-focused]");
-    expect(skip()?.hasAttribute("data-tv-focused")).toBe(true);
-
-    await press("ArrowDown");
+    expect(card()?.classList.contains("animate-tv-next-episode-in")).toBe(true);
+    expect(card()?.textContent).toContain("Next episode playing in 15 seconds");
+    expect(container.querySelector("[data-tv-skip-marker]")).toBeNull();
+    expect(raiseWebOverlay).toHaveBeenCalled();
     expect(focused()?.hasAttribute("data-tv-next-play")).toBe(true);
-    await press("ArrowUp");
-    expect(skip()?.hasAttribute("data-tv-focused")).toBe(true);
 
-    await press("Enter");
-    expect(seekTo).toHaveBeenLastCalledWith(599_850);
+    await report(470); // Seek before the credits, then let playback reach them again.
+    expect(card()).toBeNull();
+    await report(480);
+    await advance(60);
+    expect(focused()?.hasAttribute("data-tv-next-play")).toBe(true);
+    await press("ArrowRight");
+    expect(focused()?.hasAttribute("data-tv-next-cancel")).toBe(true);
+    await press("Escape");
+    expect(card()).toBeNull();
+    await report(510);
+    expect(card()).toBeNull();
+    expect(useRouter().replace).not.toHaveBeenCalled();
   } finally {
     await dispose();
   }
 });
 
-it("shows marker spans, skip controls, and the next episode card when credits begin", async () => {
+it("preserves seek bar markers and shows a full countdown when resuming inside credits", async () => {
   const markers: PlaybackMarker[] = [
     {
       kind: "intro",
@@ -279,7 +331,7 @@ it("shows marker spans, skip controls, and the next episode card when credits be
   });
   vi.spyOn(api, "getMedia").mockResolvedValue({
     id: 37,
-    title: "Dance Moms",
+    title: "Test show",
     seasons: [{ seasonNumber: 5, episodes: [
       { id: 42, episodeNumber: 1, title: "Opening" },
       { id: 43, episodeNumber: 2, title: "Next" },
@@ -292,26 +344,25 @@ it("shows marker spans, skip controls, and the next episode card when credits be
     expect(container.querySelector('[data-playback-marker-span="intro"]')).not.toBeNull();
     expect(container.querySelector('[data-playback-marker-span="credits"]')).not.toBeNull();
     const skipIntro = container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="intro"]');
-    expect(skipIntro?.textContent).toContain("Skip intro");
+    expect(skipIntro?.textContent).toContain("Skip theme");
     expect(skipIntro?.closest(".watch-skip-prompt")?.classList.contains("watch-skip-prompt--tv"))
       .toBe(true);
     await act(async () => { skipIntro?.click(); });
     expect(seekTo).toHaveBeenLastCalledWith(90_000);
     await report(90);
 
-    await report(481);
-    const skipCredits = container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="credits"]');
-    expect(skipCredits?.textContent).toContain("Skip credits");
-    expect(skipCredits?.closest(".watch-skip-prompt")?.getAttribute("data-beside-next-episode"))
-      .toBe("true");
+    await report(520);
+    expect(container.querySelector('[data-tv-skip-marker="credits"]')).toBeNull();
     const nextEpisode = container.querySelector('[data-tv-watch-next-episode]');
-    expect(nextEpisode?.textContent).toContain("Next episode playing in 14 seconds");
+    expect(nextEpisode?.textContent).toContain("Next episode playing in 15 seconds");
     expect(nextEpisode?.textContent).toContain("S5E2");
 
     await advance(2_000);
-    await report(486);
+    await report(525);
     expect(container.querySelector('[data-tv-watch-next-episode]')?.textContent)
-      .toContain("Next episode playing in 9 seconds");
+      .toContain("Next episode playing in 10 seconds");
+    await report(535);
+    expect(useRouter().replace).toHaveBeenCalledWith("/watch/episode/43/?media=37&start=0");
   } finally {
     await dispose();
   }
@@ -829,7 +880,7 @@ it("restarts through HLS with the chosen audio when direct track selection is un
   }
 });
 
-it("fades a late intro skip prompt after 25% while keeping skip credits visible", async () => {
+it("fades a late intro at 25% and shows no prompt in the final episode credits", async () => {
   const markers: PlaybackMarker[] = [
     {
       kind: "intro",
@@ -874,10 +925,43 @@ it("fades a late intro skip prompt after 25% while keeping skip credits visible"
     expect(introButton?.hasAttribute("data-tv-item")).toBe(false);
 
     await report(481);
-    const creditsButton = container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="credits"]');
-    const creditsPrompt = creditsButton?.closest(".watch-skip-prompt");
-    expect(creditsPrompt?.getAttribute("data-faded")).toBeNull();
-    expect(creditsPrompt?.hasAttribute("inert")).toBe(false);
+    expect(container.querySelector("[data-tv-skip-marker]")).toBeNull();
+    expect(container.querySelector("[data-tv-watch-next-episode]")).toBeNull();
+  } finally {
+    await dispose();
+  }
+});
+
+
+it("shows a manual next-episode card during credits that lead into another scene", async () => {
+  const { mount, dispose, container, report } = nativeWatchHarness(undefined, {
+    type: "episode", markers: [{
+      kind: "credits", startMs: 480_000, endMs: 520_000, skipToMs: 520_000,
+      confidence: 0.95, source: "introdb",
+    }],
+  });
+  vi.spyOn(api, "getMedia").mockResolvedValue({
+    id: 37,
+    title: "Test show",
+    seasons: [{ seasonNumber: 1, episodes: [
+      { id: 42, episodeNumber: 1 },
+      { id: 43, episodeNumber: 2 },
+    ] }],
+  });
+  window.history.replaceState(null, "", "/watch/episode/42/?media=37");
+  const card = () => container.querySelector("[data-tv-watch-next-episode]");
+  try {
+    await mount();
+    await report(480);
+    expect(card()?.querySelector("[data-tv-next-play]")).not.toBeNull();
+    expect(card()?.textContent).not.toContain("playing in");
+    await report(510);
+    expect(card()).not.toBeNull();
+    expect(useRouter().replace).not.toHaveBeenCalled();
+    await report(520);
+    expect(card()).toBeNull();
+    await report(585);
+    expect(card()?.textContent).toContain("Next episode playing in 15 seconds");
   } finally {
     await dispose();
   }

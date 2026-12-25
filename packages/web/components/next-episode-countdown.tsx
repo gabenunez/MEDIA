@@ -136,11 +136,10 @@ export function NextEpisodeCountdownOverlay({
     PLAYBACK_IMAGE_WIDTH,
     PLAYBACK_IMAGE_QUALITY,
   );
-  const progressPct =
-    (countdown.secondsLeft / NEXT_EPISODE_COUNTDOWN_SECONDS) * 100;
-  const statusText = `Next episode playing in ${countdown.secondsLeft} ${
-    countdown.secondsLeft === 1 ? "second" : "seconds"
-  }`;
+  const secondsLeft = countdown.secondsLeft;
+  const statusText = secondsLeft === null
+    ? "Next episode"
+    : `Next episode playing in ${secondsLeft} ${secondsLeft === 1 ? "second" : "seconds"}`;
 
   const actions = tv ? (
     <div
@@ -212,13 +211,15 @@ export function NextEpisodeCountdownOverlay({
       {/* Solid scrim — no backdrop-blur (Android TV WebView). */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/55 to-black/15" />
 
-      <div className="pointer-events-none absolute right-3 top-3">
-        <CountdownLoader
-          secondsLeft={countdown.secondsLeft}
-          total={NEXT_EPISODE_COUNTDOWN_SECONDS}
-          size={tv ? "tv" : "desktop"}
-        />
-      </div>
+      {secondsLeft !== null && (
+        <div className="pointer-events-none absolute right-3 top-3">
+          <CountdownLoader
+            secondsLeft={secondsLeft}
+            total={NEXT_EPISODE_COUNTDOWN_SECONDS}
+            size={tv ? "tv" : "desktop"}
+          />
+        </div>
+      )}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 pt-10">
         <p
@@ -238,12 +239,14 @@ export function NextEpisodeCountdownOverlay({
         >
           {label}
         </p>
-        <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/20">
-          <div
-            className="h-full bg-primary transition-[width] duration-1000 ease-linear"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
+        {secondsLeft !== null && (
+          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/20">
+            <div
+              className="h-full bg-primary transition-[width] duration-1000 ease-linear"
+              style={{ width: `${(secondsLeft / NEXT_EPISODE_COUNTDOWN_SECONDS) * 100}%` }}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

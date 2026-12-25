@@ -2,6 +2,15 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.6-beta.1 - 2026-12-25
+
+> **Beta release.** Android TV now shows Skip theme automatically when a detected intro starts, even with the seek bar hidden. Press OK to skip when the button is focused.
+
+- When episode credits start, the animated next-episode card replaces Skip credits. Choose Play now or Cancel, or press Back to keep watching.
+- If there is a scene after the credits, the card offers Play now without starting an automatic countdown. The usual end-of-episode countdown still works when there are no credits markers.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.6-beta.1`. These playback prompts come from the server update; no new Android TV app install is required.
+
 ## 1.1.5 - 2026-12-25
 
 Android TV no longer makes you wait for the full 4K buffer before resuming a movie. Once there is enough video to start, the player waits only briefly for extra data and continues filling the buffer during playback at the original quality.
