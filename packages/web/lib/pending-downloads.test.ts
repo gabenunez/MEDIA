@@ -3,7 +3,9 @@ import type { PendingDownload } from "@media-app/shared";
 import {
   formatBytes,
   groupPendingDownloads,
+  pendingDownloadDetail,
   pendingDownloadLabel,
+  pendingDownloadTile,
   summarizePendingDownloads,
   tvDownloadStatusPlacement,
 } from "./pending-downloads";
@@ -78,5 +80,31 @@ describe("pending download presentation", () => {
     }))).toBe("Severance · S02E04");
     expect(pendingDownloadLabel(download({ title: "Arrival", year: 2016 }))).toBe("Arrival (2016)");
     expect(formatBytes(512)).toBe("512 B");
+  });
+
+  it("builds stable non-linkable catalog tiles with download status", () => {
+    const episode = download({
+      id: "episode-1",
+      kind: "episode",
+      title: "The Office",
+      season: 2,
+      episode: 4,
+      libraryId: 7,
+      state: "unpacking",
+    });
+
+    const tile = pendingDownloadTile(episode);
+    expect(tile).toMatchObject({
+      libraryId: 7,
+      title: "The Office",
+      type: "tv",
+      posterPath: null,
+      backdropPath: null,
+      pendingDownload: episode,
+    });
+    expect(tile.id).toBeLessThan(0);
+    expect(pendingDownloadTile(episode).id).toBe(tile.id);
+    expect(pendingDownloadDetail(episode)).toBe("S02E04 · Unpacking");
+    expect(pendingDownloadDetail(download({ year: 2021, state: "downloading" }))).toBe("2021 · Downloading");
   });
 });

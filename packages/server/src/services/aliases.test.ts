@@ -1,8 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { ConfigManager } from "../config.js";
+import type { ScannerService } from "./scanner.js";
 import {
+  AliasService,
   DOWNLOAD_STABLE_MS,
   isCompletedDownload,
   isJunkDownloadName,
@@ -149,5 +152,87 @@ describe("suggestedAliasPath", () => {
     expect(
       suggestedAliasPath("/downloads/The.Office.S02E01.mkv", [libraries[0]]),
     ).toBeNull();
+  });
+});
+
+describe("AliasService automatic download promotion", () => {
+  let root: string;
+  let downloads: string;
+  let movieLibrary: string;
+  let tvLibrary: string;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "alias-auto-"));
+    downloads = path.join(root, "downloads");
+    movieLibrary = path.join(root, "Movies");
+    tvLibrary = path.join(root, "TV Shows");
+    fs.mkdirSync(downloads, { recursive: true });
+    fs.mkdirSync(movieLibrary, { recursive: true });
+    fs.mkdirSync(tvLibrary, { recursive: true });
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  function write(relativePath: string, size = 24): string {
+    const file = path.join(downloads, relativePath);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, Buffer.alloc(size, 1));
+    return file;
+  }
+
+  it("links settled files, schedules one scan, and leaves active files as pending", async () => {
+    const now = Date.now() + 60_000;
+    const settledTime = new Date(now - DOWNLOAD_STABLE_MS - 5_000);
+    const activeTime = new Date(now - 2_000);
+
+    const episode = write("The.Office.S02E01.HDTV.mkv");
+    fs.utimesSync(episode, settledTime, settledTime);
+
+    const movieWithMarker = write("Dune.2021.2160p.mkv");
+    const marker = `${movieWithMarker}.part`;
+    fs.writeFileSync(marker, "still downloading");
+    fs.utimesSync(movieWithMarker, settledTime, settledTime);
+    fs.utimesSync(marker, settledTime, settledTime);
+
+    const active = write("Arrival.2016.mkv");
+    fs.utimesSync(active, activeTime, activeTime);
+
+    const scheduleScan = vi.fn();
+    const scanner = { scheduleScan } as unknown as ScannerService;
+    const configManager = {
+      get: () => ({ downloads_dir: downloads }),
+    } as unknown as ConfigManager;
+    const service = new AliasService(configManager, scanner, async () => [
+      { id: 1, name: "Movies", type: "movies", path: movieLibrary },
+      { id: 2, name: "TV", type: "tv", path: tvLibrary },
+    ]);
+
+    const first = await service.importCompletedDownloads(now);
+
+    expect(first).toMatchObject({
+      created: 1,
+      failed: [],
+      scannedLibraries: [2],
+      incomplete: 2,
+    });
+    expect(scheduleScan).toHaveBeenCalledTimes(1);
+    expect(scheduleScan).toHaveBeenCalledWith(2);
+
+    const alias = path.join(tvLibrary, "The Office", "Season 02", path.basename(episode));
+    expect(fs.realpathSync(alias)).toBe(fs.realpathSync(episode));
+    expect(fs.existsSync(path.join(movieLibrary, "Dune (2021)", path.basename(movieWithMarker)))).toBe(false);
+    expect(fs.existsSync(path.join(movieLibrary, "Arrival (2016)", path.basename(active)))).toBe(false);
+
+    const second = await service.importCompletedDownloads(now);
+    expect(second).toMatchObject({
+      created: 0,
+      failed: [],
+      scannedLibraries: [],
+      alreadyAliased: 1,
+      incomplete: 2,
+    });
+    expect(scheduleScan).toHaveBeenCalledTimes(1);
   });
 });

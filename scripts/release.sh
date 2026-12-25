@@ -80,6 +80,13 @@ media_step "Running test suite"
 pnpm test
 media_ok "Tests passed"
 
+if [[ "$CHANNEL" == "stable" ]]; then
+  REMOTE_MAIN=$(git ls-remote --exit-code origin refs/heads/main | cut -f 1)
+  if [[ "$REMOTE_MAIN" != "$(git rev-parse HEAD)" ]]; then
+    media_fail "Stable releases must be published from the current merged main commit on origin. Merge the release PR and update local main first."
+  fi
+fi
+
 if git rev-parse "$TAG" >/dev/null 2>&1; then
   media_ok "Tag $TAG already exists locally"
 else
@@ -88,8 +95,12 @@ else
   media_ok "Created tag $TAG"
 fi
 
-media_step "Pushing $BRANCH and $TAG to origin"
-git push origin "$BRANCH"
+if [[ "$CHANNEL" == "beta" ]]; then
+  media_step "Pushing $BRANCH and $TAG to origin"
+  git push origin "$BRANCH"
+else
+  media_step "Pushing $TAG to origin"
+fi
 git push origin "$TAG"
 media_ok "Pushed to GitHub"
 

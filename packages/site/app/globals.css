@@ -466,6 +466,7 @@ h1 { text-wrap: balance; }
 .faq-question { display: flex; flex-direction: column; gap: 4px; text-align: left; }
 .faq-category { color: var(--cyan); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase; }
 .faq-list .disclosure-body { padding-top: 3px; }
+.faq-screenshot { display: block; width: 100%; height: auto; margin-top: 16px; border-radius: 12px; }
 .docs-help-note {
   display: flex;
   align-items: flex-start;

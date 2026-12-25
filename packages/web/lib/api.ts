@@ -22,6 +22,7 @@ import type {
   LibraryScanResult,
   MediaAudioTrack,
   MediaChapter,
+  PendingDownload,
   PlaybackMarker,
   ResolvedHardwareAccelerationBackend,
   ServerStatus,
@@ -31,7 +32,7 @@ export type { BackgroundJobsSnapshot, ServerStatus } from "@media-app/shared";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-function apiUrl(path: string): string {
+export function apiUrl(path: string): string {
   if (API_BASE) return `${API_BASE}${path}`;
   return withBasePath(path);
 }
@@ -107,6 +108,8 @@ export interface MediaItem {
   needsMatch?: boolean | null;
   matchConfidence?: number | null;
   watchedAt?: string | null;
+  /** Present only on temporary catalog tiles for an in-progress download. */
+  pendingDownload?: PendingDownload;
 }
 
 export interface MetadataSearchCandidate {

@@ -6,13 +6,18 @@ import { routes } from "@/lib/routes";
 import { CatalogList } from "@/components/catalog/catalog-list";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { useDocumentTitle } from "@/lib/use-document-title";
+import { useOptionalScanStatus } from "@/components/scan-status-provider";
+import { pendingDownloadTile } from "@/lib/pending-downloads";
 
 export function RecentView({ initialPage }: { initialPage?: PaginatedPageData<MediaItem> | null }) {
   useDocumentTitle("Recently Added");
+  const scanStatus = useOptionalScanStatus();
+  const pendingDownloads = scanStatus?.pendingDownloads ?? [];
   return (
     <CatalogList
       title="Recently Added"
       initialPage={initialPage}
+      leadingItems={pendingDownloads.map(pendingDownloadTile)}
       loadPage={api.getRecentlyAdded}
       describe={(total) => total ? `${total} titles` : undefined}
       empty="Nothing here yet."

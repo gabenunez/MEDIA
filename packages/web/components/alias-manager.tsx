@@ -130,7 +130,7 @@ export function AliasManager({
       statusTone={pendingDownloads.length > 0 ? "positive" : "neutral"}
       icon={Link2}
       title="Missing download aliases"
-      description="Point MEDIA! at your download folder, scan for media files that do not yet have a library alias, then create the missing ones."
+      description="Finished downloads are added automatically. Scan here to retry missing files or choose aliases manually; active downloads appear as cards until they are ready."
     >
       <div className="space-y-4">
         <div className="space-y-2">
@@ -145,7 +145,7 @@ export function AliasManager({
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{pendingSummary.statusLabel}</p>
                 <p className="text-xs text-muted-foreground">
-                  {pendingDownloads.length} media file{pendingDownloads.length === 1 ? "" : "s"} will stay out of your libraries until complete.
+                  {pendingDownloads.length} media file{pendingDownloads.length === 1 ? "" : "s"} shown as a download card and playable once complete.
                 </p>
               </div>
               <span className="shrink-0 text-xs font-medium text-muted-foreground">

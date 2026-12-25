@@ -9,7 +9,7 @@
   <a href="https://github.com/gabenunez/MEDIA/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabenunez/MEDIA/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
 </p>
 
-> **MEDIA! 1.1.2 is here.** Install the latest stable release with Docker, on Linux, or from source.
+> **MEDIA! 1.1.3 is here.** Install the latest stable release with Docker, on Linux, or from source.
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 
@@ -33,14 +33,15 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 
 | Capability | What it does |
 | --- | --- |
-| **Living-room ready** | Home opens with a featured title, Continue Watching, and your library nearby. Android TV uses predictable D-pad focus, whole rows, and a sidebar hidden until you press Left. |
+| **Living-room ready** | Home opens with a featured title, Continue Watching, and your library nearby. Android TV uses predictable D-pad focus, whole rows, and a sidebar hidden until you press Left. Original 4K playback builds a reserve at your saved position before playing. |
 | **Polished web app** | Shares the same visual system with full-artwork shelves, whole-card carousels, keyboard navigation, selected and watched season states, scrollable episode lists, and Studio settings with per-tab URLs. |
-| **Complete artwork** | Posters fill their frames while keeping the full image visible. 4K displays receive sharper artwork, timeline sprites load immediately, and generated placeholders cover missing images. |
+| **Complete artwork** | Posters and episode stills expand to fill their frames on TV focus and web hover while keeping the full image visible. 4K displays receive sharper artwork, timeline sprites load immediately, and generated placeholders cover missing images. |
 | **Guided setup** | A welcome transition leads through reversible multi-folder setup, Docker shared-folder shortcuts, optional tested API keys, and a ready celebration that fades into your library. |
 | **Full playback** | Direct play, HLS remuxing, hardware transcoding, quality selection, multiple audio tracks, styled and bitmap subtitles, chapters, previews, and per-device theme music controls. |
 | **Intro and credits** | IntroDB timestamps are checked first for intros, recaps, outros, and post-credits scenes. Local detection provides fallback, with seek-bar regions, skip controls, and next-episode prompts. |
 | **Libraries and profiles** | Organize movies and TV into libraries or custom Decks, mark favorites, and keep separate watch history for Owner, Adult, and Kids profiles with PINs, ratings, and avatars. |
-| **Live activity and alerts** | Up next notifications surface updates and setup tasks. Scans, downloads, playback sessions, and background marker jobs show live progress, with state preserved across restarts and upgrades. |
+| **Web watch parties** | Share an invite for one movie or episode and see how many guests are connected. Guests with access to the same MEDIA! server follow the host’s play, pause, and seek controls. See the [watch party guide](docs/playback.md#watch-parties-on-the-web). |
+| **Live activity and alerts** | Up next notifications surface updates and setup tasks. Active downloads appear immediately as catalog cards and are linked into the matching library automatically when finished. Scans, playback sessions, and background marker jobs show live progress, with state preserved across restarts and upgrades. |
 | **Casting and migration** | Cast to Chromecast, AirPlay, or Android TV, download original files, and import watched status and resume points from Plex. |
 
 ## Install
@@ -98,7 +99,7 @@ For development with hot reload, run `./scripts/dev.sh`.
 - **Docker:** `docker compose pull && docker compose up -d`
 - **Linux/source installs:** open **Settings → System → Updates**, or run `./update.sh`. Updates build in an isolated release directory, start beside the running server, switch traffic only after release-level health checks pass, drain active streams, and keep the previous release for rollback and automatic failover. If promotion fails, the current version stays online and the update dialog shows the captured error reason with a Copy error button.
 - **Rollback:** `pnpm rollback` promotes the previously active staged release.
-- **Beta releases:** stable releases are used by default. Enable **Beta releases** in **Settings → System → Updates** to include prerelease builds. Update checks use the cached release feed on projectmedia.app, which refreshes from GitHub every five minutes.
+- **Beta releases:** stable releases are used by default. Enable **Beta releases** in **Settings → System → Updates** to include prerelease builds. Update checks use the cached release feed on projectmedia.app, which refreshes from GitHub every five minutes. For Docker, replace `latest` with a prerelease tag from [GitHub Releases](https://github.com/gabenunez/MEDIA/releases) before pulling and recreating the container.
 
 See [docs/upgrades.md](docs/upgrades.md) for the staged release, health check, drain, backup, and rollback flow.
 

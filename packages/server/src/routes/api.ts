@@ -9,6 +9,7 @@ import type { MetadataService } from "../services/metadata.js";
 import type { ThemeService } from "../services/themes.js";
 import type { FanartArtworkService } from "../services/fanart-artwork.js";
 import type { PendingDownloadsService } from "../services/pending-downloads.js";
+import { assignPendingDownloadLibraries } from "../services/pending-downloads.js";
 import {
   listDecksWithCounts,
   getDeckItems,
@@ -139,7 +140,10 @@ export async function apiRoutes(
       libraries: libraryStats,
       activeScan: activeScans[0] ?? null,
       activeScans,
-      pendingDownloads: pendingDownloadItems,
+      // Pending titles have no maturity rating yet, so only adult profiles see them.
+      pendingDownloads: profile.isChild
+        ? []
+        : assignPendingDownloadLibraries(pendingDownloadItems, libraryStats),
     };
   });
 

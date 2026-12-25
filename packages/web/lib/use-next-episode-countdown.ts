@@ -31,12 +31,13 @@ export function useNextEpisodeCountdown(options: {
   fileId: number;
   mediaId: string | null;
   media: PlaybackMediaDetail | null;
+  enabled?: boolean;
   /** Start the 15-second next-episode timer when high-confidence credits begin. */
   creditsStartSeconds?: number | null;
   onNavigate: (href: string) => void;
   onFinished?: () => void;
 }) {
-  const { type, fileId, mediaId, media, creditsStartSeconds = null, onNavigate, onFinished } = options;
+  const { type, fileId, mediaId, media, enabled = true, creditsStartSeconds = null, onNavigate, onFinished } = options;
   const [countdown, setCountdown] = useState<NextEpisodeCountdownState | null>(null);
   const onFinishedRef = useRef(onFinished);
   const dismissedRef = useRef(false);
@@ -135,7 +136,7 @@ export function useNextEpisodeCountdown(options: {
   /** Drive the card from the playhead — appears in the last N seconds. */
   const syncPlaybackProgress = useCallback(
     (absoluteSeconds: number, durationSeconds: number) => {
-      if (navigatingRef.current || dismissedRef.current) return;
+      if (!enabled || navigatingRef.current || dismissedRef.current) return;
       if (type !== "episode" || !mediaId) return;
 
       const prompt = nextEpisodePromptRemaining({
@@ -165,6 +166,7 @@ export function useNextEpisodeCountdown(options: {
       showOrUpdateCountdown(next, remaining);
     },
     [
+      enabled,
       type,
       mediaId,
       resolveNext,
@@ -179,7 +181,7 @@ export function useNextEpisodeCountdown(options: {
    * watch when there is no next episode.
    */
   const notifyPlaybackEnded = useCallback(() => {
-    if (navigatingRef.current) return;
+    if (!enabled || navigatingRef.current) return;
 
     if (type !== "episode" || !mediaId) {
       onFinishedRef.current?.();
@@ -198,7 +200,7 @@ export function useNextEpisodeCountdown(options: {
     }
 
     playNextEpisodeNow(next);
-  }, [type, mediaId, resolveNext, playNextEpisodeNow]);
+  }, [enabled, type, mediaId, resolveNext, playNextEpisodeNow]);
 
   const cancelCountdown = useCallback(() => {
     dismissedRef.current = true;
@@ -209,14 +211,14 @@ export function useNextEpisodeCountdown(options: {
     dismissedRef.current = false;
     navigatingRef.current = false;
     clearCountdown();
-  }, [fileId, clearCountdown]);
+  }, [enabled, fileId, clearCountdown]);
 
   useEffect(() => {
-    if (type !== "episode" || !media) return;
+    if (!enabled || type !== "episode" || !media) return;
     const next = findNextEpisode(media, fileId);
     if (!next) return;
     preloadNextEpisodeArtwork(next, media);
-  }, [type, media, fileId]);
+  }, [enabled, type, media, fileId]);
 
   return {
     countdown,

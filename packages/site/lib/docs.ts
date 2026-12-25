@@ -35,6 +35,13 @@ export const FAQ_ITEMS: FaqItem[] = [
       "Browsers and Android TV direct-play compatible files. When a format, codec, quality level, or cast target is incompatible, FFmpeg can remux or transcode the media to HLS so playback can continue. The Docker image bundles FFmpeg.",
   },
   {
+    id: "watch-parties",
+    category: "Playback",
+    question: "How do I start a watch party?",
+    answer:
+      "In the web player, open a movie or episode and select Watch party → Start watch party. Share the invite and check the live guest count before you press Play. Guests follow the host’s play, pause, and seek controls. They need to reach and sign in to the same MEDIA! server if it requires a password, and profile restrictions still apply. The party lasts for one movie or episode and ends when the host ends it or closes the tab.",
+  },
+  {
     id: "hardware",
     category: "Playback",
     question: "Does MEDIA! support hardware-accelerated transcoding?",
@@ -95,7 +102,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Libraries",
     question: "Why has a new file not appeared in my library yet?",
     answer:
-      "Open Settings → Libraries → Media Libraries and check the latest scan result. Files may still be downloading, the configured path may not match the folder inside Docker, or the scanner may still be fetching metadata or artwork. Inside Docker, onboarding, Browse, and Settings → Libraries → Media Libraries list folders already shared under /media and /mnt, and show the volume plus docker compose up -d --force-recreate steps needed to add a host drive. MEDIA! keeps incomplete downloads out of the library until they finish. If a title has no poster, backdrop, or episode still, or an image fails to load, MEDIA! fills the space with generated artwork so cards remain readable.",
+      "Open Settings → Libraries → Media Libraries and check the latest scan result. Files may still be downloading, the configured path may not match the folder inside Docker, or the scanner may still be fetching metadata or artwork. Inside Docker, onboarding, Browse, and Settings → Libraries → Media Libraries list folders already shared under /media and /mnt, and show the volume plus docker compose up -d --force-recreate steps needed to add a host drive. Downloads in your configured folder appear immediately on Home, Recently Added, and their matching library as non-playable cards while in progress. Finished downloads are linked automatically and become playable after a short stability check; Settings → Playback → Missing download aliases can retry or link files manually. If a title has no poster, backdrop, or episode still, or an image fails to load, MEDIA! fills the space with generated artwork so cards remain readable.",
   },
   {
     id: "backups",
@@ -116,7 +123,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Maintenance",
     question: "Is MEDIA! stable?",
     answer:
-      "Yes. MEDIA! 1.1.2 is the latest stable release, following the first stable 1.0.0 release. The earlier 0.1.x releases remain available as beta history in the changelog. Back up your config and data before upgrading.",
+      "Yes. Stable releases are the default. Opt in to new betas under Settings → System → Updates. The release cards and changelog show the latest stable and beta versions. Back up your config and data before upgrading.",
   },
   {
     id: "plex",

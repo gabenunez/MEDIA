@@ -59,6 +59,11 @@ export interface AliasCreateResult {
   scannedLibraries: number[];
 }
 
+export interface AutomaticAliasImportResult extends AliasCreateResult {
+  alreadyAliased: number;
+  incomplete: number;
+}
+
 export function sanitizeFolderName(name: string): string {
   const cleaned = name.replace(/[\\/\0]/g, " ").replace(/\s+/g, " ").trim();
   return cleaned || "Unknown";
@@ -350,6 +355,136 @@ export class AliasService {
       created,
       failed,
       scannedLibraries: [...scannedLibraries],
+    };
+  }
+
+  /**
+   * Link finished downloads without waiting for someone to open Settings.
+   * The same stability and incomplete-marker checks as the manual flow apply,
+   * so partial files are never exposed to the scanner. Once a file is linked
+   * the normal library watcher and scheduled scan import it into the catalog.
+   */
+  async importCompletedDownloads(now: number = Date.now()): Promise<AutomaticAliasImportResult> {
+    const empty: AutomaticAliasImportResult = {
+      created: 0,
+      failed: [],
+      scannedLibraries: [],
+      alreadyAliased: 0,
+      incomplete: 0,
+    };
+    const raw = this.configManager.get().downloads_dir?.trim();
+    if (!raw) return empty;
+
+    let resolved: string;
+    try {
+      resolved = this.resolveDownloadPath(raw);
+    } catch {
+      return empty;
+    }
+    const libraries = await this.listLibraries();
+    if (libraries.length === 0) return empty;
+
+    const downloads = walkVideoFiles(resolved);
+    if (downloads.length === 0) return empty;
+
+    const scannedLibraries = new Set<number>();
+    const failed: Array<{ sourcePath: string; error: string }> = [];
+    let links: ReturnType<typeof collectLibraryLinks> | null = null;
+    let created = 0;
+    let alreadyAliased = 0;
+    let incomplete = 0;
+
+    for (const sourcePath of downloads) {
+      if (libraries.some((lib) => isPathUnderRoot(lib.path, sourcePath))) continue;
+      if (isUnderIncompleteDir(sourcePath, resolved)) {
+        incomplete += 1;
+        continue;
+      }
+
+      let stat: fs.Stats;
+      try {
+        stat = fs.statSync(sourcePath);
+      } catch {
+        continue;
+      }
+      if (!isCompletedDownload(sourcePath, stat, now)) {
+        incomplete += 1;
+        continue;
+      }
+
+      const suggestion = suggestedAliasPath(sourcePath, libraries);
+      if (!suggestion) continue;
+
+      // The automatic path is deterministic. Checking it first keeps the
+      // steady-state sweep cheap even for large libraries with thousands of
+      // already-linked files.
+      let destination: fs.Stats | null = null;
+      try {
+        destination = fs.lstatSync(suggestion.aliasPath);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "ENOENT") continue;
+      }
+      if (destination) {
+        try {
+          const target = fs.statSync(suggestion.aliasPath);
+          if (fileIdKey(target) === fileIdKey(stat)) alreadyAliased += 1;
+        } catch {
+          // A dangling or unreadable link is left alone instead of overwritten.
+        }
+        continue;
+      }
+
+      if (!links) links = collectLibraryLinks(libraries);
+      let realPath: string;
+      try {
+        realPath = fs.realpathSync(sourcePath);
+      } catch {
+        continue;
+      }
+      if (links.inodes.has(fileIdKey(stat)) || links.realPaths.has(realPath)) {
+        alreadyAliased += 1;
+        continue;
+      }
+
+      const library = libraries.find((lib) => lib.id === suggestion.libraryId);
+      if (!library || !isPathUnderRoot(library.path, suggestion.aliasPath)) continue;
+
+      try {
+        fs.mkdirSync(path.dirname(suggestion.aliasPath), { recursive: true });
+        const target = path.relative(path.dirname(suggestion.aliasPath), sourcePath) || sourcePath;
+        fs.symlinkSync(target, suggestion.aliasPath);
+        scannedLibraries.add(suggestion.libraryId);
+        created += 1;
+      } catch (err) {
+        // A concurrent manual create can win the race. Treat EEXIST as done
+        // when it points at the same file instead of reporting a failure.
+        if ((err as NodeJS.ErrnoException).code === "EEXIST") {
+          try {
+            if (fileIdKey(fs.statSync(suggestion.aliasPath)) === fileIdKey(stat)) {
+              alreadyAliased += 1;
+              continue;
+            }
+          } catch {
+            // Fall through and report the original failure.
+          }
+        }
+        failed.push({
+          sourcePath,
+          error: err instanceof Error ? err.message : "Failed to create alias",
+        });
+      }
+    }
+
+    for (const libraryId of scannedLibraries) {
+      this.scanner.scheduleScan(libraryId);
+    }
+
+    return {
+      created,
+      failed,
+      scannedLibraries: [...scannedLibraries],
+      alreadyAliased,
+      incomplete,
     };
   }
 

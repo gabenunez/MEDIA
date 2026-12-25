@@ -14,11 +14,14 @@ import { useTvMode } from "@/lib/tv-mode";
 import { focusTvItem } from "@/lib/tv-focus";
 import { routes } from "@/lib/routes";
 import type { PaginatedPageData } from "@/lib/server-api";
+import { useOptionalScanStatus } from "@/components/scan-status-provider";
 
 interface CatalogListProps<T> {
   title: string;
   backHref?: string;
   initialPage?: PaginatedPageData<T> | null;
+  /** Temporary cards (for example active downloads) shown before persisted rows. */
+  leadingItems?: T[];
   loadPage: (page: number) => Promise<PaginatedPageData<T>>;
   renderItem: (item: T, index: number) => ReactNode;
   describe?: (total: number) => string | undefined;
@@ -31,6 +34,7 @@ export function CatalogList<T extends { id: number }>({
   title,
   backHref = routes.home(),
   initialPage,
+  leadingItems = [],
   loadPage,
   renderItem,
   describe,
@@ -39,6 +43,9 @@ export function CatalogList<T extends { id: number }>({
   emptyAction,
 }: CatalogListProps<T>) {
   const isTv = useTvMode();
+  const scanStatus = useOptionalScanStatus();
+  const catalogRevision = scanStatus?.catalogRevision ?? 0;
+  const seenRevision = useRef(catalogRevision);
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const [response, setResponse] = useState<{
@@ -61,15 +68,27 @@ export function CatalogList<T extends { id: number }>({
     nextPage: number | null;
     failedAttempt?: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (seenRevision.current === catalogRevision) return;
+    seenRevision.current = catalogRevision;
+    setPage(1);
+    setAppended(null);
+    setAttempt((count) => count + 1);
+  }, [catalogRevision]);
   const seed = page === 1 ? initialPage : null;
   const current = response?.page === page && response.attempt === attempt ? response : null;
-  const data = seed ?? current?.data;
-  const loading = !seed && !current;
+  // Keep the current page visible while a scan-triggered refresh is in flight.
+  const previousFirstPage = page === 1 ? response?.data ?? null : null;
+  const data = seed ?? current?.data ?? previousFirstPage;
+  const loading = !seed && !current && !previousFirstPage;
   const totalPages = data?.totalPages ?? response?.data?.totalPages ?? initialPage?.totalPages ?? 1;
   const more = appended?.base === data ? appended : null;
   const items = more?.items ?? data?.items ?? [];
   const nextPage = more ? more.nextPage : totalPages > 1 ? page + 1 : null;
   const moreFailed = more?.failedAttempt !== undefined;
+  const visibleLeading = page === 1 ? leadingItems : [];
+  const displayItems = [...visibleLeading, ...items];
 
   useEffect(() => {
     const marker = loadMarker.current;
@@ -164,7 +183,9 @@ export function CatalogList<T extends { id: number }>({
         title={title}
         backHref={backHref}
         titleRef={heading}
-        subtitle={data ? describe?.(data.total ?? data.items.length) : undefined}
+        subtitle={data
+          ? describe?.((data.total ?? data.items.length) + visibleLeading.length)
+          : undefined}
       />
       {before}
       <div ref={results} aria-busy={loading}>
@@ -180,17 +201,17 @@ export function CatalogList<T extends { id: number }>({
           }>
             Couldn’t load titles.
           </TvEmptyState>
-        ) : data.items.length === 0 ? (
+        ) : displayItems.length === 0 ? (
           <TvEmptyState action={emptyAction || isTv ? (
             <TvFocusLink href={emptyAction?.href ?? backHref} className="inline-flex min-h-11 items-center px-4 font-semibold">
               {emptyAction?.label ?? (backHref === routes.home() ? "Back to Home" : "Browse collections")}
             </TvFocusLink>
           ) : undefined}>{empty}</TvEmptyState>
         ) : (
-          <TvGrid ref={grid}>{items.map(renderItem)}</TvGrid>
+          <TvGrid ref={grid}>{displayItems.map(renderItem)}</TvGrid>
         )}
       </div>
-      {isTv && items.length > 0 && nextPage !== null && (
+      {isTv && displayItems.length > 0 && nextPage !== null && (
         <div ref={loadMarker} className="min-h-px">
           {moreFailed ? (
             <div data-tv-row="" data-tv-content-row="" data-tv-whole-row="" className="mt-3 flex flex-wrap items-center gap-3">

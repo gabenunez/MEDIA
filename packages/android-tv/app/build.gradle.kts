@@ -48,8 +48,8 @@ android {
         applicationId = "com.media.app"
         minSdk = 21
         targetSdk = 34
-        versionCode = 58
-        versionName = "1.5.42"
+        versionCode = 59
+        versionName = "1.5.43"
         resValue("bool", "publish_launcher_watch_next", "true")
         resValue("bool", "allow_cleartext_server", "true")
         ndk {

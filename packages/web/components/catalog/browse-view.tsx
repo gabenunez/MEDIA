@@ -17,9 +17,13 @@ import { focusFirstContentItem } from "@/lib/tv-focus";
 import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { useTvMode } from "@/lib/tv-mode";
 import { TvGrid } from "@/components/tv/tv-row";
+import { useOptionalScanStatus } from "@/components/scan-status-provider";
 
 export function BrowseView() {
   const isTv = useTvMode();
+  const scanStatus = useOptionalScanStatus();
+  const catalogRevision = scanStatus?.catalogRevision ?? 0;
+  const pendingDownloads = scanStatus?.pendingDownloads ?? [];
   const [libraries, setLibraries] = useState<Library[]>([]);
   const [decks, setDecks] = useState<LibraryDeck[]>([]);
   const [continueCount, setContinueCount] = useState(0);
@@ -50,7 +54,7 @@ export function BrowseView() {
         setLoading(false);
       });
     return () => { active = false; };
-  }, [isTv]);
+  }, [catalogRevision, isTv]);
 
   useEffect(() => {
     if (!isTv || loading) return;
@@ -61,8 +65,9 @@ export function BrowseView() {
     return <BrowseLoadingSkeleton />;
   }
 
+  const recentTitleCount = recentCount + pendingDownloads.length;
   const shortcutCount =
-    (continueCount > 0 ? 1 : 0) + (recentCount > 0 ? 1 : 0) + 1;
+    (continueCount > 0 ? 1 : 0) + (recentTitleCount > 0 ? 1 : 0) + 1;
   const totalEntries = shortcutCount + decks.length + libraries.length;
 
   return (
@@ -87,12 +92,12 @@ export function BrowseView() {
             }
           />
         )}
-        {recentCount > 0 && (
+        {recentTitleCount > 0 && (
           <TvBrowseCard
             layout="grid"
             href={routes.recentlyAdded()}
             title="Recently Added"
-            detail={`${recentCount} titles`}
+            detail={`${recentTitleCount} titles`}
             icon={
               <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <Sparkles className="h-6 w-6" />
@@ -126,7 +131,7 @@ export function BrowseView() {
             key={`library-${lib.id}`}
             href={routes.library(lib.id)}
             title={lib.name}
-            detail={`${lib.type === "movies" ? "Movies" : "TV"} · ${lib.itemCount ?? 0} titles`}
+            detail={`${lib.type === "movies" ? "Movies" : "TV"} · ${(lib.itemCount ?? 0) + pendingDownloads.filter((item) => item.libraryId === lib.id).length} titles`}
             icon={
               <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <LibraryIcon type={lib.type} />

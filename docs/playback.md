@@ -15,6 +15,23 @@ The result is serialized as a versioned capability report and sent with `GET /ap
 
 Native Android TV playback continues to use ExoPlayer's native codec path, which can decode formats a WebView cannot.
 
+
+### Native Android TV buffering
+
+Android TV sizes ExoPlayer's buffer from available heap and system memory. Original 4K streams start buffering at the saved playback position and wait for up to 8 seconds of video before they start, depending on device memory. Recovery after a stall can wait for up to 10 seconds. This gives high bitrate scenes room to play through short drops in download speed without changing video quality. On devices with enough memory, UHD keeps a 160 MB allocator floor for large HLS segments and can buffer a minute or more within its byte limit. Low-RAM devices remain capped at 24 MB. Progressive reads use bounded HTTP ranges with a 20 second socket read timeout and a 25 second budget across active I/O calls. Intentional pauses while the playback buffer is full do not count. When native recovery restarts an HLS stream at the current position, MEDIA! stops the superseded remux session first so old encoders do not compete with the replacement.
+
+## Watch parties on the web
+
+1. Play a movie or episode in the web player and select **Watch party → Start watch party**. The video pauses at your current spot.
+2. Copy the invite link and send it to your guests. They open it in a browser, sign in if your server requires it, and select **Join party**. A browser may ask them to select **Play to join the host** before it can start video with sound.
+3. Check the guest count in the invite dialog or player toolbar, then press Play when you’re ready. Guests follow your play, pause, and seeks, including if they join after you start. Everyone can choose their own volume, subtitles, and quality.
+
+![The host sees two guests connected under the invite link; a guest sees the Join party screen.](../packages/site/public/screenshots/web-watch-party.webp)
+
+Guests need to be able to reach your MEDIA! server at the address in the invite. The link does not grant login or bypass profile restrictions. Everyone streams the video from your server, so make sure it has enough upload bandwidth and encoding capacity.
+
+A party covers one movie or episode at a time and is available in the browser. The count shows guest players connected now, excluding the host and anyone who has only opened the invite. An unexpected disconnect can take about 30 seconds to clear. Keep the host tab open to stay in sync. **End party** closes the invite for everyone. Closing the host tab or restarting the server also ends the party.
+
 ## Audio tracks
 
 Every audio stream reported by `ffprobe` is listed in the player. The desktop web player shows an audio button only when the file has more than one selectable track. Android TV exposes the same tracks in its Audio drawer.

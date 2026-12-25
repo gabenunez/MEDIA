@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   catalogCacheLife,
+  catalogNeedsRefresh,
   invalidateClientCatalogCache,
   libraryCountsSignature,
   mediaCacheLife,
@@ -45,6 +46,19 @@ describe("libraryCountsSignature", () => {
         { id: 2, itemCount: 4 },
       ]),
     );
+  });
+});
+
+describe("catalogNeedsRefresh", () => {
+  it("refreshes once when a running scan ends, even if title counts did not change", () => {
+    expect(catalogNeedsRefresh(null, { counts: "1:5", isScanning: false })).toBe(false);
+    expect(catalogNeedsRefresh({ counts: "1:5", isScanning: false }, { counts: "1:5", isScanning: true })).toBe(false);
+    expect(catalogNeedsRefresh({ counts: "1:5", isScanning: true }, { counts: "1:5", isScanning: false })).toBe(true);
+    expect(catalogNeedsRefresh({ counts: "1:5", isScanning: false }, { counts: "1:5", isScanning: false })).toBe(false);
+  });
+
+  it("refreshes when a completed scan is reflected only in changed counts", () => {
+    expect(catalogNeedsRefresh({ counts: "1:5", isScanning: false }, { counts: "1:6", isScanning: false })).toBe(true);
   });
 });
 

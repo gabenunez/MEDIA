@@ -4,7 +4,10 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ConfigManager } from "../config.js";
 import { DOWNLOAD_STABLE_MS } from "./download-files.js";
-import { PendingDownloadsService } from "./pending-downloads.js";
+import {
+  assignPendingDownloadLibraries,
+  PendingDownloadsService,
+} from "./pending-downloads.js";
 
 function managerFor(root: string | undefined): ConfigManager {
   return {
@@ -165,5 +168,45 @@ describe("PendingDownloadsService", () => {
 
     const missing = new PendingDownloadsService(managerFor(path.join(root, "missing")), { cacheTtlMs: 0 });
     expect(await missing.list()).toEqual([]);
+  });
+});
+
+describe("assignPendingDownloadLibraries", () => {
+  it("maps movies and episodes to their first matching library", () => {
+    const items = [
+      {
+        id: "m1",
+        kind: "movie" as const,
+        title: "Arrival",
+        year: 2016,
+        fileName: "Arrival.2016.mkv",
+        size: 10,
+        state: "downloading" as const,
+        lastActivityAt: "2026-01-01T00:00:00.000Z",
+      },
+      {
+        id: "e1",
+        kind: "episode" as const,
+        title: "The Office",
+        season: 2,
+        episode: 1,
+        fileName: "The.Office.S02E01.mkv",
+        size: 12,
+        state: "finishing" as const,
+        lastActivityAt: "2026-01-01T00:00:00.000Z",
+      },
+    ];
+
+    const assigned = assignPendingDownloadLibraries(items, [
+      { id: 8, type: "tv" },
+      { id: 3, type: "movies" },
+      { id: 9, type: "movies" },
+    ]);
+
+    expect(assigned.map((item) => [item.id, item.libraryId])).toEqual([
+      ["m1", 3],
+      ["e1", 8],
+    ]);
+    expect(assignPendingDownloadLibraries(items, [{ id: 8, type: "tv" }])[0].libraryId).toBeNull();
   });
 });

@@ -19,6 +19,7 @@ export const routes = {
     type ? `/favorites/${type}/` : "/favorites/",
   continueWatching: () => "/continue/",
   recentlyAdded: () => "/recent/",
+  watchParty: (id: string) => `/watch/party/${encodeURIComponent(id)}/`,
   profiles: () => "/profiles/",
   profilesSwitch: () => "/profiles/switch/",
   browse: () => "/browse/",

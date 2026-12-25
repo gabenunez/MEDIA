@@ -30,6 +30,12 @@ data class DeviceBufferProfile(
 object DeviceBufferBudget {
     /** Floor for normal devices while still leaving a usable hysteresis band. */
     const val MIN_TARGET_BYTES = 64L * 1024L * 1024L
+    /**
+     * UHD keyframe-aligned HLS segments can be ~50 MB. Keep enough allocator
+     * headroom for the active segment plus at least two more before stopping
+     * loads, even when the device reports transient memory pressure.
+     */
+    const val UHD_MIN_TARGET_BYTES = 160L * 1024L * 1024L
     /** Cap — avoid recreating the old unbounded ~512MB path. */
     const val MAX_TARGET_BYTES = 384L * 1024L * 1024L
     /** When ActivityManager reports active memory pressure, keep the ceiling tight. */
@@ -39,6 +45,7 @@ object DeviceBufferBudget {
 
     private const val HEAP_HEADROOM_FRACTION = 0.45
     private const val SYSTEM_AVAIL_FRACTION = 0.18
+    private const val UHD_MIN_FORWARD_BUFFER_MS = 60_000
 
     fun resolve(
         maxHeapBytes: Long,
@@ -65,8 +72,14 @@ object DeviceBufferBudget {
         target = target.coerceIn(MIN_TARGET_BYTES, MAX_TARGET_BYTES)
         if (lowRamDevice) {
             target = min(target, LOW_RAM_TARGET_BYTES)
-        } else if (lowMemory) {
-            target = min(target, LOW_MEMORY_TARGET_BYTES)
+        } else {
+            if (uhd) target = max(target, UHD_MIN_TARGET_BYTES)
+            if (lowMemory) {
+                target = min(
+                    target,
+                    if (uhd) UHD_MIN_TARGET_BYTES else LOW_MEMORY_TARGET_BYTES,
+                )
+            }
         }
 
         return if (uhd) {
@@ -86,14 +99,18 @@ object DeviceBufferBudget {
     private fun resolveUhd(target: Long, hls: Boolean): DeviceBufferProfile {
         // High 4K design bitrate — min must stay under this capacity.
         val capacityAt100Ms = durationMsForBytes(target, 100.0)
+        val minFloorMs = if (target >= UHD_MIN_TARGET_BYTES) 8_000 else 1_000
         val minMs =
             (capacityAt100Ms * 0.55)
                 .roundToInt()
-                .coerceIn(1_000, 28_000)
-                .coerceAtMost(max(1_000, capacityAt100Ms - 1_500))
+                .coerceIn(minFloorMs, 28_000)
+                .coerceAtMost(max(minFloorMs, capacityAt100Ms - 4_000))
         val maxFromBudget = durationMsForBytes(target, 55.0)
         val maxMs =
-            max(minMs + 12_000, maxFromBudget)
+            // The 55 Mbps estimate is a time guard for high-bitrate sources.
+            // Do not let it stop low-bitrate UHD before the real byte ceiling
+            // is reached; TimeBandLoadControl still stops at targetBufferBytes.
+            maxOf(minMs + 12_000, maxFromBudget, UHD_MIN_FORWARD_BUFFER_MS)
                 .coerceIn(minMs + 8_000, 96_000)
         val backMs =
             (minMs * 0.45)
@@ -110,7 +127,7 @@ object DeviceBufferBudget {
         val stallAhead =
             min(8_000L, (minMs * 0.55).roundToInt().toLong())
                 .coerceIn(500L, max(500L, (minMs - 500).toLong()))
-        val gates = playbackGates(minMs, hls)
+        val gates = playbackGates(minMs, hls, uhd = true)
 
         return if (hls) {
             DeviceBufferProfile(
@@ -203,9 +220,15 @@ object DeviceBufferBudget {
      * Lower the start gates rather than raising min (min must stay under the
      * byte ceiling at 4K bitrate).
      */
-    internal fun playbackGates(minBufferMs: Int, hls: Boolean): PlaybackGates {
-        val desiredAfter = if (hls) 10_000 else 5_000
-        val desiredStart = if (hls) 5_000 else 2_500
+    internal fun playbackGates(minBufferMs: Int, hls: Boolean, uhd: Boolean = false): PlaybackGates {
+        val desiredAfter = if (hls || uhd) 10_000 else 5_000
+        val desiredStart = when {
+            hls -> 5_000
+            // Original-quality UHD can briefly consume samples faster than
+            // the connection delivers them. Build a reserve before playing.
+            uhd -> 8_000
+            else -> 2_500
+        }
         val afterRebuffer = desiredAfter.coerceIn(1_000, minBufferMs)
         val playback = desiredStart.coerceIn(500, afterRebuffer)
         return PlaybackGates(playbackMs = playback, afterRebufferMs = afterRebuffer)

@@ -4942,10 +4942,11 @@
     filter: blur(0.45px) contrast(1.03);
   }
 
-  /* TV focus: keep the full artwork frame in flow and animate only its paint.
-     Focus fills that frame, so the remote target and its caption stay put. */
+  /* TV focus: keep the artwork frame in flow and animate only its paint.
+     Artwork rests slightly inset so focus visibly expands to fill the frame
+     without moving the remote target, caption, or neighboring cards. */
   .tv-ui {
-    --tv-art-rest-scale: 1;
+    --tv-art-rest-scale: 0.96;
     --tv-control-rest-scale: 0.96;
     --tv-scrub-focus-growth: 1.5;
     --tv-art-transition: scale 140ms ease-out, filter 140ms ease-out;
@@ -5021,7 +5022,7 @@
 
   /* Web uses the same artwork lift as TV, triggered by pointer or keyboard focus. */
   .catalog-ui {
-    --tv-art-rest-scale: 1;
+    --tv-art-rest-scale: 0.96;
     --tv-art-transition: scale 140ms ease-out, filter 140ms ease-out;
     --tv-control-transition: background-color 100ms ease-out, color 100ms ease-out;
     --tv-control-focus-bg: hsl(190 8% 29%);
@@ -5385,5 +5386,68 @@
     left: 0.875rem !important;
     width: auto !important;
     max-width: none !important;
+  }
+}
+
+/* In-progress downloads use generated placeholder art and stay outside the
+   D-pad focus graph because they cannot open or play until the file settles. */
+.tv-pending-download-scrim {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 34%, rgb(0 0 0 / .78) 100%);
+}
+
+.tv-pending-download-badge {
+  position: absolute;
+  z-index: 3;
+  left: 0.55rem;
+  bottom: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: calc(100% - 1.1rem);
+  padding: 0.3rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(4 18 20 / .84);
+  box-shadow: 0 2px 10px rgb(0 0 0 / .38);
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+}
+
+.tv-pending-download-progress {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 0.24rem;
+  overflow: hidden;
+  background: rgb(255 255 255 / .16);
+}
+
+.tv-pending-download-progress > span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  background: hsl(var(--primary));
+  animation: tv-pending-download-sweep 1.5s ease-in-out infinite;
+}
+
+@keyframes tv-pending-download-sweep {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(260%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-pending-download-progress > span {
+    width: 55%;
+    transform: none;
+    animation: none;
   }
 }

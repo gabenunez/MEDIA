@@ -21,6 +21,7 @@ import {
   SkipForward,
   Subtitles,
   Settings2,
+  Users,
   Volume1,
   Volume2,
   VolumeX,
@@ -117,6 +118,9 @@ import { VideoDisplayModeButton } from "@/components/video-display-mode-button";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useTvMode } from "@/lib/tv-mode";
 import { TvWatchView } from "@/components/tv/views/watch-view";
+import { WatchPartyDialog } from "@/components/watch-party-dialog";
+import { useWatchPartyGuest, useWatchPartyHost } from "@/lib/use-watch-party";
+import { partyPlaybackCorrection, projectedPartyPosition, type TimedWatchParty } from "@/lib/watch-party";
 import {
   cycleVideoDisplayMode,
   loadVideoDisplayMode,
@@ -148,14 +152,22 @@ export function WatchClient() {
   return <WatchDesktopClient />;
 }
 
-function WatchDesktopClient() {
+export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) {
   const isClient = useIsClient();
   const router = useRouter();
-  const { type, fileId, mediaId, routeStartSeconds, fromStart } = useWatchRouteParams();
+  const route = useWatchRouteParams();
+  const type = guest?.snapshot.type ?? route.type;
+  const fileId = guest?.snapshot.fileId ?? route.fileId;
+  const mediaId = guest ? String(guest.snapshot.mediaId) : route.mediaId;
+  const { routeStartSeconds, fromStart } = route;
+  const isPartyGuest = Boolean(guest);
+  const { room: guestRoom, status: guestStatus } = useWatchPartyGuest(guest);
+  const guestRoomRef = useRef(guestRoom);
+  guestRoomRef.current = guestRoom;
   const webHd = useWebHdArtwork();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const playbackRequestedRef = useRef(true);
+  const playbackRequestedRef = useRef(!guest);
   const isPlaybackRequested = useCallback(() => playbackRequestedRef.current, []);
   const videoARef = useRef<HTMLVideoElement | null>(null);
   const stagingVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -262,6 +274,30 @@ function WatchDesktopClient() {
   const creditsStartSeconds = creditsCountdownStartSeconds(creditsMarker, streamInfo?.durationMs ?? null);
   const [initialResumeSeconds, setInitialResumeSeconds] = useState<number | null>(null);
   const [videoDisplayMode, setVideoDisplayMode] = useState<VideoDisplayMode>("fit");
+  const [partyDialogOpen, setPartyDialogOpen] = useState(false);
+  const [guestNeedsPlay, setGuestNeedsPlay] = useState(false);
+  const guestPlayPendingRef = useRef(false);
+  const party = useWatchPartyHost(() => {
+    const video = videoRef.current;
+    const positionSeconds = optimisticAbsoluteSeconds ?? (
+      video && video.readyState >= 1
+        ? getPlaybackAbsoluteSeconds({
+          usingHls: usingHlsRef.current,
+          hlsStartOffset: hlsStartOffsetRef.current,
+          relativeSeconds: video.currentTime,
+        })
+        : lastStableAbsoluteSecondsRef.current
+    );
+    return {
+      positionSeconds,
+      playing: Boolean(playbackRequestedRef.current && video &&
+        !video.paused && !video.ended && !video.seeking && video.readyState >= 3 &&
+        !playbackBufferingRef.current && !error),
+    };
+  });
+  const inParty = isPartyGuest || Boolean(party.host);
+  const inPartyRef = useRef(inParty);
+  inPartyRef.current = inParty;
 
   useEffect(() => {
     setVideoDisplayMode(loadVideoDisplayMode());
@@ -399,13 +435,14 @@ function WatchDesktopClient() {
     mediaId,
     media: mediaDetail,
     creditsStartSeconds,
+    enabled: !inParty,
     onNavigate: (href) => router.push(href),
     onFinished: handlePlaybackFinished,
   });
 
   useDocumentTitle(title || null);
 
-  const desktopWatchPanelOpen = chapterMenuOpen || watchMenuOpen({
+  const desktopWatchPanelOpen = partyDialogOpen || chapterMenuOpen || watchMenuOpen({
     audioMenuOpen,
     subtitleMenuOpen,
     qualityMenuOpen,
@@ -766,7 +803,7 @@ function WatchDesktopClient() {
           positionMs,
           durationMs,
         });
-        if (fromStart) {
+        if (fromStart && !isPartyGuest) {
           void api.saveProgress({
             itemType: type,
             itemId: fileId,
@@ -774,7 +811,10 @@ function WatchDesktopClient() {
             durationMs: durationMs || undefined,
           });
         }
-        setInitialResumeSeconds(resumeSeconds);
+        const activeRoom = guestRoomRef.current;
+        setInitialResumeSeconds(activeRoom
+          ? Math.min(projectedPartyPosition(activeRoom), info.durationMs ? info.durationMs / 1000 : Infinity)
+          : resumeSeconds);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -785,7 +825,7 @@ function WatchDesktopClient() {
     return () => {
       cancelled = true;
     };
-  }, [fileId, type, routeStartSeconds, fromStart]);
+  }, [fileId, type, routeStartSeconds, fromStart, isPartyGuest]);
 
   useEffect(() => {
     setVolume(loadStoredVolume());
@@ -877,7 +917,7 @@ function WatchDesktopClient() {
       stableAbsoluteSeconds: lastStableAbsoluteSecondsRef.current,
     });
 
-    if (wasUsingHlsRef.current && !usingHls && !qualityHandoff) {
+    if (wasUsingHlsRef.current && !usingHls && !qualityHandoff && !inPartyRef.current) {
       void api.stopStream(fileId, type).catch(() => {});
     }
     if (!qualityHandoff) {
@@ -981,7 +1021,7 @@ function WatchDesktopClient() {
               wasUsingHlsRef.current = usingHls;
               setActiveVideoSlot((slot) => (slot === "a" ? "b" : "a"));
               if (shouldStopOutgoingHls) {
-                void api.stopStream(fileId, type).catch(() => {});
+                if (!inPartyRef.current) void api.stopStream(fileId, type).catch(() => {});
               }
             },
           });
@@ -1051,6 +1091,7 @@ function WatchDesktopClient() {
       stopStartupWatch = observeWebPlaybackStartup({
         video,
         timeoutMs: HLS_STARTUP_TIMEOUT_MS,
+        allowPausedReady: isPartyGuest,
         onReady: () => {
           playbackBufferingRef.current = false;
           setBuffering(false);
@@ -1109,7 +1150,7 @@ function WatchDesktopClient() {
       if (qualityHandoffRef.current) return;
       releaseVideo();
     };
-  }, [fileId, type, quality, streamGeneration, initialResumeSeconds, streamInfo, isPlaybackRequested, playbackAudioTrackIndex, burnSubtitleId]);
+  }, [fileId, type, quality, streamGeneration, initialResumeSeconds, streamInfo, isPlaybackRequested, playbackAudioTrackIndex, burnSubtitleId, isPartyGuest]);
 
   // Keep the buffer status bar in sync on a steady cadence. Buffer events
   // (`progress`, hls.js BUFFER_APPENDED) are sparse and browser-throttled, and
@@ -1127,14 +1168,14 @@ function WatchDesktopClient() {
   useEffect(() => {
     if (!Number.isSafeInteger(fileId) || fileId <= 0) return;
     return () => {
-      void api.stopStream(fileId, type).catch(() => {});
+      if (!inPartyRef.current) void api.stopStream(fileId, type).catch(() => {});
     };
   }, [fileId, type]);
 
   useEffect(() => {
     const onPageHide = (event: PageTransitionEvent) => {
       if (!fileId) return;
-      if (!event.persisted) {
+      if (!event.persisted && !inPartyRef.current) {
         void api.stopStream(fileId, type, { keepalive: true }).catch(() => {});
       }
 
@@ -1244,7 +1285,7 @@ function WatchDesktopClient() {
         };
         setIsPlaying(false);
         void saveProgressRef.current(true).then(() => {
-          notifyPlaybackEnded();
+          if (!inParty) notifyPlaybackEnded();
         });
       },
       onCurrentTime: (seconds) => {
@@ -1334,6 +1375,7 @@ function WatchDesktopClient() {
   }, [fileId, type, title, posterPath, mediaId, usingHlsPlayback, hlsStartOffset]);
 
   const setPlaybackRequested = useCallback((playing: boolean) => {
+    if (isPartyGuest) return;
     const video = videoRef.current;
     if (!video) return;
 
@@ -1346,7 +1388,7 @@ function WatchDesktopClient() {
       video.pause();
     }
     revealControls(playing);
-  }, [revealControls]);
+  }, [isPartyGuest, revealControls]);
 
   const handleCast = useCallback(async () => {
     const video = videoRef.current;
@@ -1395,7 +1437,7 @@ function WatchDesktopClient() {
   const currentChapterIndex = activeWatchChapterIndex(chapters,
     Math.round((optimisticAbsoluteSeconds ?? absoluteCurrentTime) * 1000));
   const currentChapter = chapters[currentChapterIndex];
-  const canOpenChapters = chapters.length > 0 && totalDurationSeconds > 0 && !error && !countdown;
+  const canOpenChapters = !isPartyGuest && chapters.length > 0 && totalDurationSeconds > 0 && !error && !countdown;
   useEffect(() => {
     if (!canOpenChapters) setChapterMenuOpen(false);
   }, [canOpenChapters]);
@@ -1436,9 +1478,9 @@ function WatchDesktopClient() {
       : 0;
 
   const seekToAbsolute = useCallback(
-    (targetSeconds: number) => {
+    (targetSeconds: number, silent = false) => {
       const video = videoRef.current;
-      if (!video || !totalDurationSeconds) return;
+      if (!video || !totalDurationSeconds || (isPartyGuest && !silent)) return;
 
       const clamped = Math.max(0, Math.min(targetSeconds, totalDurationSeconds));
       scrubberBufferSeekTargetRef.current = clamped;
@@ -1448,7 +1490,7 @@ function WatchDesktopClient() {
 
       if (!usingHlsPlayback) {
         video.currentTime = clamped;
-        revealControls(true);
+        if (!silent) revealControls(true);
         return;
       }
 
@@ -1462,18 +1504,58 @@ function WatchDesktopClient() {
       if (seekAction.kind === "restart") {
         requestStreamRestartAt(seekAction.absoluteSeconds);
         setBuffering(true);
-        revealControls(true);
+        if (!silent) revealControls(true);
         return;
       }
 
       video.currentTime = seekAction.relativeSeconds;
       setCurrentTime(seekAction.relativeSeconds);
-      revealControls(true);
+      if (!silent) revealControls(true);
     },
-    [totalDurationSeconds, usingHlsPlayback, revealControls, requestStreamRestartAt],
+    [totalDurationSeconds, usingHlsPlayback, revealControls, requestStreamRestartAt, isPartyGuest],
   );
 
   seekToAbsoluteRef.current = seekToAbsolute;
+
+  const playAsGuest = useCallback((fromGesture = false) => {
+    const video = videoRef.current;
+    if (!video || (guestPlayPendingRef.current && !fromGesture)) return;
+    playbackRequestedRef.current = true;
+    guestPlayPendingRef.current = true;
+    void video.play().then(() => setGuestNeedsPlay(false), (reason: unknown) => {
+      if (reason instanceof DOMException && reason.name === "NotAllowedError") {
+        playbackRequestedRef.current = false;
+        setGuestNeedsPlay(true);
+      }
+    }).finally(() => { guestPlayPendingRef.current = false; });
+  }, []);
+
+  useEffect(() => {
+    if (!guestRoom) return;
+    const video = videoRef.current;
+    if (!video) return;
+    const playing = guestStatus === "connected" && guestRoom.snapshot.playing;
+    if (!playing) {
+      playbackRequestedRef.current = false;
+      if (!video.paused) video.pause();
+      if (video.playbackRate !== 1) video.playbackRate = 1;
+    }
+    if (guestStatus !== "connected" || error || !totalDurationSeconds ||
+        video.readyState < 1 || video.seeking || qualityHandoffInFlightRef.current) return;
+    const target = Math.min(totalDurationSeconds, projectedPartyPosition(guestRoom));
+    const current = getPlaybackAbsoluteSeconds({
+      usingHls: usingHlsRef.current,
+      hlsStartOffset: hlsStartOffsetRef.current,
+      relativeSeconds: video.currentTime,
+    });
+    const correction = partyPlaybackCorrection(target - current, playing);
+    if (correction.seek) seekToAbsolute(target, true);
+    if (video.playbackRate !== correction.rate) video.playbackRate = correction.rate;
+    if (playing && video.paused && !guestNeedsPlay && target < totalDurationSeconds - 0.1) {
+      // Don't start an outgoing element while an HLS seek is replacing it.
+      if (!correction.seek) playAsGuest();
+    }
+  }, [guestRoom, guestStatus, error, totalDurationSeconds, seekToAbsolute, activeVideoSlot, guestNeedsPlay, playAsGuest]);
 
   usePlaybackActivity(Boolean(streamInfo && !error && isPlaying));
   usePlaybackPresence({
@@ -1530,10 +1612,11 @@ function WatchDesktopClient() {
     subtitleSearchOpen ||
     detailsOpen;
   const togglePlay = useCallback(() => {
+    if (isPartyGuest) return;
     const video = videoRef.current;
     if (!video) return;
     setPlaybackRequested(video.paused);
-  }, [setPlaybackRequested]);
+  }, [isPartyGuest, setPlaybackRequested]);
 
   const handleControlsBackdropClick = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
@@ -1548,6 +1631,7 @@ function WatchDesktopClient() {
     title,
     posterUrl,
     isPlaying,
+    enabled: !isPartyGuest,
     onPlay: () => setPlaybackRequested(true),
     onPause: () => setPlaybackRequested(false),
     onSeekBackward: () =>
@@ -1570,9 +1654,11 @@ function WatchDesktopClient() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (chapterMenuOpen || e.defaultPrevented) return;
+      if (isPartyGuest || partyDialogOpen || chapterMenuOpen || e.defaultPrevented) return;
       const target = e.target as HTMLElement;
       if (
+        target.tagName === "BUTTON" ||
+        target.tagName === "A" ||
         target.tagName === "INPUT" ||
         target.tagName === "TEXTAREA" ||
         target.tagName === "SELECT" ||
@@ -1605,7 +1691,7 @@ function WatchDesktopClient() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [togglePlay, absoluteCurrentTime, optimisticAbsoluteSeconds, chapterMenuOpen]);
+  }, [togglePlay, absoluteCurrentTime, optimisticAbsoluteSeconds, chapterMenuOpen, partyDialogOpen, isPartyGuest]);
 
   const toggleFullscreen = () => {
     if (!containerRef.current) return;
@@ -1699,6 +1785,7 @@ function WatchDesktopClient() {
             activeVideoSlot !== "a" && "pointer-events-none opacity-0",
           )}
           controls={false}
+          disableRemotePlayback={inParty}
           playsInline
           preload={streamInfo ? "auto" : "metadata"}
           onClick={togglePlay}
@@ -1712,6 +1799,7 @@ function WatchDesktopClient() {
             activeVideoSlot !== "b" && "pointer-events-none opacity-0",
           )}
           controls={false}
+          disableRemotePlayback={inParty}
           playsInline
           preload="auto"
           onClick={togglePlay}
@@ -1746,15 +1834,15 @@ function WatchDesktopClient() {
 
       {showBufferingBar && <div className="watch-buffering-bar" aria-hidden="true" />}
 
-      <PlaybackSkipPrompt
+      {!isPartyGuest && <PlaybackSkipPrompt
         marker={activeSkipMarker}
         onSkip={(marker) => seekToAbsolute(playbackMarkerSkipTargetSeconds(marker, totalDurationSeconds))}
         raised={showControls}
         besideNextEpisode={Boolean(countdown && countdownLabel)}
         faded={skipPromptFaded}
-      />
+      />}
 
-      {countdown && countdownLabel && (
+      {!inParty && countdown && countdownLabel && (
         <NextEpisodeCountdownOverlay
           countdown={countdown}
           label={countdownLabel}
@@ -1832,7 +1920,7 @@ function WatchDesktopClient() {
         <div className="watch-chrome-top px-4 pb-12 pt-4 sm:px-6 sm:pt-5">
           <div className="mx-auto flex max-w-7xl items-center gap-3">
             <WatchControlHint
-              label={mediaId ? "Back to details" : "Back home"}
+              label={isPartyGuest ? "Leave party" : mediaId ? "Back to details" : "Back home"}
               placement="below"
             >
               <Button
@@ -1843,7 +1931,7 @@ function WatchDesktopClient() {
               >
                 <Link
                   href={mediaId ? routes.media(parseInt(mediaId, 10)) : routes.home()}
-                  aria-label={mediaId ? "Back to details" : "Back home"}
+                  aria-label={isPartyGuest ? "Leave party" : mediaId ? "Back to details" : "Back home"}
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </Link>
@@ -1854,11 +1942,36 @@ function WatchDesktopClient() {
                 {title}
               </p>
               <p className="watch-meta mt-0.5 truncate">
-                {qualityLabel(quality, streamInfo?.height ?? null, streamInfo?.width ?? null)}
-                {formatDynamicRangeChromeSuffix(streamInfo?.dynamicRange)}
-                {activeSubtitle !== null && " · Subtitles on"}
+                {isPartyGuest
+                  ? "Watch party · " + (guestStatus === "connected" ? "Host controls playback" :
+                    guestStatus === "ended" ? "Party ended" : "Reconnecting")
+                  : <>
+                    {qualityLabel(quality, streamInfo?.height ?? null, streamInfo?.width ?? null)}
+                    {formatDynamicRangeChromeSuffix(streamInfo?.dynamicRange)}
+                    {activeSubtitle !== null && " · Subtitles on"}
+                  </>}
               </p>
             </div>
+            {!isPartyGuest && (party.host || (streamInfo && !error && playbackHasBegun)) && (
+              <WatchControlHint label="Watch party" placement="below">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn("watch-control-btn shrink-0", party.host && "border-primary/70 bg-primary/15 text-white")}
+                  onClick={() => setPartyDialogOpen(true)}
+                  aria-label="Watch party"
+                  aria-description={party.guestCountLabel ? `${party.guestCountLabel} connected` : undefined}
+                  aria-haspopup="dialog"
+                >
+                  <Users className="h-4 w-4" aria-hidden="true" />
+                  {party.host && party.guestCountLabel ? (
+                    <span>{party.guestCountLabel}</span>
+                  ) : (
+                    <span className="hidden sm:inline">{party.host ? "Hosting party" : "Watch party"}</span>
+                  )}
+                </Button>
+              </WatchControlHint>
+            )}
             <WatchControlHint label="Details" placement="below">
               <Button
                 variant="ghost"
@@ -1879,7 +1992,7 @@ function WatchDesktopClient() {
           </div>
         </div>
 
-        {showControls && !isPlaying && playbackHasBegun && !error && (
+        {!isPartyGuest && showControls && !isPlaying && playbackHasBegun && !error && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <WatchControlHint label="Play">
               <Button
@@ -1974,7 +2087,7 @@ function WatchDesktopClient() {
                   max={100}
                   step={0.1}
                   value={displayedProgress}
-                  disabled={!totalDurationSeconds}
+                  disabled={!totalDurationSeconds || isPartyGuest}
                   onChange={(e) => {
                     // The native slider still handles keyboard and assistive input.
                     if (scrubPointerIdRef.current === null) handleScrubCommit(e.currentTarget.valueAsNumber);
@@ -2004,6 +2117,7 @@ function WatchDesktopClient() {
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="flex items-center gap-1 sm:gap-2">
+                {!isPartyGuest && <>
                 <WatchControlHint label="Back 10 seconds">
                   <Button
                     variant="ghost"
@@ -2041,6 +2155,7 @@ function WatchDesktopClient() {
                     <SkipForward className="h-5 w-5" />
                   </Button>
                 </WatchControlHint>
+                </>}
 
                 <span className="watch-scrub-time ml-1 min-w-[4.5rem] font-mono tabular-nums sm:hidden">
                   {formatDuration(displayedAbsoluteTime * 1000)}
@@ -2371,6 +2486,7 @@ function WatchDesktopClient() {
                   )}
                 </div>
 
+                {!inParty && <>
                 <CastButton onCast={handleCast} className="watch-control-btn" />
 
                 <AirPlayButton
@@ -2380,6 +2496,7 @@ function WatchDesktopClient() {
                 />
 
                 <TvCastButton onCast={handleTvCast} className="watch-control-btn" />
+                </>}
 
                 <WatchControlHint label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}>
                   <Button
@@ -2401,6 +2518,37 @@ function WatchDesktopClient() {
           </div>
         </div>
       </div>
+
+      {!isPartyGuest && (
+        <WatchPartyDialog
+          playerRef={containerRef}
+          open={partyDialogOpen}
+          onOpenChange={setPartyDialogOpen}
+          party={party}
+          onStart={() => {
+            setPlaybackRequested(false);
+            void party.start(type, fileId);
+          }}
+        />
+      )}
+
+      {isPartyGuest && (guestStatus !== "connected" || !guestRoom?.snapshot.playing || guestNeedsPlay) && (
+        <div className={cn(
+          "pointer-events-none absolute inset-x-4 z-30 flex justify-center text-center",
+          guestStatus === "ended" ? "inset-y-0 items-center" : "top-24",
+        )}>
+          <div role="status" className="pointer-events-auto max-w-sm rounded-xl border border-white/15 bg-black/85 px-4 py-3 text-sm text-white">
+            {guestStatus === "ended" ? (
+              <>
+                <p className="mb-3">This watch party has ended.</p>
+                <Button asChild><Link href={backHref}>Leave party</Link></Button>
+              </>
+            ) : guestStatus === "reconnecting" ? "Reconnecting to the watch party…"
+              : !guestRoom?.snapshot.playing ? "Waiting for the host to play."
+              : <Button onClick={() => playAsGuest(true)}>Play to join the host</Button>}
+          </div>
+        </div>
+      )}
 
       {chapterMenuOpen && canOpenChapters && (
         <WatchChaptersPanel

@@ -53,7 +53,7 @@ fun authenticatedMediaSourceFactory(
     sessionToken: String?,
     transferListener: DiagTransferListener? = null,
     chunkBytes: Long = 0L,
-    readTimeoutMs: Int = if (chunkBytes > 0L) 45_000 else 120_000,
+    readTimeoutMs: Int = if (chunkBytes > 0L) 20_000 else 120_000,
     allowCleartext: Boolean = true,
 ): DefaultMediaSourceFactory {
     val authed = AuthenticatedHttpDataSourceFactory(sessionToken, transferListener, readTimeoutMs, allowCleartext)

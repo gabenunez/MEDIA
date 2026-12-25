@@ -46,7 +46,6 @@ class NativePlayerManager(
     private val handler = Handler(Looper.getMainLooper())
     private val allowCleartextServer = playerView.resources.getBoolean(R.bool.allow_cleartext_server)
     private var player: ExoPlayer? = null
-    private var seekApplied = false
     private var serverUrl: String = ""
     private var sessionToken: String? = null
     private var currentPayload: PlaybackPayload? = null
@@ -151,7 +150,6 @@ class NativePlayerManager(
         this.serverUrl = serverUrl
         this.sessionToken = sessionToken
         currentPayload = payload
-        seekApplied = false
         watchNextEngagedAtMs = null
         playbackEnded = false
         lastPlaybackPositionMs = 0L
@@ -241,7 +239,10 @@ class NativePlayerManager(
         )
 
         attachPlaybackListeners(exoPlayer, payload)
-        preparePlaybackSource(exoPlayer, payload)
+        // Buffer at the resume point immediately. Seeking after STATE_READY
+        // fills the startup reserve at the beginning and throws it away.
+        val startPositionMs = if (payload.isHls) 0L else (payload.startSeconds * 1000).toLong()
+        preparePlaybackSource(exoPlayer, payload, startPositionMs.coerceAtLeast(0L))
         exoPlayer.playWhenReady = inForeground
 
         handler.removeCallbacks(progressRunnable)
@@ -319,13 +320,6 @@ class NativePlayerManager(
                     when (playbackState) {
                         Player.STATE_READY -> {
                             hasReachedReady = true
-                            if (!payload.isHls && payload.startSeconds > 0 && !seekApplied) {
-                                val startMs = (payload.startSeconds * 1000).toLong()
-                                markPlaybackProgress(startMs)
-                                lastUserSeekAtMs = System.currentTimeMillis()
-                                seekApplied = true
-                                exoPlayer.seekTo(startMs)
-                            }
                             updateContentFrameRate(exoPlayer)
                             updateHdrOutput(exoPlayer)
                             applySdUpscaleEffect(exoPlayer)
@@ -525,7 +519,6 @@ class NativePlayerManager(
         stagingPayload = null
 
         currentPayload = payload
-        seekApplied = true
         playbackEnded = false
         lastPlaybackPositionMs = incoming.currentPosition
         lastPlaybackProgressAtMs = System.currentTimeMillis()
@@ -1114,15 +1107,10 @@ class NativePlayerManager(
         }
     }
 
-    private fun preparePlaybackSource(exoPlayer: ExoPlayer, payload: PlaybackPayload) {
-        val mediaItem = buildMediaItem(payload)
-        if (payload.isHls) {
-            // A growing on-demand playlist looks live to ExoPlayer. Start at
-            // its first segment; any resume or seek offset is already in the URL.
-            exoPlayer.setMediaItem(mediaItem, 0L)
-        } else {
-            exoPlayer.setMediaItem(mediaItem)
-        }
+    private fun preparePlaybackSource(exoPlayer: ExoPlayer, payload: PlaybackPayload, startPositionMs: Long = 0L) {
+        // For HLS use zero: a growing playlist looks live and already has its
+        // resume offset in the URL. The default live position skips segments.
+        exoPlayer.setMediaItem(buildMediaItem(payload), startPositionMs)
         exoPlayer.prepare()
     }
 

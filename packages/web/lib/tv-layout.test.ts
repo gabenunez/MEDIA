@@ -293,7 +293,9 @@ describe("web desktop max-width container", () => {
     expect(poster).toContain('artworkFit === "cover" ? "object-cover" : "object-contain"');
     expect(continuePoster).toContain('artworkFit={fillArtwork ? "cover" : "contain"}');
     expect(continueView).toContain("fillArtwork");
-    expect(css.match(/--tv-art-rest-scale:\s*1;/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(css.match(/--tv-art-rest-scale:\s*0\.96;/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(css).toContain("scale: var(--tv-art-rest-scale);");
+    expect(css).toMatch(/\[data-tv-focused\][^{]*:is\(\.tv-poster-art, \.tv-episode-still\)\s*\{[^}]*scale:\s*1;/);
     expect(css).not.toContain("--tv-art-rest-scale: 0.935");
   });
 

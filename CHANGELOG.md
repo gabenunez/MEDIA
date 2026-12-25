@@ -2,9 +2,75 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.3 - 2026-12-25
+
+MEDIA! 1.1.3 brings web watch parties, live download cards, and smoother original 4K playback on Android TV to the stable channel.
+
+- **Watch together in the browser.** Share a movie or episode with guests who can access your MEDIA! server. Guests follow the host’s play, pause, and seeks, and the host can see how many people have joined.
+- **See downloads as soon as they begin.** Downloads from a configured folder appear on Home, Recently Added, and the matching library. Completed files are linked and scanned automatically. Incomplete downloads are hidden from child profiles.
+- **Keep original 4K quality on Android TV.** The TV app builds a reserve at your saved position and lets the buffer refill without treating a normal loading pause as a network timeout. There is no automatic fallback to 1080p.
+- **Bring back poster focus.** Posters and episode art expand on Android TV focus and web hover without moving neighboring cards or captions.
+
+Get the Android TV playback changes with app version **1.5.43**. For server updates, use **Settings → System → Updates** on Linux or source installs, or pull `ghcr.io/gabenunez/media:v1.1.3` and recreate your Docker container. Keep your existing data and configuration mounts.
+
+## 1.1.3-beta.3 - 2026-12-25
+
+> **Beta release.** Downloads now appear while they are active and enter the library automatically when finished, while 4K Android TV playback can use a deeper source-quality buffer.
+
+### Downloads
+
+- Automatically links completed files from the configured download folder, starts the matching library scan, and retires the temporary download card once the real title is available.
+- Shows active movies and episodes immediately on Home, Recently Added, and their matching movie or TV library as non-playable generated-art cards with downloading, unpacking, or finishing status.
+- Keeps incomplete files hidden from child profiles and refreshes open catalog views when a scan finishes.
+- Added an end-to-end download promotion check covering pending visibility, automatic linking, scanning, and final library visibility.
+
+### Android TV playback
+
+- Let the full 4K ExoPlayer memory budget fill for up to 60 seconds instead of stopping at the previous roughly 24 second time band, while retaining the allocator byte ceiling for high-bitrate sources.
+- Original 4K playback builds up to 8 seconds of video at the saved position before starting and up to 10 seconds after a stall, depending on available memory.
+- Progressive HTTP ranges have a 20 second socket read timeout and a 25 second budget across active reads. Pausing requests while the playback buffer is full no longer counts toward that budget.
+- Added regression coverage that prevents native UHD playback failures from automatically changing quality or selecting 1080p.
+
+### Documentation and website
+
+- Updated the README, playback guide, Android TV quality checklist, website highlights, and release artwork for immediate download cards and the deeper 4K buffer.
+
+## 1.1.3-beta.2 - 2026-12-24
+
+> **Beta release.** Restored the TV poster focus animation and fixed recurring 4K Android TV buffering caused by an undersized native buffer.
+
+### Android TV playback
+
+- Restored a 160 MB UHD ExoPlayer allocator floor and an 8 second UHD minimum buffer when memory allows, enough for multiple keyframe-aligned 4K HLS segments that can reach roughly 50 MB each.
+- Kept the 24 MB ceiling for low-RAM devices and the tighter HD policy under active memory pressure.
+- Stopped superseded native HLS sessions before recovery starts a new stream at the current position, preventing competing remux processes from accumulating during recovery.
+
+### Artwork
+
+- Restored the 96 percent to 100 percent poster and episode artwork expansion on Android TV focus and web hover while keeping captions and neighboring cards in place.
+- Added regression coverage for the restored focus scale and the 4K multi-segment buffer requirement.
+
+### Documentation and website
+
+- Updated the README, promotional site, playback guide, and Android TV quality checklist for poster focus growth and 4K buffering behavior.
+- Included the latest main documentation, privacy, and rights-cleared screenshot updates in the beta line.
+
+## 1.1.3-beta.1 - 2026-12-24
+
+> **Beta release.** Optional prerelease build.
+
+- Added watch parties for movies and episodes in the web player. Share an invite so guests on the same server can join and follow the host’s play, pause, and seeks.
+- Guests use their existing server access and profile, and can choose their own volume, subtitles, and quality.
+- Hosts see how many guests are connected in the invite dialog and player toolbar.
+
+To try it, open a movie or episode in the web player and select **Watch party**. Guests need access to the same MEDIA! server.
+
+- **Linux and source installs:** Enable **Beta releases** under **Settings → System → Updates**, or run `MEDIA_RELEASE_TAG=v1.1.3-beta.1 bash scripts/update.sh`.
+- **Docker:** Set the image to `ghcr.io/gabenunez/media:v1.1.3-beta.1`, then run `docker compose pull && docker compose up -d`.
+
 ## 1.1.2 - 2026-12-24
 
-MEDIA! 1.1.2 is the latest stable release. It brings the complete 1.1.2 beta line into the default stable channel, adding IntroDB playback markers, resumable background analysis, more reliable playback and subtitles, sharper artwork, and a clearer web season picker.
+MEDIA! 1.1.2 brought the complete 1.1.2 beta line into the default stable channel, adding IntroDB playback markers, resumable background analysis, more reliable playback and subtitles, sharper artwork, and a clearer web season picker.
 
 ### Playback and markers
 
