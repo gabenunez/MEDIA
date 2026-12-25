@@ -1291,6 +1291,15 @@ export type NativeSeekStallWatchdogAction =
   | "allow-soft-recovery"
   | "allow-fail-through";
 
+/** The backup watchdog measures time without progress, not time spent refilling. */
+export function updateNativeMidBufferWatchdog(
+  previousMs: number | null,
+  options: { buffering: boolean; progressing?: boolean; nowMs: number },
+): number | null {
+  if (!options.buffering) return null;
+  return previousMs === null || options.progressing ? options.nowMs : previousMs;
+}
+
 /** True when mid-playback buffering has been continuous long enough to escalate. */
 export function shouldFailThroughContinuousMidBuffer(options: {
   bufferingMidPlayback: boolean;

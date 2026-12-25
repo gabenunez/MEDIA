@@ -22,6 +22,7 @@ import {
   RECOVERY_FORGIVE_PROGRESS_SECONDS,
   recordMidPlaybackRebuffer,
   resolveGrowingEdgePlaybackRate,
+  updateNativeMidBufferWatchdog,
   shouldFailThroughContinuousMidBuffer,
   resolveSeekStallWatchdogAction,
   NATIVE_SEEK_STALL_SUPPRESS_MS,
@@ -1451,6 +1452,21 @@ describe("recordMidPlaybackRebuffer", () => {
 });
 
 describe("shouldFailThroughContinuousMidBuffer", () => {
+  it("leaves a long original 4K refill alone until playable samples stop arriving", () => {
+    let anchor: number | null = null;
+    for (const nowMs of [1_000, 9_000, 17_000, 25_000, 33_000]) {
+      anchor = updateNativeMidBufferWatchdog(anchor, { buffering: true, progressing: true, nowMs });
+      expect(shouldFailThroughContinuousMidBuffer({
+        bufferingMidPlayback: true, bufferingStartedAtMs: anchor, nowMs,
+      })).toBe(false);
+    }
+    anchor = updateNativeMidBufferWatchdog(anchor, { buffering: true, nowMs: 54_000 });
+    expect(shouldFailThroughContinuousMidBuffer({
+      bufferingMidPlayback: true, bufferingStartedAtMs: anchor, nowMs: 54_000,
+    })).toBe(true);
+    expect(updateNativeMidBufferWatchdog(anchor, { buffering: false, nowMs: 55_000 })).toBeNull();
+  });
+
   it("escalates only after continuous mid-buffering past the timeout", () => {
     expect(
       shouldFailThroughContinuousMidBuffer({

@@ -2,6 +2,27 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.4 - 2026-12-25
+
+MEDIA! 1.1.4 brings the Android TV 4K playback fixes from v1.1.4-beta.1 to the stable channel.
+
+- Original 4K refills earlier within the same memory limit. On slower connections, the TV builds a larger reserve before starting to help the stream play through short drops in download speed.
+- The player stays on the original stream while playable video is arriving. Short refills no longer trigger unnecessary restarts or a switch to HLS.
+- Updated Media3 to fix the HEVC segment error that could cause HLS playback to restart repeatedly.
+
+The same 4K movie passed all previous failure points on a Hisense at original quality. Use Android TV app **1.5.44** for the native fixes. Update the server from **Settings → System → Updates**, or pull `ghcr.io/gabenunez/media:v1.1.4` if you use Docker. Keep your existing data and configuration mounts.
+
+## 1.1.4-beta.1 - 2026-12-25
+
+> **Beta release.** Original 4K playback on Android TV builds more buffer on slower connections and recovers from short drops without restarting in another format.
+
+- Refill original 4K earlier without raising the memory limit. When a connection barely keeps up, the TV builds a larger startup reserve at the saved position before playing.
+- Keep fetching the original stream while each refill is adding playable video. The TV and web backup watchdog no longer treat those refills as stalled playback.
+- Update Android TV to Media3 1.6.1 to fix duplicate HEVC samples at the end of HLS segments. The previous player could throw a source error and restart repeatedly after a remux.
+- Verified the original 4K movie on a Hisense through all previous stall points, with 19 seconds buffered at the old crash point. The same 4K HLS remux also crossed the segment boundary that previously failed.
+
+Use Android TV app **1.5.44** for the native playback fixes. Enable **Beta releases** under **Settings → System → Updates** for the server and web changes, or pin Docker to `ghcr.io/gabenunez/media:v1.1.4-beta.1`.
+
 ## 1.1.3 - 2026-12-25
 
 MEDIA! 1.1.3 brings web watch parties, live download cards, and smoother original 4K playback on Android TV to the stable channel.
