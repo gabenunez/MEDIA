@@ -55,11 +55,15 @@ fun authenticatedMediaSourceFactory(
     chunkBytes: Long = 0L,
     readTimeoutMs: Int = if (chunkBytes > 0L) 20_000 else 120_000,
     allowCleartext: Boolean = true,
+    progressiveLookAhead: Boolean = false,
 ): DefaultMediaSourceFactory {
     val authed = AuthenticatedHttpDataSourceFactory(sessionToken, transferListener, readTimeoutMs, allowCleartext)
     val factory: HttpDataSource.Factory =
         if (chunkBytes > 0L) {
-            ChunkedHttpDataSourceFactory(authed, chunkBytes)
+            val readAhead = if (progressiveLookAhead) {
+                AuthenticatedHttpDataSourceFactory(sessionToken, null, readTimeoutMs, allowCleartext)
+            } else null
+            ChunkedHttpDataSourceFactory(authed, chunkBytes, readAhead)
         } else {
             authed
         }

@@ -195,6 +195,7 @@ class NativePlayerManager(
                 transferListener = diagTransfers,
                 chunkBytes = setup.progressiveChunkBytes,
                 allowCleartext = allowCleartextServer,
+                progressiveLookAhead = setup.progressiveLookAhead,
             )
         // Fill until the time or byte limit, then leave room before refilling.
         // For UHD direct play, refill above the emergency low watermark when
@@ -421,6 +422,7 @@ class NativePlayerManager(
                 transferListener = diagTransfers,
                 chunkBytes = setup.progressiveChunkBytes,
                 allowCleartext = allowCleartextServer,
+                progressiveLookAhead = setup.progressiveLookAhead,
             )
         val loadControl = setup.loadControl
         val exoPlayer =
@@ -596,6 +598,7 @@ class NativePlayerManager(
         val loadControl: TimeBandLoadControl,
         val transferStallAheadMs: Long,
         val progressiveChunkBytes: Long,
+        val progressiveLookAhead: Boolean,
     )
 
     private fun resolveDeviceBufferProfile(hls: Boolean, uhd: Boolean): DeviceBufferProfile {
@@ -645,21 +648,25 @@ class NativePlayerManager(
                 hls = payload.isHls,
                 uhd = payload.isUhd,
             )
+        val lookAhead = payload.isUhd && !payload.isHls &&
+            profile.targetBufferBytes >= DeviceBufferBudget.UHD_MIN_TARGET_BYTES
+        val allocatorBytes = profile.targetBufferBytes - if (lookAhead) OrderedRangeReadAhead.MAX_BYTES else 0
         val loadControl =
             TimeBandLoadControl.create(
                 profile.minBufferMs,
                 profile.maxBufferMs,
                 profile.bufferForPlaybackMs,
                 profile.bufferForPlaybackAfterRebufferMs,
-                profile.targetBufferBytes,
+                allocatorBytes,
                 profile.backBufferMs,
-                profile.targetBufferBytes,
+                allocatorBytes,
                 adaptiveUhdBuffering = payload.isUhd && !payload.isHls,
             )
         return LoadControlSetup(
             loadControl = loadControl,
             transferStallAheadMs = profile.transferStallAheadMs,
             progressiveChunkBytes = profile.progressiveChunkBytes,
+            progressiveLookAhead = lookAhead,
         )
     }
 
