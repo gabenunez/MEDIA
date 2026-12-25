@@ -186,6 +186,7 @@ describe("Fanart artwork", () => {
         kind: "movie",
         title: "Arrival",
         year: 2016,
+        libraryId: 1,
         fileName: "Arrival.2016.mkv",
         state: "downloading",
       }),

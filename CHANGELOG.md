@@ -2,6 +2,28 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.3-beta.3 - 2026-12-25
+
+> **Beta release.** Downloads now appear while they are active and enter the library automatically when finished, while 4K Android TV playback can use a deeper source-quality buffer.
+
+### Downloads
+
+- Automatically links completed files from the configured download folder, starts the matching library scan, and retires the temporary download card once the real title is available.
+- Shows active movies and episodes immediately on Home, Recently Added, and their matching movie or TV library as non-playable generated-art cards with downloading, unpacking, or finishing status.
+- Keeps incomplete files hidden from child profiles and refreshes open catalog views when a scan finishes.
+- Added an end-to-end download promotion check covering pending visibility, automatic linking, scanning, and final library visibility.
+
+### Android TV playback
+
+- Let the full 4K ExoPlayer memory budget fill for up to 60 seconds instead of stopping at the previous roughly 24 second time band, while retaining the allocator byte ceiling for high-bitrate sources.
+- Bounded each progressive 16 MB range to 20 seconds without data and 25 seconds total, so one slow socket reopens instead of consuming the entire UHD reserve.
+- Verified on the connected Hisense TV with the original Dolby Vision/HEVC source: the forward buffer grew beyond 38 seconds while loading stayed active, passing the previous 28 second ceiling without rebuffering.
+- Added regression coverage that prevents native UHD playback failures from automatically changing quality or selecting 1080p.
+
+### Documentation and website
+
+- Updated the README, playback guide, Android TV quality checklist, website highlights, and release artwork for immediate download cards and the deeper 4K buffer.
+
 ## 1.1.3-beta.2 - 2026-12-24
 
 > **Beta release.** Restored the TV poster focus animation and fixed recurring 4K Android TV buffering caused by an undersized native buffer.

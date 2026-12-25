@@ -46,6 +46,19 @@ interface DownloadDescription {
   episode?: number;
 }
 
+/** Attach each pending file to the first library that its alias will enter. */
+export function assignPendingDownloadLibraries(
+  items: PendingDownload[],
+  libraries: ReadonlyArray<{ id: number; type: "movies" | "tv" }>,
+): PendingDownload[] {
+  const movies = libraries.find((library) => library.type === "movies");
+  const tv = libraries.find((library) => library.type === "tv");
+  return items.map((item) => ({
+    ...item,
+    libraryId: (item.kind === "episode" ? tv : movies)?.id ?? null,
+  }));
+}
+
 function walkDownloadFiles(root: string): DownloadFile[] {
   const results: DownloadFile[] = [];
   const stack = [root];

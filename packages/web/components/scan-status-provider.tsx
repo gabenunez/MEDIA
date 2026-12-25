@@ -11,6 +11,12 @@ import {
 } from "react";
 import { api, type ServerStatus } from "@/lib/api";
 import type { PendingDownload } from "@media-app/shared";
+import {
+  catalogNeedsRefresh,
+  invalidateClientCatalogCache,
+  libraryCountsSignature,
+  type CatalogStatusSnapshot,
+} from "@/lib/catalog-cache";
 import { scanPollDelayMs } from "@/lib/scan-poll";
 import { isTvClient } from "@/lib/tv-mode-detect";
 
@@ -19,6 +25,8 @@ type ScanStatusContextValue = {
   activeScan: NonNullable<ServerStatus["activeScan"]> | null;
   pendingDownloads: PendingDownload[];
   isScanning: boolean;
+  /** Increments whenever a scan finishes or library counts change. */
+  catalogRevision: number;
   refresh: () => Promise<ServerStatus | null>;
 };
 
@@ -27,7 +35,9 @@ const ScanStatusContext = createContext<ScanStatusContextValue | null>(null);
 
 export function ScanStatusProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<ServerStatus | null>(null);
+  const [catalogRevision, setCatalogRevision] = useState(0);
   const latestRefresh = useRef(0);
+  const previousCatalog = useRef<CatalogStatusSnapshot | null>(null);
   const activeScan =
     status?.activeScan?.status === "running" ? status.activeScan : null;
   const pendingDownloads = status?.pendingDownloads ?? EMPTY_PENDING_DOWNLOADS;
@@ -46,6 +56,19 @@ export function ScanStatusProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (!status) return;
+    const next = {
+      counts: libraryCountsSignature(status.libraries ?? []),
+      isScanning,
+    };
+    if (catalogNeedsRefresh(previousCatalog.current, next)) {
+      invalidateClientCatalogCache();
+      setCatalogRevision((revision) => revision + 1);
+    }
+    previousCatalog.current = next;
+  }, [isScanning, status]);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,6 +117,7 @@ export function ScanStatusProvider({ children }: { children: ReactNode }) {
         activeScan,
         pendingDownloads,
         isScanning,
+        catalogRevision,
         refresh,
       }}
     >

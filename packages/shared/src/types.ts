@@ -131,6 +131,8 @@ export interface PendingDownload {
   year?: number;
   season?: number;
   episode?: number;
+  /** First matching movie or TV library that will receive the finished file. */
+  libraryId?: number | null;
   fileName: string;
   size: number;
   state: PendingDownloadState;

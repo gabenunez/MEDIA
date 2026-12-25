@@ -22,6 +22,7 @@ import type {
   LibraryScanResult,
   MediaAudioTrack,
   MediaChapter,
+  PendingDownload,
   PlaybackMarker,
   ResolvedHardwareAccelerationBackend,
   ServerStatus,
@@ -107,6 +108,8 @@ export interface MediaItem {
   needsMatch?: boolean | null;
   matchConfidence?: number | null;
   watchedAt?: string | null;
+  /** Present only on temporary catalog tiles for an in-progress download. */
+  pendingDownload?: PendingDownload;
 }
 
 export interface MetadataSearchCandidate {

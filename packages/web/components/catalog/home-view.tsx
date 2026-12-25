@@ -24,6 +24,8 @@ import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { selectTvHomeSpotlight } from "@/lib/tv-home-spotlight";
 import { withBasePath } from "@/lib/base-path";
 import type { HomeData } from "@/lib/server-api";
+import { useOptionalScanStatus } from "@/components/scan-status-provider";
+import { pendingDownloadTile } from "@/lib/pending-downloads";
 
 const welcomeSeenKey = `media:welcome-seen:${withBasePath("/")}`;
 const firstViewingKey = `media:first-viewing:${withBasePath("/")}`;
@@ -75,6 +77,8 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const isTv = useTvMode();
   const { loading: authLoading, required, authenticated } = useAuth();
   const profileContext = useOptionalProfiles();
+  const scanStatus = useOptionalScanStatus();
+  const pendingDownloads = scanStatus?.pendingDownloads ?? [];
   const unlocked = !authLoading && (!required || authenticated);
   const usableInitialData =
     !profileContext || !profileContext.currentProfile || profileContext.currentProfile.id === 1
@@ -93,9 +97,16 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const continueWatching = data?.continueWatching ?? [];
   const recentlyAdded = data?.recentlyAdded ?? [];
   const favorites = data?.favorites ?? [];
+  const pendingTiles = pendingDownloads.map(pendingDownloadTile);
+  const pendingByLibrary = new Map<number, number>();
+  for (const item of pendingDownloads) {
+    if (item.libraryId == null) continue;
+    pendingByLibrary.set(item.libraryId, (pendingByLibrary.get(item.libraryId) ?? 0) + 1);
+  }
   const libraries = (data?.libraries ?? []).map((library) => {
     const live = status?.libraries.find((entry) => entry.id === library.id);
-    return live ? { ...library, itemCount: live.itemCount } : library;
+    const base = live ? { ...library, itemCount: live.itemCount } : library;
+    return { ...base, itemCount: (base.itemCount ?? 0) + (pendingByLibrary.get(library.id) ?? 0) };
   });
   const decks = data?.decks ?? [];
   const resume = continueWatching[0];
@@ -240,9 +251,15 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     continueWatching.length > 0 ||
     recentlyAdded.length > 0 ||
     favorites.length > 0 ||
+    pendingDownloads.length > 0 ||
     libraries.length > 0 ||
     decks.length > 0;
-  const liveLibraries = status?.libraries ?? libraries;
+  const liveLibraries = status
+    ? status.libraries.map((library) => ({
+        ...library,
+        itemCount: library.itemCount + (pendingByLibrary.get(library.id) ?? 0),
+      }))
+    : libraries;
   const firstRunSetup = !isTv && unlocked && data != null && !hasContent && !isScanning && liveLibraries.length === 0;
   const showProfileSetup = shouldShowProfileSetup({
     isTv,
@@ -349,7 +366,26 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   // Keep the first TV shelf stable when a scan adds titles. The hero already
   // covers the most recent watch, so only show the shelf if there is more.
   const continueFirst = moreToContinue.length > 0;
-  const previewShelf = moreToContinue.length ? "continue" : freshTitles.length ? "fresh" : "favorites";
+  const previewShelf = pendingTiles.length
+    ? "pending"
+    : moreToContinue.length
+      ? "continue"
+      : freshTitles.length
+        ? "fresh"
+        : "favorites";
+
+  const pendingShelf = pendingTiles.length > 0 ? (
+    <TvRow
+      key="pending"
+      title="Downloading now"
+      homeShelf
+      className="tv-home-preview-shelf tv-home-downloading-shelf"
+    >
+      {pendingTiles.map((item, index) => (
+        <TvPoster key={`pending-${item.pendingDownload?.id ?? item.id}`} item={item} layout="landscape" priority={index < 3} homeShelf />
+      ))}
+    </TvRow>
+  ) : null;
 
   const freshShelf = freshTitles.length > 0 ? (
     <TvRow
@@ -387,13 +423,14 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       ))}
     </TvRow>
   ) : null;
-  const hasTitleShelf = Boolean(freshShelf || continueShelf || favoriteTitles.length);
+  const hasTitleShelf = Boolean(pendingShelf || freshShelf || continueShelf || favoriteTitles.length);
 
   return (
     <div className="tv-home-page" data-home-enter={homeEntering ? "true" : undefined}>
       {spotlight && <TvHomeSpotlight featured={spotlight} tv={isTv} />}
       {!spotlight && <h1 className="sr-only">MEDIA!</h1>}
 
+      {pendingShelf}
       {continueFirst
         ? [continueShelf, freshShelf]
         : [freshShelf, continueShelf]}
@@ -418,7 +455,8 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
         (decks.length > 0 ||
           libraries.length > 0 ||
           continueWatching.length > 0 ||
-          recentlyAdded.length > 0) && (
+          recentlyAdded.length > 0 ||
+          pendingTiles.length > 0) && (
         <TvRow title="Browse" icon={<Layers />} className="tv-home-browse-shelf" homeShelf>
           {continueWatching.length > 0 && (
             <TvBrowseCard
@@ -432,11 +470,11 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
               }
             />
           )}
-          {recentlyAdded.length > 0 && (
+          {(recentlyAdded.length > 0 || pendingTiles.length > 0) && (
             <TvBrowseCard
               href={routes.recentlyAdded()}
               title="Recently Added"
-              detail={`${recentlyAdded.length} new titles`}
+              detail={`${recentlyAdded.length + pendingTiles.length} new titles`}
               icon={
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Sparkles className="h-4 w-4" />

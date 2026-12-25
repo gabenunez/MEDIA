@@ -45,6 +45,7 @@ object DeviceBufferBudget {
 
     private const val HEAP_HEADROOM_FRACTION = 0.45
     private const val SYSTEM_AVAIL_FRACTION = 0.18
+    private const val UHD_MIN_FORWARD_BUFFER_MS = 60_000
 
     fun resolve(
         maxHeapBytes: Long,
@@ -106,7 +107,10 @@ object DeviceBufferBudget {
                 .coerceAtMost(max(minFloorMs, capacityAt100Ms - 4_000))
         val maxFromBudget = durationMsForBytes(target, 55.0)
         val maxMs =
-            max(minMs + 12_000, maxFromBudget)
+            // The 55 Mbps estimate is a time guard for high-bitrate sources.
+            // Do not let it stop low-bitrate UHD before the real byte ceiling
+            // is reached; TimeBandLoadControl still stops at targetBufferBytes.
+            maxOf(minMs + 12_000, maxFromBudget, UHD_MIN_FORWARD_BUFFER_MS)
                 .coerceIn(minMs + 8_000, 96_000)
         val backMs =
             (minMs * 0.45)

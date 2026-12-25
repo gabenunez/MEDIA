@@ -143,6 +143,41 @@ class DeviceBufferBudgetTest {
     }
 
     @Test
+    fun uhdCanUseTheFullAllocatorBudgetForTypicalSourceBitrates() {
+        for (hls in listOf(false, true)) {
+            val profile =
+                DeviceBufferBudget.resolve(
+                    maxHeapBytes = 512L * 1024L * 1024L,
+                    usedHeapBytes = 95L * 1024L * 1024L,
+                    availSystemBytes = 360L * 1024L * 1024L,
+                    lowMemory = false,
+                    hls = hls,
+                    uhd = true,
+                )
+            assertEquals(DeviceBufferBudget.UHD_MIN_TARGET_BYTES.toInt(), profile.targetBufferBytes)
+            assertTrue("UHD max=${profile.maxBufferMs}", profile.maxBufferMs >= 60_000)
+            assertExoPlayerLoadControlInvariants(profile)
+        }
+    }
+
+    @Test
+    fun veryHighBitrateUhdStillHitsTheAllocatorCeilingBeforeTheTimeLimit() {
+        val profile =
+            DeviceBufferBudget.resolve(
+                maxHeapBytes = 512L * 1024L * 1024L,
+                usedHeapBytes = 95L * 1024L * 1024L,
+                availSystemBytes = 360L * 1024L * 1024L,
+                lowMemory = false,
+                hls = false,
+                uhd = true,
+            )
+        val highBitrateCapacity =
+            DeviceBufferBudget.durationMsForBytes(profile.targetBufferBytes.toLong(), 100.0)
+        assertTrue("capacity=$highBitrateCapacity max=${profile.maxBufferMs}", highBitrateCapacity < profile.maxBufferMs)
+        assertExoPlayerLoadControlInvariants(profile)
+    }
+
+    @Test
     fun uhdHlsTightMemoryKeepsMinAtOrAboveAfterRebuffer() {
         // Heap already full of 4K progressive buffers — remux handoff used to crash:
         // minMs=8000 < HLS afterRebuffer=10000.

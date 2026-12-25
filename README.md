@@ -33,7 +33,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 
 | Capability | What it does |
 | --- | --- |
-| **Living-room ready** | Home opens with a featured title, Continue Watching, and your library nearby. Android TV uses predictable D-pad focus, whole rows, a sidebar hidden until you press Left, and a larger native buffer for 4K keyframe-sized segments. |
+| **Living-room ready** | Home opens with a featured title, Continue Watching, and your library nearby. Android TV uses predictable D-pad focus, whole rows, a sidebar hidden until you press Left, and a 60 second UHD loading window backed by a fixed native memory ceiling. |
 | **Polished web app** | Shares the same visual system with full-artwork shelves, whole-card carousels, keyboard navigation, selected and watched season states, scrollable episode lists, and Studio settings with per-tab URLs. |
 | **Complete artwork** | Posters and episode stills expand to fill their frames on TV focus and web hover while keeping the full image visible. 4K displays receive sharper artwork, timeline sprites load immediately, and generated placeholders cover missing images. |
 | **Guided setup** | A welcome transition leads through reversible multi-folder setup, Docker shared-folder shortcuts, optional tested API keys, and a ready celebration that fades into your library. |
@@ -41,7 +41,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **Intro and credits** | IntroDB timestamps are checked first for intros, recaps, outros, and post-credits scenes. Local detection provides fallback, with seek-bar regions, skip controls, and next-episode prompts. |
 | **Libraries and profiles** | Organize movies and TV into libraries or custom Decks, mark favorites, and keep separate watch history for Owner, Adult, and Kids profiles with PINs, ratings, and avatars. |
 | **Watch parties (web beta)** | Share an invite for one movie or episode and see how many guests are connected. Guests with access to the same MEDIA! server follow the host’s play, pause, and seek controls. See the [watch party guide](docs/playback.md#watch-parties-web-beta). |
-| **Live activity and alerts** | Up next notifications surface updates and setup tasks. Scans, downloads, playback sessions, and background marker jobs show live progress, with state preserved across restarts and upgrades. |
+| **Live activity and alerts** | Up next notifications surface updates and setup tasks. Active downloads appear immediately as catalog cards and are linked into the matching library automatically when finished. Scans, playback sessions, and background marker jobs show live progress, with state preserved across restarts and upgrades. |
 | **Casting and migration** | Cast to Chromecast, AirPlay, or Android TV, download original files, and import watched status and resume points from Plex. |
 
 ## Install

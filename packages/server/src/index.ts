@@ -12,6 +12,8 @@ import { ThemeService } from "./services/themes.js";
 import { FanartArtworkService } from "./services/fanart-artwork.js";
 import { ScannerService } from "./services/scanner.js";
 import { PendingDownloadsService } from "./services/pending-downloads.js";
+import { AliasService } from "./services/aliases.js";
+import { DownloadAutoImportService } from "./services/download-auto-import.js";
 import { ThumbnailBackfill } from "./services/thumbnail-backfill.js";
 import { PlaybackMarkerDetector } from "./services/playback-marker-detector.js";
 import { IntroDbClient } from "./services/introdb.js";
@@ -97,6 +99,28 @@ async function main() {
   const scanner = new ScannerService(db, configManager, metadata, subtitles, themes, fanart,
     () => thumbnailBackfill.refreshLibraryQueue());
   const pendingDownloads = new PendingDownloadsService(configManager);
+  const aliases = new AliasService(configManager, scanner, async () => {
+    const rows = await db.query.libraries.findMany();
+    return rows.map((library) => ({
+      id: library.id,
+      name: library.name,
+      type: library.type,
+      path: library.path,
+    }));
+  });
+  const downloadAutoImport = new DownloadAutoImportService(aliases, {
+    onImported: (result) => {
+      app.log.info(
+        {
+          created: result.created,
+          failed: result.failed.length,
+          libraries: result.scannedLibraries,
+        },
+        "Automatically linked finished downloads",
+      );
+    },
+    onError: (err) => app.log.error(err, "Automatic download import sweep failed"),
+  });
 
   // Compress catalog/API JSON over the LAN — payloads like /api/home and
   // /api/recent shrink ~65-70%. Only text-ish content types are compressed, so
@@ -189,7 +213,7 @@ async function main() {
   await authRoutes(app, auth, configManager);
   const hasWatchParty = await watchPartyRoutes(app, db);
   await apiRoutes(app, db, config, scanner, metadata, themes, fanart, pendingDownloads);
-  await settingsRoutes(app, db, configManager, scanner, metadata, themes);
+  await settingsRoutes(app, db, configManager, scanner, metadata, themes, aliases);
   await updateRoutes(app, configManager);
   await backgroundJobRoutes(app, markerDetector, thumbnailBackfill);
   await castRoutes(app, db, config, auth);
@@ -246,6 +270,7 @@ async function main() {
     backgroundStarted = true;
     thumbnailBackfill.start();
     markerDetector.start();
+    downloadAutoImport.start();
     void getHardwareAcceleration(config.transcoding).then((report) => {
       app.log.info({ hardwareEncoding: report }, "Video encoding capabilities");
     }).catch((err) => {
@@ -281,6 +306,7 @@ async function main() {
     backgroundStarted = false;
     thumbnailBackfill.stop();
     markerDetector.stop();
+    downloadAutoImport.stop();
     scanner.pauseBackgroundWork();
     if (cacheCleanupTimer) {
       clearInterval(cacheCleanupTimer);

@@ -85,6 +85,7 @@ export async function settingsRoutes(
   scanner: ScannerService,
   metadata: MetadataService,
   themes: ThemeService,
+  sharedAliases?: AliasService,
 ) {
   const profileService = new ProfileService(db);
   async function requireAdult(
@@ -97,7 +98,7 @@ export async function settingsRoutes(
     return false;
   }
 
-  const aliases = new AliasService(configManager, scanner, async () => {
+  const aliases = sharedAliases ?? new AliasService(configManager, scanner, async () => {
     const rows = await db.query.libraries.findMany();
     return rows.map((lib) => ({
       id: lib.id,

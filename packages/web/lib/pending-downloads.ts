@@ -1,4 +1,5 @@
 import type { PendingDownload, PendingDownloadState } from "@media-app/shared";
+import type { MediaItem } from "./api";
 
 export const PENDING_DOWNLOAD_STATE_LABELS: Record<PendingDownloadState, string> = {
   downloading: "Downloading",
@@ -41,6 +42,44 @@ function episodeCode(item: PendingDownload): string {
 export function pendingDownloadLabel(item: PendingDownload): string {
   if (item.kind === "episode") return `${item.title} · ${episodeCode(item)}`;
   return item.year ? `${item.title} (${item.year})` : item.title;
+}
+
+/** Secondary card text shown while a download is still in progress. */
+export function pendingDownloadDetail(item: PendingDownload): string {
+  const state = PENDING_DOWNLOAD_STATE_LABELS[item.state];
+  if (item.kind === "episode" && item.season != null && item.episode != null) {
+    const code = `S${String(item.season).padStart(2, "0")}E${String(item.episode).padStart(2, "0")}`;
+    return `${code} · ${state}`;
+  }
+  return [item.year, state].filter(Boolean).join(" · ");
+}
+
+function pendingTileId(id: string): number {
+  let hash = 2_166_136_261;
+  for (let index = 0; index < id.length; index += 1) {
+    hash ^= id.charCodeAt(index);
+    hash = Math.imul(hash, 16_777_619);
+  }
+  return -((hash >>> 0) + 1);
+}
+
+/**
+ * Temporary catalog tile for a download in progress. Negative ids keep these
+ * visually distinct from persisted media rows and never resolve to a detail
+ * route; the tile is rendered without a link until the real media row exists.
+ */
+export function pendingDownloadTile(item: PendingDownload): MediaItem {
+  return {
+    id: pendingTileId(item.id),
+    libraryId: item.libraryId ?? 0,
+    title: item.title,
+    year: item.year ?? null,
+    posterPath: null,
+    backdropPath: null,
+    type: item.kind === "episode" ? "tv" : "movie",
+    contentRating: null,
+    pendingDownload: item,
+  };
 }
 
 function stateLabelFor(items: PendingDownload[]): string {

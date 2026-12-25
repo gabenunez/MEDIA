@@ -5,6 +5,14 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.HttpUtil
 import java.io.EOFException
+import java.net.SocketTimeoutException
+
+internal object ProgressiveChunkReadPolicy {
+    const val MAX_CHUNK_DURATION_MS = 25_000L
+
+    fun isExpired(openedAtMs: Long, nowMs: Long): Boolean =
+        openedAtMs > 0L && nowMs - openedAtMs >= MAX_CHUNK_DURATION_MS
+}
 
 /**
  * Keep HTTP requests bounded without exposing chunk boundaries to Media3.
@@ -15,16 +23,19 @@ import java.io.EOFException
 class ChunkedHttpDataSource(
     private val upstream: HttpDataSource,
     private val maxChunkBytes: Long,
+    private val maxChunkDurationMs: Long = ProgressiveChunkReadPolicy.MAX_CHUNK_DURATION_MS,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : HttpDataSource by upstream {
     private var request: DataSpec? = null
     private var consumed = 0L
     private var total = 0L
     private var chunkRemaining = 0L
+    private var chunkOpenedAtMs = 0L
 
     override fun open(dataSpec: DataSpec): Long {
         if (dataSpec.length in 1..maxChunkBytes) return upstream.open(dataSpec)
 
-        upstream.open(dataSpec.subrange(0L, maxChunkBytes))
+        openChunk(dataSpec.subrange(0L, maxChunkBytes))
         val contentRange = upstream.responseHeaders.entries
             .firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }
             ?.value?.firstOrNull()
@@ -48,10 +59,16 @@ class ChunkedHttpDataSource(
         val spec = request ?: return upstream.read(buffer, offset, length)
         if (length == 0) return 0
         if (consumed == total) return C.RESULT_END_OF_INPUT
+        if (chunkOpenedAtMs > 0L && clock() - chunkOpenedAtMs >= maxChunkDurationMs) {
+            upstream.close()
+            request = null
+            chunkOpenedAtMs = 0L
+            throw SocketTimeoutException("HTTP range exceeded ${maxChunkDurationMs}ms")
+        }
         if (chunkRemaining == 0L) {
             upstream.close()
             chunkRemaining = minOf(maxChunkBytes, total - consumed)
-            upstream.open(spec.subrange(consumed, chunkRemaining))
+            openChunk(spec.subrange(consumed, chunkRemaining))
         }
 
         val count = upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
@@ -63,7 +80,13 @@ class ChunkedHttpDataSource(
 
     override fun close() {
         request = null
+        chunkOpenedAtMs = 0L
         upstream.close()
+    }
+
+    private fun openChunk(spec: DataSpec) {
+        upstream.open(spec)
+        chunkOpenedAtMs = clock()
     }
 }
 

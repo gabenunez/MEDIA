@@ -11,6 +11,8 @@ import { TvFocusLink } from "@/components/tv/tv-focus-link";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { routes } from "@/lib/routes";
+import { useOptionalScanStatus } from "@/components/scan-status-provider";
+import { pendingDownloadTile } from "@/lib/pending-downloads";
 
 export function LibraryView() {
   const isClient = useIsClient();
@@ -33,6 +35,8 @@ export function LibraryView() {
 function Collection({ kind, id }: { kind: "deck" | "library"; id: number }) {
   const [name, setName] = useState("");
   const [members, setMembers] = useState("");
+  const scanStatus = useOptionalScanStatus();
+  const pendingDownloads = scanStatus?.pendingDownloads ?? [];
   const label = kind === "deck" ? "Deck" : "Library";
   const title = name || label;
   useDocumentTitle(title);
@@ -57,11 +61,17 @@ function Collection({ kind, id }: { kind: "deck" | "library"; id: number }) {
     (page: number) => kind === "deck" ? api.getDeckItems(id, page) : api.getLibraryItems(id, page),
     [id, kind],
   );
+  const pendingTiles = kind === "library"
+    ? pendingDownloads
+      .filter((item) => item.libraryId === id)
+      .map(pendingDownloadTile)
+    : [];
 
   return (
     <CatalogList
       title={title}
       backHref={routes.browse()}
+      leadingItems={pendingTiles}
       loadPage={load}
       describe={(total) => tvPageMeta([label, members, `${total} titles`])}
       empty="No titles here yet."

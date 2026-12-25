@@ -561,6 +561,18 @@ describe("TV watch player — wiring (do not revert)", () => {
     expect(nestedRowMove).toBeGreaterThan(-1);
     expect(nestedRowMove).toBeLessThan(immediateVertical);
   });
+
+  it("never auto-downgrades native UHD after a playback failure", () => {
+    const failurePath = watchView.slice(
+      watchView.indexOf("const failThroughNativePlayback"),
+      watchView.indexOf("const failThroughNativePlaybackRef"),
+    );
+    expect(failurePath).not.toContain("changeQuality");
+    expect(failurePath).not.toContain("setQuality");
+    expect(failurePath).not.toContain("1080p");
+    expect(failurePath).toContain("setForceRemux(true)");
+    expect(failurePath).toContain("requestStreamRestartAt(restartAt)");
+  });
 });
 
 describe("TV native player unbind on exit", () => {

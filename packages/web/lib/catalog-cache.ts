@@ -31,6 +31,20 @@ export function libraryCountsSignature(
   return libraries.map((lib) => `${lib.id}:${lib.itemCount ?? 0}`).sort().join(",");
 }
 
+export interface CatalogStatusSnapshot {
+  counts: string;
+  isScanning: boolean;
+}
+
+/** A scan finishing (or changing counts between polls) makes open lists stale. */
+export function catalogNeedsRefresh(
+  previous: CatalogStatusSnapshot | null,
+  next: CatalogStatusSnapshot,
+): boolean {
+  if (!previous || next.isScanning) return false;
+  return previous.isScanning || previous.counts !== next.counts;
+}
+
 export function invalidateClientCatalogCache() {
   invalidateApiCache("home");
   invalidateApiCache("recent:");
