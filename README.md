@@ -11,6 +11,8 @@
 
 > **MEDIA! 1.1.3 is here.** Install the latest stable release with Docker, on Linux, or from source.
 
+The Android TV playback fixes in [1.1.4-beta.1](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.4-beta.1) use TV app **1.5.44**. Original 4K builds more of a reserve on slower connections, and HEVC HLS playback no longer restarts at the affected segment boundary.
+
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 
 [Website](https://www.projectmedia.app) · [Install](#install) · [Docs & FAQ](https://www.projectmedia.app/docs/) · [Features](#features) · [Plex migration](#switching-from-plex) · [Android TV](#android-tv-app) · [Development](#development) · [Privacy](https://www.projectmedia.app/privacy/) · [Changelog](CHANGELOG.md)
