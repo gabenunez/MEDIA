@@ -2,6 +2,15 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.6-beta.2 - 2026-12-25
+
+> **Beta release.** Android TV uses available device memory to keep more original 4K video ready while you watch.
+
+- The TV app can fetch the next part of an original 4K stream in parallel. If that request ends early, playback retries from the first missing byte.
+- TVs with enough free memory build a longer forward buffer without waiting longer to start. Low-RAM devices and devices under memory pressure keep their existing limits.
+
+Use Android TV app **1.5.47** to get the playback changes. Build and install it from this tag with `pnpm tv-deploy:release`. A server update alone does not update the TV app.
+
 ## 1.1.6-beta.1 - 2026-12-25
 
 > **Beta release.** Android TV now shows Skip theme automatically when a detected intro starts, even with the seek bar hidden. Press OK to skip when the button is focused.

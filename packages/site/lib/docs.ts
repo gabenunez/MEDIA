@@ -70,6 +70,13 @@ export const FAQ_ITEMS: FaqItem[] = [
       "It keeps a focused reconnect screen instead of exposing a broken 404 or gateway page. The native Android TV shell intercepts main-frame 404 and 5xx responses and offers Try again or Change server. The in-app TV shell also detects failed API requests and gateway outages during playback or navigation, retries automatically, reloads catalog and settings pages after recovery, and recovers watch pages in place so playback progress is not lost.",
   },
   {
+    id: "android-tv-buffering",
+    category: "Playback",
+    question: "How does MEDIA! buffer original 4K on Android TV?",
+    answer:
+      "Android TV beta app 1.5.47 can fetch the next part of an original 4K stream in parallel. It measures available memory when playback starts and builds a larger buffer during playback when there is room. Devices under memory pressure keep their existing limits. Install the TV app from the beta tag to get this change.",
+  },
+  {
     id: "intro-credits",
     category: "Playback",
     question: "Can MEDIA! skip intros and detect credits?",

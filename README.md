@@ -13,7 +13,7 @@
 
 The faster 4K resume in [1.1.5](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.5) uses TV app **1.5.45**. It limits how long the TV waits for extra buffer and continues filling it during playback at the original quality.
 
-**Android TV beta:** [1.1.6-beta.1](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.6-beta.1) shows Skip theme automatically and opens the animated next-episode card at the start of the credits.
+**Android TV beta:** [1.1.6-beta.2](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.6-beta.2) includes TV app **1.5.47**, which reads ahead on original 4K streams and buffers more on TVs with enough free memory. The beta server also shows Skip theme automatically and opens the animated next-episode card at the credits.
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 
