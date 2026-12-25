@@ -73,7 +73,7 @@ class TimeBandLoadControl private constructor(
     override fun onPrepared(playerId: PlayerId) {
         isLoading = false
         pausedAtBufferedUs = 0L
-        playbackReserve?.reset()
+        playbackReserve?.reset(SystemClock.elapsedRealtime())
         super.onPrepared(playerId)
     }
 
