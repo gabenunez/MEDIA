@@ -127,7 +127,7 @@ object DeviceBufferBudget {
         val stallAhead =
             min(8_000L, (minMs * 0.55).roundToInt().toLong())
                 .coerceIn(500L, max(500L, (minMs - 500).toLong()))
-        val gates = playbackGates(minMs, hls)
+        val gates = playbackGates(minMs, hls, uhd = true)
 
         return if (hls) {
             DeviceBufferProfile(
@@ -220,9 +220,15 @@ object DeviceBufferBudget {
      * Lower the start gates rather than raising min (min must stay under the
      * byte ceiling at 4K bitrate).
      */
-    internal fun playbackGates(minBufferMs: Int, hls: Boolean): PlaybackGates {
-        val desiredAfter = if (hls) 10_000 else 5_000
-        val desiredStart = if (hls) 5_000 else 2_500
+    internal fun playbackGates(minBufferMs: Int, hls: Boolean, uhd: Boolean = false): PlaybackGates {
+        val desiredAfter = if (hls || uhd) 10_000 else 5_000
+        val desiredStart = when {
+            hls -> 5_000
+            // Original-quality UHD can briefly consume samples faster than
+            // the connection delivers them. Build a reserve before playing.
+            uhd -> 8_000
+            else -> 2_500
+        }
         val afterRebuffer = desiredAfter.coerceIn(1_000, minBufferMs)
         val playback = desiredStart.coerceIn(500, afterRebuffer)
         return PlaybackGates(playbackMs = playback, afterRebufferMs = afterRebuffer)

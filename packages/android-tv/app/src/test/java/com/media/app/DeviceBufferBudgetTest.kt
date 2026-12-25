@@ -161,6 +161,21 @@ class DeviceBufferBudgetTest {
     }
 
     @Test
+    fun originalUhdBuildsAReserveBeforeStartingOrRecoveringOnHisense() {
+        val profile = DeviceBufferBudget.resolve(
+            maxHeapBytes = 512L * 1024L * 1024L,
+            usedHeapBytes = 7L * 1024L * 1024L,
+            availSystemBytes = 752L * 1024L * 1024L,
+            lowMemory = false,
+            hls = false,
+            uhd = true,
+        )
+        assertEquals(8_000, profile.bufferForPlaybackMs)
+        assertTrue(profile.bufferForPlaybackAfterRebufferMs > 8_000)
+        assertExoPlayerLoadControlInvariants(profile)
+    }
+
+    @Test
     fun veryHighBitrateUhdStillHitsTheAllocatorCeilingBeforeTheTimeLimit() {
         val profile =
             DeviceBufferBudget.resolve(

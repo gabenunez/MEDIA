@@ -6,12 +6,33 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.HttpUtil
 import java.io.EOFException
 import java.net.SocketTimeoutException
+import java.util.concurrent.TimeUnit
 
-internal object ProgressiveChunkReadPolicy {
-    const val MAX_CHUNK_DURATION_MS = 25_000L
+internal class ProgressiveChunkReadPolicy(
+    private val clockMs: () -> Long,
+) {
+    private var activeIoMs = 0L
 
-    fun isExpired(openedAtMs: Long, nowMs: Long): Boolean =
-        openedAtMs > 0L && nowMs - openedAtMs >= MAX_CHUNK_DURATION_MS
+    val isExpired: Boolean get() = activeIoMs >= MAX_ACTIVE_IO_MS
+
+    fun reset() {
+        activeIoMs = 0L
+    }
+
+    // Media3 can leave an HTTP range open while a full playback buffer drains.
+    // Time only the calls that could be waiting for bytes from the server.
+    inline fun <T> trackIo(block: () -> T): T {
+        val startedAt = clockMs()
+        try {
+            return block()
+        } finally {
+            activeIoMs += clockMs() - startedAt
+        }
+    }
+
+    companion object {
+        const val MAX_ACTIVE_IO_MS = 25_000L
+    }
 }
 
 /**
@@ -23,14 +44,12 @@ internal object ProgressiveChunkReadPolicy {
 class ChunkedHttpDataSource(
     private val upstream: HttpDataSource,
     private val maxChunkBytes: Long,
-    private val maxChunkDurationMs: Long = ProgressiveChunkReadPolicy.MAX_CHUNK_DURATION_MS,
-    private val clock: () -> Long = System::currentTimeMillis,
 ) : HttpDataSource by upstream {
     private var request: DataSpec? = null
     private var consumed = 0L
     private var total = 0L
     private var chunkRemaining = 0L
-    private var chunkOpenedAtMs = 0L
+    private val chunkReadPolicy = ProgressiveChunkReadPolicy { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) }
 
     override fun open(dataSpec: DataSpec): Long {
         if (dataSpec.length in 1..maxChunkBytes) return upstream.open(dataSpec)
@@ -59,19 +78,17 @@ class ChunkedHttpDataSource(
         val spec = request ?: return upstream.read(buffer, offset, length)
         if (length == 0) return 0
         if (consumed == total) return C.RESULT_END_OF_INPUT
-        if (chunkOpenedAtMs > 0L && clock() - chunkOpenedAtMs >= maxChunkDurationMs) {
-            upstream.close()
-            request = null
-            chunkOpenedAtMs = 0L
-            throw SocketTimeoutException("HTTP range exceeded ${maxChunkDurationMs}ms")
-        }
         if (chunkRemaining == 0L) {
             upstream.close()
             chunkRemaining = minOf(maxChunkBytes, total - consumed)
             openChunk(spec.subrange(consumed, chunkRemaining))
+        } else if (chunkReadPolicy.isExpired) {
+            throw SocketTimeoutException("HTTP range exceeded ${ProgressiveChunkReadPolicy.MAX_ACTIVE_IO_MS}ms of active I/O")
         }
 
-        val count = upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
+        val count = chunkReadPolicy.trackIo {
+            upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
+        }
         if (count == C.RESULT_END_OF_INPUT) throw EOFException("Truncated HTTP range at ${spec.position + consumed}")
         consumed += count
         chunkRemaining -= count
@@ -80,13 +97,12 @@ class ChunkedHttpDataSource(
 
     override fun close() {
         request = null
-        chunkOpenedAtMs = 0L
         upstream.close()
     }
 
     private fun openChunk(spec: DataSpec) {
-        upstream.open(spec)
-        chunkOpenedAtMs = clock()
+        chunkReadPolicy.reset()
+        chunkReadPolicy.trackIo { upstream.open(spec) }
     }
 }
 

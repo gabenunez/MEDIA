@@ -16,8 +16,8 @@
 ### Android TV playback
 
 - Let the full 4K ExoPlayer memory budget fill for up to 60 seconds instead of stopping at the previous roughly 24 second time band, while retaining the allocator byte ceiling for high-bitrate sources.
-- Bounded each progressive 16 MB range to 20 seconds without data and 25 seconds total, so one slow socket reopens instead of consuming the entire UHD reserve.
-- Verified on the connected Hisense TV with the original Dolby Vision/HEVC source: the forward buffer grew beyond 38 seconds while loading stayed active, passing the previous 28 second ceiling without rebuffering.
+- Original 4K playback builds up to 8 seconds of video at the saved position before starting and up to 10 seconds after a stall, depending on available memory.
+- Progressive HTTP ranges have a 20 second socket read timeout and a 25 second budget across active reads. Pausing requests while the playback buffer is full no longer counts toward that budget.
 - Added regression coverage that prevents native UHD playback failures from automatically changing quality or selecting 1080p.
 
 ### Documentation and website
