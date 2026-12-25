@@ -5,14 +5,18 @@ internal class UhdPlaybackReserve(
     private val normalStartUs: Long,
     private val normalRebufferUs: Long,
 ) {
+    private var preparedAtMs: Long? = null
     private var sample: Pair<Long, Long>? = null
     private var startupTargetUs: Long? = null
+    private var minimumReadyAtMs: Long? = null
     private var rebufferStartedAtMs: Long? = null
     private var started = false
 
-    fun reset() {
+    fun reset(nowMs: Long) {
+        preparedAtMs = nowMs
         sample = null
         startupTargetUs = null
+        minimumReadyAtMs = null
         rebufferStartedAtMs = null
         started = false
     }
@@ -35,9 +39,15 @@ internal class UhdPlaybackReserve(
             }
             started -> regularTargetUs // A seek gets the usual short refill.
             else -> {
+                val preparedAt = preparedAtMs ?: nowMs.also { preparedAtMs = it }
                 val anchor = sample ?: (bufferedUs to nowMs).also { sample = it }
                 if (bufferedUs < regularTargetUs) return false
-                startupTargetUs ?: run {
+                val minimumReadyAt = minimumReadyAtMs ?: nowMs.also { minimumReadyAtMs = it }
+                // The deeper reserve is optional. Resume as soon as the minimum
+                // is available if setup (including index reads) used the budget.
+                if (nowMs - preparedAt >= STARTUP_BUDGET_MS ||
+                    nowMs - minimumReadyAt >= EXTRA_RESERVE_BUDGET_MS
+                ) regularTargetUs else startupTargetUs ?: run {
                     val elapsedMs = nowMs - anchor.second
                     val growthUs = bufferedUs - anchor.first
                     // Filling under 1.4× playback speed leaves little margin
@@ -52,5 +62,10 @@ internal class UhdPlaybackReserve(
         started = true
         rebufferStartedAtMs = null
         return true
+    }
+
+    private companion object {
+        const val STARTUP_BUDGET_MS = 15_000L
+        const val EXTRA_RESERVE_BUDGET_MS = 5_000L
     }
 }

@@ -9,9 +9,9 @@
   <a href="https://github.com/gabenunez/MEDIA/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabenunez/MEDIA/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
 </p>
 
-> **MEDIA! 1.1.4 is here.** Install the latest stable release with Docker, on Linux, or from source.
+> **MEDIA! 1.1.5 is here.** Install the latest stable release with Docker, on Linux, or from source.
 
-The Android TV playback fixes in [1.1.4](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.4) use TV app **1.5.44**. Original 4K builds more of a reserve on slower connections, and HEVC HLS playback no longer restarts at the affected segment boundary.
+The faster 4K resume in [1.1.5](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.5) uses TV app **1.5.45**. It limits how long the TV waits for extra buffer and continues filling it during playback at the original quality.
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 

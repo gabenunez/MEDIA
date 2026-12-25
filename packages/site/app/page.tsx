@@ -87,7 +87,7 @@ export default async function HomePage() {
         </div>
         <div>
           <h2>Every track, handled</h2>
-          <p>Switch audio, keep styled subtitles, burn in bitmap captions, skip intros or credits using IntroDB timestamps first, and control web theme music under Playback settings. On Android TV, original 4K builds a larger buffer on slower connections to play through short drops in download speed.</p>
+          <p>Switch audio, keep styled subtitles, burn in bitmap captions, skip intros or credits using IntroDB timestamps first, and control web theme music under Playback settings. On Android TV, original 4K resumes once there is enough video to play and continues topping up the buffer as you watch.</p>
           <Link className="text-link" href="/docs/#tracks-subtitles">Playback details <ArrowRight aria-hidden="true" /></Link>
         </div>
       </section>

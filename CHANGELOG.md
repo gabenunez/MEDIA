@@ -2,6 +2,12 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.5 - 2026-12-25
+
+Android TV no longer makes you wait for the full 4K buffer before resuming a movie. Once there is enough video to start, the player waits only briefly for extra data and continues filling the buffer during playback at the original quality.
+
+Use Android TV app **1.5.45** for the faster resume. This fix is in the TV app, so updating the server alone does not change startup behavior on an older TV build.
+
 ## 1.1.4 - 2026-12-25
 
 MEDIA! 1.1.4 brings the Android TV 4K playback fixes from v1.1.4-beta.1 to the stable channel.
