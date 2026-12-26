@@ -31,32 +31,12 @@
                 android:layout_weight="1"
                 android:orientation="vertical">
 
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-black"
-                        android:includeFontPadding="false"
-                        android:letterSpacing="-0.04"
-                        android:text="@string/brand_media"
-                        android:textColor="@color/media_text"
-                        android:textSize="20sp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-black"
-                        android:includeFontPadding="false"
-                        android:letterSpacing="-0.04"
-                        android:text="@string/brand_bang"
-                        android:textColor="@color/media_hero_accent"
-                        android:textSize="20sp" />
-                </LinearLayout>
+                <ImageView
+                    android:layout_width="64dp"
+                    android:layout_height="17.27dp"
+                    android:contentDescription="@string/app_name"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/media_wordmark_white" />
 
                 <TextView
                     android:layout_width="wrap_content"
