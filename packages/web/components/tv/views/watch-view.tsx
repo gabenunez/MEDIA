@@ -103,7 +103,7 @@ import { isTv4KClient } from "@/lib/tv-mode-detect";
 import { cn, formatDuration, resolveWatchInitialResumeSeconds, START_FROM_BEGINNING_LABEL } from "@/lib/utils";
 import { formatDynamicRangeChromeSuffix, type PlaybackMarker } from "@media-app/shared";
 import { usePlaybackMarkers } from "@/lib/use-playback-markers";
-import { activePlaybackMarker, creditsCountdownStartSeconds, playbackMarkerSkipTargetSeconds, shouldFadeSkipIntroPrompt } from "@/lib/playback-markers";
+import { activeIntroMarker, playbackMarkerSkipTargetSeconds, shouldFadeSkipIntroPrompt, tvIntroPromptChanged } from "@/lib/playback-markers";
 import { PlaybackMarkerSpans } from "@/components/playback-marker-spans";
 import { PlaybackSkipPrompt } from "@/components/playback-skip-prompt";
 import { useDocumentTitle } from "@/lib/use-document-title";
@@ -444,7 +444,9 @@ export function TvWatchView() {
   const [streamInfo, setStreamInfo] = useState<StreamInfo | null>(null);
   const { markers: playbackMarkers } = usePlaybackMarkers(type, fileId, streamInfo);
   const creditsMarker = playbackMarkers.find((marker) => marker.kind === "credits") ?? null;
-  const creditsStartSeconds = creditsCountdownStartSeconds(creditsMarker, streamInfo?.durationMs ?? null);
+  const playbackMarkersRef = useRef(playbackMarkers);
+  playbackMarkersRef.current = playbackMarkers;
+  const introPromptVisibleRef = useRef(false);
   const [initialResumeSeconds, setInitialResumeSeconds] = useState<number | null>(null);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [subtitleMenuOpen, setSubtitleMenuOpen] = useState(false);
@@ -674,7 +676,7 @@ export function TvWatchView() {
     fileId,
     mediaId,
     media: mediaDetail,
-    creditsStartSeconds,
+    tvCreditsMarker: creditsMarker,
     // Replace so binge episodes do not stack /watch under the title page.
     onNavigate: (href) => router.replace(href),
     onFinished: handlePlaybackFinished,
@@ -931,9 +933,10 @@ export function TvWatchView() {
   const applyNativePlaybackOverlayAlpha = useCallback(() => {
     const next = nativeWebOverlayAlpha({
       controlsVisible: showControlsRef.current || panelOpenRef.current,
-      blockingOverlayVisible: false,
+      blockingOverlayVisible: blockingOverlayVisibleRef.current,
       showMidPlaybackBuffering: false,
       skipFeedbackVisible: Boolean(skipFeedbackRef.current),
+      skipPromptVisible: introPromptVisibleRef.current,
       holdScrubVisible: holdScrubPreviewRef.current !== null,
       nativePlaybackBegun: playbackHasBegunRef.current,
     });
@@ -1382,8 +1385,8 @@ export function TvWatchView() {
             updateOptimisticSeek(null);
           }
         }
-        // While chrome is hidden, keep time in refs only — avoid full watch-tree
-        // re-renders. Still paint near the end so the next-episode card can track.
+        // Keep ordinary ticks in refs while chrome is hidden, but paint when
+        // the intro prompt enters, fades, or leaves without a remote keypress.
         const absoluteForPrompt = getPlaybackAbsoluteSeconds({
           usingHls: usingHlsRef.current,
           hlsStartOffset: hlsStartOffsetRef.current,
@@ -1399,9 +1402,21 @@ export function TvWatchView() {
         const nearNextEpisodePrompt =
           durationForPrompt > 0 &&
           durationForPrompt - absoluteForPrompt <= NEXT_EPISODE_COUNTDOWN_SECONDS + 1;
+        const paintedAbsolute = getPlaybackAbsoluteSeconds({
+          usingHls: usingHlsRef.current,
+          hlsStartOffset: hlsStartOffsetRef.current,
+          relativeSeconds: nativePaintTimeRef.current,
+        });
+        const introPromptChanged = tvIntroPromptChanged(
+          playbackMarkersRef.current,
+          paintedAbsolute,
+          absoluteForPrompt,
+          durationForPrompt,
+        );
         if (
-          (controlsNeedPaint || nearNextEpisodePrompt) &&
-          Math.abs(state.currentTime - nativePaintTimeRef.current) >= 0.25
+          introPromptChanged ||
+          ((controlsNeedPaint || nearNextEpisodePrompt) &&
+            Math.abs(state.currentTime - nativePaintTimeRef.current) >= 0.25)
         ) {
           nativePaintTimeRef.current = state.currentTime;
           setCurrentTime(state.currentTime);
@@ -2294,9 +2309,9 @@ export function TvWatchView() {
       : null;
   const displayedProgress = scrubPreview ?? optimisticProgressPercent ?? progress;
   const skipPromptPosition = optimisticAbsoluteSeconds ?? absoluteCurrentTime;
-  const activeMarker = activePlaybackMarker(playbackMarkers, skipPromptPosition);
+  const introMarker = activeIntroMarker(playbackMarkers, skipPromptPosition);
   const skipPromptFaded = shouldFadeSkipIntroPrompt(
-    activeMarker,
+    introMarker,
     skipPromptPosition,
     totalDurationSeconds,
   );
@@ -2761,24 +2776,19 @@ export function TvWatchView() {
   const showHoldScrub = holdScrubPreview !== null &&
     !controlsVisible && showTransportControls && totalDurationSeconds > 0;
 
-  const activeMarkerKind = activeMarker && !skipPromptFaded ? activeMarker.kind : null;
+  const showIntroPrompt = !blockingOverlayVisible && !showLoadingOverlay && !subtitleSearchOpen;
+  const introPromptVisible = showIntroPrompt && Boolean(introMarker) && !skipPromptFaded;
+  introPromptVisibleRef.current = introPromptVisible;
   const seekBarVisible = showTransportControls && controlsVisible;
-  const previousMarkerKindRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (previousMarkerKindRef.current && !activeMarkerKind && !controlsVisible) {
-      releaseWatchFocus();
-    }
-    previousMarkerKindRef.current = activeMarkerKind;
-  }, [activeMarkerKind, controlsVisible, releaseWatchFocus]);
 
   useEffect(() => {
     if (error || connectionUnreachable || subtitleSearchOpen || seekBarVisible || showHoldScrub) {
       return;
     }
-    const targetSelector = activeMarkerKind
-      ? '[data-tv-skip-prompt]:not([data-faded="true"]) [data-tv-skip-marker]'
-      : countdown
-        ? "[data-tv-watch-next-episode] [data-tv-next-play]"
+    const targetSelector = countdown
+      ? "[data-tv-watch-next-episode] [data-tv-next-play]"
+      : introPromptVisible
+        ? '[data-tv-skip-prompt]:not([data-faded="true"]) [data-tv-skip-marker]'
         : null;
     if (!targetSelector) return;
     const frame = requestAnimationFrame(() => {
@@ -2787,7 +2797,7 @@ export function TvWatchView() {
     });
     return () => cancelAnimationFrame(frame);
   }, [
-    activeMarkerKind,
+    introPromptVisible,
     connectionUnreachable,
     countdown?.episode.id,
     error,
@@ -2832,6 +2842,7 @@ export function TvWatchView() {
     blockingOverlayVisible,
     showMidPlaybackBuffering: usesNativePlayer && showMidPlaybackBuffering,
     skipFeedbackVisible: Boolean(skipFeedback),
+    skipPromptVisible: introPromptVisible,
     holdScrubVisible: showHoldScrub,
     nativePlaybackBegun: !usesNativePlayer || playbackHasBegun,
   });
@@ -2872,9 +2883,10 @@ export function TvWatchView() {
       raiseNativeWebOverlay();
       return;
     }
-    const timer = window.setTimeout(() => setNativeWebOverlayAlpha(0), 120);
+    // Keep the native overlay up through the intro button's CSS fade.
+    const timer = window.setTimeout(() => setNativeWebOverlayAlpha(0), skipPromptFaded ? 240 : 120);
     return () => window.clearTimeout(timer);
-  }, [usesNativePlayer, nativeWebOverlayRaised]);
+  }, [usesNativePlayer, nativeWebOverlayRaised, skipPromptFaded]);
 
   const timelinePreviewPercent = scrubPreview ?? optimisticProgressPercent ?? progress;
   const timelinePreviewMs =
@@ -2947,7 +2959,7 @@ export function TvWatchView() {
     });
     if (action === "cancel-countdown") {
       cancelCountdown();
-      revealControls(true);
+      releaseWatchFocus();
       return true;
     }
     if (action === "search-to-menu") {
@@ -2971,6 +2983,7 @@ export function TvWatchView() {
   }, [
     countdown,
     cancelCountdown,
+    releaseWatchFocus,
     exitWatch,
     subtitleSearchOpen,
     subtitleAppearanceOpen,
@@ -3004,18 +3017,10 @@ export function TvWatchView() {
           activeSkipPrompt.querySelector<HTMLButtonElement>("[data-tv-skip-marker]")?.click();
           return;
         }
-        if (countdown && e.key === "ArrowDown") {
-          e.preventDefault();
-          const playNow = document.querySelector<HTMLElement>(
-            "[data-tv-watch-next-episode] [data-tv-next-play]",
-          );
-          if (playNow) focusTvItem(playNow);
-          return;
-        }
         if (
           e.key === "ArrowLeft" ||
           e.key === "ArrowRight" ||
-          (e.key === "ArrowUp" && (controlsVisible || Boolean(countdown)))
+          (e.key === "ArrowUp" && controlsVisible)
         ) {
           e.preventDefault();
           return;
@@ -3068,14 +3073,6 @@ export function TvWatchView() {
             e.key === "ArrowLeft" ? "left" : "right",
           );
           if (next) focusTvItem(next);
-        } else if (e.key === "ArrowUp") {
-          const skip = document.querySelector<HTMLElement>(
-            '[data-tv-skip-prompt]:not([data-faded="true"]) [data-tv-skip-marker="credits"]',
-          );
-          if (skip) {
-            e.preventDefault();
-            focusTvItem(skip);
-          }
         }
         return;
       }
@@ -3191,7 +3188,7 @@ export function TvWatchView() {
         focusOnScrub: Boolean(active?.hasAttribute("data-tv-watch-scrub")),
         focusOnTransport: Boolean(active?.closest("[data-tv-watch-transport-row]")),
         focusOnSkip: Boolean(activeSkipPrompt),
-        skipPromptVisible: Boolean(activeMarkerKind),
+        skipPromptVisible: introPromptVisible,
       });
       if (verticalIntent === "focus-play") {
         e.preventDefault();
@@ -3494,8 +3491,7 @@ export function TvWatchView() {
         <PlaybackSkipPrompt
           tv
           raised={controlsVisible}
-          besideNextEpisode={Boolean(countdown && countdownLabel)}
-          marker={activeMarker}
+          marker={showIntroPrompt ? introMarker : null}
           faded={skipPromptFaded}
           onSkip={(marker) => {
             seekToAbsolute(playbackMarkerSkipTargetSeconds(marker, totalDurationSeconds));
@@ -3510,14 +3506,7 @@ export function TvWatchView() {
             seriesTitle={mediaDetail?.title}
             fallbackArt={mediaDetail?.fanartBackdropPath ?? mediaDetail?.backdropPath ?? mediaDetail?.posterPath}
             tv
-            onCancel={() => {
-              cancelCountdown();
-              requestAnimationFrame(() => {
-                const skip = document.querySelector<HTMLElement>('[data-tv-skip-marker="credits"]');
-                if (skip) focusTvItem(skip);
-                else revealControls(true);
-              });
-            }}
+            onCancel={handleWatchBack}
             onPlayNow={playNextEpisodeNow}
           />
         )}

@@ -36,7 +36,7 @@ function CountdownLoader({
   const r = 28;
   const c = 2 * Math.PI * r;
   const progress = Math.max(0, Math.min(1, secondsLeft / total));
-  const dim = size === "tv" ? "h-14 w-14" : "h-12 w-12";
+  const dim = size === "tv" ? "h-11 w-11" : "h-12 w-12";
 
   return (
     <div className={cn("relative shrink-0 text-primary", dim)} aria-hidden="true">
@@ -65,7 +65,7 @@ function CountdownLoader({
       <span
         className={cn(
           "absolute inset-0 flex items-center justify-center font-semibold tabular-nums text-white",
-          size === "tv" ? "text-xl" : "text-lg",
+          size === "tv" ? "text-base" : "text-lg",
         )}
       >
         {secondsLeft}
@@ -136,11 +136,10 @@ export function NextEpisodeCountdownOverlay({
     PLAYBACK_IMAGE_WIDTH,
     PLAYBACK_IMAGE_QUALITY,
   );
-  const progressPct =
-    (countdown.secondsLeft / NEXT_EPISODE_COUNTDOWN_SECONDS) * 100;
-  const statusText = `Next episode playing in ${countdown.secondsLeft} ${
-    countdown.secondsLeft === 1 ? "second" : "seconds"
-  }`;
+  const secondsLeft = countdown.secondsLeft;
+  const statusText = secondsLeft === null
+    ? "Next episode"
+    : `Next episode playing in ${secondsLeft} ${secondsLeft === 1 ? "second" : "seconds"}`;
 
   const actions = tv ? (
     <div
@@ -151,14 +150,14 @@ export function NextEpisodeCountdownOverlay({
       <TvFocusButton
         data-tv-next-play=""
         onClick={onPlayNow}
-        className="min-w-0 flex-1 rounded-lg bg-primary px-4 py-2.5 text-base font-semibold text-primary-foreground"
+        className="min-w-0 flex-1 whitespace-nowrap rounded-lg bg-primary px-2 py-2.5 text-sm font-semibold text-primary-foreground"
       >
         Play now
       </TvFocusButton>
       <TvFocusButton
         data-tv-next-cancel=""
         onClick={onCancel}
-        className="min-w-0 flex-1 rounded-lg px-4 py-2.5 text-base font-semibold text-white"
+        className="min-w-0 flex-1 whitespace-nowrap rounded-lg px-2 py-2.5 text-sm font-semibold text-white"
       >
         Cancel
       </TvFocusButton>
@@ -203,22 +202,26 @@ export function NextEpisodeCountdownOverlay({
             seed={countdown.episode.id}
             mediaType="tv"
           />
-          <span className="absolute inset-0 z-[3] flex items-center justify-center font-mono text-3xl font-bold text-white/75 drop-shadow">
-            {String(countdown.episode.episodeNumber).padStart(2, "0")}
-          </span>
+          {!tv && (
+            <span className="absolute inset-0 z-[3] flex items-center justify-center font-mono text-3xl font-bold text-white/75 drop-shadow">
+              {String(countdown.episode.episodeNumber).padStart(2, "0")}
+            </span>
+          )}
         </div>
       )}
 
       {/* Solid scrim — no backdrop-blur (Android TV WebView). */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/55 to-black/15" />
 
-      <div className="pointer-events-none absolute right-3 top-3">
-        <CountdownLoader
-          secondsLeft={countdown.secondsLeft}
-          total={NEXT_EPISODE_COUNTDOWN_SECONDS}
-          size={tv ? "tv" : "desktop"}
-        />
-      </div>
+      {secondsLeft !== null && (
+        <div className="pointer-events-none absolute right-3 top-3">
+          <CountdownLoader
+            secondsLeft={secondsLeft}
+            total={NEXT_EPISODE_COUNTDOWN_SECONDS}
+            size={tv ? "tv" : "desktop"}
+          />
+        </div>
+      )}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 pt-10">
         <p
@@ -226,10 +229,13 @@ export function NextEpisodeCountdownOverlay({
             "font-semibold leading-snug text-white",
             tv ? "text-base" : "text-sm",
           )}
-          aria-live="polite"
+          aria-live={tv ? undefined : "polite"}
         >
-          {statusText}
+          {tv ? "Next episode" : statusText}
         </p>
+        {tv && secondsLeft !== null && (
+          <span className="sr-only" aria-live="polite">{statusText}</span>
+        )}
         <p
           className={cn(
             "mt-1 truncate text-white/75",
@@ -238,12 +244,14 @@ export function NextEpisodeCountdownOverlay({
         >
           {label}
         </p>
-        <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/20">
-          <div
-            className="h-full bg-primary transition-[width] duration-1000 ease-linear"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
+        {secondsLeft !== null && (
+          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/20">
+            <div
+              className="h-full bg-primary transition-[width] duration-1000 ease-linear"
+              style={{ width: `${(secondsLeft / NEXT_EPISODE_COUNTDOWN_SECONDS) * 100}%` }}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { PlaybackMarker } from "@media-app/shared";
+import { tvCreditsPromptAt } from "@/lib/playback-markers";
 import { api } from "@/lib/api";
 import { detectClientCapabilities } from "@/lib/client-capabilities";
 import { routes } from "@/lib/routes";
@@ -18,7 +20,8 @@ import {
 import { preloadNextEpisodeArtwork } from "@/lib/prefetch-artwork";
 
 export interface NextEpisodeCountdownState extends NextEpisodeInfo {
-  secondsLeft: number;
+  /** Null for a manual Play now card that protects a later scene. */
+  secondsLeft: number | null;
 }
 
 function displaySecondsLeft(remaining: number): number {
@@ -34,10 +37,11 @@ export function useNextEpisodeCountdown(options: {
   enabled?: boolean;
   /** Start the 15-second next-episode timer when high-confidence credits begin. */
   creditsStartSeconds?: number | null;
+  tvCreditsMarker?: PlaybackMarker | null;
   onNavigate: (href: string) => void;
   onFinished?: () => void;
 }) {
-  const { type, fileId, mediaId, media, enabled = true, creditsStartSeconds = null, onNavigate, onFinished } = options;
+  const { type, fileId, mediaId, media, enabled = true, creditsStartSeconds = null, tvCreditsMarker = null, onNavigate, onFinished } = options;
   const [countdown, setCountdown] = useState<NextEpisodeCountdownState | null>(null);
   const onFinishedRef = useRef(onFinished);
   const dismissedRef = useRef(false);
@@ -45,10 +49,13 @@ export function useNextEpisodeCountdown(options: {
   const mediaRef = useRef(media);
   const countdownRef = useRef(countdown);
   const creditsStartRef = useRef(creditsStartSeconds);
+  const tvCreditsRef = useRef(tvCreditsMarker);
+  const tvCountdownStartRef = useRef<number | null>(null);
   onFinishedRef.current = onFinished;
   mediaRef.current = media;
   countdownRef.current = countdown;
   creditsStartRef.current = creditsStartSeconds;
+  tvCreditsRef.current = tvCreditsMarker;
 
   const clearCountdown = useCallback(() => {
     setCountdown(null);
@@ -112,8 +119,8 @@ export function useNextEpisodeCountdown(options: {
   }, [type, mediaId, fileId]);
 
   const showOrUpdateCountdown = useCallback(
-    (next: NextEpisodeInfo, remaining: number) => {
-      const secondsLeft = displaySecondsLeft(remaining);
+    (next: NextEpisodeInfo, remaining: number | null) => {
+      const secondsLeft = remaining === null ? null : displaySecondsLeft(remaining);
       const detail = mediaRef.current;
       setCountdown((current) => {
         if (
@@ -139,10 +146,23 @@ export function useNextEpisodeCountdown(options: {
       if (!enabled || navigatingRef.current || dismissedRef.current) return;
       if (type !== "episode" || !mediaId) return;
 
+      const tvCredits = tvCreditsPromptAt(tvCreditsRef.current, absoluteSeconds, durationSeconds);
+      if (tvCredits === "countdown") {
+        // Give the card its normal countdown even when a resume or seek first
+        // lands deep in the credits. Keep using the media clock so pause works.
+        tvCountdownStartRef.current ??= absoluteSeconds;
+      } else {
+        tvCountdownStartRef.current = null;
+      }
+      if (tvCredits === "preview") {
+        const next = resolveNext();
+        if (next) showOrUpdateCountdown(next, null);
+        return;
+      }
       const prompt = nextEpisodePromptRemaining({
         absoluteSeconds,
         durationSeconds,
-        creditsStartSeconds: creditsStartRef.current,
+        creditsStartSeconds: tvCountdownStartRef.current ?? creditsStartRef.current,
       });
       if (prompt.autoAdvance) {
         const next = resolveNext();
@@ -210,6 +230,7 @@ export function useNextEpisodeCountdown(options: {
   useEffect(() => {
     dismissedRef.current = false;
     navigatingRef.current = false;
+    tvCountdownStartRef.current = null;
     clearCountdown();
   }, [enabled, fileId, clearCountdown]);
 

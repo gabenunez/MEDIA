@@ -46,6 +46,9 @@ object DeviceBufferBudget {
     private const val HEAP_HEADROOM_FRACTION = 0.45
     private const val SYSTEM_AVAIL_FRACTION = 0.18
     private const val UHD_MIN_FORWARD_BUFFER_MS = 60_000
+    private const val UHD_MAX_FORWARD_BUFFER_MS = 96_000
+    private const val UHD_GROWTH_STEP_BYTES = 16L * 1024L * 1024L
+    private const val UHD_SYSTEM_RESERVE_BYTES = 256L * 1024L * 1024L
 
     fun resolve(
         maxHeapBytes: Long,
@@ -83,10 +86,33 @@ object DeviceBufferBudget {
         }
 
         return if (uhd) {
-            resolveUhd(target, hls)
+            val directHeadroom =
+                if (!hls && !lowMemory && !lowRamDevice) {
+                    directUhdHeadroom(fromHeap, availSystemBytes)
+                } else {
+                    0L
+                }
+            resolveUhd(target, hls, directHeadroom)
         } else {
             resolveHd(target, hls)
         }
+    }
+
+    /**
+     * The base policy blends heap and system memory. For direct UHD, use a
+     * larger forward buffer only when both measurements can support it.
+     * Leave at least 62.5% of available system memory, and at least 256 MiB,
+     * outside this larger playback budget for the rest of the TV.
+     */
+    private fun directUhdHeadroom(heapBudget: Long, availableSystem: Long): Long {
+        if (heapBudget <= 0 || availableSystem <= UHD_SYSTEM_RESERVE_BYTES) return 0L
+        val headroom = minOf(
+            heapBudget,
+            availableSystem / 8L * 3L,
+            availableSystem - UHD_SYSTEM_RESERVE_BYTES,
+            MAX_TARGET_BYTES,
+        )
+        return headroom / UHD_GROWTH_STEP_BYTES * UHD_GROWTH_STEP_BYTES
     }
 
     /** Milliseconds of media [bytes] holds at [megabitsPerSecond]. */
@@ -96,22 +122,29 @@ object DeviceBufferBudget {
         return ((bytes.toDouble() / bytesPerSecond) * 1000.0).roundToInt().coerceAtLeast(0)
     }
 
-    private fun resolveUhd(target: Long, hls: Boolean): DeviceBufferProfile {
-        // High 4K design bitrate — min must stay under this capacity.
-        val capacityAt100Ms = durationMsForBytes(target, 100.0)
-        val minFloorMs = if (target >= UHD_MIN_TARGET_BYTES) 8_000 else 1_000
+    private fun resolveUhd(base: Long, hls: Boolean, directHeadroom: Long): DeviceBufferProfile {
+        val target = maxOf(base, directHeadroom)
+        // The extra memory is for forward loading. Keep the same startup,
+        // recovery, and retained back buffer as the base profile.
+        val capacityAt100Ms = durationMsForBytes(base, 100.0)
+        val minFloorMs = if (base >= UHD_MIN_TARGET_BYTES) 8_000 else 1_000
         val minMs =
             (capacityAt100Ms * 0.55)
                 .roundToInt()
                 .coerceIn(minFloorMs, 28_000)
                 .coerceAtMost(max(minFloorMs, capacityAt100Ms - 4_000))
         val maxFromBudget = durationMsForBytes(target, 55.0)
+        // Another 32 MiB of proven headroom leaves room for up to 15
+        // more seconds at common bitrates. High bitrates hit the byte cap first.
+        val extraHeadroom = (directHeadroom - UHD_MIN_TARGET_BYTES).coerceAtLeast(0L)
+        val forwardTimeMs = UHD_MIN_FORWARD_BUFFER_MS +
+            (extraHeadroom * 15_000L / (2 * UHD_GROWTH_STEP_BYTES)).toInt()
         val maxMs =
             // The 55 Mbps estimate is a time guard for high-bitrate sources.
             // Do not let it stop low-bitrate UHD before the real byte ceiling
             // is reached; TimeBandLoadControl still stops at targetBufferBytes.
-            maxOf(minMs + 12_000, maxFromBudget, UHD_MIN_FORWARD_BUFFER_MS)
-                .coerceIn(minMs + 8_000, 96_000)
+            maxOf(minMs + 12_000, maxFromBudget, forwardTimeMs)
+                .coerceIn(minMs + 8_000, UHD_MAX_FORWARD_BUFFER_MS)
         val backMs =
             (minMs * 0.45)
                 .roundToInt()

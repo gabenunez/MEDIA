@@ -217,6 +217,7 @@ export type NativeWebOverlayState = {
   blockingOverlayVisible: boolean;
   showMidPlaybackBuffering: boolean;
   skipFeedbackVisible?: boolean;
+  skipPromptVisible?: boolean;
   holdScrubVisible?: boolean;
   /**
    * When false, keep the WebView in front. Dropping alpha before ExoPlayer
@@ -241,6 +242,7 @@ export function nativeWebOverlayShouldRaise(state: NativeWebOverlayState): boole
     state.blockingOverlayVisible ||
     state.showMidPlaybackBuffering ||
     Boolean(state.skipFeedbackVisible) ||
+    Boolean(state.skipPromptVisible) ||
     Boolean(state.holdScrubVisible)
   );
 }

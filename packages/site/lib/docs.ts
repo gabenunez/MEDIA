@@ -70,11 +70,18 @@ export const FAQ_ITEMS: FaqItem[] = [
       "It keeps a focused reconnect screen instead of exposing a broken 404 or gateway page. The native Android TV shell intercepts main-frame 404 and 5xx responses and offers Try again or Change server. The in-app TV shell also detects failed API requests and gateway outages during playback or navigation, retries automatically, reloads catalog and settings pages after recovery, and recovers watch pages in place so playback progress is not lost.",
   },
   {
+    id: "android-tv-buffering",
+    category: "Playback",
+    question: "How does MEDIA! buffer original 4K on Android TV?",
+    answer:
+      "Android TV app 1.5.47 can fetch the next part of an original 4K stream in parallel. It measures available memory when playback starts and builds a larger buffer during playback when there is room. Devices under memory pressure keep their existing limits. Install Android TV app 1.5.47 from the v1.1.6 release to get this change.",
+  },
+  {
     id: "intro-credits",
     category: "Playback",
     question: "Can MEDIA! skip intros and detect credits?",
     answer:
-      "Yes. When an IMDb ID is available, MEDIA! checks IntroDB first for intro, recap, outro, and post-credits timestamps. TMDB supplies those IMDb IDs, and library scans backfill missing IDs from previously matched movies and shows. A submitted intro or recap becomes Skip intro, an outro becomes Skip credits, and movie credits stop at a submitted post-credits scene. Missing submissions fall back to embedded chapters and local detection. Locally, MEDIA! learns intros per TV season, compares representative episodes with quarter-second audio alignment, widens the opening scan when cold opens run long, reads on-screen Previously on and Coming up lower-thirds for recap-style shows, and detects sustained credits transitions near the end of movies. Manual overrides stay highest priority, and both regions are highlighted on the seek bar. The Skip intro prompt fades after 25% of a title has played while Skip credits stays available. When regular end credits begin, the next episode card opens so you can move on or cancel. Analysis runs in the background only while the server is idle.",
+      "Yes. When an IMDb ID is available, MEDIA! checks IntroDB first for intro, recap, outro, and post-credits timestamps. TMDB supplies those IMDb IDs, and library scans backfill missing IDs from previously matched movies and shows. A submitted intro or recap becomes Skip intro, an outro becomes Skip credits, and movie credits stop at a submitted post-credits scene. Missing submissions fall back to embedded chapters and local detection. Locally, MEDIA! learns intros per TV season, compares representative episodes with quarter-second audio alignment, widens the opening scan when cold opens run long, reads on-screen Previously on and Coming up lower-thirds for recap-style shows, and detects sustained credits transitions near the end of movies. Manual overrides stay highest priority, and both regions are highlighted on the seek bar. The intro prompt fades after 25% of a title has played. On Android TV, Skip theme appears on its own. Episode credits immediately open the animated next-episode card when there is another episode to watch. You can play it now, cancel, or press Back. If another scene follows the credits, the card does not auto-advance. Analysis runs in the background only while the server is idle.",
   },
   {
     id: "background-jobs",

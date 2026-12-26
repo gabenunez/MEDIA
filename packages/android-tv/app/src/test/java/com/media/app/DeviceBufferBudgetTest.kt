@@ -16,7 +16,7 @@ class DeviceBufferBudgetTest {
 
     @Test
     fun generousMemoryYieldsLargerUhdBudget() {
-        // 45% of ~704MB heap headroom ≈ 317MB; 18% of 2GB system ≈ 369MB → min ≈ 317MB
+        // The existing large-device budget remains available.
         val profile =
             DeviceBufferBudget.resolve(
                 maxHeapBytes = 768L * 1024L * 1024L,
@@ -174,6 +174,55 @@ class DeviceBufferBudgetTest {
         assertTrue(profile.bufferForPlaybackAfterRebufferMs > 8_000)
         assertExoPlayerLoadControlInvariants(profile)
     }
+
+    @Test
+    fun hisenseHeadroomExtendsOnlyTheForwardBuffer() {
+        val roomy = originalUhdProfile()
+        val pressured = originalUhdProfile(lowMemory = true)
+        assertEquals(192 * 1024 * 1024, roomy.targetBufferBytes)
+        assertEquals(75_000, roomy.maxBufferMs)
+        assertEquals(160 * 1024 * 1024, pressured.targetBufferBytes)
+        assertEquals(60_000, pressured.maxBufferMs)
+        assertEquals(pressured.bufferForPlaybackMs, roomy.bufferForPlaybackMs)
+        assertEquals(pressured.bufferForPlaybackAfterRebufferMs, roomy.bufferForPlaybackAfterRebufferMs)
+        assertEquals(pressured.backBufferMs, roomy.backBufferMs)
+        assertExoPlayerLoadControlInvariants(roomy)
+    }
+
+    @Test
+    fun bothHeapAndSystemHeadroomMustSupportGrowingTheReserve() {
+        val tightHeap = originalUhdProfile(usedHeapMiB = 190, availableSystemMiB = 2_048)
+        val tightSystem = originalUhdProfile(availableSystemMiB = 420)
+        val moreSystem = originalUhdProfile(availableSystemMiB = 640)
+        // Older sizing is retained when either signal cannot support expansion.
+        assertEquals(60_000, tightHeap.maxBufferMs)
+        assertEquals(160 * 1024 * 1024, tightSystem.targetBufferBytes)
+        assertEquals(60_000, tightSystem.maxBufferMs)
+        assertEquals(224 * 1024 * 1024, moreSystem.targetBufferBytes)
+        assertEquals(90_000, moreSystem.maxBufferMs)
+    }
+
+    @Test
+    fun addedForwardBudgetRemainsBoundedOnLargeDevices() {
+        val profile = originalUhdProfile(maxHeapMiB = 2_048, availableSystemMiB = 4_096)
+        assertEquals(DeviceBufferBudget.MAX_TARGET_BYTES.toInt(), profile.targetBufferBytes)
+        assertEquals(96_000, profile.maxBufferMs)
+        assertExoPlayerLoadControlInvariants(profile)
+    }
+
+    private fun originalUhdProfile(
+        maxHeapMiB: Long = 512,
+        usedHeapMiB: Long = 13,
+        availableSystemMiB: Long = 537,
+        lowMemory: Boolean = false,
+    ) = DeviceBufferBudget.resolve(
+        maxHeapBytes = maxHeapMiB * 1024 * 1024,
+        usedHeapBytes = usedHeapMiB * 1024 * 1024,
+        availSystemBytes = availableSystemMiB * 1024 * 1024,
+        lowMemory = lowMemory,
+        hls = false,
+        uhd = true,
+    )
 
     @Test
     fun veryHighBitrateUhdStillHitsTheAllocatorCeilingBeforeTheTimeLimit() {

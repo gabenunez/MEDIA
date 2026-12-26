@@ -11,6 +11,30 @@ export function activePlaybackMarker(
   return null;
 }
 
+export function activeIntroMarker(
+  markers: readonly PlaybackMarker[],
+  absoluteSeconds: number,
+): PlaybackMarker | null {
+  const positionMs = absoluteSeconds * 1000;
+  return markers.find((marker) =>
+    marker.kind === "intro" && positionMs >= marker.startMs && positionMs < marker.endMs,
+  ) ?? null;
+}
+
+/** Native playback can skip painting ordinary time ticks while controls are hidden. */
+export function tvIntroPromptChanged(
+  markers: readonly PlaybackMarker[],
+  paintedSeconds: number,
+  liveSeconds: number,
+  durationSeconds: number,
+): boolean {
+  const painted = activeIntroMarker(markers, paintedSeconds);
+  const live = activeIntroMarker(markers, liveSeconds);
+  return painted !== live ||
+    shouldFadeSkipIntroPrompt(painted, paintedSeconds, durationSeconds) !==
+    shouldFadeSkipIntroPrompt(live, liveSeconds, durationSeconds);
+}
+
 export const SKIP_INTRO_FADE_PROGRESS = 0.25;
 
 /** Fade late intro prompts once 25% of the title has played. */
@@ -48,6 +72,17 @@ export function playbackMarkerSpanPercent(
     left: (start / durationMs) * 100,
     width: ((end - start) / durationMs) * 100,
   };
+}
+
+/** Credits before another scene can offer Play now without auto-advancing. */
+export function tvCreditsPromptAt(
+  marker: PlaybackMarker | null,
+  absoluteSeconds: number,
+  durationSeconds: number,
+): "countdown" | "preview" | null {
+  if (marker?.kind !== "credits" || !Number.isFinite(absoluteSeconds) || absoluteSeconds * 1000 < marker.startMs) return null;
+  if (creditsCountdownStartSeconds(marker, durationSeconds * 1000) !== null) return "countdown";
+  return absoluteSeconds * 1000 < marker.endMs ? "preview" : null;
 }
 
 export function creditsCountdownStartSeconds(
