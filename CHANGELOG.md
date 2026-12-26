@@ -2,6 +2,14 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.1 - 2026-12-26
+
+> **Beta release.** Header search stays at a steady scale when tapped on mobile.
+
+- Search fields in the mobile and tablet header now use 16px text, preventing iOS Safari from zooming the page while you type. The full Search page already uses 16px.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.1`. This update changes the web interface only; no new Android TV build is needed.
+
 ## 1.1.6 - 2026-12-26
 
 MEDIA! 1.1.6 brings the Android TV playback improvements from both v1.1.6 betas to stable.
