@@ -109,7 +109,7 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
               onChange={(event) => setQuery(event.target.value)}
               aria-label="Search movies and TV shows"
               placeholder="Search movies and TV shows..."
-              className="h-11 w-full rounded-xl bg-muted/45 py-2 pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:bg-muted/60 focus:outline-none focus:ring-2 focus:ring-primary/55"
+              className="h-11 w-full rounded-xl bg-muted/45 py-2 pl-10 pr-10 text-base text-foreground placeholder:text-muted-foreground focus:bg-muted/60 focus:outline-none focus:ring-2 focus:ring-primary/55"
             />
             {query && (
               <button
@@ -203,7 +203,7 @@ export function SearchPopover({ variant = "bar", className }: SearchPopoverProps
             onFocus={() => setOpen(true)}
             placeholder="Search your library..."
             aria-label="Search your library"
-            className="min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent px-2 text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {query ? (
             <button
