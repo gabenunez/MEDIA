@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import {
+  createPairingId,
+  createPhoneSession,
+  createTelevisionPairingKeys,
+  decodeBase64Url,
+  encodeBase64Url,
+  openPairRequest,
+  openPairResult,
+  pairingUrlFor,
+  parsePairingFragment,
+  sealPairRequest,
+  sealPairResult,
+  validateHttpsServerAddress,
+} from "./pairing-crypto";
+
+describe("pairing link and cryptography", () => {
+  it("round-trips base64url without padding and rejects non-canonical input", () => {
+    const bytes = Uint8Array.from({ length: 65 }, (_, index) => (index * 37 + 11) & 0xff);
+    const encoded = encodeBase64Url(bytes);
+    expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(encoded).not.toContain("=");
+    expect(decodeBase64Url(encoded)).toEqual(bytes);
+    expect(decodeBase64Url(`${encoded}=`)).toBeNull();
+    expect(decodeBase64Url("A")).toBeNull();
+    expect(decodeBase64Url("AB")).toBeNull(); // non-zero unused trailing bits
+  });
+
+  it("puts only the pairing ID and TV public key in the URL fragment", async () => {
+    const id = createPairingId();
+    const tv = await createTelevisionPairingKeys();
+    const url = new URL(pairingUrlFor("https://www.projectmedia.app", id, tv.publicKeyRaw));
+    expect(url.pathname).toBe("/pair/");
+    expect(url.search).toBe("");
+    expect(url.hash).toContain("v=1");
+    const parsed = parsePairingFragment(url.hash);
+    expect(parsed?.id).toBe(id);
+    expect(parsed?.tvPublicKey).toEqual(tv.publicKeyRaw);
+
+    expect(parsePairingFragment("#v=1&id=short&key=" + encodeBase64Url(tv.publicKeyRaw))).toBeNull();
+    expect(parsePairingFragment("#v=2&id=" + id + "&key=" + encodeBase64Url(tv.publicKeyRaw))).toBeNull();
+    expect(parsePairingFragment("#v=1&id=" + id + "&key=" + encodeBase64Url(tv.publicKeyRaw) + "&extra=1")).toBeNull();
+  });
+
+  it("encrypts the request end to end and returns an encrypted result", async () => {
+    const id = createPairingId();
+    const tv = await createTelevisionPairingKeys();
+    const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw });
+    const secret = "correct horse battery staple — media!";
+    const requestEnvelope = await sealPairRequest(phone, {
+      host: "https://media.example.com/media-app",
+      port: "",
+      password: secret,
+    });
+
+    expect(requestEnvelope.ciphertext).not.toContain(secret);
+    expect(requestEnvelope.ciphertext).not.toContain("media.example.com");
+    expect(requestEnvelope.v).toBe(1);
+    expect(requestEnvelope.phonePublicKey.x).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+    const opened = await openPairRequest(tv, requestEnvelope, id);
+    expect(opened?.payload).toEqual({
+      host: "https://media.example.com/media-app",
+      port: "",
+      password: secret,
+    });
+
+    const resultEnvelope = await sealPairResult(opened!.aesKey, id, { ok: false, error: "Invalid password" });
+    expect(resultEnvelope.ciphertext).not.toContain("Invalid password");
+    expect(await openPairResult(phone, resultEnvelope)).toEqual({ ok: false, error: "Invalid password" });
+
+    const successEnvelope = await sealPairResult(opened!.aesKey, id, { ok: true });
+    expect(await openPairResult(phone, successEnvelope)).toEqual({ ok: true });
+  });
+
+  it("rejects tampered ciphertext and ciphertext moved to another pairing ID", async () => {
+    const id = createPairingId();
+    const tv = await createTelevisionPairingKeys();
+    const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw });
+    const requestEnvelope = await sealPairRequest(phone, {
+      host: "https://media.example.com",
+      port: "",
+      password: "secret",
+    });
+
+    const raw = decodeBase64Url(requestEnvelope.ciphertext)!;
+    raw[3] ^= 0x40;
+    const tampered = { ...requestEnvelope, ciphertext: encodeBase64Url(raw) };
+    expect(await openPairRequest(tv, tampered, id)).toBeNull();
+
+    expect(await openPairRequest(tv, requestEnvelope, createPairingId())).toBeNull();
+  });
+
+  it("accepts public HTTPS hosts and rejects cleartext or private LAN targets", () => {
+    expect(validateHttpsServerAddress("https://media.example.com/media-app", "999")).toEqual({
+      ok: true,
+      host: "https://media.example.com/media-app",
+      port: "",
+    });
+    expect(validateHttpsServerAddress("media.example.com", "8443")).toEqual({
+      ok: true,
+      host: "media.example.com",
+      port: "8443",
+    });
+    expect(validateHttpsServerAddress("http://media.example.com", "")).toMatchObject({ ok: false });
+    expect(validateHttpsServerAddress("192.168.1.25", "1818")).toMatchObject({ ok: false });
+    expect(validateHttpsServerAddress("media.local", "")).toMatchObject({ ok: false });
+    expect(validateHttpsServerAddress("media.example.com", "70000")).toMatchObject({ ok: false });
+  });
+});
