@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.6 - 2026-12-26
+
+MEDIA! 1.1.6 brings the Android TV playback improvements from both v1.1.6 betas to stable.
+
+- **Buffer more original 4K video.** Android TV reads the next part of the stream in parallel and uses available device memory to size the forward buffer. The startup threshold and limits for low-memory devices stay the same. If a read ends early, playback retries from the first missing byte.
+- **Show Skip theme automatically.** Skip theme appears when the detected intro starts and takes focus when the seek bar is hidden. Press OK to skip.
+- **See what plays next when the credits start.** The animated next-episode card appears in place of Skip credits. Press Back or choose Cancel to keep watching. If a scene follows the credits, the card offers Play now without automatically skipping the scene.
+
+Update the server from **Settings → System → Updates**, or use `ghcr.io/gabenunez/media:v1.1.6` for Docker and keep your existing data and configuration mounts. The original 4K buffering changes require Android TV app **1.5.47**. Build and install it from this tag with `pnpm tv-deploy:release`.
+
 ## 1.1.6-beta.2 - 2026-12-25
 
 > **Beta release.** Android TV uses available device memory to keep more original 4K video ready while you watch.
