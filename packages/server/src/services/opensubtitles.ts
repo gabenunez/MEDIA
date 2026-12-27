@@ -23,6 +23,7 @@ export interface OpenSubtitleSearchResult {
   fileName: string;
   fps?: number;
   uploader?: string;
+  fileHashMatch?: boolean;
 }
 
 interface OpenSubtitlesSearchResponse {
