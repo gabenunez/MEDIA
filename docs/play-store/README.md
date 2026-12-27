@@ -14,7 +14,7 @@ The feature graphic combines the MEDIA! wordmark and tagline with the Home scree
 
 Suggested alt text:
 
-- **App icon:** Cyan and lime M! mark on a dark rounded square.
+- **App icon:** Official cyan and lime MEDIA! wordmark on the dark brand background.
 - **Feature graphic:** MEDIA! wordmark and the message “Stream your library on the big screen” beside the Android TV Home screen.
 - **TV banner:** MEDIA! wordmark in cyan and lime on a dark background.
 - **Home screenshot:** Android TV Home with a featured title, Resume and Details actions, and a Continue Watching row.
