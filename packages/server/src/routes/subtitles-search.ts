@@ -13,6 +13,9 @@ import { OpenSubtitlesService } from "../services/opensubtitles.js";
 import { computeOpenSubtitlesHash } from "../utils/opensubtitles-hash.js";
 import { WyzieService } from "../services/wyzie.js";
 import { mergeSubtitleSearchResults } from "../utils/subtitle-search-merge.js";
+import { rankSubtitleSearchResults } from "../utils/subtitle-match.js";
+import { assessSubtitleTiming } from "../utils/subtitle-timing.js";
+import { probeFile } from "../utils/ffmpeg.js";
 import {
   mediaItems,
   movieFiles,
@@ -55,6 +58,7 @@ async function resolvePlaybackContext(
     return {
       filePath: file.filePath,
       movieFileId: file.id,
+      durationMs: file.durationMs ?? null,
       title: media?.title ?? "",
       year: media?.year ?? null,
       tmdbId: media?.tmdbId ?? null,
@@ -80,6 +84,7 @@ async function resolvePlaybackContext(
   return {
     filePath: episode.filePath,
     episodeId: episode.id,
+    durationMs: episode.durationMs ?? null,
     title: media?.title ?? "",
     year: media?.year ?? null,
     tmdbId: media?.tmdbId ?? null,
@@ -196,6 +201,7 @@ export async function subtitleSearchRoutes(
       fileName: string;
       fps?: number;
       uploader?: string;
+      fileHashMatch?: boolean;
       provider: SubtitleProvider;
       url?: string;
       sourceLabel: string;
@@ -221,8 +227,9 @@ export async function subtitleSearchRoutes(
             movieByteSize: size,
             ...shared,
           });
+          const fileHashMatch = results.length > 0;
 
-          if (results.length === 0) {
+          if (!fileHashMatch) {
             results = await openSubtitles.search({
               query: context.title,
               tmdbId: context.tmdbId ?? undefined,
@@ -233,6 +240,7 @@ export async function subtitleSearchRoutes(
 
           return results.map((result) => ({
             ...result,
+            fileHashMatch: fileHashMatch || undefined,
             provider: "opensubtitles" as const,
             sourceLabel: "OpenSubtitles",
           }));
@@ -278,7 +286,12 @@ export async function subtitleSearchRoutes(
     }
 
     const profile = await profiles.current(request);
-    const results = mergeSubtitleSearchResults(groups).map((result) => {
+    const merged = mergeSubtitleSearchResults(groups);
+    const videoProbe = merged.length ? await probeFile(context.filePath).catch(() => null) : null;
+    const results = rankSubtitleSearchResults(merged, {
+      filePath: context.filePath,
+      fps: videoProbe?.fps,
+    }).map((result) => {
       const provider = result.provider ?? "opensubtitles";
       const downloadToken = downloadGrants.issue({
         profileId: profile.id,
@@ -348,6 +361,13 @@ export async function subtitleSearchRoutes(
       return reply.status(404).send({ error: "File not found" });
     }
 
+    // A subtitle's own length is only knowable after download. Compare its
+    // last cue with the video runtime so gross mismatches can be called out.
+    const videoDurationMs =
+      context.durationMs ??
+      (await probeFile(context.filePath).catch(() => null))?.durationMs ??
+      null;
+
     if (grant.provider === "wyzie") {
       if (!grant.sourceUrl) {
         return reply.status(400).send({ error: "Invalid download request" });
@@ -376,7 +396,11 @@ export async function subtitleSearchRoutes(
           release: grant.release,
           rawContent: content,
         });
-        return { success: true, track };
+        return {
+          success: true,
+          track,
+          timing: assessSubtitleTiming(content, videoDurationMs),
+        };
       } catch (err) {
         const message = errorMessage(err, "Failed to save subtitle");
         if (message.includes("no dialogue") || message.includes("persist")) {
@@ -409,7 +433,11 @@ export async function subtitleSearchRoutes(
         release: grant.release,
         rawContent: content,
       });
-      return { success: true, track };
+      return {
+        success: true,
+        track,
+        timing: assessSubtitleTiming(content, videoDurationMs),
+      };
     } catch (err) {
       const message = errorMessage(err, "Failed to save subtitle");
       if (message.includes("no dialogue") || message.includes("persist")) {
