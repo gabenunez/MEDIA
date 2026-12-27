@@ -73,6 +73,12 @@ if (fs.existsSync(path.resolve(process.cwd(), ".stub-fail"))) {
   console.error("stub API failed with a deliberate error");
   process.exit(1);
 }
+const failOnce = path.resolve(process.cwd(), ".stub-fail-once");
+if (fs.existsSync(failOnce)) {
+  fs.rmSync(failOnce, { force: true });
+  console.error("stub API failed once with a deliberate error");
+  process.exit(1);
+}
 const port = Number(process.env.MEDIA_INTERNAL_API_PORT);
 const server = http.createServer((req, res) => {
   if (req.url === "/api/health") {
@@ -585,7 +591,7 @@ describe("release manager blue/green flow", () => {
     }
   }, 20_000);
 
-  it("fails over to the previous release when the promoted slot becomes unhealthy", async () => {
+  it("restarts an unhealthy versioned release in the opposite slot without using the root fallback", async () => {
     const install = fs.mkdtempSync(path.join(os.tmpdir(), "media-release-failover-"));
     tempRoots.push(install);
     const home = path.join(install, "home");
@@ -651,9 +657,10 @@ describe("release manager blue/green flow", () => {
       await new Promise((resolve) => setTimeout(resolve, 4_000));
       expect((await waitForHealth(publicPort, 5_000, "2.0.0")).version).toBe("2.0.0");
 
-      fs.writeFileSync(path.join(before.state.slots.green.releaseDir, ".stub-fail"), "");
+      fs.writeFileSync(path.join(before.state.slots.green.releaseDir, ".stub-fail-once"), "");
       await stopPid(before.slots.green.pid);
-      await waitForHealth(publicPort, 20_000, null, "root-v1.0.0");
+      const activeReleaseId = before.state.slots.green.releaseId;
+      await waitForHealth(publicPort, 20_000, null, activeReleaseId);
       const after = JSON.parse(
         await runCommand(
           process.execPath,
@@ -663,6 +670,9 @@ describe("release manager blue/green flow", () => {
         ),
       );
       expect(after.state.activeSlot).toBe("blue");
+      expect(after.state.slots.blue.releaseId).toBe(activeReleaseId);
+      expect(after.state.slots.blue.releaseDir).toBe(before.state.slots.green.releaseDir);
+      expect(after.state.slots.blue.releaseDir).not.toBe(install);
       expect(after.gateway.pid).toBe(before.gateway.pid);
     } catch (err) {
       throw new Error(`${err instanceof Error ? err.message : err}\n--- runtime ---\n${output}`);
