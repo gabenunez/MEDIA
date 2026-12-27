@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.5 - 2026-12-27
+
+> **Beta release.** Android TV keeps original movies on native Direct Play, and the server tolerates brief API stalls without restarting active playback.
+
+### Android TV original playback
+
+- Pick a compatible embedded audio track before starting original playback on Android TV. When a file offers TrueHD as its primary track and an English AC3 5.1 track as an alternative, the TV uses AC3 so the original video stays on the native decoder path.
+- Native original playback no longer switches to HLS after a decoder error or stalled buffer. If Direct Play cannot continue, the player shows an error so another audio track or retry can be chosen without changing HDR or color handling mid-playback.
+
+### Server reliability
+
+- The slot supervisor now allows a sustained run of failed API health probes before restarting a slot. A brief event-loop pause no longer kills the API and web processes during an active stream and triggers 502 responses on HLS segments.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.5`. This update changes the web player and server supervision; no new Android TV build is needed.
+
 ## 1.1.7-beta.4 - 2026-12-26
 
 > **Beta release.** Update failover now stays on immutable versioned releases and can no longer land on stale build files in the install checkout after a crash or failed health check.

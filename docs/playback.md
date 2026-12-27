@@ -20,7 +20,7 @@ Native Android TV playback continues to use ExoPlayer's native codec path, which
 
 Android TV sizes ExoPlayer's buffer from available heap and system memory. Original 4K streams start buffering at the saved playback position and normally need 8 seconds of video. On a slower connection, the TV can wait up to five extra seconds for more video, but stops waiting for the extra reserve 15 seconds after the player starts preparing the stream. It then continues filling the buffer during playback. A refill mid-movie can also build a larger reserve without making the viewer wait indefinitely. On devices with enough memory, UHD keeps a 160 MB allocator floor for large HLS segments and can buffer a minute or more within its byte limit. Low-RAM devices remain capped at 24 MiB. Starting with Android TV app 1.5.47, original 4K playback can read the next range in parallel and use a longer forward buffer when both the app heap and system memory have room. The TV measures memory when playback starts. The time cap can grow to 96 seconds, but the byte cap still stops loading earlier when needed. The startup threshold and memory limits under pressure stay the same. Progressive reads use bounded HTTP ranges with a 20 second socket read timeout and a 25 second budget across active I/O calls. Intentional pauses while the playback buffer is full do not count. When native recovery restarts an HLS stream at the current position, MEDIA! stops the superseded remux session first so old encoders do not compete with the replacement.
 
-Direct 4K playback tops up earlier once there is both time and memory to refill. A slow refill can continue as long as playable video is arriving. Short underruns no longer start a second stream that sends the same 4K video. The updated Media3 extractor handles HEVC segment boundaries when HLS is needed for compatibility.
+Direct 4K playback tops up earlier once there is both time and memory to refill. A slow refill can continue as long as playable video is arriving. Short underruns no longer start a second stream that sends the same 4K video. On Android TV, an original stream stays on Direct Play after a decoder or buffer error instead of switching to HLS mid-playback. The updated Media3 extractor handles HEVC segment boundaries when HLS is selected explicitly.
 
 ## Watch parties on the web
 
@@ -36,7 +36,7 @@ A party covers one movie or episode at a time and is available in the browser. T
 
 ## Audio tracks
 
-Every audio stream reported by `ffprobe` is listed in the player. The desktop web player shows an audio button only when the file has more than one selectable track. Android TV exposes the same tracks in its Audio drawer.
+Every audio stream reported by `ffprobe` is listed in the player. The desktop web player shows an audio button only when the file has more than one selectable track. Android TV exposes the same tracks in its Audio drawer. Before original playback starts on Android TV, MEDIA! chooses a compatible embedded track when the file's primary track may need an unavailable hardware decoder. For example, an English AC3 5.1 track is preferred over a TrueHD primary track so the original video can stay on Direct Play.
 
 When transcoding is enabled, selecting another track restarts at the current position with the chosen stream:
 

@@ -464,7 +464,7 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.7-beta.4", label: "Safer update failover after crashes", color: colors.cyan },
+    { version: "v1.1.7-beta.5", label: "Stays Direct Play on Android TV", color: colors.cyan },
     { version: "v1.1.6", label: "More original 4K buffered on Android TV", color: colors.cyan },
     { version: "v1.1.5", label: "Faster original 4K resume on Android TV", color: colors.cyan },
   ];

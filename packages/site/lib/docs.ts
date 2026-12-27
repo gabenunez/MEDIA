@@ -53,7 +53,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "Can I switch audio tracks and use styled or bitmap subtitles?",
     answer:
-      "Yes. The web player probes the current browser for supported codecs and containers, then direct-plays when possible or remuxes/transcodes only what is needed. Files with multiple audio mixes show an audio selector on desktop web and TV. SRT and ASS/SSA dialogue keep supported emphasis, colors, fonts, and placement, while bitmap tracks such as PGS, DVD/DVB subtitles, SUP, and VobSub pairs are burned into HLS video when transcoding is enabled. Online subtitle search recommends results using file hashes, release names, technical tags, and frame rate, and warns when a downloaded subtitle's runtime is far shorter or longer than the video.",
+      "Yes. The web player probes the current browser for supported codecs and containers, then direct-plays when possible or remuxes/transcodes only what is needed. Files with multiple audio mixes show an audio selector on desktop web and TV. Before original playback starts on Android TV, MEDIA! chooses a compatible embedded track when the primary mix needs a hardware decoder the TV may not provide, such as AC3 5.1 alongside a TrueHD primary track. SRT and ASS/SSA dialogue keep supported emphasis, colors, fonts, and placement, while bitmap tracks such as PGS, DVD/DVB subtitles, SUP, and VobSub pairs are burned into HLS video when transcoding is enabled. Online subtitle search recommends results using file hashes, release names, technical tags, and frame rate, and warns when a downloaded subtitle's runtime is far shorter or longer than the video.",
   },
   {
     id: "theme-music",
@@ -74,7 +74,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "How does MEDIA! buffer original 4K on Android TV?",
     answer:
-      "Android TV app 1.5.47 can fetch the next part of an original 4K stream in parallel. It measures available memory when playback starts and builds a larger buffer during playback when there is room. Devices under memory pressure keep their existing limits. Install Android TV app 1.5.47 from the v1.1.6 release to get this change.",
+      "Android TV app 1.5.47 can fetch the next part of an original 4K stream in parallel. It measures available memory when playback starts and builds a larger buffer during playback when there is room. Devices under memory pressure keep their existing limits. Install Android TV app 1.5.47 from the v1.1.6 release to get this change. Original playback stays direct after a decoder or buffer error instead of switching to HLS mid-playback.",
   },
   {
     id: "intro-credits",
