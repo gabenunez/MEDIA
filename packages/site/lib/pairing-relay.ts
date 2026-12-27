@@ -73,11 +73,12 @@ export function parsePairResultEnvelope(value: unknown): PairResultEnvelope | nu
   return { v: 1, iv: value.iv, ciphertext: value.ciphertext };
 }
 
-function isAlreadyExistsError(error: unknown): boolean {
-  return (
-    error instanceof BlobPreconditionFailedError ||
-    (isRecord(error) && (error.name === "BlobPreconditionFailedError" || error.code === "blob_already_exists"))
-  );
+export function isAlreadyExistsError(error: unknown): boolean {
+  if (error instanceof BlobPreconditionFailedError) return true;
+  if (!isRecord(error)) return false;
+  if (error.name === "BlobPreconditionFailedError" || error.code === "blob_already_exists") return true;
+  // Vercel Blob 3.x can surface an existing path as a generic BlobError with only this message.
+  return typeof error.message === "string" && /already exists|allowOverwrite/i.test(error.message);
 }
 
 async function writeEnvelope(pathname: string, envelope: PairRequestEnvelope | PairResultEnvelope): Promise<"created" | "exists"> {

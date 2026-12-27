@@ -17,6 +17,7 @@ import javax.net.ssl.HttpsURLConnection
  */
 class PairingRelayClient(
     private val relayBaseUrl: String = OFFICIAL_RELAY_BASE,
+    private val onCodeAnnounced: (String) -> Unit = {},
     private val onConfirmationRequested: (String) -> Unit = {},
     private val onPairingIdle: () -> Unit = {},
     private val onPaired: (ConnectResult, String) -> Unit,
@@ -29,6 +30,7 @@ class PairingRelayClient(
     private val confirmationLock = Object()
     private var awaitingConfirmation = false
     private var confirmationDecision: Boolean? = null
+    private var announcedCode: String? = null
 
     val pairingUrl: String
         get() = "$baseUrl/pair/#v=1&id=$pairingId&key=${PairingBase64Url.encode(keyMaterial.publicKeyRaw)}"
@@ -141,6 +143,32 @@ class PairingRelayClient(
             plaintext.fill(0)
         }
 
+        val confirmationCode = request.optString("confirmationCode", "")
+        if (!CONFIRMATION_CODE_PATTERN.matches(confirmationCode)) return false
+
+        when (request.optString("kind", "")) {
+            "hello" -> {
+                // The phone announces its encrypted comparison code as soon as its page loads.
+                // No server address or password is present in this first message.
+                announcedCode = confirmationCode
+                if (!stopped) onCodeAnnounced(confirmationCode)
+                return false
+            }
+            "pair" -> {
+                if (announcedCode != confirmationCode) {
+                    if (!stopped) {
+                        postResult(
+                            phonePublicKey,
+                            PairOutcome(error = "The confirmation code changed. Check both screens, then try again."),
+                        )
+                        if (!stopped) onPairingIdle()
+                    }
+                    return false
+                }
+            }
+            else -> return false
+        }
+
         val host = request.optString("host", "")
         val port = request.optString("port", "")
         val password = if (request.has("password") && !request.isNull("password")) {
@@ -148,8 +176,6 @@ class PairingRelayClient(
         } else {
             ""
         }
-        val confirmationCode = request.optString("confirmationCode", "")
-        if (!CONFIRMATION_CODE_PATTERN.matches(confirmationCode)) return false
 
         val approved = awaitConfirmation(confirmationCode)
         if (approved != true) {

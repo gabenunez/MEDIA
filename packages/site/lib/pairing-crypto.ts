@@ -56,11 +56,18 @@ export interface TelevisionPairingKeys {
   privateKey: CryptoKey;
 }
 
+export interface PairHelloPayload {
+  kind: "hello";
+  /** Phone-generated short authentication string. Encrypted end to end; shown on both screens. */
+  confirmationCode: string;
+}
+
 export interface PairRequestPayload {
+  kind: "pair";
   host: string;
   port: string;
   password: string;
-  /** Phone-generated short authentication string. Encrypted end to end; shown on both screens. */
+  /** Must match the code previously announced by this phone for the same pairing invite. */
   confirmationCode: string;
 }
 
@@ -230,27 +237,17 @@ export async function createPhoneSession(invite: PairingInvite): Promise<PhonePa
   return { invite, privateKey: pair.privateKey, publicKey: pair.publicKey, aesKey };
 }
 
-export async function sealPairRequest(
+async function sealPayload(
   session: PhonePairingSession,
-  payload: PairRequestPayload,
+  payload: Record<string, unknown>,
 ): Promise<PairRequestEnvelope> {
   const { invite, publicKey, aesKey } = session;
   const publicJwk = (await crypto.subtle.exportKey("jwk", publicKey)) as JsonWebKey;
   if (!validCoordinate(publicJwk.x) || !validCoordinate(publicJwk.y)) {
     throw new Error("Could not export the phone public key");
   }
-  if (!CONFIRMATION_CODE_PATTERN.test(payload.confirmationCode)) {
-    throw new Error("Invalid confirmation code");
-  }
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
-  const plaintext = encoder.encode(
-    JSON.stringify({
-      host: payload.host,
-      port: payload.port,
-      password: payload.password,
-      confirmationCode: payload.confirmationCode,
-    }),
-  );
+  const plaintext = encoder.encode(JSON.stringify(payload));
   const encrypted = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: encoder.encode(invite.id), tagLength: 128 },
     aesKey,
@@ -262,6 +259,34 @@ export async function sealPairRequest(
     iv: encodeBase64Url(iv),
     ciphertext: encodeBase64Url(new Uint8Array(encrypted)),
   };
+}
+
+/** Announces only the random comparison code; no server address or password is included. */
+export async function sealPairHello(
+  session: PhonePairingSession,
+  confirmationCode: string,
+): Promise<PairRequestEnvelope> {
+  if (!CONFIRMATION_CODE_PATTERN.test(confirmationCode)) {
+    throw new Error("Invalid confirmation code");
+  }
+  return sealPayload(session, { kind: "hello", confirmationCode } satisfies PairHelloPayload);
+}
+
+export async function sealPairRequest(
+  session: PhonePairingSession,
+  payload: PairRequestPayload,
+): Promise<PairRequestEnvelope> {
+  if (payload.kind !== "pair") throw new Error("Invalid pairing request");
+  if (!CONFIRMATION_CODE_PATTERN.test(payload.confirmationCode)) {
+    throw new Error("Invalid confirmation code");
+  }
+  return sealPayload(session, {
+    kind: "pair",
+    host: payload.host,
+    port: payload.port,
+    password: payload.password,
+    confirmationCode: payload.confirmationCode,
+  });
 }
 
 export async function openPairResult(
@@ -289,12 +314,11 @@ export async function openPairResult(
   }
 }
 
-/** TV-side helpers used by interoperability tests; the Android client mirrors this format in Kotlin. */
-export async function openPairRequest(
+async function openPayload(
   keys: TelevisionPairingKeys,
   envelope: PairRequestEnvelope,
   id: string,
-): Promise<{ payload: PairRequestPayload; phonePublicKey: CryptoKey; aesKey: CryptoKey } | null> {
+): Promise<{ parsed: Record<string, unknown>; phonePublicKey: CryptoKey; aesKey: CryptoKey } | null> {
   const iv = decodeBase64UrlExact(envelope.iv, IV_BYTES);
   const ciphertext = decodeBase64Url(envelope.ciphertext);
   const phoneJwk = publicKeyFromCoordinates(envelope.phonePublicKey);
@@ -314,29 +338,62 @@ export async function openPairRequest(
       ciphertext,
     );
     const parsed = JSON.parse(decoder.decode(new Uint8Array(decrypted))) as Record<string, unknown>;
-    if (
-      !parsed ||
-      typeof parsed.host !== "string" ||
-      typeof parsed.port !== "string" ||
-      typeof parsed.password !== "string" ||
-      typeof parsed.confirmationCode !== "string" ||
-      !CONFIRMATION_CODE_PATTERN.test(parsed.confirmationCode)
-    ) {
-      return null;
-    }
-    return {
-      payload: {
-        host: parsed.host,
-        port: parsed.port,
-        password: parsed.password,
-        confirmationCode: parsed.confirmationCode,
-      },
-      phonePublicKey,
-      aesKey,
-    };
+    return parsed && typeof parsed === "object" ? { parsed, phonePublicKey, aesKey } : null;
   } catch {
     return null;
   }
+}
+
+/** TV-side helpers used by interoperability tests; the Android client mirrors this format in Kotlin. */
+export async function openPairHello(
+  keys: TelevisionPairingKeys,
+  envelope: PairRequestEnvelope,
+  id: string,
+): Promise<{ confirmationCode: string; phonePublicKey: CryptoKey; aesKey: CryptoKey } | null> {
+  const opened = await openPayload(keys, envelope, id);
+  if (
+    !opened ||
+    opened.parsed.kind !== "hello" ||
+    typeof opened.parsed.confirmationCode !== "string" ||
+    !CONFIRMATION_CODE_PATTERN.test(opened.parsed.confirmationCode)
+  ) {
+    return null;
+  }
+  return {
+    confirmationCode: opened.parsed.confirmationCode,
+    phonePublicKey: opened.phonePublicKey,
+    aesKey: opened.aesKey,
+  };
+}
+
+export async function openPairRequest(
+  keys: TelevisionPairingKeys,
+  envelope: PairRequestEnvelope,
+  id: string,
+): Promise<{ payload: PairRequestPayload; phonePublicKey: CryptoKey; aesKey: CryptoKey } | null> {
+  const opened = await openPayload(keys, envelope, id);
+  if (
+    !opened ||
+    opened.parsed.kind !== "pair" ||
+    typeof opened.parsed.host !== "string" ||
+    typeof opened.parsed.port !== "string" ||
+    typeof opened.parsed.password !== "string" ||
+    typeof opened.parsed.confirmationCode !== "string" ||
+    !CONFIRMATION_CODE_PATTERN.test(opened.parsed.confirmationCode)
+  ) {
+    return null;
+  }
+  return {
+    payload: {
+      kind: "pair",
+      host: opened.parsed.host,
+      port: opened.parsed.port,
+      password: opened.parsed.password,
+      confirmationCode: opened.parsed.confirmationCode,
+    },
+    phonePublicKey: opened.phonePublicKey,
+    aesKey: opened.aesKey,
+  };
 }
 
 export async function sealPairResult(

@@ -188,7 +188,7 @@
 .spinner { width: 24px; height: 24px; color: var(--cyan); }
 
 .confirmationCard {
-  margin-top: 18px;
+  margin-top: 24px;
   padding: 18px;
   border: 1px solid rgb(47 255 229 / 0.3);
   border-radius: 16px;
@@ -226,6 +226,10 @@
 .confirmationHelp strong {
   color: #d9ff5c;
   font-weight: 700;
+}
+
+.confirmationCard + .form {
+  margin-top: 16px;
 }
 
 .privacyNote {

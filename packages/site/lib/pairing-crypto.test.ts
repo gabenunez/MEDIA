@@ -7,10 +7,12 @@ import {
   decodeBase64Url,
   encodeBase64Url,
   formatConfirmationCode,
+  openPairHello,
   openPairRequest,
   openPairResult,
   pairingUrlFor,
   parsePairingFragment,
+  sealPairHello,
   sealPairRequest,
   sealPairResult,
   validateHttpsServerAddress,
@@ -49,7 +51,15 @@ describe("pairing link and cryptography", () => {
     const tv = await createTelevisionPairingKeys();
     const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw });
     const secret = "correct horse battery staple — media!";
+    const helloEnvelope = await sealPairHello(phone, "048291");
+    expect(helloEnvelope.ciphertext).not.toContain("048291");
+    expect(await openPairRequest(tv, helloEnvelope, id)).toBeNull();
+    const hello = await openPairHello(tv, helloEnvelope, id);
+    expect(hello?.confirmationCode).toBe("048291");
+    expect(hello?.aesKey).toBeDefined();
+
     const requestEnvelope = await sealPairRequest(phone, {
+      kind: "pair",
       host: "https://media.example.com/media-app",
       port: "",
       password: secret,
@@ -64,6 +74,7 @@ describe("pairing link and cryptography", () => {
 
     const opened = await openPairRequest(tv, requestEnvelope, id);
     expect(opened?.payload).toEqual({
+      kind: "pair",
       host: "https://media.example.com/media-app",
       port: "",
       password: secret,
@@ -83,6 +94,7 @@ describe("pairing link and cryptography", () => {
     const tv = await createTelevisionPairingKeys();
     const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw });
     const requestEnvelope = await sealPairRequest(phone, {
+      kind: "pair",
       host: "https://media.example.com",
       port: "",
       password: "secret",
@@ -112,6 +124,7 @@ describe("pairing link and cryptography", () => {
     const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw });
     await expect(
       sealPairRequest(phone, {
+        kind: "pair",
         host: "https://media.example.com",
         port: "",
         password: "",

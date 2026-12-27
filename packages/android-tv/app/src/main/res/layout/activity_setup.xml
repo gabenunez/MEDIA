@@ -134,6 +134,20 @@
                     android:textSize="12sp" />
 
                 <TextView
+                    android:id="@+id/pairingCodeText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:fontFamily="monospace"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.08"
+                    android:textColor="@color/media_primary"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/pairingStatusText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

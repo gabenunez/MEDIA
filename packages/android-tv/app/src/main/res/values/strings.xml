@@ -29,6 +29,7 @@
     <string name="scan_qr_title">Scan with your phone</string>
     <string name="scan_qr_subtitle">Scan with your phone’s camera to connect this TV</string>
     <string name="pairing_waiting">Waiting for your phone…</string>
+    <string name="pairing_code_ready">Compare this code with your phone</string>
     <string name="pairing_checking_code">Check your phone and confirm the code</string>
     <string name="pairing_confirm_title">Confirm this phone</string>
     <string name="pairing_confirm_prompt">Check that your phone shows this code:</string>

@@ -35,6 +35,7 @@ class SetupActivity : AppCompatActivity() {
     private lateinit var connectButton: Button
     private lateinit var qrCodeImage: ImageView
     private lateinit var pairingUrlText: TextView
+    private lateinit var pairingCodeText: TextView
     private lateinit var pairingStatusText: TextView
 
     private var pairingServer: PairingServer? = null
@@ -64,6 +65,7 @@ class SetupActivity : AppCompatActivity() {
         connectButton = findViewById(R.id.connectButton)
         qrCodeImage = findViewById(R.id.qrCodeImage)
         pairingUrlText = findViewById(R.id.pairingUrlText)
+        pairingCodeText = findViewById(R.id.pairingCodeText)
         pairingStatusText = findViewById(R.id.pairingStatusText)
 
         connectButton.setOnClickListener { attemptManualConnect() }
@@ -215,6 +217,9 @@ class SetupActivity : AppCompatActivity() {
 
     private fun startRelayPairing() {
         val client = PairingRelayClient(
+            onCodeAnnounced = { code ->
+                runOnUiThread { showAnnouncedCode(code) }
+            },
             onConfirmationRequested = { code ->
                 runOnUiThread { showPairingConfirmation(code) }
             },
@@ -222,7 +227,12 @@ class SetupActivity : AppCompatActivity() {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         dismissPairingConfirmation()
-                        pairingStatusText.setText(R.string.pairing_waiting)
+                        val status = if (pairingCodeText.visibility == View.VISIBLE) {
+                            R.string.pairing_code_ready
+                        } else {
+                            R.string.pairing_waiting
+                        }
+                        pairingStatusText.setText(status)
                     }
                 }
             },
@@ -234,6 +244,8 @@ class SetupActivity : AppCompatActivity() {
         )
         pairingRelayClient = client
         pairingUrlText.setText(R.string.pairing_relay_address)
+        pairingCodeText.text = null
+        pairingCodeText.visibility = View.GONE
         QrCodeGenerator.create(client.pairingUrl, 512)?.let { qrCodeImage.setImageBitmap(it) }
         pairingStatusText.setText(R.string.pairing_waiting)
 
@@ -243,6 +255,15 @@ class SetupActivity : AppCompatActivity() {
             pairingStatusText.setText(R.string.pairing_unavailable)
         }
     }
+
+    private fun showAnnouncedCode(code: String) {
+        if (isFinishing || isDestroyed) return
+        pairingCodeText.text = formatConfirmationCode(code)
+        pairingCodeText.visibility = View.VISIBLE
+        pairingStatusText.setText(R.string.pairing_code_ready)
+    }
+
+    private fun formatConfirmationCode(code: String): String = "${code.take(3)} ${code.drop(3)}"
 
     private fun showPairingConfirmation(code: String) {
         if (isFinishing || isDestroyed) {
@@ -254,7 +275,7 @@ class SetupActivity : AppCompatActivity() {
 
         val density = resources.displayMetrics.density
         fun px(value: Int): Int = (value * density).roundToInt()
-        val formattedCode = "${code.take(3)} ${code.drop(3)}"
+        val formattedCode = formatConfirmationCode(code)
         val prompt = TextView(this).apply {
             text = getString(R.string.pairing_confirm_prompt)
             setTextColor(ContextCompat.getColor(this@SetupActivity, R.color.media_text))
