@@ -17,13 +17,14 @@ export const MAX_ENVELOPE_CIPHERTEXT_CHARS = 6144;
 export const MAX_PAIR_HOST_CHARS = 2048;
 export const MAX_PAIR_PORT_CHARS = 10;
 export const MAX_PAIR_PASSWORD_CHARS = 2048;
-export const CONFIRMATION_CODE_PATTERN = /^\d{4}$/;
+export const PAIRING_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export const CONFIRMATION_CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 
 export interface PairingInvite {
   id: string;
   /** Uncompressed P-256 point: 0x04 || X (32 bytes) || Y (32 bytes). */
   tvPublicKey: Uint8Array;
-  /** Fixed four-digit code generated for this TV setup screen. */
+  /** Fixed four-character code generated for this TV setup screen. */
   pairingCode: string;
 }
 
@@ -418,15 +419,10 @@ export async function sealPairResult(
 }
 
 
-/** Uniform four-digit code for display on the phone and TV. */
+/** Uniform four-character code using unambiguous uppercase letters and digits. */
 export function createConfirmationCode(): string {
-  const range = 10_000;
-  const limit = 0x1_0000_0000 - (0x1_0000_0000 % range);
-  const value = new Uint32Array(1);
-  do {
-    crypto.getRandomValues(value);
-  } while (value[0] >= limit);
-  return String(value[0] % range).padStart(4, "0");
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  return Array.from(bytes, (byte) => PAIRING_CODE_ALPHABET[byte & 31]).join("");
 }
 
 export function formatConfirmationCode(code: string): string {

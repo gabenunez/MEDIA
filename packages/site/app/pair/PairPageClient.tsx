@@ -219,8 +219,8 @@ export function PairPageClient() {
                 <p className={styles.confirmationLabel}>{phase === "waiting" ? "Linking your TV" : "Pairing code"}</p>
                 <p className={styles.confirmationHelp}>
                   {phase === "waiting"
-                    ? "The four-digit code matched. MEDIA! on your TV is continuing automatically:"
-                    : "This fixed four-digit code is shown on your TV:"}
+                    ? "The four-character code matched. MEDIA! on your TV is continuing automatically:"
+                    : "This fixed four-character code is shown on your TV:"}
                 </p>
                 <p className={styles.confirmationCode} aria-label={`Pairing code ${formatConfirmationCode(confirmationCode)}`}>
                   {formatConfirmationCode(confirmationCode)}
@@ -234,7 +234,7 @@ export function PairPageClient() {
             ) : (
               <div className={styles.confirmationCard} role="status">
                 <p className={styles.confirmationLabel}>Pairing code</p>
-                <p className={styles.confirmationHelp}>Your TV will show a fixed four-digit code:</p>
+                <p className={styles.confirmationHelp}>Your TV will show a fixed four-character code:</p>
                 <p className={styles.confirmationCode} aria-label="Pairing code not loaded">----</p>
                 <p className={styles.confirmationHelp}>Scan the TV’s QR code to fill this page and enable the fields below automatically.</p>
               </div>

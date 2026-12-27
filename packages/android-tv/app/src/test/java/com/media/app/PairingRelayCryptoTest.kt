@@ -27,11 +27,11 @@ class PairingRelayCryptoTest {
     }
 
     @Test
-    fun pairingCodeIsAlwaysFourDigits() {
+    fun pairingCodeIsAlwaysFourUnambiguousCharacters() {
         repeat(50) {
             val code = PairingRelayCrypto.generatePairingCode()
             assertEquals(4, code.length)
-            assertEquals(true, Regex("^[0-9]{4}$").matches(code))
+            assertEquals(true, Regex("^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$").matches(code))
         }
     }
 

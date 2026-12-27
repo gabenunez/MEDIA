@@ -33,14 +33,14 @@ describe("pairing link and cryptography", () => {
   it("puts only the pairing ID and TV public key in the URL fragment", async () => {
     const id = createPairingId();
     const tv = await createTelevisionPairingKeys();
-    const url = new URL(pairingUrlFor("https://www.projectmedia.app", id, tv.publicKeyRaw, "0482"));
+    const url = new URL(pairingUrlFor("https://www.projectmedia.app", id, tv.publicKeyRaw, "K7M2"));
     expect(url.pathname).toBe("/pair/");
     expect(url.search).toBe("");
     expect(url.hash).toContain("v=1");
     const parsed = parsePairingFragment(url.hash);
     expect(parsed?.id).toBe(id);
     expect(parsed?.tvPublicKey).toEqual(tv.publicKeyRaw);
-    expect(parsed?.pairingCode).toBe("0482");
+    expect(parsed?.pairingCode).toBe("K7M2");
 
     expect(parsePairingFragment("#v=1&id=short&key=" + encodeBase64Url(tv.publicKeyRaw))).toBeNull();
     expect(parsePairingFragment("#v=2&id=" + id + "&key=" + encodeBase64Url(tv.publicKeyRaw))).toBeNull();
@@ -50,13 +50,13 @@ describe("pairing link and cryptography", () => {
   it("encrypts the request end to end and returns an encrypted result", async () => {
     const id = createPairingId();
     const tv = await createTelevisionPairingKeys();
-    const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw, pairingCode: "0482" });
+    const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw, pairingCode: "K7M2" });
     const secret = "correct horse battery staple — media!";
-    const helloEnvelope = await sealPairHello(phone, "0482");
-    expect(helloEnvelope.ciphertext).not.toContain("0482");
+    const helloEnvelope = await sealPairHello(phone, "K7M2");
+    expect(helloEnvelope.ciphertext).not.toContain("K7M2");
     expect(await openPairRequest(tv, helloEnvelope, id)).toBeNull();
     const hello = await openPairHello(tv, helloEnvelope, id);
-    expect(hello?.confirmationCode).toBe("0482");
+    expect(hello?.confirmationCode).toBe("K7M2");
     expect(hello?.aesKey).toBeDefined();
 
     const requestEnvelope = await sealPairRequest(phone, {
@@ -64,12 +64,12 @@ describe("pairing link and cryptography", () => {
       host: "https://media.example.com/media-app",
       port: "",
       password: secret,
-      confirmationCode: "0482",
+      confirmationCode: "K7M2",
     });
 
     expect(requestEnvelope.ciphertext).not.toContain(secret);
     expect(requestEnvelope.ciphertext).not.toContain("media.example.com");
-    expect(requestEnvelope.ciphertext).not.toContain("0482");
+    expect(requestEnvelope.ciphertext).not.toContain("K7M2");
     expect(requestEnvelope.v).toBe(1);
     expect(requestEnvelope.phonePublicKey.x).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
@@ -79,7 +79,7 @@ describe("pairing link and cryptography", () => {
       host: "https://media.example.com/media-app",
       port: "",
       password: secret,
-      confirmationCode: "0482",
+      confirmationCode: "K7M2",
     });
 
     const resultEnvelope = await sealPairResult(opened!.aesKey, id, { ok: false, error: "Invalid password" });
@@ -93,13 +93,13 @@ describe("pairing link and cryptography", () => {
   it("rejects tampered ciphertext and ciphertext moved to another pairing ID", async () => {
     const id = createPairingId();
     const tv = await createTelevisionPairingKeys();
-    const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw, pairingCode: "0482" });
+    const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw, pairingCode: "K7M2" });
     const requestEnvelope = await sealPairRequest(phone, {
       kind: "pair",
       host: "https://media.example.com",
       port: "",
       password: "secret",
-      confirmationCode: "7319",
+      confirmationCode: "A9B4",
     });
 
     const raw = decodeBase64Url(requestEnvelope.ciphertext)!;
@@ -110,19 +110,19 @@ describe("pairing link and cryptography", () => {
     expect(await openPairRequest(tv, requestEnvelope, createPairingId())).toBeNull();
   });
 
-  it("generates a uniform four-digit pairing code for display", () => {
+  it("generates a uniform four-character alphanumeric pairing code for display", () => {
     for (let index = 0; index < 100; index += 1) {
       const code = createConfirmationCode();
-      expect(code).toMatch(/^\d{4}$/);
+      expect(code).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/);
       expect(formatConfirmationCode(code)).toBe(code);
     }
-    expect(formatConfirmationCode("0482")).toBe("0482");
+    expect(formatConfirmationCode("K7M2")).toBe("K7M2");
   });
 
   it("refuses to seal a malformed confirmation code", async () => {
     const id = createPairingId();
     const tv = await createTelevisionPairingKeys();
-    const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw, pairingCode: "0482" });
+    const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw, pairingCode: "K7M2" });
     await expect(
       sealPairRequest(phone, {
         kind: "pair",

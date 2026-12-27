@@ -110,8 +110,12 @@ internal object PairingRelayCrypto {
         return PairingBase64Url.encode(bytes)
     }
 
-    /** One fixed four-digit code for the lifetime of a TV setup screen. */
-    fun generatePairingCode(): String = random.nextInt(10_000).toString().padStart(4, '0')
+    const val PAIRING_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+    /** One fixed four-character alphanumeric code for the lifetime of a TV setup screen. */
+    fun generatePairingCode(): String = buildString(4) {
+        repeat(4) { append(PAIRING_CODE_ALPHABET[random.nextInt(PAIRING_CODE_ALPHABET.length)]) }
+    }
 
     fun publicKeyFromCoordinates(x: String?, y: String?): PublicKey? {
         val xBytes = PairingBase64Url.decodeExact(x, 32) ?: return null

@@ -273,6 +273,6 @@ class PairingRelayClient(
         private const val READ_TIMEOUT_MS = 10000
         private const val MAX_RELAY_BODY_BYTES = 8192
         private const val RESULT_POST_ATTEMPTS = 3
-        private val CONFIRMATION_CODE_PATTERN = Regex("\\d{4}")
+        private val CONFIRMATION_CODE_PATTERN = Regex("^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$")
     }
 }
