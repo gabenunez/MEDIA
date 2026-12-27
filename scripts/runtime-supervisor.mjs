@@ -369,7 +369,13 @@ function fallbackCandidates(state, failedSlot) {
   const add = (slotHint, entry, prefixHint, allowRoot = false, allowSameRelease = false) => {
     if (!entry?.releaseDir || !hasReleaseBuild(entry.releaseDir)) return;
     if (!allowRoot && path.resolve(entry.releaseDir) === path.resolve(ROOT)) return;
-    if (!allowSameRelease && entry.releaseDir === failedReleaseDir) return;
+    if (
+      !allowSameRelease &&
+      failedReleaseDir &&
+      path.resolve(entry.releaseDir) === path.resolve(failedReleaseDir)
+    ) {
+      return;
+    }
     const slot = slotHint && slotHint !== failedSlot && SLOT_NAMES.includes(slotHint)
       ? slotHint
       : opposite;
@@ -389,6 +395,18 @@ function fallbackCandidates(state, failedSlot) {
       ),
     });
   };
+  if (activeReleaseIsStaged) {
+    // A fresh process in the opposite slot can recover a transient failure of
+    // the immutable active release. If that still fails, continue with the
+    // older staged releases below. Never fall back to the mutable root checkout.
+    add(
+      opposite,
+      failedEntry,
+      failedEntry?.publicPrefix ?? state.publicPrefix ?? config.publicPrefix,
+      false,
+      true,
+    );
+  }
   add(
     state.previous?.slot,
     state.previous,
@@ -429,15 +447,6 @@ function fallbackCandidates(state, failedSlot) {
   if (activeReleaseIsStaged) {
     // Once an installation has moved to versioned releases, never fall back to the
     // mutable root checkout. Its compiled artifacts can lag behind copied source files.
-    // Retrying the same immutable release in the opposite slot is safe: the slot gets
-    // separate ports and a fresh process, while the release directory stays unchanged.
-    add(
-      opposite,
-      failedEntry,
-      failedEntry?.publicPrefix ?? state.publicPrefix ?? config.publicPrefix,
-      false,
-      true,
-    );
     return candidates;
   }
 

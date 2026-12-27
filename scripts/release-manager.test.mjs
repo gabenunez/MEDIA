@@ -207,7 +207,9 @@ async function waitForHealth(
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error("runtime did not become healthy");
+  throw new Error(
+    `runtime did not become healthy (expected version=${expectedVersion ?? "any"}, release=${expectedReleaseId ?? "any"})`,
+  );
 }
 
 async function waitForExit(child, timeoutMs = 10_000) {
@@ -591,7 +593,7 @@ describe("release manager blue/green flow", () => {
     }
   }, 20_000);
 
-  it("restarts an unhealthy versioned release in the opposite slot without using the root fallback", async () => {
+  it("retries an unhealthy versioned release, then rolls back to the previous staged release without using root", async () => {
     const install = fs.mkdtempSync(path.join(os.tmpdir(), "media-release-failover-"));
     tempRoots.push(install);
     const home = path.join(install, "home");
@@ -674,13 +676,60 @@ describe("release manager blue/green flow", () => {
       expect(after.state.slots.blue.releaseDir).toBe(before.state.slots.green.releaseDir);
       expect(after.state.slots.blue.releaseDir).not.toBe(install);
       expect(after.gateway.pid).toBe(before.gateway.pid);
+
+      // Publish one more version, then make it fail persistently. Retrying the
+      // active release once is not enough in that case; the supervisor must roll
+      // back to the previous immutable staged release and still avoid root.
+      const previousStaged = after.state.slots[after.state.activeSlot];
+      const source3 = path.join(install, "source-3");
+      await writeStubApp(source3, "3.0.0", true);
+      await runCommand(
+        process.execPath,
+        [path.join(install, "scripts/release-manager.mjs"), "update"],
+        { ...env, MEDIA_RELEASE_SOURCE_DIR: source3 },
+        install,
+      );
+      await waitForHealth(publicPort, 20_000, "3.0.0");
+      const current = JSON.parse(
+        await runCommand(
+          process.execPath,
+          [path.join(install, "scripts/release-manager.mjs"), "status"],
+          env,
+          install,
+        ),
+      );
+      const failedSlot = current.state.activeSlot;
+      const failedEntry = current.state.slots[failedSlot];
+      const failedLive = current.slots[failedSlot];
+      expect(failedEntry.releaseDir).not.toBe(install);
+      expect(failedEntry.releaseDir).not.toBe(previousStaged.releaseDir);
+      expect(failedLive.pid).toBeTypeOf("number");
+      fs.writeFileSync(path.join(failedEntry.releaseDir, ".stub-fail"), "");
+      await stopPid(failedLive.pid);
+
+      await waitForHealth(publicPort, 20_000, "2.0.0", previousStaged.releaseId);
+      const rolledBack = JSON.parse(
+        await runCommand(
+          process.execPath,
+          [path.join(install, "scripts/release-manager.mjs"), "status"],
+          env,
+          install,
+        ),
+      );
+      const activeAfterRollback = rolledBack.state.slots[rolledBack.state.activeSlot];
+      expect(rolledBack.state.activeSlot).not.toBe(failedSlot);
+      expect(activeAfterRollback.releaseId).toBe(previousStaged.releaseId);
+      expect(activeAfterRollback.releaseDir).toBe(previousStaged.releaseDir);
+      expect(activeAfterRollback.releaseDir).not.toBe(install);
+      expect(activeAfterRollback.releaseDir).not.toBe(failedEntry.releaseDir);
+      expect(rolledBack.gateway.pid).toBe(after.gateway.pid);
     } catch (err) {
       throw new Error(`${err instanceof Error ? err.message : err}\n--- runtime ---\n${output}`);
     } finally {
       runtime.kill("SIGTERM");
       await waitForExit(runtime);
     }
-  }, 30_000);
+  }, 45_000);
 
   it("brings the candidate online through the emergency gateway if supervision cannot start", async () => {
     const install = fs.mkdtempSync(path.join(os.tmpdir(), "media-release-emergency-"));
