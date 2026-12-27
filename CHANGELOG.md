@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.3 - 2026-12-26
+
+> **Beta release.** The Browse shelf heading on Home is now text only.
+
+- Removed the stacked-layers icon beside **Browse** on Home so its heading matches the other shelves. The icons on the Browse shortcut cards are unchanged.
+
+Includes the release-matched subtitle search and post-download timing warnings from v1.1.7-beta.2, plus the mobile header search zoom fix from v1.1.7-beta.1.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.3`. This update changes the web interface only; no new Android TV app build is needed.
+
 ## 1.1.7-beta.2 - 2026-12-26
 
 > **Beta release.** Online subtitle search now recommends releases that match your video and flags downloaded subtitles whose timing looks wrong.
