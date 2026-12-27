@@ -4,6 +4,9 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   gatewayRouteForState,
+  nextSlotHealthState,
+  SLOT_HEALTH_CHECK_INTERVAL_MS,
+  SLOT_HEALTH_TIMEOUT_MS,
   readActiveState,
   readConfigFields,
   resolveReleasePorts,
@@ -73,5 +76,34 @@ describe("release runtime state", () => {
     const paths = runtimePaths(dir);
     expect(paths.deployDir).toBe(path.join(stateDir, ".deploy"));
     expect(paths.gatewaySocket.length).toBeLessThan(104);
+  });
+});
+
+describe("slot API health monitoring", () => {
+  it("keeps the API alive through a brief event-loop pause", () => {
+    let failures = 0;
+    for (let probe = 0; probe < 5; probe++) {
+      const health = nextSlotHealthState(failures, 0);
+      failures = health.failures;
+      expect(health.restart).toBe(false);
+    }
+    expect(failures).toBe(5);
+  });
+
+  it("restarts after sustained failed probes and resets after a success", () => {
+    let failures = 0;
+    for (let probe = 0; probe < 6; probe++) {
+      const health = nextSlotHealthState(failures, 0);
+      failures = health.failures;
+      if (probe < 5) expect(health.restart).toBe(false);
+      else expect(health.restart).toBe(true);
+    }
+    expect(nextSlotHealthState(failures, 200)).toEqual({ failures: 0, restart: false });
+  });
+
+  it("waits long enough for a busy TV transcode to recover", () => {
+    const minimumOutageBeforeRestart =
+      (5 * SLOT_HEALTH_CHECK_INTERVAL_MS) + (6 * SLOT_HEALTH_TIMEOUT_MS);
+    expect(minimumOutageBeforeRestart).toBeGreaterThanOrEqual(45_000);
   });
 });

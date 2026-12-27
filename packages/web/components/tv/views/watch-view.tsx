@@ -34,6 +34,7 @@ import {
   getPlaybackAbsoluteSeconds,
   resolveWatchSessionQuality,
   resolvePlaybackStream,
+  preferredNativeTvDirectAudioTrack,
   posterPathForWatchItem,
   previewPathForWatchItem,
   updateNativeMidBufferWatchdog,
@@ -772,40 +773,24 @@ export function TvWatchView() {
 
     setBuffering(false);
     setBufferingMidPlayback(false);
-    const restartAt = captureStreamRestartPosition();
-    qualityHandoffRef.current = playbackHasBegunRef.current;
-    qualityHandoffInFlightRef.current = qualityHandoffRef.current;
     const info = streamInfoRef.current;
-    if (
-      !nativeRemuxFallbackRef.current &&
-      !usingHlsRef.current &&
-      info?.transcodingEnabled &&
-      isHlsVideoCopySupported(info.videoCodec)
-    ) {
-      nativeRemuxFallbackRef.current = true;
-      setForceRemux(true);
-      setPlaybackAudioTrackIndex(selectedAudioTrackIndex);
-      requestStreamRestartAt(restartAt);
-      return;
-    }
     if (
       usingHlsRef.current &&
       info?.transcodingEnabled &&
       nativeHlsRecoveryAttemptsRef.current < 3
     ) {
       nativeHlsRecoveryAttemptsRef.current += 1;
+      qualityHandoffRef.current = playbackHasBegunRef.current;
+      qualityHandoffInFlightRef.current = qualityHandoffRef.current;
       restartNativeHlsAtCurrentPosition();
       return;
     }
     setError(
-      "Playback failed. Try Original again or pick a lower quality from the settings menu.",
+      usingHlsRef.current
+        ? "Playback failed. Try Original again or pick a lower quality from the settings menu."
+        : "Playback stopped on the original stream. Choose another audio track or try again.",
     );
-  }, [
-    captureStreamRestartPosition,
-    requestStreamRestartAt,
-    restartNativeHlsAtCurrentPosition,
-    selectedAudioTrackIndex,
-  ]);
+  }, [restartNativeHlsAtCurrentPosition]);
 
   const failThroughNativePlaybackRef = useRef(failThroughNativePlayback);
   failThroughNativePlaybackRef.current = failThroughNativePlayback;
@@ -1741,8 +1726,10 @@ export function TvWatchView() {
         setSourceDurationMs(info.durationMs ?? 0);
         setTranscodingEnabled(info.transcodingEnabled);
         const tracks = info.audioTracks ?? [];
-        const preferredAudio = tracks.find((track) => track.streamIndex === info.audioStreamIndex) ??
-          tracks.find((track) => track.isDefault) ?? tracks[0] ?? null;
+        const preferredAudio = usesNativePlayer
+          ? preferredNativeTvDirectAudioTrack(tracks, info.audioStreamIndex)
+          : tracks.find((track) => track.streamIndex === info.audioStreamIndex) ??
+            tracks.find((track) => track.isDefault) ?? tracks[0] ?? null;
         setSelectedAudioTrackIndex(preferredAudio?.index ?? null);
         setPlaybackAudioTrackIndex(preferredAudio?.index ?? null);
         setAudioRemuxRequired(false);
@@ -1786,7 +1773,7 @@ export function TvWatchView() {
     return () => {
       cancelled = true;
     };
-  }, [fileId, type, routeStartSeconds, fromStart]);
+  }, [fileId, type, routeStartSeconds, fromStart, usesNativePlayer]);
 
   useEffect(() => {
     if (!fileId || Number.isNaN(fileId) || !mediaId) return;

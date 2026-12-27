@@ -267,6 +267,16 @@ export function gatewayRouteForState(state) {
   };
 }
 
+export const SLOT_HEALTH_CHECK_INTERVAL_MS = 5_000;
+export const SLOT_HEALTH_TIMEOUT_MS = 4_000;
+export const SLOT_MAX_API_FAILURE_STREAK = 6;
+
+export function nextSlotHealthState(previousFailures, status, limit = SLOT_MAX_API_FAILURE_STREAK) {
+  if (status === 200) return { failures: 0, restart: false };
+  const failures = Math.max(0, Number(previousFailures) || 0) + 1;
+  return { failures, restart: failures >= limit };
+}
+
 export async function httpStatus(url, timeoutMs = 3000) {
   try {
     const res = await fetch(url, {

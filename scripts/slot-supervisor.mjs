@@ -11,6 +11,7 @@ import {
   isProcessMatching,
   isSlotSupervisorProcess,
   normalizePublicPrefix,
+  nextSlotHealthState,
   pidAlive,
   readConfigFields,
   resolveConfigDir,
@@ -18,6 +19,8 @@ import {
   sleep,
   slotLockPath,
   slotStatusPath,
+  SLOT_HEALTH_CHECK_INTERVAL_MS,
+  SLOT_HEALTH_TIMEOUT_MS,
 } from "./lib/release-runtime.mjs";
 
 function parseArgs(argv) {
@@ -346,10 +349,16 @@ async function runGeneration() {
   console.log(`MEDIA! ${SLOT} slot ready (api :${API_PORT}, web :${WEB_PORT})`);
 
   let apiFailures = 0;
-  const monitor = setInterval(async () => {
+  let monitorTimer = null;
+  const scheduleHealthCheck = () => {
+    if (stopping) return;
+    monitorTimer = setTimeout(() => void checkHealth(), SLOT_HEALTH_CHECK_INTERVAL_MS);
+    monitorTimer.unref?.();
+  };
+  const checkHealth = async () => {
+    monitorTimer = null;
     if (stopping) return;
     if (!apiChild || !webChild || !pidAlive(apiChild.pid) || !pidAlive(webChild.pid)) {
-      clearInterval(monitor);
       if (!stopping) {
         console.error(`MEDIA! ${SLOT} child exited — restarting slot`);
         await stopChildren();
@@ -357,18 +366,22 @@ async function runGeneration() {
       }
       return;
     }
-    if ((await httpStatus(`http://127.0.0.1:${API_PORT}/api/health`, 2000)) === 200) {
-      apiFailures = 0;
-      return;
-    }
-    apiFailures++;
-    if (apiFailures >= 3) {
-      clearInterval(monitor);
+    const status = await httpStatus(
+      `http://127.0.0.1:${API_PORT}/api/health`,
+      SLOT_HEALTH_TIMEOUT_MS,
+    );
+    if (stopping) return;
+    const health = nextSlotHealthState(apiFailures, status);
+    apiFailures = health.failures;
+    if (health.restart) {
       console.error(`MEDIA! ${SLOT} API stopped responding — restarting slot`);
       await stopChildren();
       void runGeneration();
+      return;
     }
-  }, 5_000);
+    scheduleHealthCheck();
+  };
+  scheduleHealthCheck();
 }
 
 async function shutdown(signal) {

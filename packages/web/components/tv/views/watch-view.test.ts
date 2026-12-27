@@ -798,6 +798,62 @@ it("uses the Option B drawer for subtitles and quality", async () => {
   }
 });
 
+it("selects compatible AC3 before starting original direct play on Android TV", async () => {
+  const { mount, dispose, play, advance } = nativeWatchHarness(undefined, {
+    transcodingEnabled: true,
+    audioTracks: [
+      {
+        index: 0, streamIndex: 1, language: "eng", codec: "truehd", channels: 8,
+        channelLayout: "7.1", isDefault: true, isOriginal: false,
+      },
+      {
+        index: 1, streamIndex: 2, language: "eng", codec: "ac3", channels: 6,
+        channelLayout: "5.1(side)", isDefault: true, isOriginal: false,
+      },
+      {
+        index: 2, streamIndex: 3, language: "eng", title: "Commentary", codec: "ac3",
+        channels: 2, channelLayout: "stereo", isDefault: false, isOriginal: false,
+      },
+    ],
+  });
+  try {
+    await mount();
+    await advance(60);
+    const payload = JSON.parse(String(play.mock.lastCall?.[0] ?? "{}"));
+    expect(payload.isHls).toBe(false);
+    expect(payload.url).toContain("/api/stream/42?");
+    expect(payload.url).not.toContain("/hls/");
+    expect(payload.audioTrackIndex).toBe(1);
+  } finally {
+    await dispose();
+  }
+});
+
+it("never switches native original playback to HLS after a decoder error", async () => {
+  const { mount, dispose, container, play, advance } = nativeWatchHarness(undefined, {
+    transcodingEnabled: true,
+    audioTracks: [{
+      index: 0, streamIndex: 1, language: "eng", codec: "truehd", channels: 8,
+      channelLayout: "7.1", isDefault: true, isOriginal: false,
+    }],
+  });
+  try {
+    await mount();
+    await advance(60);
+    const initialCalls = play.mock.calls.length;
+    expect(initialCalls).toBe(1);
+    expect(JSON.parse(String(play.mock.lastCall?.[0])).isHls).toBe(false);
+
+    await act(async () => { window.__mediaNativePlayer?.onError?.(); });
+    await advance(60);
+    expect(play).toHaveBeenCalledTimes(initialCalls);
+    expect(container.textContent).toContain("Playback stopped on the original stream");
+    expect(play.mock.calls.every(([payload]) => !String(payload).includes("/hls/"))).toBe(true);
+  } finally {
+    await dispose();
+  }
+});
+
 it("shows alternate audio in the drawer and switches direct native playback", async () => {
   const { mount, dispose, container, report, advance, setAudioTrack } = nativeWatchHarness(undefined, {
     audioTracks: [
