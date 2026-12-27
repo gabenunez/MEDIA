@@ -35,7 +35,7 @@ In-app updates trigger the same flow. Changing `server.public_prefix` from Setti
 - Health checks verify the expected release ID through the public gateway, not just an open port.
 - Failed candidate health checks leave the active slot serving and persist the captured candidate error in the update dialog and Settings for copying.
 - A failure after gateway promotion automatically switches back while the previous slot is still alive.
-- If the active slot later stops becoming healthy, the runtime supervisor automatically starts and promotes the previous release without changing the public gateway process.
+- If an active versioned release later stops becoming healthy, the runtime supervisor first retries that immutable release in the opposite slot. If the retry still fails, it starts and promotes the previous healthy staged release without changing the public gateway process.
 - The runtime supervisor is wrapped by a service loop so a crashed supervisor is restarted automatically, including on non-systemd seedboxes.
 - During the one-time legacy cutover, the managed gateway is started before the old server is stopped and keeps retrying the public port. An updater crash cannot leave the port unserved, and failures restore the legacy server as a last resort.
 - A hard-killed slot supervisor removes orphaned API/web children before restarting the slot instead of leaving the slot retrying on occupied ports.
@@ -43,6 +43,6 @@ In-app updates trigger the same flow. Changing `server.public_prefix` from Setti
 - Active request/stream draining defaults to 120 seconds and can be adjusted with `MEDIA_DRAIN_TIMEOUT_SECONDS`.
 - Automatic release failover defaults to 30 seconds of sustained unhealthiness and can be adjusted with `MEDIA_FAILOVER_TIMEOUT_SECONDS`.
 - Transient web health timeouts are retried before a slot is marked unhealthy, protecting healthy releases from short render or proxy stalls.
-- Automatic failover prefers healthy staged releases over the synced install checkout, whose compiled artifacts can lag behind synced source files.
+- Once an installation is running a versioned staged release, automatic failover never uses the mutable install checkout. Its compiled artifacts can lag behind synced source files and point a recovery process at stale data paths. Only legacy installs that have not adopted staged releases may use the root checkout.
 
 For installs that predate staged releases, the first transition adopts the stable gateway once. Subsequent upgrades do not restart the service.

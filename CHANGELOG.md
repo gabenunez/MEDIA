@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.4 - 2026-12-26
+
+> **Beta release.** Update failover now stays on immutable versioned releases and can no longer land on stale build files in the install checkout after a crash or failed health check.
+
+### Update reliability
+
+- When the active versioned release becomes unhealthy, MEDIA! first restarts that exact release in the opposite slot. A fresh process and ports can recover a transient crash without changing versions.
+- If the retry still fails, failover rolls back to the previous healthy staged release instead of touching the install root. Older staged releases remain available as recovery candidates.
+- Once an install is running a versioned release, automatic failover never uses the mutable root checkout. Its compiled files can lag behind synced source and previously pointed the recovery process at the wrong database after an update.
+- Added blue/green coverage for a transient crash that recovers on retry, a persistent failure that rolls back to the previous staged release, and confirmation that neither path uses the install root.
+
+Also includes the shorter homepage feature copy from main and all improvements from v1.1.7-beta.3, including subtitle matching and the mobile header search fix.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.4`. This update changes the server, updater, and web interface; no new Android TV app build is needed.
+
 ## 1.1.7-beta.3 - 2026-12-26
 
 > **Beta release.** The Browse shelf heading on Home is now text only.
