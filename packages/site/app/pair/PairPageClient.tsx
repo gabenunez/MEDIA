@@ -5,7 +5,9 @@ import {
   MAX_PAIR_HOST_CHARS,
   MAX_PAIR_PASSWORD_CHARS,
   MAX_PAIR_PORT_CHARS,
+  createConfirmationCode,
   createPhoneSession,
+  formatConfirmationCode,
   openPairResult,
   parsePairingFragment,
   sealPairRequest,
@@ -54,6 +56,7 @@ export function PairPageClient() {
   const [host, setHost] = useState("");
   const [port, setPort] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmationCode, setConfirmationCode] = useState("");
   const [error, setError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
 
@@ -91,11 +94,14 @@ export function PairPageClient() {
     setPhase("sending");
 
     try {
+      const code = createConfirmationCode();
+      setConfirmationCode(code);
       const session = await createPhoneSession(invite);
       const envelope = await sealPairRequest(session, {
         host: address.host,
         port: address.port,
         password,
+        confirmationCode: code,
       });
 
       let response: Response;
@@ -275,8 +281,15 @@ export function PairPageClient() {
               </button>
             </form>
 
-            {phase === "waiting" ? (
-              <p className={styles.waitingNote} role="status" aria-live="polite">Keep MEDIA! open on your TV while it connects. This usually takes a few seconds.</p>
+            {phase === "waiting" && confirmationCode ? (
+              <div className={styles.confirmationCard} role="status" aria-live="polite">
+                <p className={styles.confirmationLabel}>Verify your TV</p>
+                <p className={styles.confirmationHelp}>MEDIA! on your TV should now show this code:</p>
+                <p className={styles.confirmationCode} aria-label={`Confirmation code ${formatConfirmationCode(confirmationCode)}`}>
+                  {formatConfirmationCode(confirmationCode)}
+                </p>
+                <p className={styles.confirmationHelp}>Only choose <strong>Confirm &amp; connect</strong> on the TV if the codes match.</p>
+              </div>
             ) : null}
 
             <div className={styles.privacyNote}>

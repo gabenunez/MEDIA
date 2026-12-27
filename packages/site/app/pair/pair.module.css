@@ -187,12 +187,45 @@
 .buttonSpinner { width: 16px; height: 16px; }
 .spinner { width: 24px; height: 24px; color: var(--cyan); }
 
-.waitingNote {
-  margin-top: 15px;
-  color: #9ff5e9;
-  font-size: 0.84rem;
-  line-height: 1.5;
+.confirmationCard {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid rgb(47 255 229 / 0.3);
+  border-radius: 16px;
+  background: rgb(47 255 229 / 0.06);
   text-align: center;
+}
+
+.confirmationLabel {
+  color: var(--cyan);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.confirmationCode {
+  margin: 12px 0;
+  color: var(--text);
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: clamp(2rem, 10vw, 2.65rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-shadow: 0 0 28px rgb(47 255 229 / 0.22);
+}
+
+.confirmationHelp {
+  color: var(--muted);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.confirmationHelp strong {
+  color: #d9ff5c;
+  font-weight: 700;
 }
 
 .privacyNote {

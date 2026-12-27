@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  createConfirmationCode,
   createPairingId,
   createPhoneSession,
   createTelevisionPairingKeys,
   decodeBase64Url,
   encodeBase64Url,
+  formatConfirmationCode,
   openPairRequest,
   openPairResult,
   pairingUrlFor,
@@ -51,10 +53,12 @@ describe("pairing link and cryptography", () => {
       host: "https://media.example.com/media-app",
       port: "",
       password: secret,
+      confirmationCode: "048291",
     });
 
     expect(requestEnvelope.ciphertext).not.toContain(secret);
     expect(requestEnvelope.ciphertext).not.toContain("media.example.com");
+    expect(requestEnvelope.ciphertext).not.toContain("048291");
     expect(requestEnvelope.v).toBe(1);
     expect(requestEnvelope.phonePublicKey.x).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
@@ -63,6 +67,7 @@ describe("pairing link and cryptography", () => {
       host: "https://media.example.com/media-app",
       port: "",
       password: secret,
+      confirmationCode: "048291",
     });
 
     const resultEnvelope = await sealPairResult(opened!.aesKey, id, { ok: false, error: "Invalid password" });
@@ -81,6 +86,7 @@ describe("pairing link and cryptography", () => {
       host: "https://media.example.com",
       port: "",
       password: "secret",
+      confirmationCode: "731904",
     });
 
     const raw = decodeBase64Url(requestEnvelope.ciphertext)!;
@@ -89,6 +95,29 @@ describe("pairing link and cryptography", () => {
     expect(await openPairRequest(tv, tampered, id)).toBeNull();
 
     expect(await openPairRequest(tv, requestEnvelope, createPairingId())).toBeNull();
+  });
+
+  it("generates a uniform six-digit confirmation code and formats it for display", () => {
+    for (let index = 0; index < 100; index += 1) {
+      const code = createConfirmationCode();
+      expect(code).toMatch(/^\d{6}$/);
+      expect(formatConfirmationCode(code)).toMatch(/^\d{3} \d{3}$/);
+    }
+    expect(formatConfirmationCode("048291")).toBe("048 291");
+  });
+
+  it("refuses to seal a malformed confirmation code", async () => {
+    const id = createPairingId();
+    const tv = await createTelevisionPairingKeys();
+    const phone = await createPhoneSession({ id, tvPublicKey: tv.publicKeyRaw });
+    await expect(
+      sealPairRequest(phone, {
+        host: "https://media.example.com",
+        port: "",
+        password: "",
+        confirmationCode: "12345",
+      }),
+    ).rejects.toThrow("Invalid confirmation code");
   });
 
   it("accepts public HTTPS hosts and rejects cleartext or private LAN targets", () => {

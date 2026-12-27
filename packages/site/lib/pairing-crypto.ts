@@ -17,6 +17,7 @@ export const MAX_ENVELOPE_CIPHERTEXT_CHARS = 6144;
 export const MAX_PAIR_HOST_CHARS = 2048;
 export const MAX_PAIR_PORT_CHARS = 10;
 export const MAX_PAIR_PASSWORD_CHARS = 2048;
+export const CONFIRMATION_CODE_PATTERN = /^\d{6}$/;
 
 export interface PairingInvite {
   id: string;
@@ -59,6 +60,8 @@ export interface PairRequestPayload {
   host: string;
   port: string;
   password: string;
+  /** Phone-generated short authentication string. Encrypted end to end; shown on both screens. */
+  confirmationCode: string;
 }
 
 export interface PairResultPayload {
@@ -236,9 +239,17 @@ export async function sealPairRequest(
   if (!validCoordinate(publicJwk.x) || !validCoordinate(publicJwk.y)) {
     throw new Error("Could not export the phone public key");
   }
+  if (!CONFIRMATION_CODE_PATTERN.test(payload.confirmationCode)) {
+    throw new Error("Invalid confirmation code");
+  }
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
   const plaintext = encoder.encode(
-    JSON.stringify({ host: payload.host, port: payload.port, password: payload.password }),
+    JSON.stringify({
+      host: payload.host,
+      port: payload.port,
+      password: payload.password,
+      confirmationCode: payload.confirmationCode,
+    }),
   );
   const encrypted = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: encoder.encode(invite.id), tagLength: 128 },
@@ -303,10 +314,26 @@ export async function openPairRequest(
       ciphertext,
     );
     const parsed = JSON.parse(decoder.decode(new Uint8Array(decrypted))) as Record<string, unknown>;
-    if (!parsed || typeof parsed.host !== "string" || typeof parsed.port !== "string" || typeof parsed.password !== "string") {
+    if (
+      !parsed ||
+      typeof parsed.host !== "string" ||
+      typeof parsed.port !== "string" ||
+      typeof parsed.password !== "string" ||
+      typeof parsed.confirmationCode !== "string" ||
+      !CONFIRMATION_CODE_PATTERN.test(parsed.confirmationCode)
+    ) {
       return null;
     }
-    return { payload: { host: parsed.host, port: parsed.port, password: parsed.password }, phonePublicKey, aesKey };
+    return {
+      payload: {
+        host: parsed.host,
+        port: parsed.port,
+        password: parsed.password,
+        confirmationCode: parsed.confirmationCode,
+      },
+      phonePublicKey,
+      aesKey,
+    };
   } catch {
     return null;
   }
@@ -325,6 +352,22 @@ export async function sealPairResult(
     plaintext,
   );
   return { v: 1, iv: encodeBase64Url(iv), ciphertext: encodeBase64Url(new Uint8Array(encrypted)) };
+}
+
+
+/** Uniform six-digit code for visual comparison on the phone and TV. */
+export function createConfirmationCode(): string {
+  const range = 1_000_000;
+  const limit = 0x1_0000_0000 - (0x1_0000_0000 % range);
+  const value = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(value);
+  } while (value[0] >= limit);
+  return String(value[0] % range).padStart(6, "0");
+}
+
+export function formatConfirmationCode(code: string): string {
+  return CONFIRMATION_CODE_PATTERN.test(code) ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
 }
 
 export function pairingUrlFor(origin: string, id: string, publicKeyRaw: Uint8Array): string {
