@@ -61,6 +61,10 @@ ASS/SSA is converted into styled WebVTT rather than flattened to plain text. The
 
 User appearance settings still control overall size, font, color, opacity, background, and edge treatment unless the authored subtitle supplies a more specific style. The web DOM overlay renders the full generated style set; native player support for advanced WebVTT CSS classes can vary by platform.
 
+Online subtitle search ranks results against the selected video before showing them. An OpenSubtitles file-hash match is marked **Exact file match**. Other results are scored by release name, source, resolution, video codec, edition, release group, and the frame rate reported by the provider; results with a conflicting frame rate are labeled and moved to the bottom. The picker separates recommended matches from other results and explains the evidence. Providers do not return subtitle duration before download, so a recommendation is still an estimate until you try it.
+
+After a subtitle downloads, MEDIA! compares its last timed cue with the video runtime. The picker displays a warning when the subtitle ends far earlier or runs well past the end of the video, which can indicate a different episode, cut, or frame rate. The check allows a credit-sized ending gap. It does not detect a small constant timing offset, so use the player's subtitle timing controls for fine adjustments.
+
 ## Bitmap subtitles
 
 Bitmap subtitle codecs cannot be represented as WebVTT text. MEDIA! detects these formats and exposes them as explicit bitmap tracks:

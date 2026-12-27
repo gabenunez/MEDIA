@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.2 - 2026-12-26
+
+> **Beta release.** Online subtitle search now recommends releases that match your video and flags downloaded subtitles whose timing looks wrong.
+
+### Subtitle matching
+
+- Ranks OpenSubtitles and Wyzie results by evidence that the subtitle fits the actual video file. An OpenSubtitles file-hash match comes first, followed by matching release names, source, resolution, video codec, edition, release group, and frame rate. Downloads only break close ties.
+- Groups the picker into **Recommended for this video** and **Other results**. Each subtitle shows why it was recommended, with labels for exact file matches, strong matches, possible matches, unverified results, and conflicting frame rates. Works in the web player and Android TV interface.
+- Checks the downloaded subtitle's last timed cue against the video runtime. If the subtitle ends far too early or runs well past the video, the picker stays open with a warning so another result can be chosen. The check allows for normal end-credit gaps; small timing offsets still use the subtitle timing controls.
+
+Also includes the mobile header search zoom fix from v1.1.7-beta.1.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.2`. This update changes the server and web interface; no new Android TV app build is needed.
+
 ## 1.1.7-beta.1 - 2026-12-26
 
 > **Beta release.** Header search stays at a steady scale when tapped on mobile.

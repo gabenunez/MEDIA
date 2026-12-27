@@ -13,7 +13,7 @@
 
 [1.1.6](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.6) shows Skip theme automatically on Android TV and opens the animated next-episode card as credits begin. TV app **1.5.47** also reads ahead on original 4K streams and keeps more video buffered when the TV has enough free memory.
 
-> **Mobile beta:** [1.1.7-beta.1](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.7-beta.1) stops iOS Safari from zooming the header search field when tapped.
+> **Subtitle beta:** [1.1.7-beta.2](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.7-beta.2) ranks online subtitles by how well they match your video, explains each recommendation, and warns when a downloaded subtitle's runtime looks wrong. It also includes the mobile header search zoom fix from 1.1.7-beta.1.
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 
@@ -41,7 +41,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **Polished web app** | Shares the same visual system with full-artwork shelves, whole-card carousels, keyboard navigation, selected and watched season states, scrollable episode lists, a header search field that stays at 16px on mobile, and Studio settings with per-tab URLs. |
 | **Complete artwork** | Posters and episode stills expand to fill their frames on TV focus and web hover while keeping the full image visible. 4K displays receive sharper artwork, timeline sprites load immediately, and generated placeholders cover missing images. |
 | **Guided setup** | A welcome transition leads through reversible multi-folder setup, Docker shared-folder shortcuts, optional tested API keys, and a ready celebration that fades into your library. |
-| **Full playback** | Direct play, HLS remuxing, hardware transcoding, quality selection, multiple audio tracks, styled and bitmap subtitles, chapters, previews, and per-device theme music controls. |
+| **Full playback** | Direct play, HLS remuxing, hardware transcoding, quality selection, multiple audio tracks, styled and bitmap subtitles, release-matched online subtitle search, chapters, previews, and per-device theme music controls. |
 | **Intro and credits** | IntroDB timestamps are checked first for intros, recaps, outros, and post-credits scenes. Local detection fills gaps and the seek bar marks each region. On Android TV, Skip theme appears automatically and episode credits open the next-episode card. |
 | **Libraries and profiles** | Organize movies and TV into libraries or custom Decks, mark favorites, and keep separate watch history for Owner, Adult, and Kids profiles with PINs, ratings, and avatars. |
 | **Web watch parties** | Share an invite for one movie or episode and see how many guests are connected. Guests with access to the same MEDIA! server follow the host’s play, pause, and seek controls. See the [watch party guide](docs/playback.md#watch-parties-on-the-web). |
