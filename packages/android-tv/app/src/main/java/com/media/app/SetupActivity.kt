@@ -2,7 +2,6 @@ package com.media.app
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -15,14 +14,12 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import fi.iki.elonen.NanoHTTPD
 import java.util.concurrent.Executors
-import kotlin.math.roundToInt
 
 class SetupActivity : AppCompatActivity() {
     private val executor = Executors.newSingleThreadExecutor()
@@ -40,7 +37,6 @@ class SetupActivity : AppCompatActivity() {
 
     private var pairingServer: PairingServer? = null
     private var pairingRelayClient: PairingRelayClient? = null
-    private var confirmationDialog: AlertDialog? = null
     private var pairingToken: String = ""
     private val allowCleartextServer by lazy { resources.getBoolean(R.bool.allow_cleartext_server) }
 
@@ -217,16 +213,9 @@ class SetupActivity : AppCompatActivity() {
 
     private fun startRelayPairing() {
         val client = PairingRelayClient(
-            onCodeAnnounced = { code ->
-                runOnUiThread { showAnnouncedCode(code) }
-            },
-            onConfirmationRequested = { code ->
-                runOnUiThread { showPairingConfirmation(code) }
-            },
             onPairingIdle = {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
-                        dismissPairingConfirmation()
                         val status = if (pairingCodeText.visibility == View.VISIBLE) {
                             R.string.pairing_code_ready
                         } else {
@@ -244,10 +233,10 @@ class SetupActivity : AppCompatActivity() {
         )
         pairingRelayClient = client
         pairingUrlText.setText(R.string.pairing_relay_address)
-        pairingCodeText.text = null
-        pairingCodeText.visibility = View.GONE
+        pairingCodeText.text = client.pairingCode
+        pairingCodeText.visibility = View.VISIBLE
         QrCodeGenerator.create(client.pairingUrl, 512)?.let { qrCodeImage.setImageBitmap(it) }
-        pairingStatusText.setText(R.string.pairing_waiting)
+        pairingStatusText.setText(R.string.pairing_code_ready)
 
         try {
             client.start()
@@ -256,84 +245,7 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
-    private fun showAnnouncedCode(code: String) {
-        if (isFinishing || isDestroyed) return
-        pairingCodeText.text = formatConfirmationCode(code)
-        pairingCodeText.visibility = View.VISIBLE
-        pairingStatusText.setText(R.string.pairing_code_ready)
-    }
-
-    private fun formatConfirmationCode(code: String): String = "${code.take(3)} ${code.drop(3)}"
-
-    private fun showPairingConfirmation(code: String) {
-        if (isFinishing || isDestroyed) {
-            pairingRelayClient?.declinePendingRequest()
-            return
-        }
-        dismissPairingConfirmation()
-        pairingStatusText.setText(R.string.pairing_checking_code)
-
-        val density = resources.displayMetrics.density
-        fun px(value: Int): Int = (value * density).roundToInt()
-        val formattedCode = formatConfirmationCode(code)
-        val prompt = TextView(this).apply {
-            text = getString(R.string.pairing_confirm_prompt)
-            setTextColor(ContextCompat.getColor(this@SetupActivity, R.color.media_text))
-            textSize = 16f
-            gravity = android.view.Gravity.CENTER
-        }
-        val codeView = TextView(this).apply {
-            text = formattedCode
-            setTextColor(ContextCompat.getColor(this@SetupActivity, R.color.media_primary))
-            textSize = 34f
-            typeface = Typeface.MONOSPACE
-            letterSpacing = 0.12f
-            gravity = android.view.Gravity.CENTER
-            setPadding(0, px(16), 0, px(16))
-        }
-        val warning = TextView(this).apply {
-            text = getString(R.string.pairing_confirm_warning)
-            setTextColor(ContextCompat.getColor(this@SetupActivity, R.color.media_text_muted))
-            textSize = 15f
-            gravity = android.view.Gravity.CENTER
-        }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = android.view.Gravity.CENTER_HORIZONTAL
-            setPadding(px(24), px(6), px(24), px(4))
-            addView(prompt)
-            addView(codeView)
-            addView(warning)
-        }
-
-        confirmationDialog = AlertDialog.Builder(this, R.style.Theme_MediaTV_Dialog)
-            .setTitle(R.string.pairing_confirm_title)
-            .setView(content)
-            .setPositiveButton(R.string.pairing_confirm_action) { _, _ ->
-                confirmationDialog = null
-                pairingStatusText.setText(R.string.connecting)
-                pairingRelayClient?.confirmPendingRequest()
-            }
-            .setNegativeButton(R.string.pairing_decline_action) { _, _ ->
-                confirmationDialog = null
-                pairingStatusText.setText(R.string.pairing_waiting)
-                pairingRelayClient?.declinePendingRequest()
-            }
-            .setOnCancelListener {
-                confirmationDialog = null
-                pairingStatusText.setText(R.string.pairing_waiting)
-                pairingRelayClient?.declinePendingRequest()
-            }
-            .show()
-    }
-
-    private fun dismissPairingConfirmation() {
-        confirmationDialog?.dismiss()
-        confirmationDialog = null
-    }
-
     private fun stopPairingRelay() {
-        dismissPairingConfirmation()
         pairingRelayClient?.stop()
         pairingRelayClient = null
     }

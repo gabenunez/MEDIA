@@ -5,17 +5,14 @@ import {
   MAX_PAIR_HOST_CHARS,
   MAX_PAIR_PASSWORD_CHARS,
   MAX_PAIR_PORT_CHARS,
-  createConfirmationCode,
   createPhoneSession,
   formatConfirmationCode,
   openPairResult,
   parsePairingFragment,
-  sealPairHello,
   sealPairRequest,
   validateHttpsServerAddress,
   type PairingInvite,
   type PairResultEnvelope,
-  type PhonePairingSession,
 } from "@/lib/pairing-crypto";
 import styles from "./pair.module.css";
 
@@ -58,90 +55,24 @@ export function PairPageClient() {
   const [host, setHost] = useState("");
   const [port, setPort] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmationCode, setConfirmationCode] = useState("");
   const [error, setError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
-  const sessionRef = useRef<PhonePairingSession | null>(null);
-  const sessionPromiseRef = useRef<Promise<PhonePairingSession | null> | null>(null);
-  const helloPromiseRef = useRef<Promise<void> | null>(null);
-  const queuedHelloCodeRef = useRef("");
 
   useEffect(() => {
     const parsed = parsePairingFragment(window.location.hash);
-    if (!parsed) {
-      setPhase("invalid");
-      return;
-    }
-    let active = true;
+    // The page is intentionally public. Without a valid QR fragment it still renders
+    // as a landing page, but pairing fields stay disabled until the secure invite loads.
     setInvite(parsed);
     setPhase("form");
-    const code = createConfirmationCode();
-    setConfirmationCode(code);
+    if (!parsed) return;
     // Keep the bearer pairing secret out of the address bar after this page has read it.
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
-
-    // Announce the encrypted comparison code immediately so the TV can display it
-    // before the person finishes entering server details.
-    sessionPromiseRef.current = createPhoneSession(parsed)
-      .then((session) => {
-        if (!active) return null;
-        sessionRef.current = session;
-        void announceConfirmation(session, code).catch(() => undefined);
-        return session;
-      })
-      .catch(() => null);
-
-    return () => {
-      active = false;
-      abortRef.current?.abort();
-    };
+    return () => abortRef.current?.abort();
   }, []);
 
   const fullHttpsUrl = /^https:\/\//i.test(host.trim());
   const busy = phase === "sending" || phase === "waiting";
-
-  function announceConfirmation(session: PhonePairingSession, code: string): Promise<void> {
-    if (helloPromiseRef.current) return helloPromiseRef.current;
-    const promise = (async () => {
-      const envelope = await sealPairHello(session, code);
-      for (let attempt = 0; attempt < 40; attempt += 1) {
-        const response = await fetch(`/api/pair/${encodeURIComponent(session.invite.id)}/`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(envelope),
-          cache: "no-store",
-        });
-        const body = (await response.json().catch(() => null)) as unknown;
-        if (response.ok) {
-          queuedHelloCodeRef.current = code;
-          return;
-        }
-        if (response.status === 409) {
-          // Our same announcement may already be waiting for the TV. A newer code
-          // waits for the old single-use slot to clear instead of being dropped.
-          if (queuedHelloCodeRef.current === code) return;
-          await new Promise((resolve) => window.setTimeout(resolve, 300));
-          continue;
-        }
-        const message = isRecord(body) && typeof body.error === "string" ? body.error : "";
-        throw new Error(message || "Could not announce the confirmation code to your TV.");
-      }
-      throw new Error("Timed out sending the confirmation code to your TV. Please try again.");
-    })();
-    helloPromiseRef.current = promise;
-    void promise.catch(() => {
-      if (helloPromiseRef.current === promise) helloPromiseRef.current = null;
-    });
-    return promise;
-  }
-
-  function rotateConfirmationCode(session: PhonePairingSession) {
-    const nextCode = createConfirmationCode();
-    setConfirmationCode(nextCode);
-    helloPromiseRef.current = null;
-    queuedHelloCodeRef.current = "";
-    void announceConfirmation(session, nextCode).catch(() => undefined);
-  }
+  const confirmationCode = invite?.pairingCode ?? "";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -159,17 +90,13 @@ export function PairPageClient() {
     setPhase("sending");
 
     try {
-      if (!confirmationCode) throw new Error("The confirmation code is still being prepared. Please try again.");
-      const session = sessionRef.current ?? (await sessionPromiseRef.current);
-      if (!session) throw new Error("This secure pairing session could not be started. Scan a fresh QR code and try again.");
-      sessionRef.current = session;
-      await announceConfirmation(session, confirmationCode);
+      const session = await createPhoneSession(invite);
       const envelope = await sealPairRequest(session, {
         kind: "pair",
         host: address.host,
         port: address.port,
         password,
-        confirmationCode,
+        confirmationCode: invite.pairingCode,
       });
 
       let response: Response | null = null;
@@ -186,8 +113,7 @@ export function PairPageClient() {
           if (controller.signal.aborted) throw networkError;
           throw new Error("Could not reach the secure pairing service. Check your connection and try again.");
         }
-        // The TV normally consumes the hello message within two seconds. Wait for that
-        // single-use slot to clear before posting the encrypted server details.
+        // Retry if the TV has not finished consuming an earlier single-use message.
         if (response.status !== 409) break;
         await abortableDelay(300, controller.signal);
       }
@@ -237,7 +163,6 @@ export function PairPageClient() {
         }
         setError(result.error || "The TV could not connect to that server. Check the details and try again.");
         setPhase("form");
-        rotateConfirmationCode(session);
         return;
       }
 
@@ -246,7 +171,6 @@ export function PairPageClient() {
       if (controller.signal.aborted || (submitError instanceof DOMException && submitError.name === "AbortError")) return;
       setError(friendlyError(submitError));
       setPhase("form");
-      if (sessionRef.current) rotateConfirmationCode(sessionRef.current);
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
     }
@@ -271,14 +195,6 @@ export function PairPageClient() {
           </div>
         ) : null}
 
-        {phase === "invalid" ? (
-          <div className={styles.messageState}>
-            <p className={styles.eyebrow}>Pairing link needed</p>
-            <h1 id="pair-heading">Scan the QR code on your TV</h1>
-            <p className={styles.lead}>This page needs the fresh code shown by MEDIA! on your Android TV. Open the app on your TV, then scan its QR code with your phone’s camera.</p>
-          </div>
-        ) : null}
-
         {phase === "success" ? (
           <div className={styles.successState} role="status">
             <div className={styles.successIcon} aria-hidden="true">
@@ -290,30 +206,39 @@ export function PairPageClient() {
           </div>
         ) : null}
 
-        {phase !== "checking" && phase !== "invalid" && phase !== "success" ? (
+        {phase !== "checking" && phase !== "success" ? (
           <>
             <p className={styles.eyebrow}>Quick setup</p>
             <h1 id="pair-heading">Connect your Android TV</h1>
-            <p className={styles.lead}>Enter your MEDIA! server details once. This phone encrypts them for the TV that showed the QR code.</p>
+            <p className={styles.lead}>{invite
+              ? "Enter your MEDIA! server details once. This phone encrypts them for the TV that showed the QR code."
+              : "Scan the QR code shown by MEDIA! on your TV. The pairing page will open with the secure link and code already filled in."}</p>
 
             {confirmationCode ? (
               <div className={styles.confirmationCard} role="status" aria-live="polite">
-                <p className={styles.confirmationLabel}>{phase === "waiting" ? "Verify your TV" : "Your pairing code"}</p>
+                <p className={styles.confirmationLabel}>{phase === "waiting" ? "Linking your TV" : "Pairing code"}</p>
                 <p className={styles.confirmationHelp}>
                   {phase === "waiting"
-                    ? "MEDIA! on your TV should now show this code:"
-                    : "Your TV will show this code when you open this page:"}
+                    ? "The four-digit code matched. MEDIA! on your TV is continuing automatically:"
+                    : "This fixed four-digit code is shown on your TV:"}
                 </p>
-                <p className={styles.confirmationCode} aria-label={`Confirmation code ${formatConfirmationCode(confirmationCode)}`}>
+                <p className={styles.confirmationCode} aria-label={`Pairing code ${formatConfirmationCode(confirmationCode)}`}>
                   {formatConfirmationCode(confirmationCode)}
                 </p>
                 <p className={styles.confirmationHelp}>
                   {phase === "waiting"
-                    ? <>Only choose <strong>Confirm &amp; connect</strong> on the TV if the codes match.</>
-                    : "Enter your server details below. On the TV, confirm only if it shows this same code."}
+                    ? "Keep MEDIA! open on the TV. No buttons need to be pressed on the TV."
+                    : "Enter your server details below. Matching this code links the TV automatically."}
                 </p>
               </div>
-            ) : null}
+            ) : (
+              <div className={styles.confirmationCard} role="status">
+                <p className={styles.confirmationLabel}>Pairing code</p>
+                <p className={styles.confirmationHelp}>Your TV will show a fixed four-digit code:</p>
+                <p className={styles.confirmationCode} aria-label="Pairing code not loaded">----</p>
+                <p className={styles.confirmationHelp}>Scan the TV’s QR code to fill this page and enable the fields below automatically.</p>
+              </div>
+            )}
 
             <form className={styles.form} onSubmit={handleSubmit} noValidate>
               <label className={styles.field}>
@@ -333,7 +258,7 @@ export function PairPageClient() {
                     setHost(next);
                     if (/^https:\/\//i.test(next.trim())) setPort("");
                   }}
-                  disabled={busy}
+                  disabled={busy || !invite}
                   required
                 />
               </label>
@@ -350,7 +275,7 @@ export function PairPageClient() {
                     maxLength={MAX_PAIR_PORT_CHARS}
                     value={port}
                     onChange={(event) => setPort(event.target.value.replace(/\D/g, ""))}
-                    disabled={busy}
+                    disabled={busy || !invite}
                   />
                 </label>
               ) : null}
@@ -365,13 +290,13 @@ export function PairPageClient() {
                   maxLength={MAX_PAIR_PASSWORD_CHARS}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  disabled={busy}
+                  disabled={busy || !invite}
                 />
               </label>
 
               <div className={styles.error} role="alert" aria-live="assertive">{error}</div>
 
-              <button className={styles.submit} type="submit" disabled={busy}>
+              <button className={styles.submit} type="submit" disabled={busy || !invite}>
                 {phase === "sending" ? "Encrypting…" : phase === "waiting" ? "Waiting for your TV…" : "Connect TV"}
                 {busy ? <span className={styles.buttonSpinner} aria-hidden="true" /> : null}
               </button>

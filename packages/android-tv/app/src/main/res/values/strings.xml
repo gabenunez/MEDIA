@@ -30,12 +30,6 @@
     <string name="scan_qr_subtitle">Scan with your phone’s camera to connect this TV</string>
     <string name="pairing_waiting">Waiting for your phone…</string>
     <string name="pairing_code_ready">Compare this code with your phone</string>
-    <string name="pairing_checking_code">Check your phone and confirm the code</string>
-    <string name="pairing_confirm_title">Confirm this phone</string>
-    <string name="pairing_confirm_prompt">Check that your phone shows this code:</string>
-    <string name="pairing_confirm_warning">Only confirm if both codes match.</string>
-    <string name="pairing_confirm_action">Confirm &amp; connect</string>
-    <string name="pairing_decline_action">Cancel</string>
     <string name="pairing_unavailable">QR setup unavailable. Use manual entry instead.</string>
     <string name="password_required">Enter your server password.</string>
     <string name="account_menu_title">Server settings</string>

@@ -173,7 +173,7 @@
 
 .submit:hover:not(:disabled) { background: #82fff0; }
 .submit:active:not(:disabled) { transform: translateY(1px); }
-.submit:disabled { cursor: wait; opacity: 0.7; }
+.submit:disabled { cursor: not-allowed; opacity: 0.55; }
 
 .buttonSpinner,
 .spinner {
@@ -221,11 +221,6 @@
   color: var(--muted);
   font-size: 0.83rem;
   line-height: 1.5;
-}
-
-.confirmationHelp strong {
-  color: #d9ff5c;
-  font-weight: 700;
 }
 
 .confirmationCard + .form {

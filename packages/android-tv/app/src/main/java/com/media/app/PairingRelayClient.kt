@@ -17,23 +17,18 @@ import javax.net.ssl.HttpsURLConnection
  */
 class PairingRelayClient(
     private val relayBaseUrl: String = OFFICIAL_RELAY_BASE,
-    private val onCodeAnnounced: (String) -> Unit = {},
-    private val onConfirmationRequested: (String) -> Unit = {},
     private val onPairingIdle: () -> Unit = {},
     private val onPaired: (ConnectResult, String) -> Unit,
 ) {
     private val baseUrl = relayBaseUrl.trimEnd('/')
     private val keyMaterial = PairingRelayCrypto.generateKeyMaterial()
     private val pairingId = PairingRelayCrypto.generatePairingId()
+    val pairingCode: String = PairingRelayCrypto.generatePairingCode()
     @Volatile private var stopped = false
     private var pollingThread: Thread? = null
-    private val confirmationLock = Object()
-    private var awaitingConfirmation = false
-    private var confirmationDecision: Boolean? = null
-    private var announcedCode: String? = null
 
     val pairingUrl: String
-        get() = "$baseUrl/pair/#v=1&id=$pairingId&key=${PairingBase64Url.encode(keyMaterial.publicKeyRaw)}"
+        get() = "$baseUrl/pair/#v=1&id=$pairingId&key=${PairingBase64Url.encode(keyMaterial.publicKeyRaw)}&code=$pairingCode"
 
     fun start() {
         check(URL(baseUrl).protocol.equals("https", ignoreCase = true)) { "Pairing relay must use HTTPS" }
@@ -46,30 +41,8 @@ class PairingRelayClient(
 
     fun stop() {
         stopped = true
-        synchronized(confirmationLock) {
-            confirmationLock.notifyAll()
-        }
         pollingThread?.interrupt()
         pollingThread = null
-    }
-
-    /** Called only after the person has compared the TV code with the code on their phone. */
-    fun confirmPendingRequest(): Boolean {
-        return synchronized(confirmationLock) {
-            if (stopped || !awaitingConfirmation) return@synchronized false
-            confirmationDecision = true
-            confirmationLock.notifyAll()
-            true
-        }
-    }
-
-    fun declinePendingRequest(): Boolean {
-        return synchronized(confirmationLock) {
-            if (!awaitingConfirmation) return@synchronized false
-            confirmationDecision = false
-            confirmationLock.notifyAll()
-            true
-        }
     }
 
     private fun pollLoop() {
@@ -146,27 +119,16 @@ class PairingRelayClient(
         val confirmationCode = request.optString("confirmationCode", "")
         if (!CONFIRMATION_CODE_PATTERN.matches(confirmationCode)) return false
 
-        when (request.optString("kind", "")) {
-            "hello" -> {
-                // The phone announces its encrypted comparison code as soon as its page loads.
-                // No server address or password is present in this first message.
-                announcedCode = confirmationCode
-                if (!stopped) onCodeAnnounced(confirmationCode)
-                return false
+        if (request.optString("kind", "") != "pair") return false
+        if (confirmationCode != pairingCode) {
+            if (!stopped) {
+                postResult(
+                    phonePublicKey,
+                    PairOutcome(error = "That code does not match this TV. Reopen the current pairing page and try again."),
+                )
+                if (!stopped) onPairingIdle()
             }
-            "pair" -> {
-                if (announcedCode != confirmationCode) {
-                    if (!stopped) {
-                        postResult(
-                            phonePublicKey,
-                            PairOutcome(error = "The confirmation code changed. Check both screens, then try again."),
-                        )
-                        if (!stopped) onPairingIdle()
-                    }
-                    return false
-                }
-            }
-            else -> return false
+            return false
         }
 
         val host = request.optString("host", "")
@@ -177,20 +139,8 @@ class PairingRelayClient(
             ""
         }
 
-        val approved = awaitConfirmation(confirmationCode)
-        if (approved != true) {
-            if (!stopped) {
-                val message = if (approved == false) {
-                    "Pairing was declined on the TV. Check the code shown on your TV and try again."
-                } else {
-                    "The confirmation timed out on the TV. Check the code shown on your TV and try again."
-                }
-                postResult(phonePublicKey, PairOutcome(error = message))
-                if (!stopped) onPairingIdle()
-            }
-            return false
-        }
-
+        // The phone's submitted request already proved knowledge of the encrypted code
+        // announced above. Once it matches, no extra remote-button confirmation is needed.
         val serverUrl = ServerPreferences.normalizeServerUrl(host, port)
         val outcome: PairOutcome = when {
             serverUrl == null -> PairOutcome(error = "Enter a valid MEDIA! server address.")
@@ -214,32 +164,6 @@ class PairingRelayClient(
         }
         if (!stopped) onPairingIdle()
         return false
-    }
-
-    /** Blocks the polling thread without blocking the TV UI while the person compares both codes. */
-    private fun awaitConfirmation(code: String): Boolean? {
-        synchronized(confirmationLock) {
-            if (stopped) return null
-            confirmationDecision = null
-            awaitingConfirmation = true
-            onConfirmationRequested(code)
-            val deadlineNanos = System.nanoTime() + CONFIRM_TIMEOUT_MS * 1_000_000L
-            try {
-                while (confirmationDecision == null && !stopped) {
-                    val remainingNanos = deadlineNanos - System.nanoTime()
-                    if (remainingNanos <= 0L) break
-                    val waitMillis = (remainingNanos / 1_000_000L).coerceAtLeast(1L)
-                    confirmationLock.wait(waitMillis)
-                }
-                return confirmationDecision
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-                return null
-            } finally {
-                awaitingConfirmation = false
-                confirmationDecision = null
-            }
-        }
     }
 
     private fun postResult(phonePublicKey: java.security.PublicKey, outcome: PairOutcome) {
@@ -349,7 +273,6 @@ class PairingRelayClient(
         private const val READ_TIMEOUT_MS = 10000
         private const val MAX_RELAY_BODY_BYTES = 8192
         private const val RESULT_POST_ATTEMPTS = 3
-        private const val CONFIRM_TIMEOUT_MS = 90_000L
-        private val CONFIRMATION_CODE_PATTERN = Regex("\\d{6}")
+        private val CONFIRMATION_CODE_PATTERN = Regex("\\d{4}")
     }
 }

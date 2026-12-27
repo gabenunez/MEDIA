@@ -27,6 +27,15 @@ class PairingRelayCryptoTest {
     }
 
     @Test
+    fun pairingCodeIsAlwaysFourDigits() {
+        repeat(50) {
+            val code = PairingRelayCrypto.generatePairingCode()
+            assertEquals(4, code.length)
+            assertEquals(true, Regex("^[0-9]{4}$").matches(code))
+        }
+    }
+
+    @Test
     fun phoneCanDecryptTvResultUsingOnlyQrPublicKey() {
         val tv = PairingRelayCrypto.generateKeyMaterial()
         val phone = PairingRelayCrypto.generateKeyMaterial()
@@ -85,8 +94,11 @@ class PairingRelayCryptoTest {
         assertEquals(1, url.split("#").size - 1)
         val fragment = url.substringAfter("#")
         val id = fragment.substringAfter("id=").substringBefore("&")
-        val key = fragment.substringAfter("key=")
+        val key = fragment.substringAfter("key=").substringBefore("&")
+        val code = fragment.substringAfter("code=")
         assertEquals(PairingRelayCrypto.ID_LENGTH, id.length)
         assertEquals(PairingRelayCrypto.RAW_P256_KEY_LENGTH, PairingBase64Url.decode(key)!!.size)
+        assertEquals(4, code.length)
+        assertEquals(client.pairingCode, code)
     }
 }

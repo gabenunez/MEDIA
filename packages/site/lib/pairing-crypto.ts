@@ -17,12 +17,14 @@ export const MAX_ENVELOPE_CIPHERTEXT_CHARS = 6144;
 export const MAX_PAIR_HOST_CHARS = 2048;
 export const MAX_PAIR_PORT_CHARS = 10;
 export const MAX_PAIR_PASSWORD_CHARS = 2048;
-export const CONFIRMATION_CODE_PATTERN = /^\d{6}$/;
+export const CONFIRMATION_CODE_PATTERN = /^\d{4}$/;
 
 export interface PairingInvite {
   id: string;
   /** Uncompressed P-256 point: 0x04 || X (32 bytes) || Y (32 bytes). */
   tvPublicKey: Uint8Array;
+  /** Fixed four-digit code generated for this TV setup screen. */
+  pairingCode: string;
 }
 
 export interface PhonePublicKey {
@@ -148,15 +150,19 @@ export function parsePairingFragment(hash: string): PairingInvite | null {
   if (!fragment) return null;
 
   const params = new URLSearchParams(fragment);
-  if (Array.from(params.keys()).length !== 3) return null;
+  if (Array.from(params.keys()).length !== 4) return null;
   const version = params.get("v");
   const id = params.get("id");
   const key = params.get("key");
-  if (version !== "1" || id === null || key === null || !PAIR_ID_PATTERN.test(id)) return null;
+  const pairingCode = params.get("code");
+  if (version !== "1" || id === null || key === null || pairingCode === null || !PAIR_ID_PATTERN.test(id)) {
+    return null;
+  }
+  if (!CONFIRMATION_CODE_PATTERN.test(pairingCode)) return null;
 
   const tvPublicKey = decodeBase64UrlExact(key, RAW_P256_PUBLIC_KEY_BYTES);
   if (!tvPublicKey || tvPublicKey[0] !== 0x04) return null;
-  return { id, tvPublicKey };
+  return { id, tvPublicKey, pairingCode };
 }
 
 function rawPublicKeyToJwk(raw: Uint8Array): JsonWebKey | null {
@@ -412,23 +418,24 @@ export async function sealPairResult(
 }
 
 
-/** Uniform six-digit code for visual comparison on the phone and TV. */
+/** Uniform four-digit code for display on the phone and TV. */
 export function createConfirmationCode(): string {
-  const range = 1_000_000;
+  const range = 10_000;
   const limit = 0x1_0000_0000 - (0x1_0000_0000 % range);
   const value = new Uint32Array(1);
   do {
     crypto.getRandomValues(value);
   } while (value[0] >= limit);
-  return String(value[0] % range).padStart(6, "0");
+  return String(value[0] % range).padStart(4, "0");
 }
 
 export function formatConfirmationCode(code: string): string {
-  return CONFIRMATION_CODE_PATTERN.test(code) ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
+  return CONFIRMATION_CODE_PATTERN.test(code) ? code : "";
 }
 
-export function pairingUrlFor(origin: string, id: string, publicKeyRaw: Uint8Array): string {
-  return `${origin.replace(/\/$/, "")}/pair/#v=1&id=${encodeURIComponent(id)}&key=${encodeURIComponent(encodeBase64Url(publicKeyRaw))}`;
+export function pairingUrlFor(origin: string, id: string, publicKeyRaw: Uint8Array, pairingCode: string): string {
+  if (!CONFIRMATION_CODE_PATTERN.test(pairingCode)) throw new Error("Invalid pairing code");
+  return `${origin.replace(/\/$/, "")}/pair/#v=1&id=${encodeURIComponent(id)}&key=${encodeURIComponent(encodeBase64Url(publicKeyRaw))}&code=${encodeURIComponent(pairingCode)}`;
 }
 
 export type ServerAddressValidation =
