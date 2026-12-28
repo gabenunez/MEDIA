@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.8 - 2026-12-27
+
+> **Beta release.** Online subtitle searches now show every available result, even when none of them is a strong match for the video.
+
+### Subtitle search
+
+- When a search returns only weak matches, the web and Android TV pickers show all of them under **No strong match found** instead of hiding the list. TV automatically focuses the first result so the remote can select and adjust it.
+- Subtitle searches and downloaded-track lists now bypass browser and service worker caches, and the server marks both responses `no-store`. A previous empty search or an older track list can no longer hide fresh results or a newly downloaded subtitle.
+- Results with missing or older confidence metadata are treated as **Unverified** instead of losing their visible status.
+
+Includes the continuous Android TV 4K prefetch pipeline from v1.1.7-beta.7.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.8`. This update changes the server and web interface. Android TV playback improvements continue to use app version **1.5.57**.
+
 ## 1.1.7-beta.7 - 2026-12-27
 
 > **Beta release.** Android TV now keeps original 4K playback continuously supplied with parallel range downloads, preventing repeated pauses on high-bitrate movies.
