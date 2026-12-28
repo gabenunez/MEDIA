@@ -1144,25 +1144,21 @@ class NativePlayerManager(
     }
 
     private fun selectAudioTrackOnPlayer(exoPlayer: ExoPlayer, index: Int): Boolean {
-        if (index < 0) return false
-        var ordinal = 0
-        for (group in exoPlayer.currentTracks.groups) {
-            if (group.type != C.TRACK_TYPE_AUDIO) continue
-            for (trackIndex in 0 until group.length) {
-                if (ordinal == index) {
-                    val parameters = exoPlayer.trackSelectionParameters
-                        .buildUpon()
-                        .setOverrideForType(
-                            TrackSelectionOverride(group.mediaTrackGroup, trackIndex),
-                        )
-                        .build()
-                    exoPlayer.trackSelectionParameters = parameters
-                    return true
-                }
-                ordinal += 1
+        val choice = NativeAudioTrackSelection.findSupported(exoPlayer.currentTracks.groups, index)
+        if (choice == null) {
+            if (index >= 0) {
+                PlaybackDiag.event("AUDIO_TRACK_REJECTED", "index" to index, "reason" to "unsupported")
             }
+            return false
         }
-        return false
+        val parameters = exoPlayer.trackSelectionParameters
+            .buildUpon()
+            .setOverrideForType(
+                TrackSelectionOverride(choice.group.mediaTrackGroup, choice.trackIndex),
+            )
+            .build()
+        exoPlayer.trackSelectionParameters = parameters
+        return true
     }
 
     private fun buildMediaItem(request: PlaybackPayload): MediaItem {
