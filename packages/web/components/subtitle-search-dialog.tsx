@@ -46,8 +46,13 @@ function subtitleResultMeta(result: SubtitleSearchResult) {
   return parts.join(" · ");
 }
 
+function normalizedMatchConfidence(result: SubtitleSearchResult): SubtitleMatchConfidence {
+  return result.matchConfidence in MATCH_LABELS ? result.matchConfidence : "unverified";
+}
+
 function isRecommendedMatch(result: SubtitleSearchResult) {
-  return result.matchConfidence === "exact" || result.matchConfidence === "strong";
+  const confidence = normalizedMatchConfidence(result);
+  return confidence === "exact" || confidence === "strong";
 }
 
 function formatTimingSpan(milliseconds: number) {
@@ -94,22 +99,23 @@ function SubtitleResultDetails({
   tv?: boolean;
 }) {
   const reasons = result.matchReasons ?? [];
+  const confidence = normalizedMatchConfidence(result);
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <p className={cn("font-semibold text-white", tv ? "text-base" : "text-sm")}>
           {result.language.toUpperCase()}
         </p>
-        <SubtitleMatchBadge confidence={result.matchConfidence} />
+        <SubtitleMatchBadge confidence={confidence} />
       </div>
       <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{result.release}</p>
       {reasons.length > 0 && (
         <p
           className={cn(
             "mt-1 text-xs leading-snug",
-            result.matchConfidence === "mismatch"
+            confidence === "mismatch"
               ? "text-red-300"
-              : result.matchConfidence === "exact" || result.matchConfidence === "strong"
+              : confidence === "exact" || confidence === "strong"
                 ? tv
                   ? "text-white/75"
                   : "text-foreground/75"
@@ -249,6 +255,7 @@ export function SubtitleSearchDialog({
 
   const recommendedResults = results.filter(isRecommendedMatch);
   const otherResults = results.filter((result) => !isRecommendedMatch(result));
+  const firstVisibleResult = recommendedResults[0] ?? otherResults[0] ?? null;
   const timingMessage = timingNotice ? subtitleTimingNotice(timingNotice) : null;
 
   if (tv) {
@@ -343,7 +350,7 @@ export function SubtitleSearchDialog({
                           return (
                             <TvFocusButton
                               key={key}
-                              ref={result === results[0] ? firstResultRef : undefined}
+                              ref={result === firstVisibleResult ? firstResultRef : undefined}
                               variant="card"
                               disabled={downloadingId === key}
                               onClick={() => handleDownload(result)}
@@ -388,7 +395,7 @@ export function SubtitleSearchDialog({
                           return (
                             <TvFocusButton
                               key={key}
-                              ref={result === results[0] ? firstResultRef : undefined}
+                              ref={result === firstVisibleResult ? firstResultRef : undefined}
                               variant="card"
                               disabled={downloadingId === key}
                               onClick={() => handleDownload(result)}

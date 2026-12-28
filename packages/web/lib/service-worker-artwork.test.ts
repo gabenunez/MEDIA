@@ -28,6 +28,8 @@ it("leaves live scan, profile, update, and background job status to the network,
     "/media-app/api/updates/check?force=1",
     "/media-app/api/updates/progress",
     "/media-app/api/background-jobs",
+    "/media-app/api/subtitles/search?fileId=4585&type=episode&languages=en",
+    "/media-app/api/subtitles/list?fileId=4585&type=episode",
   ]) {
     const respondWith = vi.fn();
     events.get("fetch")!({
@@ -38,6 +40,31 @@ it("leaves live scan, profile, update, and background job status to the network,
   }
 });
 
+
+it("bypasses cached responses when a request explicitly opts out of caching", () => {
+  const events = new Map<string, (event: unknown) => void>();
+  const source = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/sw.js"), "utf8");
+  vm.runInNewContext(source, {
+    URL,
+    caches: { open: async () => ({ match: async () => undefined, put: async () => {} }) },
+    fetch: async () => new Response(null, { status: 204 }),
+    self: {
+      location: new URL("https://media.example/media-app/sw.js"),
+      addEventListener: (name: string, listener: (event: unknown) => void) => events.set(name, listener),
+    },
+  });
+  const respondWith = vi.fn();
+  events.get("fetch")!({
+    request: {
+      url: "https://media.example/media-app/api/libraries",
+      method: "GET",
+      cache: "no-store",
+      headers: new Headers(),
+    },
+    respondWith,
+  });
+  expect(respondWith).not.toHaveBeenCalled();
+});
 
 it("serves watch navigations from the network even when the Cache API cannot open", async () => {
   const events = new Map<string, (event: unknown) => void>();

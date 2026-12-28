@@ -160,6 +160,41 @@ describe("subtitle search matching", () => {
     expect(body.results[0].matchScore).toBeGreaterThan(body.results[1].matchScore);
   });
 
+  it("still returns downloadable results when none of them are a strong match", async () => {
+    let searchCalls = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      searchCalls += 1;
+      if (searchCalls === 1) return openSubtitlesResponse([]);
+      return openSubtitlesResponse([
+        {
+          id: "weak-other-cut",
+          fileId: 401,
+          release: "The.Martian.2015.2160p.BluRay.HEVC-OTHER",
+          fileName: "The.Martian.2015.2160p.BluRay.HEVC-OTHER.srt",
+          downloadCount: 12_000,
+        },
+        {
+          id: "weak-generic",
+          fileId: 402,
+          release: "English",
+          fileName: "English.srt",
+          downloadCount: 800,
+        },
+      ]);
+    }));
+
+    const response = await app.inject({ url: "/api/subtitles/search?fileId=10&type=movie&languages=en" });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+
+    const body = response.json();
+    expect(body.results).toHaveLength(2);
+    expect(body.results.map((result: { matchConfidence: string }) => result.matchConfidence))
+      .toEqual(["unverified", "unverified"]);
+    expect(body.results.map((result: { fileId: number }) => result.fileId).sort()).toEqual([401, 402]);
+    expect(body.results.every((result: { downloadToken?: string }) => Boolean(result.downloadToken))).toBe(true);
+  });
+
   it("reports a post-download runtime warning when a subtitle ends far too early", async () => {
     let searchCalls = 0;
     const subtitleSrt = [

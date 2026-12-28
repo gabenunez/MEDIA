@@ -29,6 +29,7 @@ self.addEventListener("activate", (event) => {
 
 function shouldBypass(request, url) {
   if (request.method !== "GET") return true;
+  if (request.cache === "no-store") return true;
   if (request.headers.has("range")) return true;
   // Next client-router payloads must match the current server build.
   if (request.headers.has("rsc") || url.searchParams.has("_rsc")) return true;
@@ -44,6 +45,8 @@ function shouldBypass(request, url) {
   if (/\/api\/media\/\d+(?:\/logo)?\/?$/.test(url.pathname)) return true;
   if (url.pathname.includes("/api/stream/")) return true;
   if (url.pathname.includes("/api/watch-progress")) return true;
+  // Provider results and downloaded-track lists change between identical searches.
+  if (/\/api\/subtitles\/(?:list|search)\/?$/.test(url.pathname)) return true;
   if (/\/api\/watch-parties(?:\/|$)/.test(url.pathname)) return true;
   if (url.pathname.endsWith("/sw.js")) return true;
   const dest = request.destination;

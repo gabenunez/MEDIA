@@ -963,7 +963,7 @@ export const api = {
       tracks: SubtitleTrack[];
       opensubtitlesConfigured: boolean;
       wyzieConfigured: boolean;
-    }>(`/api/subtitles/list?fileId=${fileId}&type=${type}`),
+    }>(`/api/subtitles/list?fileId=${fileId}&type=${type}`, { cache: "no-store" }),
   searchSubtitles: (fileId: number, type: "movie" | "episode", languages = "en") =>
     fetchApi<{
       results: SubtitleSearchResult[];
@@ -976,6 +976,7 @@ export const api = {
       };
     }>(
       `/api/subtitles/search?fileId=${fileId}&type=${type}&languages=${encodeURIComponent(languages)}`,
+      { cache: "no-store" },
     ),
   downloadSubtitle: (data: {
     fileId: number;

@@ -138,6 +138,7 @@ export async function subtitleSearchRoutes(
   app.get<{ Querystring: { fileId?: string; type?: "movie" | "episode" } }>(
     "/api/subtitles/list",
     async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
       const fileId = parsePositiveId(request.query.fileId);
       const type = parseMediaType(request.query.type ?? "movie");
       if (!fileId || !type) {
@@ -167,6 +168,7 @@ export async function subtitleSearchRoutes(
       languages?: string;
     };
   }>("/api/subtitles/search", async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
     const fileId = parsePositiveId(request.query.fileId);
     const type = parseMediaType(request.query.type ?? "movie");
     const languages = (request.query.languages ?? "en").trim().slice(0, 80);
