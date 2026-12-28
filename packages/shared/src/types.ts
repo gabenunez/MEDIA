@@ -2,7 +2,6 @@ import type { HardwareAccelerationBackend } from "./hardware-acceleration.js";
 
 export type LibraryType = "movies" | "tv";
 export type MediaType = "movie" | "tv";
-export type SubtitleSource = "external" | "embedded" | "opensubtitles" | "wyzie";
 
 export function isOnlineSubtitleSource(
   source: string | null | undefined,
@@ -79,16 +78,6 @@ export interface ParsedEpisode {
   episode: number;
   rawFilename: string;
   filePath: string;
-}
-
-export interface MediaItemSummary {
-  id: number;
-  title: string;
-  type: MediaType;
-  year?: number | null;
-  posterPath?: string | null;
-  backdropPath?: string | null;
-  overview?: string | null;
 }
 
 export interface ContinueWatchingItem {

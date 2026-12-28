@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import compress from "@fastify/compress";
 import fastifyStatic from "@fastify/static";
-import { loadConfig, getDbPath, getWebOutPath, ConfigManager } from "./config.js";
+import { getDbPath, getWebOutPath, ConfigManager } from "./config.js";
 import { runMigrations } from "./db/index.js";
 import { MetadataService } from "./services/metadata.js";
 import { SubtitleService } from "./services/subtitles.js";

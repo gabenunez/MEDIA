@@ -631,8 +631,6 @@ export function TvWatchView() {
   const previewUrl = tvImageUrl(streamInfo?.previewPath ?? previewPathForWatchItem(
     mediaDetail?.id === Number(mediaId) ? mediaDetail : null, type, fileId,
   ), { hd: true });
-  const tvImageQuality = isTv4KClient() ? 90 : 80;
-
   const backHref =
     mediaId && !Number.isNaN(parseInt(mediaId, 10))
       ? routes.media(parseInt(mediaId, 10))

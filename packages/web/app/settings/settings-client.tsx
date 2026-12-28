@@ -22,7 +22,6 @@ import {
   Play,
   Search,
   SlidersHorizontal,
-  Subtitles,
   XCircle,
 } from "lucide-react";
 import {

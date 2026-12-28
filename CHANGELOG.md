@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.11 - 2026-12-27
+
+> **Beta release.** Outbound artwork and subtitle downloads are pinned to verified public HTTPS addresses, and browser cache storage no longer retains authenticated account responses.
+
+### Security and cleanup
+
+- Theme and subtitle downloads now validate every DNS result at connection time and connect to the address that passed the check. Redirects are not followed, responses remain size-limited, and IPv4-mapped, NAT64, 6to4, private, loopback, link-local, documentation, and other non-public IPv6 destinations are rejected.
+- The service worker now bypasses every authenticated API route, including favorites, continue watching, recently added, libraries, decks, recommendations, and profile exclusions. Only public poster artwork is eligible for CacheStorage, while profile pictures always stay network-only. This prevents one profile or signed-in session from seeing cached data from another after a switch or sign-out.
+- Removed unused media, FFmpeg, hardware, subtitle, and TV interface helpers plus the obsolete FFmpeg progress module. Deck path matching and route error responses now share their existing utilities, and the TypeScript configs enforce unused locals and parameters so dead code is caught before release.
+- Production dependency audit reports no known vulnerabilities.
+
+No new Android TV build is required. Install Android TV app **1.5.58** separately for the native audio decoder guard from beta.10.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.11`.
+
 ## 1.1.7-beta.10 - 2026-12-27
 
 > **Beta release.** Android TV audio switching no longer attempts formats the TV cannot decode directly, preventing the immediate player failure when choosing a TrueHD track.

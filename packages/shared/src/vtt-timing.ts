@@ -1,5 +1,3 @@
-const VTT_TIMESTAMP = /(\d{1,2}:)?\d{1,2}:\d{2}\.\d{3}/;
-
 export function parseVttTimestamp(value: string): number {
   const trimmed = value.trim().replace(",", ".");
   const segments = trimmed.split(":");
@@ -121,8 +119,4 @@ export function shiftVttTimestamps(vtt: string, deltaSeconds: number): string {
 export function shiftVttByOffset(vtt: string, offsetSeconds: number): string {
   if (offsetSeconds <= 0 || !Number.isFinite(offsetSeconds)) return vtt;
   return shiftVttTimestamps(vtt, -offsetSeconds);
-}
-
-export function vttCueLineHasTimestamp(line: string): boolean {
-  return VTT_TIMESTAMP.test(line) && line.includes("-->");
 }

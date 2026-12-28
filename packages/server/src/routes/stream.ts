@@ -308,15 +308,6 @@ export async function streamRoutes(
     };
   }
 
-  async function resolveSourceHeight(
-    file: StreamFile,
-    probeIn?: Awaited<ReturnType<typeof probeFile>>,
-  ): Promise<number | null> {
-    if (file.height) return file.height;
-    const probe = probeIn ?? (await probeFile(file.filePath));
-    return probe?.height ?? null;
-  }
-
   async function resolvePlaybackTitle(
     fileId: number,
     type: "movie" | "episode",

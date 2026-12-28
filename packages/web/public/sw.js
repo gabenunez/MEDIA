@@ -33,21 +33,10 @@ function shouldBypass(request, url) {
   if (request.headers.has("range")) return true;
   // Next client-router payloads must match the current server build.
   if (request.headers.has("rsc") || url.searchParams.has("_rsc")) return true;
-  // Live scan progress, completed results, and the refreshed catalog need fresh data.
-  if (/\/api\/(home|status|background-jobs)\/?$/.test(url.pathname)) return true;
-  if (/\/api\/settings(?:\/|$)/.test(url.pathname)) return true;
-  if (/\/api\/profiles(?:\/\d+)?\/?$/.test(url.pathname)) return true;
+  // API responses depend on the active login and profile. Only public artwork
+  // may enter CacheStorage; profile avatars stay network-only as well.
+  if (/\/api\/(?!images\/)/.test(url.pathname)) return true;
   if (url.pathname.includes("/api/images/profile-avatar-")) return true;
-  // Update checks must never serve a stale beta-preference snapshot.
-  if (/\/api\/updates\/(?:check|progress)\/?$/.test(url.pathname)) return true;
-  // Logo availability can change after a scan. A cached 204 is still "ok",
-  // so keep both the title payload and its authenticated logo out of this cache.
-  if (/\/api\/media\/\d+(?:\/logo)?\/?$/.test(url.pathname)) return true;
-  if (url.pathname.includes("/api/stream/")) return true;
-  if (url.pathname.includes("/api/watch-progress")) return true;
-  // Provider results and downloaded-track lists change between identical searches.
-  if (/\/api\/subtitles\/(?:list|search)\/?$/.test(url.pathname)) return true;
-  if (/\/api\/watch-parties(?:\/|$)/.test(url.pathname)) return true;
   if (url.pathname.endsWith("/sw.js")) return true;
   const dest = request.destination;
   if (dest === "video" || dest === "audioworklet") return true;

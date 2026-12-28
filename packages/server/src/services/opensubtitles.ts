@@ -4,11 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import type { ConfigManager } from "../config.js";
 import { subtitleHasContent } from "../utils/subtitle-content.js";
-import {
-  assertPublicHttpsUrl,
-  gunzipLimited,
-  readResponseBytesLimited,
-} from "../utils/safe-external-url.js";
+import { fetchPublicHttps, gunzipLimited } from "../utils/safe-external-url.js";
 
 const API_BASE = "https://api.opensubtitles.com/api/v1";
 const USER_AGENT = "MEDIA/0.1.0";
@@ -173,16 +169,15 @@ export class OpenSubtitlesService {
       throw new Error("OpenSubtitles did not return a download link");
     }
 
-    await assertPublicHttpsUrl(data.link);
-    const fileRes = await fetch(data.link, {
-      redirect: "error",
-      signal: AbortSignal.timeout(15_000),
+    const fileRes = await fetchPublicHttps(data.link, {
+      maxBytes: 8 * 1024 * 1024,
+      timeoutMs: 15_000,
     });
     if (!fileRes.ok) {
       throw new Error(`Failed to download subtitle file (${fileRes.status})`);
     }
 
-    const buffer = await readResponseBytesLimited(fileRes, 8 * 1024 * 1024);
+    const buffer = fileRes.body;
     if (buffer.length === 0) {
       throw new Error("Downloaded subtitle file is empty");
     }

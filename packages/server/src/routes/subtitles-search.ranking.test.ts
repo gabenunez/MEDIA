@@ -16,7 +16,17 @@ vi.mock("../utils/safe-external-url.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../utils/safe-external-url.js")>();
   return {
     ...actual,
-    assertPublicHttpsUrl: vi.fn(async (input: string) => new URL(input)),
+    fetchPublicHttps: vi.fn(async (
+      input: string,
+      options: { headers?: Record<string, string>; maxBytes: number },
+    ) => {
+      const response = await fetch(input, { headers: options.headers });
+      return {
+        status: response.status,
+        ok: response.ok,
+        body: Buffer.from(await response.arrayBuffer()),
+      };
+    }),
   };
 });
 

@@ -144,7 +144,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Privacy",
     question: "Which external services can MEDIA! contact?",
     answer:
-      "No cloud account is required, and your library database stays on your server. During playback-marker analysis, MEDIA! makes anonymous IntroDB lookups containing an IMDb ID and, for TV, a season and episode number. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, projectmedia.app for cached update checks, and GitHub when you follow project links. API keys remain in your local configuration.",
+      "No cloud account is required, and your library database stays on your server. During playback-marker analysis, MEDIA! makes anonymous IntroDB lookups containing an IMDb ID and, for TV, a season and episode number. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, projectmedia.app for cached update checks, and GitHub when you follow project links. API keys remain in your local configuration. The web app only keeps public artwork in its service worker cache and leaves authenticated library, watch-progress, and profile responses on the network.",
   },
 ];
 

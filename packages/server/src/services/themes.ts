@@ -13,10 +13,7 @@ import {
   type MediaItem,
 } from "../db/schema.js";
 import type { MetadataService } from "./metadata.js";
-import {
-  assertPublicHttpsUrl,
-  readResponseBytesLimited,
-} from "../utils/safe-external-url.js";
+import { fetchPublicHttps } from "../utils/safe-external-url.js";
 import { downloadYoutubeTheme, compressThemeMp3, ensureCompressedThemeMp3 } from "../utils/youtube-theme.js";
 
 const THEMERR_DB_BASE = "https://app.lizardbyte.dev/ThemerrDB";
@@ -276,19 +273,17 @@ export class ThemeService {
     const themeUrl = data.musictheme?.[0]?.url ?? data.tvtheme?.[0]?.url;
     if (!themeUrl) return null;
 
-    let download: Response;
+    let buffer: Buffer;
     try {
-      await assertPublicHttpsUrl(themeUrl);
-      download = await fetch(themeUrl, {
-        redirect: "error",
-        signal: AbortSignal.timeout(20_000),
+      const download = await fetchPublicHttps(themeUrl, {
+        maxBytes: 20 * 1024 * 1024,
+        timeoutMs: 20_000,
       });
+      if (!download.ok) return null;
+      buffer = download.body;
     } catch {
       return null;
     }
-    if (!download.ok || !download.body) return null;
-
-    const buffer = await readResponseBytesLimited(download, 20 * 1024 * 1024);
     if (buffer.length === 0) return null;
     fs.writeFileSync(cachePath, buffer);
     await compressThemeMp3(cachePath);

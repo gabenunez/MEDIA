@@ -28,7 +28,7 @@ import {
 import { searchCatalog } from "../services/catalog-search.js";
 import { ProfileAvatarService } from "../services/profile-avatars.js";
 import { revalidateCatalog } from "../services/page-revalidate.js";
-import { errorMessage } from "./util.js";
+import { sendError } from "./util.js";
 import {
   LoginRateLimiter,
   loginClientKey,
@@ -310,7 +310,7 @@ export async function profileRoutes(
       void revalidateCatalog();
       return { success: true, profile: await profileService.detail(created) };
     } catch (err) {
-      return reply.status(400).send({ error: errorMessage(err, "Could not create profile") });
+      return sendError(reply, 400, err, "Could not create profile");
     }
   });
 
@@ -383,7 +383,7 @@ export async function profileRoutes(
         void revalidateCatalog();
         return { success: true, profile: await profileService.detail(updated) };
       } catch (err) {
-        return reply.status(400).send({ error: errorMessage(err, "Could not update profile") });
+        return sendError(reply, 400, err, "Could not update profile");
       }
     },
   );
@@ -453,7 +453,7 @@ export async function profileRoutes(
       try {
         avatarPath = await avatarService.save(existing.id, buffer);
       } catch (err) {
-        return reply.status(400).send({ error: errorMessage(err, "Could not process image") });
+        return sendError(reply, 400, err, "Could not process image");
       }
 
       try {

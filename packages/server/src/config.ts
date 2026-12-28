@@ -371,10 +371,6 @@ export function getWebOutPath(): string {
   return candidates.find((p) => fs.existsSync(p)) ?? candidates[0];
 }
 
-export function getDefaultBrowsePath(): string {
-  return os.homedir();
-}
-
 export function getBrowseShortcuts(): Array<{ label: string; path: string }> {
   const shortcuts: Array<{ label: string; path: string }> = [];
   const add = (label: string, shortcutPath: string) => {

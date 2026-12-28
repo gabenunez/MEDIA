@@ -23,8 +23,8 @@ import { getLibraryItemCounts } from "../services/library-stats.js";
 import { ProfileService } from "../services/profiles.js";
 import { listWatchStatus } from "../services/watch-status.js";
 import { playbackPresenceTracker } from "../services/playback-presence.js";
-import { libraries, scanJobs } from "../db/schema.js";
-import { eq, inArray, max } from "drizzle-orm";
+import { scanJobs } from "../db/schema.js";
+import { inArray, max } from "drizzle-orm";
 import {
   createDeck,
   updateDeck,
@@ -39,7 +39,7 @@ import {
 } from "../services/plex-import.js";
 import { AliasService } from "../services/aliases.js";
 import { scheduleServerRestart } from "../services/restart.js";
-import { errorMessage } from "./util.js";
+import { sendError } from "./util.js";
 import {
   getHardwareAcceleration,
   resetHardwareAccelerationState,
@@ -202,9 +202,7 @@ export async function settingsRoutes(
           rebuild: prefixChanged,
         };
       } catch (err) {
-        return reply.status(400).send({
-          error: errorMessage(err, "Invalid public_prefix"),
-        });
+        return sendError(reply, 400, err, "Invalid public_prefix");
       }
     },
   );
@@ -320,9 +318,7 @@ export async function settingsRoutes(
       try {
         return await aliases.scan(request.body?.path);
       } catch (err) {
-        return reply.status(400).send({
-          error: errorMessage(err, "Failed to scan for missing aliases"),
-        });
+        return sendError(reply, 400, err, "Failed to scan for missing aliases");
       }
     },
   );
@@ -337,9 +333,7 @@ export async function settingsRoutes(
       try {
         return await aliases.create(sourcePaths);
       } catch (err) {
-        return reply.status(400).send({
-          error: errorMessage(err, "Failed to create aliases"),
-        });
+        return sendError(reply, 400, err, "Failed to create aliases");
       }
     },
   );
@@ -365,12 +359,6 @@ export async function settingsRoutes(
       const folderPath = request.body?.path;
       if (!folderPath) {
         return reply.status(400).send({ valid: false, error: "Path is required" });
-      }
-
-      const scope = request.body?.scope ?? (request.body?.libraryId !== undefined ? "deck" : "library");
-
-      if (scope === "deck") {
-        return validateLibraryPath(folderPath);
       }
 
       return validateLibraryPath(folderPath);
@@ -401,9 +389,7 @@ export async function settingsRoutes(
           },
         };
       } catch (err) {
-        return reply.status(400).send({
-          error: errorMessage(err, "Failed to create deck"),
-        });
+        return sendError(reply, 400, err, "Failed to create deck");
       }
     },
   );
@@ -427,9 +413,7 @@ export async function settingsRoutes(
         },
       };
     } catch (err) {
-      return reply.status(400).send({
-        error: errorMessage(err, "Failed to update deck"),
-      });
+      return sendError(reply, 400, err, "Failed to update deck");
     }
   });
 
@@ -439,16 +423,14 @@ export async function settingsRoutes(
       await deleteDeck(db, deckId);
       return { success: true };
     } catch (err) {
-      return reply.status(400).send({
-        error: errorMessage(err, "Failed to delete deck"),
-      });
+      return sendError(reply, 400, err, "Failed to delete deck");
     }
   });
 
   app.post<{ Body: { paths: string[] } }>(
     "/api/decks/validate-paths",
     async (request, reply) => {
-      const result = await resolveDeckPaths(db, request.body?.paths ?? []);
+      const result = resolveDeckPaths(request.body?.paths ?? []);
       if (!result.valid) {
         return reply.status(400).send(result);
       }
@@ -481,9 +463,7 @@ export async function settingsRoutes(
       });
       return { success: true, library: lib };
     } catch (err) {
-      return reply.status(400).send({
-        error: errorMessage(err, "Failed to create library"),
-      });
+      return sendError(reply, 400, err, "Failed to create library");
     }
   });
 
@@ -515,9 +495,7 @@ export async function settingsRoutes(
       });
       return { success: true, library: lib };
     } catch (err) {
-      return reply.status(400).send({
-        error: errorMessage(err, "Failed to update library"),
-      });
+      return sendError(reply, 400, err, "Failed to update library");
     }
   });
 
@@ -529,9 +507,7 @@ export async function settingsRoutes(
         await scanner.deleteLibrary(libraryId);
         return { success: true };
       } catch (err) {
-        return reply.status(400).send({
-          error: errorMessage(err, "Failed to delete library"),
-        });
+        return sendError(reply, 400, err, "Failed to delete library");
       }
     },
   );
@@ -561,7 +537,7 @@ export async function settingsRoutes(
           await validateWyzieApiKey(wyzieKey);
         }
       } catch (err) {
-        return reply.status(400).send({ error: errorMessage(err, "Invalid subtitle API key") });
+        return sendError(reply, 400, err, "Invalid subtitle API key");
       }
 
       if (osKey !== undefined) {
@@ -598,7 +574,7 @@ export async function settingsRoutes(
         try {
           await validateFanartApiKey(apiKey);
         } catch (err) {
-          return reply.status(400).send({ error: errorMessage(err, "Invalid fanart.tv API key") });
+          return sendError(reply, 400, err, "Invalid fanart.tv API key");
         }
       }
 
@@ -634,7 +610,7 @@ export async function settingsRoutes(
         try {
           await validateTmdbApiKey(apiKey);
         } catch (err) {
-          return reply.status(400).send({ error: errorMessage(err, "Invalid TMDB API key") });
+          return sendError(reply, 400, err, "Invalid TMDB API key");
         }
       }
 
@@ -688,9 +664,7 @@ export async function settingsRoutes(
         });
         return result;
       } catch (err) {
-        return reply.status(400).send({
-          error: errorMessage(err, "Plex import failed"),
-        });
+        return sendError(reply, 400, err, "Plex import failed");
       }
     },
   );

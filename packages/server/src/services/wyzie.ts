@@ -1,9 +1,8 @@
 import type { ConfigManager } from "../config.js";
 import {
-  assertPublicHttpsUrl,
+  fetchPublicHttps,
   gunzipLimited,
   isPublicIpAddress,
-  readResponseBytesLimited,
 } from "../utils/safe-external-url.js";
 import { subtitleHasContent } from "../utils/subtitle-content.js";
 
@@ -109,17 +108,16 @@ export class WyzieService {
     }
 
     const downloadUrl = prepareWyzieDownloadUrl(url, this.apiKey);
-    await assertPublicHttpsUrl(downloadUrl);
-    const res = await fetch(downloadUrl, {
+    const res = await fetchPublicHttps(downloadUrl, {
       headers: { "User-Agent": USER_AGENT, Accept: "text/plain, */*" },
-      redirect: "error",
-      signal: AbortSignal.timeout(15_000),
+      maxBytes: 8 * 1024 * 1024,
+      timeoutMs: 15_000,
     });
     if (!res.ok) {
       throw new Error(`Failed to download subtitle file (${res.status})`);
     }
 
-    const buffer = await readResponseBytesLimited(res, 8 * 1024 * 1024);
+    const buffer = res.body;
     if (buffer.length === 0) {
       throw new Error("Downloaded subtitle file is empty");
     }
@@ -242,20 +240,12 @@ export function isAllowedWyzieDownloadUrl(url: string): boolean {
 }
 
 export function prepareWyzieDownloadUrl(url: string, apiKey: string): string {
-  const parsed = resolveWyzieDownloadUrl(url);
-  if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password) {
+  if (!isAllowedWyzieDownloadUrl(url)) {
     throw new Error("Invalid Wyzie download URL");
   }
-  if (isBlockedDownloadHost(parsed.hostname)) {
-    throw new Error("Invalid Wyzie download URL");
-  }
-  if (isWyzieHostname(parsed.hostname)) {
-    if (!parsed.searchParams.get("key")) {
-      parsed.searchParams.set("key", apiKey);
-    }
-    if (!parsed.searchParams.get("encoding")) {
-      parsed.searchParams.set("encoding", "utf-8");
-    }
+  const parsed = new URL(withWyzieKey(url, apiKey));
+  if (isWyzieHostname(parsed.hostname) && !parsed.searchParams.get("encoding")) {
+    parsed.searchParams.set("encoding", "utf-8");
   }
   return parsed.toString();
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { AuthProvider } from "@/components/auth-gate";
 import { ProfileProvider } from "@/components/profile-provider";
 import { ProfileGatedContent } from "@/components/profile-gated-content";
