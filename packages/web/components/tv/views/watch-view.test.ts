@@ -178,7 +178,7 @@ it("ignores late native snapshots while the visible scrubber tracks the replacem
   }
 });
 
-it("reveals and focuses the theme on a native clock tick with chrome hidden", async () => {
+it("auto-focuses the theme with chrome hidden and keeps controls closed after skipping", async () => {
   const { mount, dispose, container, chrome, press, report, advance, seekTo, setWebOverlayAlpha, raiseWebOverlay } =
     nativeWatchHarness(undefined, { type: "episode", markers: [{
       kind: "intro", startMs: 60_000, endMs: 90_000, skipToMs: 90_000,
@@ -205,6 +205,7 @@ it("reveals and focuses the theme on a native clock tick with chrome hidden", as
 
     await press("Enter");
     expect(seekTo).toHaveBeenLastCalledWith(90_000);
+    expect(chrome()).toBe("hidden");
     await report(90);
     await advance(300);
     expect(container.querySelector("[data-tv-skip-marker]")).toBeNull();
@@ -223,7 +224,7 @@ it("auto-focuses TV skip actions when chrome is hidden and keeps them reachable 
     confidence: 0.95,
     source: "hybrid",
   }];
-  const { mount, dispose, container, press, report, advance, seekTo } = nativeWatchHarness(undefined, {
+  const { mount, dispose, container, chrome, press, report, advance, seekTo } = nativeWatchHarness(undefined, {
     type: "episode",
     markers,
   });
@@ -254,6 +255,7 @@ it("auto-focuses TV skip actions when chrome is hidden and keeps them reachable 
 
     await press("Enter");
     expect(seekTo).toHaveBeenLastCalledWith(90_000);
+    expect(chrome()).toBe("visible");
   } finally {
     await dispose();
   }

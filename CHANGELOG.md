@@ -2,6 +2,18 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.15 - 2026-12-28
+
+> **Beta release.** Android TV's Skip theme prompt is now a high-contrast focused action that stays visible over any scene without opening hidden playback controls.
+
+- Restyled the TV skip prompt with a larger focused label and destination time, solid accent fill, dark separation gap, and thick outer ring. When focus moves elsewhere, it remains a clear dark glass card.
+- Skipping an intro now keeps the player chrome in its prior state. Hidden controls stay hidden, and visible controls remain open.
+- Added regression coverage for the target time, hidden-control skipping, visible-control skipping, and button click propagation.
+
+No new Android TV app build is required. Install Android TV app **1.5.59** separately for the native bitmap subtitle renderer.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.15`.
+
 ## 1.1.7-beta.14 - 2026-12-27
 
 > **Beta release.** Packaging alignment for Android TV 1.5.59 on Google Play.

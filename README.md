@@ -13,7 +13,7 @@
 
 [1.1.6](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.6) shows Skip theme automatically on Android TV and opens the animated next-episode card as credits begin. TV app **1.5.47** also reads ahead on original 4K streams and keeps more video buffered when the TV has enough free memory.
 
-> **MEDIA! beta:** [1.1.7-beta.14](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.7-beta.14) renders embedded PGS and VobSub subtitles directly on Android TV without interrupting original 4K playback. Android TV app **1.5.59** includes the native bitmap subtitle renderer and is in Google Play closed beta review.
+> **MEDIA! beta:** [1.1.7-beta.15](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.7-beta.15) gives Android TV's Skip theme prompt a high-contrast focused state and keeps hidden playback controls closed when you skip. Android TV app **1.5.59** renders embedded PGS and VobSub subtitles directly and is in Google Play closed beta review.
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 
@@ -42,7 +42,7 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | **Complete artwork** | Posters and episode stills expand to fill their frames on TV focus and web hover while keeping the full image visible. 4K displays receive sharper artwork, timeline sprites load immediately, and generated placeholders cover missing images. |
 | **Guided setup** | A welcome transition leads through reversible multi-folder setup, Docker shared-folder shortcuts, optional tested API keys, and a ready celebration that fades into your library. |
 | **Full playback** | Direct play, HLS remuxing, hardware transcoding, quality selection, multiple audio tracks, styled and bitmap subtitles, release-matched online subtitle search, chapters, previews, and per-device theme music controls. |
-| **Intro and credits** | IntroDB timestamps are checked first for intros, recaps, outros, and post-credits scenes. Local detection fills gaps and the seek bar marks each region. On Android TV, Skip theme appears automatically and episode credits open the next-episode card. |
+| **Intro and credits** | IntroDB timestamps are checked first for intros, recaps, outros, and post-credits scenes. Local detection fills gaps and the seek bar marks each region. On Android TV, Skip theme appears automatically as a high-contrast focused action and episode credits open the next-episode card. |
 | **Libraries and profiles** | Organize movies and TV into libraries or custom Decks, mark favorites, and keep separate watch history for Owner, Adult, and Kids profiles with PINs, ratings, and avatars. |
 | **Web watch parties** | Share an invite for one movie or episode and see how many guests are connected. Guests with access to the same MEDIA! server follow the host’s play, pause, and seek controls. See the [watch party guide](docs/playback.md#watch-parties-on-the-web). |
 | **Live activity and alerts** | Up next notifications surface updates and setup tasks. Active downloads appear immediately as catalog cards and are linked into the matching library automatically when finished. Scans, playback sessions, and background marker jobs show live progress, with state preserved across restarts and upgrades. |

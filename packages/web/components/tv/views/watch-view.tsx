@@ -3522,7 +3522,10 @@ export function TvWatchView() {
           marker={showIntroPrompt ? introMarker : null}
           faded={skipPromptFaded}
           onSkip={(marker) => {
-            seekToAbsolute(playbackMarkerSkipTargetSeconds(marker, totalDurationSeconds));
+            seekToAbsolute(
+              playbackMarkerSkipTargetSeconds(marker, totalDurationSeconds),
+              { revealControls: controlsVisible },
+            );
             releaseWatchFocus();
           }}
         />

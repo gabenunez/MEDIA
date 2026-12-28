@@ -1,10 +1,10 @@
 "use client";
 
 import type { PlaybackMarker } from "@media-app/shared";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { SkipForward } from "lucide-react";
 import { TvFocusButton } from "@/components/tv/tv-focus-link";
-import { cn } from "@/lib/utils";
+import { cn, formatDuration } from "@/lib/utils";
 
 export function PlaybackSkipPrompt({
   marker,
@@ -35,13 +35,23 @@ export function PlaybackSkipPrompt({
   }, [faded]);
 
   if (!marker) return null;
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    onSkip(marker);
+  };
   const label = marker.kind === "intro" ? (tv ? "Skip theme" : "Skip intro") : "Skip credits";
+  const targetLabel = marker.skipToMs > 0
+    ? `Jump to ${formatDuration(marker.skipToMs)}`
+    : "Jump to start";
   const content = (
     <>
       <span className="watch-skip-icon" aria-hidden="true">
         <SkipForward className="h-4 w-4" />
       </span>
-      <span>{label}</span>
+      <span className="watch-skip-copy">
+        <span className="watch-skip-label">{label}</span>
+        {tv && <span className="watch-skip-target">{targetLabel}</span>}
+      </span>
     </>
   );
   return (
@@ -61,7 +71,7 @@ export function PlaybackSkipPrompt({
           data-kind={marker.kind}
           data-tv-item={faded ? undefined : ""}
           tabIndex={faded ? -1 : 0}
-          onClick={() => onSkip(marker)}
+          onClick={handleClick}
           className="watch-skip-button"
         >
           {content}
@@ -72,7 +82,7 @@ export function PlaybackSkipPrompt({
           data-skip-marker={marker.kind}
           data-kind={marker.kind}
           tabIndex={faded ? -1 : undefined}
-          onClick={() => onSkip(marker)}
+          onClick={handleClick}
           className="watch-skip-button"
         >
           {content}
