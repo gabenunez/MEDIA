@@ -8,7 +8,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
- * One adjacent byte range may be read in parallel with the current range.
+ * Adjacent byte ranges are read in parallel with the current range.
  * Publish prefixes in order so the player never waits for the whole range,
  * and let the foreground resume from the first unread byte on failure.
  */
@@ -73,19 +73,39 @@ internal class OrderedRangeReadAhead(val length: Int) {
 
     companion object {
         const val MAX_BYTES = 8 * 1024 * 1024
+        /** Ranges queued behind the readable head. */
+        const val MAX_PENDING_FETCHES = 2
+        /** The readable head may still be in flight alongside both queued ranges. */
+        const val MAX_BUFFERED_RANGES = MAX_PENDING_FETCHES + 1
         private const val READ_BATCH_BYTES = 64 * 1024
-        // A seek may leave the old I/O blocked until its socket timeout.
-        // Never queue another request or allocate another worker in that case.
-        private val worker = ThreadPoolExecutor(
-            1, 1, 0, TimeUnit.MILLISECONDS, SynchronousQueue(),
+        private const val MAX_WORKERS = 8
+
+        /**
+         * Reserve heap for every cached or in-flight range. A seek can leave
+         * up to three old connections occupied until their socket timeout, so
+         * keep spare workers available instead of allocating threads per seek.
+         */
+        fun reservedBytes(chunkBytes: Long): Long {
+            if (chunkBytes <= 0L) return 0L
+            return minOf(chunkBytes, MAX_BYTES.toLong()) * MAX_BUFFERED_RANGES
+        }
+
+        private val workers = ThreadPoolExecutor(
+            MAX_WORKERS,
+            MAX_WORKERS,
+            30L,
+            TimeUnit.SECONDS,
+            SynchronousQueue(),
             { task -> Thread(task, "MEDIA-range-ahead").apply { isDaemon = true } },
-        )
+        ).apply {
+            allowCoreThreadTimeOut(true)
+        }
 
         fun start(length: Int, fetch: (OrderedRangeReadAhead) -> Unit): OrderedRangeReadAhead? {
             require(length in 1..MAX_BYTES)
             val range = OrderedRangeReadAhead(length)
             return try {
-                worker.execute {
+                workers.execute {
                     try {
                         fetch(range)
                     } finally {

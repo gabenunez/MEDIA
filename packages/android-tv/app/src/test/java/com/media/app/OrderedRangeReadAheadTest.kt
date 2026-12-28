@@ -55,6 +55,13 @@ class OrderedRangeReadAheadTest {
     }
 
     @Test
+    fun memoryReservationCoversCachedBytesAndBothParallelFetches() {
+        assertEquals(3L * 1024 * 1024, OrderedRangeReadAhead.reservedBytes(1024 * 1024L))
+        assertEquals(24L * 1024 * 1024, OrderedRangeReadAhead.reservedBytes(16L * 1024 * 1024))
+        assertEquals(0L, OrderedRangeReadAhead.reservedBytes(0L))
+    }
+
+    @Test
     fun abandoningARequestUnblocksAnExtractorWaitingForBytes() {
         val range = OrderedRangeReadAhead(5)
         val executor = Executors.newSingleThreadExecutor()

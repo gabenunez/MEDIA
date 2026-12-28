@@ -650,7 +650,9 @@ class NativePlayerManager(
             )
         val lookAhead = payload.isUhd && !payload.isHls &&
             profile.targetBufferBytes >= DeviceBufferBudget.UHD_MIN_TARGET_BYTES
-        val allocatorBytes = profile.targetBufferBytes - if (lookAhead) OrderedRangeReadAhead.MAX_BYTES else 0
+        val readAheadReserve =
+            if (lookAhead) OrderedRangeReadAhead.reservedBytes(profile.progressiveChunkBytes) else 0L
+        val allocatorBytes = (profile.targetBufferBytes - readAheadReserve).coerceAtLeast(0L).toInt()
         val loadControl =
             TimeBandLoadControl.create(
                 profile.minBufferMs,
