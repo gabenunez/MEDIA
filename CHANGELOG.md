@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.9 - 2026-12-27
+
+> **Beta release.** In-app beta updates now install the release you requested instead of rebuilding the version pinned to the active server slot.
+
+### Update reliability
+
+- An in-app update request now gives `MEDIA_RELEASE_TAG` priority over any `MEDIA_RELEASE_REF` inherited from the running slot. Previously, a server launched from a pinned beta ref rebuilt that same ref when asked to install a newer beta and could report success without changing versions.
+- The update trigger also pins both the release tag and source ref to the requested version, preventing stale slot environment values from overriding future beta installs.
+- Added regression coverage for the exact beta.7-to-beta.8 failure case while preserving explicit refs for manual deploys.
+
+Includes every subtitle search fix from v1.1.7-beta.8 and the continuous Android TV 4K prefetch pipeline from v1.1.7-beta.7.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.9`. This update changes the server updater. Android TV playback improvements continue to use app version **1.5.57**.
+
 ## 1.1.7-beta.8 - 2026-12-27
 
 > **Beta release.** Online subtitle searches now show every available result, even when none of them is a strong match for the video.

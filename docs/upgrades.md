@@ -26,7 +26,7 @@ MEDIA_RELEASE_TAG=v1.2.3 ./update.sh
 pnpm release:status         # show active slot, gateway, and slot status
 ```
 
-In-app updates trigger the same flow. Changing `server.public_prefix` from Settings also builds and promotes a fresh release through the gateway.
+In-app updates trigger the same flow and always fetch the release tag requested by the update dialog. A launch-time `MEDIA_RELEASE_REF` inherited from the active slot cannot override that tag. Changing `server.public_prefix` from Settings also builds and promotes a fresh release through the gateway.
 
 ## Safety
 

@@ -464,7 +464,7 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.7-beta.8", label: "Shows weak subtitle matches", color: colors.cyan },
+    { version: "v1.1.7-beta.9", label: "Fixes in-app beta updates", color: colors.cyan },
     { version: "v1.1.6", label: "More original 4K buffered on Android TV", color: colors.cyan },
     { version: "v1.1.5", label: "Faster original 4K resume on Android TV", color: colors.cyan },
   ];
