@@ -21,6 +21,8 @@ import {
   reloadGateway,
   resolveConfigDir,
   resolveReleasePorts,
+  resolveRuntimeFailoverCooldownMs,
+  resolveRuntimeFailoverTimeoutMs,
   runtimePaths,
   sleep,
   startSlotSupervisor,
@@ -587,8 +589,8 @@ async function superviseSlots() {
   }
   unhealthySince ||= now;
 
-  const timeoutMs = Math.max(5, Number(process.env.MEDIA_FAILOVER_TIMEOUT_SECONDS || 30)) * 1000;
-  const cooldownMs = Math.max(5, Number(process.env.MEDIA_FAILOVER_COOLDOWN_SECONDS || 15)) * 1000;
+  const timeoutMs = resolveRuntimeFailoverTimeoutMs(process.env.MEDIA_FAILOVER_TIMEOUT_SECONDS);
+  const cooldownMs = resolveRuntimeFailoverCooldownMs(process.env.MEDIA_FAILOVER_COOLDOWN_SECONDS);
   if (
     now - unhealthySince >= timeoutMs &&
     now - lastFailoverAttemptAt >= cooldownMs
@@ -689,8 +691,10 @@ pruneLogs();
 const logPruneTimer = setInterval(pruneLogs, 24 * 60 * 60 * 1000);
 logPruneTimer.unref();
 
+let supervisionInProgress = false;
 const timer = setInterval(async () => {
-  if (shuttingDown) return;
+  if (shuttingDown || supervisionInProgress) return;
+  supervisionInProgress = true;
   try {
     await ensureGateway();
     await superviseSlots();
@@ -701,6 +705,8 @@ const timer = setInterval(async () => {
       "MEDIA! runtime supervision tick failed:",
       err instanceof Error ? err.stack : err,
     );
+  } finally {
+    supervisionInProgress = false;
   }
 }, 1_000);
 

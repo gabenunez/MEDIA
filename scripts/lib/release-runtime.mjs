@@ -269,7 +269,25 @@ export function gatewayRouteForState(state) {
 
 export const SLOT_HEALTH_CHECK_INTERVAL_MS = 5_000;
 export const SLOT_HEALTH_TIMEOUT_MS = 4_000;
-export const SLOT_MAX_API_FAILURE_STREAK = 6;
+export const SLOT_MAX_API_FAILURE_STREAK = 8;
+export const DEFAULT_RUNTIME_FAILOVER_TIMEOUT_SECONDS = 120;
+export const DEFAULT_RUNTIME_FAILOVER_COOLDOWN_SECONDS = 15;
+
+export function resolveRuntimeFailoverTimeoutMs(configuredSeconds) {
+  const parsed = Number(configuredSeconds);
+  const seconds = Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : DEFAULT_RUNTIME_FAILOVER_TIMEOUT_SECONDS;
+  return Math.max(5, seconds) * 1000;
+}
+
+export function resolveRuntimeFailoverCooldownMs(configuredSeconds) {
+  const parsed = Number(configuredSeconds);
+  const seconds = Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : DEFAULT_RUNTIME_FAILOVER_COOLDOWN_SECONDS;
+  return Math.max(5, seconds) * 1000;
+}
 
 export function nextSlotHealthState(previousFailures, status, limit = SLOT_MAX_API_FAILURE_STREAK) {
   if (status === 200) return { failures: 0, restart: false };

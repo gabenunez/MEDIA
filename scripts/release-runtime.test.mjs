@@ -5,8 +5,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   gatewayRouteForState,
   nextSlotHealthState,
+  resolveRuntimeFailoverCooldownMs,
+  resolveRuntimeFailoverTimeoutMs,
   SLOT_HEALTH_CHECK_INTERVAL_MS,
   SLOT_HEALTH_TIMEOUT_MS,
+  SLOT_MAX_API_FAILURE_STREAK,
   readActiveState,
   readConfigFields,
   resolveReleasePorts,
@@ -82,28 +85,37 @@ describe("release runtime state", () => {
 describe("slot API health monitoring", () => {
   it("keeps the API alive through a brief event-loop pause", () => {
     let failures = 0;
-    for (let probe = 0; probe < 5; probe++) {
+    for (let probe = 0; probe < SLOT_MAX_API_FAILURE_STREAK - 1; probe++) {
       const health = nextSlotHealthState(failures, 0);
       failures = health.failures;
       expect(health.restart).toBe(false);
     }
-    expect(failures).toBe(5);
+    expect(failures).toBe(SLOT_MAX_API_FAILURE_STREAK - 1);
   });
 
   it("restarts after sustained failed probes and resets after a success", () => {
     let failures = 0;
-    for (let probe = 0; probe < 6; probe++) {
+    for (let probe = 0; probe < SLOT_MAX_API_FAILURE_STREAK; probe++) {
       const health = nextSlotHealthState(failures, 0);
       failures = health.failures;
-      if (probe < 5) expect(health.restart).toBe(false);
+      if (probe < SLOT_MAX_API_FAILURE_STREAK - 1) expect(health.restart).toBe(false);
       else expect(health.restart).toBe(true);
     }
     expect(nextSlotHealthState(failures, 200)).toEqual({ failures: 0, restart: false });
   });
 
-  it("waits long enough for a busy TV transcode to recover", () => {
-    const minimumOutageBeforeRestart =
-      (5 * SLOT_HEALTH_CHECK_INTERVAL_MS) + (6 * SLOT_HEALTH_TIMEOUT_MS);
-    expect(minimumOutageBeforeRestart).toBeGreaterThanOrEqual(45_000);
+  it("lets a same-slot restart recover before runtime failover changes slots", () => {
+    const sameSlotRecoveryWindow =
+      ((SLOT_MAX_API_FAILURE_STREAK - 1) * (SLOT_HEALTH_CHECK_INTERVAL_MS + SLOT_HEALTH_TIMEOUT_MS)) +
+      SLOT_HEALTH_TIMEOUT_MS;
+    expect(sameSlotRecoveryWindow).toBeGreaterThanOrEqual(60_000);
+    expect(resolveRuntimeFailoverTimeoutMs()).toBeGreaterThan(sameSlotRecoveryWindow);
+  });
+
+  it("handles configured failover timing safely", () => {
+    expect(resolveRuntimeFailoverTimeoutMs("30")).toBe(30_000);
+    expect(resolveRuntimeFailoverTimeoutMs("not-a-number")).toBe(120_000);
+    expect(resolveRuntimeFailoverCooldownMs("1")).toBe(5_000);
+    expect(resolveRuntimeFailoverCooldownMs("")).toBe(15_000);
   });
 });
