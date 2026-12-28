@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.6 - 2026-12-27
+
+> **Beta release.** Server supervision is more resistant to temporary host stalls and avoids piling up health probes while the API is busy.
+
+### Server supervision
+
+- The slot API monitor now tolerates up to eight missed probes over roughly a minute before restarting the same slot. This covers the longest event-loop pauses observed on loaded servers while still recovering from a genuinely unresponsive API.
+- The runtime supervisor runs one health pass at a time. Previously, a slow probe could overlap later ticks and accumulate parallel health checks during the same stall.
+- Version failover now waits 120 seconds by default, giving same-slot recovery time to restore service before another release is considered. `MEDIA_FAILOVER_TIMEOUT_SECONDS` and `MEDIA_FAILOVER_COOLDOWN_SECONDS` still override the defaults, and invalid values fall back safely.
+
+Includes the Android TV Direct Play and audio-selection fixes from v1.1.7-beta.5 and the failover improvements from v1.1.7-beta.4.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.6`. This update changes server supervision only; no new Android TV build is needed.
+
 ## 1.1.7-beta.5 - 2026-12-27
 
 > **Beta release.** Android TV keeps original movies on native Direct Play, and the server tolerates brief API stalls without restarting active playback.

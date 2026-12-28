@@ -41,8 +41,8 @@ In-app updates trigger the same flow. Changing `server.public_prefix` from Setti
 - A hard-killed slot supervisor removes orphaned API/web children before restarting the slot instead of leaving the slot retrying on occupied ports.
 - Release retention defaults to four builds and can be adjusted with `MEDIA_KEEP_RELEASES`.
 - Active request/stream draining defaults to 120 seconds and can be adjusted with `MEDIA_DRAIN_TIMEOUT_SECONDS`.
-- Automatic release failover defaults to 30 seconds of sustained unhealthiness and can be adjusted with `MEDIA_FAILOVER_TIMEOUT_SECONDS`.
-- Transient web health timeouts are retried before a slot is marked unhealthy, protecting healthy releases from short render or proxy stalls.
+- The runtime supervisor serializes health checks and the active slot restart handles a brief unresponsive period first. Automatic release failover waits 120 seconds by default so the same slot can recover before traffic moves to another release. Adjust this with `MEDIA_FAILOVER_TIMEOUT_SECONDS`; invalid values fall back to the default.
+- Slot API probes allow a sustained failure window before restarting the slot, protecting active streams from brief event-loop pauses. The web health check also retries transient render or proxy stalls before marking a release unhealthy.
 - Once an installation is running a versioned staged release, automatic failover never uses the mutable install checkout. Its compiled artifacts can lag behind synced source files and point a recovery process at stale data paths. Only legacy installs that have not adopted staged releases may use the root checkout.
 
 For installs that predate staged releases, the first transition adopts the stable gateway once. Subsequent upgrades do not restart the service.
