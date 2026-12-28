@@ -63,6 +63,7 @@ describe("subtitle search matching", () => {
   let db: DatabaseInstance;
   let sqlite: ReturnType<typeof runMigrations>["sqlite"];
   let dir: string;
+  let config: AppConfig;
 
   beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-subtitle-ranking-"));
@@ -80,6 +81,7 @@ describe("subtitle search matching", () => {
       libraryId: 1,
       type: "movie",
       title: "The Martian",
+      tmdbId: 286217,
       year: 2015,
       contentRating: "PG-13",
     }).run();
@@ -91,7 +93,7 @@ describe("subtitle search matching", () => {
     }).run();
     fs.writeFileSync(path.join(dir, `${RELEASE}.mkv`), "video");
 
-    const config = {
+    config = {
       server: { port: 8096, host: "127.0.0.1" },
       libraries: [],
       metadata: { tmdb_api_key: "", language: "en-US" },
@@ -268,4 +270,58 @@ describe("subtitle search matching", () => {
       differenceMs: -2_600_000,
     });
   });
+  it("retries a failed subtitle provider once and returns its recovered results", async () => {
+    config.subtitles = { opensubtitles_api_key: "test-key", wyzie_api_key: "test-key" };
+    let wyzieCalls = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("sub.wyzie.io/search")) {
+        wyzieCalls += 1;
+        if (wyzieCalls === 1) {
+          return new Response(JSON.stringify({ error: "busy" }), {
+            status: 429,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify([{
+          id: "wyzie-recovered",
+          url: "https://sub.wyzie.io/c/1?format=srt",
+          language: "en",
+          release: "The.Martian.2015.1080p.WEB-DL.DDP5.1.H.264-FLAME",
+          fileName: "The.Martian.2015.1080p.WEB-DL.DDP5.1.H.264-FLAME.srt",
+          downloadCount: 4,
+          source: "opensubtitles",
+        }]), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      return openSubtitlesResponse([]);
+    }));
+
+    const response = await app.inject({
+      url: "/api/subtitles/search?fileId=10&type=movie&languages=en",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(wyzieCalls).toBe(2);
+    expect(response.json().results).toHaveLength(1);
+    expect(response.json().results[0]).toMatchObject({
+      provider: "wyzie",
+      release: "The.Martian.2015.1080p.WEB-DL.DDP5.1.H.264-FLAME",
+    });
+  });
+
+  it("shows a provider error instead of claiming there are no subtitles", async () => {
+    config.subtitles = { opensubtitles_api_key: "", wyzie_api_key: "test-key" };
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({ error: "rate limit exceeded" }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await app.inject({
+      url: "/api/subtitles/search?fileId=10&type=movie&languages=en",
+    });
+    expect(response.statusCode).toBe(400);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(response.json().error).toContain("Wyzie API error: rate limit exceeded");
+  });
+
 });

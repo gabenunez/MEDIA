@@ -40,6 +40,22 @@ function parseMediaType(value: unknown): "movie" | "episode" | null {
   return value === "movie" || value === "episode" ? value : null;
 }
 
+const SEARCH_RETRY_DELAY_MS = 250;
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Retry one transient provider call before surfacing a partial outage. */
+async function retryProviderSearch<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch {
+    await wait(SEARCH_RETRY_DELAY_MS);
+    return operation();
+  }
+}
+
 async function resolvePlaybackContext(
   db: DatabaseInstance,
   fileId: number,
@@ -193,7 +209,7 @@ export async function subtitleSearchRoutes(
       return reply.status(404).send({ error: "File not found" });
     }
 
-    const searches: Array<Promise<Array<{
+    type ProviderResult = {
       id: string;
       fileId: number;
       language: string;
@@ -207,11 +223,16 @@ export async function subtitleSearchRoutes(
       provider: SubtitleProvider;
       url?: string;
       sourceLabel: string;
-    }>>> = [];
+    };
+    const searches: Array<{
+      provider: SubtitleProvider;
+      run: () => Promise<ProviderResult[]>;
+    }> = [];
 
     if (osConfigured) {
-      searches.push(
-        (async () => {
+      searches.push({
+        provider: "opensubtitles",
+        run: async () => {
           const { hash, size } = computeOpenSubtitlesHash(context.filePath);
           const imdbId = imdbIdToOpenSubtitlesNumber(context.imdbId);
           const shared = {
@@ -221,9 +242,9 @@ export async function subtitleSearchRoutes(
             episodeNumber: context.episodeNumber,
           } as const;
 
-          // Hash and identity filters are ANDed by OpenSubtitles — a unique rip hash
-          // would wipe an otherwise-correct IMDb/TMDB hit. Try hash alone first for
-          // sync accuracy, then fall back to listing identity.
+          // Hash and identity filters are ANDed by OpenSubtitles, so a unique
+          // rip hash can hide an otherwise-correct IMDb/TMDB result. Try the
+          // sync-accurate hash first, then fall back to title identity.
           let results = await openSubtitles.search({
             movieHash: hash,
             movieByteSize: size,
@@ -246,49 +267,65 @@ export async function subtitleSearchRoutes(
             provider: "opensubtitles" as const,
             sourceLabel: "OpenSubtitles",
           }));
-        })(),
-      );
+        },
+      });
     }
 
     if (wyzieConfigured) {
-      searches.push(
-        wyzie
-          .search({
-            imdbId: context.imdbId,
-            tmdbId: context.tmdbId,
-            seasonNumber: context.seasonNumber,
-            episodeNumber: context.episodeNumber,
-            languages,
-          })
-          .then((results) =>
-            osConfigured
-              ? results.filter(
-                  (result) => result.source?.toLowerCase() !== "opensubtitles",
-                )
-              : results,
-          ),
-      );
+      searches.push({
+        provider: "wyzie",
+        run: async () => wyzie.search({
+          imdbId: context.imdbId,
+          tmdbId: context.tmdbId,
+          seasonNumber: context.seasonNumber,
+          episodeNumber: context.episodeNumber,
+          languages,
+        }),
+      });
     }
 
-    const settled = await Promise.allSettled(searches);
-    const groups = [];
-    let firstError: unknown;
-    for (const result of settled) {
+    const settled = await Promise.allSettled(
+      searches.map((search) => retryProviderSearch(search.run)),
+    );
+    const groups: ProviderResult[][] = [];
+    const outcomes = settled.map((result, index) => {
+      const provider = searches[index]!.provider;
       if (result.status === "fulfilled") {
         groups.push(result.value);
-      } else if (!firstError) {
-        firstError = result.reason;
+        return { provider, ok: true, results: result.value.length };
       }
-    }
+      return {
+        provider,
+        ok: false,
+        results: 0,
+        error: errorMessage(result.reason, "Search failed"),
+      };
+    });
+    const failed = outcomes.filter((outcome) => !outcome.ok);
+    const firstError = settled.find((result) => result.status === "rejected")?.reason;
 
-    if (groups.length === 0) {
+    request.log.info(
+      {
+        fileId,
+        type,
+        languages,
+        providers: outcomes,
+        resultCount: groups.reduce((total, group) => total + group.length, 0),
+      },
+      "Subtitle search completed",
+    );
+
+    const merged = mergeSubtitleSearchResults(groups);
+    if (merged.length === 0 && firstError) {
       return reply.status(400).send({
-        error: errorMessage(firstError, "Search failed"),
+        error: errorMessage(
+          firstError,
+          failed.map((outcome) => outcome.provider).join(", ") + " subtitle search failed",
+        ),
       });
     }
 
     const profile = await profiles.current(request);
-    const merged = mergeSubtitleSearchResults(groups);
     const videoProbe = merged.length ? await probeFile(context.filePath).catch(() => null) : null;
     const results = rankSubtitleSearchResults(merged, {
       filePath: context.filePath,

@@ -95,6 +95,9 @@ export class WyzieService {
     const items = await this.request<WyzieApiItem[] | WyzieApiItem | { error?: string }>(
       `/search?${searchParams.toString()}`,
     );
+    if (items && !Array.isArray(items) && "error" in items && items.error) {
+      throw new Error(`Wyzie API error: ${items.error}`);
+    }
 
     return parseWyzieSearchItems(items).map((item) => this.toSearchResult(item));
   }

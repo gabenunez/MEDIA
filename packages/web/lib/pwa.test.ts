@@ -35,5 +35,8 @@ describe("service worker cache versioning", () => {
     expect(source).toContain("registration.update()");
     expect(source).toContain('addEventListener("controllerchange"');
     expect(source).toContain("window.location.reload()");
+    expect(source).toContain('withBasePath("/api/health")');
+    expect(source).toContain("shouldReloadForServerVersion(APP_VERSION, payload.version)");
+    expect(source).toContain("CLIENT_VERSION_POLL_MS");
   });
 });

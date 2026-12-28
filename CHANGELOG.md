@@ -2,6 +2,23 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.12 - 2026-12-27
+
+> **Beta release.** Android TV subtitle search now recovers from transient provider failures and keeps alternative-provider results that could previously be discarded as empty.
+
+### TV subtitle search
+
+- Wyzie aggregates results from several subtitle sites, including OpenSubtitles. MEDIA! was dropping those Wyzie results whenever an OpenSubtitles key was configured, even if the direct OpenSubtitles search returned nothing. Duplicate files are already removed during merge, so valid provider results now remain available as a fallback.
+- An HTTP 200 payload containing a provider error is now treated as a failure instead of an empty result list. A failed provider search retries once, and the server records each provider's outcome and result count without logging credentials.
+- When every available provider returns no usable result and one of them failed, the TV shows the provider error instead of the misleading "No subtitles found" message.
+- Long-running TV pages now check the server version once a minute and when the app becomes visible. After a server update they reload the current web bundle once, unless native playback or a TV menu is active. A guard prevents reload loops if an old document is still being served.
+
+Verified in the Android TV emulator against production: The Rocky Horror Picture Show returned 66 selectable results, with focus on the first strong match. Automated coverage also verifies House S2E16 returns results, provider retry recovery, error reporting, and the TV version refresh guard.
+
+No new Android TV app build is required. Install Android TV app **1.5.58** separately for the native audio decoder guard from beta.10.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.12`.
+
 ## 1.1.7-beta.11 - 2026-12-27
 
 > **Beta release.** Outbound artwork and subtitle downloads are pinned to verified public HTTPS addresses, and browser cache storage no longer retains authenticated account responses.
