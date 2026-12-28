@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.7 - 2026-12-27
+
+> **Beta release.** Android TV now keeps original 4K playback continuously supplied with parallel range downloads, preventing repeated pauses on high-bitrate movies.
+
+### Android TV 4K playback
+
+- Original UHD streams keep up to three adjacent byte ranges in flight. As one prefetched range moves into the player buffer, both queued ranges refill immediately instead of leaving the network idle while cached bytes drain.
+- The range pipeline stays ordered across normal boundaries, partial responses, seeks, and closes. A partial network failure retries from the exact first missing byte so playback cannot skip or replay video.
+- The TV reserves 24 MiB outside ExoPlayer's allocator for cached and in-flight ranges. The extra parallelism stays inside the existing memory profile, including the tighter limits under memory pressure and on low-RAM devices.
+- Original playback remains on native Direct Play throughout. The player never switches to HLS to recover a buffer underrun.
+
+Install Android TV app **1.5.57** to receive this playback fix. Updating the server alone does not change the native range pipeline on an older TV build.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.7`. This release also includes every server and web fix from v1.1.7-beta.6 and earlier betas.
+
 ## 1.1.7-beta.6 - 2026-12-27
 
 > **Beta release.** Server supervision is more resistant to temporary host stalls and avoids piling up health probes while the API is busy.

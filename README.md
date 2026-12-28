@@ -13,7 +13,7 @@
 
 [1.1.6](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.6) shows Skip theme automatically on Android TV and opens the animated next-episode card as credits begin. TV app **1.5.47** also reads ahead on original 4K streams and keeps more video buffered when the TV has enough free memory.
 
-> **MEDIA! beta:** [1.1.7-beta.6](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.7-beta.6) makes server health supervision tolerant of longer host stalls, prevents overlapping runtime probes, and allows same-slot recovery before version failover. It includes the Android TV Direct Play and compatible audio-track fixes from beta.5 plus crash-safe update failover from earlier betas.
+> **MEDIA! beta:** [1.1.7-beta.7](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.7-beta.7) keeps Android TV original 4K streams filled with three parallel range downloads so high-bitrate movies hold a deep buffer on Direct Play. It includes the resilient server supervision and Direct Play fixes from earlier betas.
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 
