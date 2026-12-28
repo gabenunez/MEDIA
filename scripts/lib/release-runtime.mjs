@@ -5,6 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 
+/** Resolve the source ref for an update while keeping an explicit release tag authoritative. */
+export function resolveUpdateTarget(env = process.env) {
+  const releaseTag = env.MEDIA_RELEASE_TAG?.trim() || null;
+  const ref =
+    releaseTag ||
+    env.MEDIA_RELEASE_REF?.trim() ||
+    env.MEDIA_BRANCH?.trim() ||
+    "main";
+  return { releaseTag, ref };
+}
+
 export const SLOT_NAMES = ["blue", "green"];
 
 export function sleep(ms) {

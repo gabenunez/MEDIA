@@ -23,6 +23,7 @@ import {
   reloadGateway,
   resolveConfigDir,
   resolveReleasePorts,
+  resolveUpdateTarget,
   runtimePaths,
   sleep,
   slotLockPath,
@@ -1879,12 +1880,7 @@ async function promoteRelease(release, options = {}) {
 }
 
 async function updateCommand() {
-  const releaseTag = process.env.MEDIA_RELEASE_TAG?.trim() || null;
-  const ref =
-    process.env.MEDIA_RELEASE_REF?.trim() ||
-    releaseTag ||
-    process.env.MEDIA_BRANCH?.trim() ||
-    "main";
+  const { releaseTag, ref } = resolveUpdateTarget(process.env);
   const repo = process.env.MEDIA_REPO?.trim() || "https://github.com/gabenunez/MEDIA.git";
   const sourceDir = process.env.MEDIA_RELEASE_SOURCE_DIR?.trim() || "";
   const publicPrefix = normalizePublicPrefix(readConfigFields(CONFIG_PATH).publicPrefix);

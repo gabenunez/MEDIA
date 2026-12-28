@@ -5,6 +5,7 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { resolveUpdateTarget } from "./lib/release-runtime.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const tempRoots = [];
@@ -244,6 +245,28 @@ async function stopPid(pid) {
     // already gone
   }
 }
+
+describe("update target resolution", () => {
+  it("uses the requested in-app release tag instead of an inherited slot pin", () => {
+    expect(resolveUpdateTarget({
+      MEDIA_RELEASE_TAG: "v1.1.7-beta.8",
+      MEDIA_RELEASE_REF: "v1.1.7-beta.7",
+      MEDIA_BRANCH: "main",
+    })).toEqual({ releaseTag: "v1.1.7-beta.8", ref: "v1.1.7-beta.8" });
+  });
+
+  it("keeps explicit refs for manual deploys and defaults to main", () => {
+    expect(resolveUpdateTarget({ MEDIA_RELEASE_REF: "v1.1.7-beta.7" })).toEqual({
+      releaseTag: null,
+      ref: "v1.1.7-beta.7",
+    });
+    expect(resolveUpdateTarget({ MEDIA_BRANCH: "beta" })).toEqual({
+      releaseTag: null,
+      ref: "beta",
+    });
+    expect(resolveUpdateTarget({})).toEqual({ releaseTag: null, ref: "main" });
+  });
+});
 
 describe("release manager blue/green flow", () => {
   it("promotes, drains, syncs, and rolls back without replacing the gateway", async () => {
