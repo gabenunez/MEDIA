@@ -897,7 +897,7 @@ it("shows alternate audio in the drawer and switches direct native playback", as
   }
 });
 
-it("restarts through HLS with the chosen audio when direct track selection is unavailable", async () => {
+it("keeps the current native audio and never switches to HLS when a track is rejected", async () => {
   const { mount, dispose, container, report, advance, setAudioTrack, play } = nativeWatchHarness(undefined, {
     transcodingEnabled: true,
     audioTracks: [
@@ -916,21 +916,62 @@ it("restarts through HLS with the chosen audio when direct track selection is un
     await mount();
     await report(60);
     await advance(60);
+    const playCalls = play.mock.calls.length;
     await act(async () => {
       container.querySelector<HTMLButtonElement>('[aria-label^="Audio:"]')?.click();
     });
     await advance(60);
     const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Audio"]');
-    const spanish = [...(drawer?.querySelectorAll<HTMLButtonElement>("[data-tv-item]") ?? [])]
+    const spanish = [...(drawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])]
       .find((button) => button.textContent?.includes("Spanish"));
     await act(async () => { spanish?.click(); });
     await advance(120);
-    const payload = JSON.parse(String(play.mock.lastCall?.[0] ?? "{}"));
-    expect(payload.url).toContain("/hls/master.m3u8");
-    expect(payload.url).toContain("quality=remux");
-    expect(payload.url).toContain("audio=1");
-    expect(payload.isHls).toBe(true);
-    expect(payload.audioTrackIndex).toBe(1);
+
+    expect(setAudioTrack).toHaveBeenCalledWith(1);
+    expect(play).toHaveBeenCalledTimes(playCalls);
+    expect(play.mock.calls.every(([payload]) => !String(payload).includes("/hls/"))).toBe(true);
+    expect(drawer?.querySelector('[role="alert"]')?.textContent).toContain("current audio is still playing");
+  } finally {
+    await dispose();
+  }
+});
+
+it("omits unsupported TrueHD from the native direct audio menu while allowing AC3 commentary", async () => {
+  const { mount, dispose, container, report, advance, setAudioTrack } = nativeWatchHarness(undefined, {
+    transcodingEnabled: true,
+    audioTracks: [
+      {
+        index: 0, streamIndex: 1, language: "eng", codec: "truehd", channels: 8,
+        channelLayout: "7.1", isDefault: true, isOriginal: false,
+      },
+      {
+        index: 1, streamIndex: 2, language: "eng", codec: "ac3", channels: 6,
+        channelLayout: "5.1(side)", isDefault: true, isOriginal: false,
+      },
+      {
+        index: 2, streamIndex: 3, language: "eng", title: "Commentary", codec: "ac3",
+        channels: 2, channelLayout: "stereo", isDefault: false, isOriginal: false,
+      },
+    ],
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Audio:"]')?.click();
+    });
+    await advance(60);
+    const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Audio"]');
+    const options = [...(drawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])];
+    expect(options).toHaveLength(2);
+    expect(drawer?.textContent).not.toContain("Dolby TrueHD");
+    expect(drawer?.textContent).toContain("Dolby Digital 5.1");
+
+    const commentary = options.find((button) => button.textContent?.includes("Commentary"));
+    await act(async () => { commentary?.click(); });
+    await advance(60);
+    expect(setAudioTrack).toHaveBeenCalledWith(2);
   } finally {
     await dispose();
   }

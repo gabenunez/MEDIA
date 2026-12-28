@@ -34,6 +34,7 @@ import {
   getPlaybackAbsoluteSeconds,
   resolveWatchSessionQuality,
   resolvePlaybackStream,
+  isNativeTvDirectAudioTrack,
   preferredNativeTvDirectAudioTrack,
   posterPathForWatchItem,
   previewPathForWatchItem,
@@ -457,6 +458,7 @@ export function TvWatchView() {
   const [subtitleSearchOpen, setSubtitleSearchOpen] = useState(false);
   const [selectedAudioTrackIndex, setSelectedAudioTrackIndex] = useState<number | null>(null);
   const [playbackAudioTrackIndex, setPlaybackAudioTrackIndex] = useState<number | null>(null);
+  const [audioTrackError, setAudioTrackError] = useState<string | null>(null);
   const [audioRemuxRequired, setAudioRemuxRequired] = useState(false);
   const panelOpen =
     audioMenuOpen ||
@@ -502,12 +504,8 @@ export function TvWatchView() {
   const defaultAudioTrack = audioTracks.find((track) => track.streamIndex === streamInfo?.audioStreamIndex) ??
     audioTracks.find((track) => track.isDefault) ?? audioTracks[0] ?? null;
   const activeAudioTrack = audioTracks.find((track) => track.index === selectedAudioTrackIndex) ?? defaultAudioTrack;
-  const hasAlternateAudio = audioTracks.length > 1;
   const alternateAudioActive = Boolean(
     activeAudioTrack && defaultAudioTrack && activeAudioTrack.index !== defaultAudioTrack.index,
-  );
-  const canSwitchAudio = usesNativePlayer || Boolean(
-    streamInfo?.transcodingEnabled && isHlsVideoCopySupported(streamInfo.videoCodec),
   );
   const basePlaybackStream = useMemo(
     () => resolvePlaybackStream(quality, streamInfo, { forceRemux }),
@@ -597,6 +595,15 @@ export function TvWatchView() {
     return { usingHls: true, hlsQuality: "remux" as const, audioCompatNotice: null };
   }, [quality, streamInfo, forceRemux, audioRemuxRequired, burnSubtitleId]);
   const usingHlsPlayback = playbackStream.usingHls;
+  const nativeDirectAudioOnly = usesNativePlayer && !usingHlsPlayback;
+  const availableAudioTracks = useMemo(
+    () => nativeDirectAudioOnly ? audioTracks.filter(isNativeTvDirectAudioTrack) : audioTracks,
+    [audioTracks, nativeDirectAudioOnly],
+  );
+  const hasAlternateAudio = availableAudioTracks.length > 1;
+  const canSwitchAudio = availableAudioTracks.length > 1 && (
+    usesNativePlayer || Boolean(streamInfo?.transcodingEnabled && isHlsVideoCopySupported(streamInfo.videoCodec))
+  );
   if (boundWatchItemKey === watchItemKey && initialResumeSeconds !== null &&
       !qualityHandoffInFlightRef.current) {
     usingHlsRef.current = usingHlsPlayback;
@@ -810,7 +817,7 @@ export function TvWatchView() {
     setSubtitleAppearanceOpen(false);
     setQualityMenuOpen(false);
     setChapterMenuOpen(false);
-
+    setAudioTrackError(null);
   }, []);
 
   const showWatchDrawerTab = useCallback((tab: "audio" | "subtitles" | "appearance") => {
@@ -818,6 +825,7 @@ export function TvWatchView() {
     setSubtitleMenuOpen(tab === "subtitles");
     setSubtitleAppearanceOpen(tab === "appearance");
     setQualityMenuOpen(false);
+    setAudioTrackError(null);
   }, []);
 
   const focusPlayControl = useCallback(() => {
@@ -1065,22 +1073,23 @@ export function TvWatchView() {
 
   const changeAudioTrack = useCallback(
     (trackIndex: number) => {
-      const track = audioTracks.find((option) => option.index === trackIndex);
+      const track = availableAudioTracks.find((option) => option.index === trackIndex);
       if (!track) return;
+      setAudioTrackError(null);
       if (selectedAudioTrackIndex === trackIndex) {
         closeMenus();
         revealControls(true);
         return;
       }
 
-      if (
-        usesNativePlayer &&
-        !usingHlsRef.current &&
-        selectNativeAudioTrack(trackIndex)
-      ) {
-        setSelectedAudioTrackIndex(trackIndex);
-        closeMenus();
-        revealControls(true);
+      if (usesNativePlayer && !usingHlsRef.current) {
+        if (selectNativeAudioTrack(trackIndex)) {
+          setSelectedAudioTrackIndex(trackIndex);
+          closeMenus();
+          revealControls(true);
+          return;
+        }
+        setAudioTrackError("This TV could not decode that audio track directly. The current audio is still playing.");
         return;
       }
 
@@ -1112,7 +1121,7 @@ export function TvWatchView() {
       revealControls(true);
     },
     [
-      audioTracks,
+      availableAudioTracks,
       closeMenus,
       currentTime,
       defaultAudioTrack,
@@ -1732,6 +1741,7 @@ export function TvWatchView() {
             tracks.find((track) => track.isDefault) ?? tracks[0] ?? null;
         setSelectedAudioTrackIndex(preferredAudio?.index ?? null);
         setPlaybackAudioTrackIndex(preferredAudio?.index ?? null);
+        setAudioTrackError(null);
         setAudioRemuxRequired(false);
 
         const itemType = type === "movie" ? "movie" : "episode";
@@ -3833,7 +3843,7 @@ export function TvWatchView() {
         >
           {audioMenuOpen ? (
             <TvWatchMenuList className="tv-watch-drawer-list">
-              {audioTracks.map((track) => {
+              {availableAudioTracks.map((track) => {
                 const selected = activeAudioTrack?.index === track.index;
                 return (
                   <TvWatchOption
@@ -3848,6 +3858,9 @@ export function TvWatchView() {
                   />
                 );
               })}
+              {audioTrackError ? (
+                <p role="alert" className="tv-watch-drawer-error">{audioTrackError}</p>
+              ) : null}
               {!canSwitchAudio ? (
                 <p className="tv-watch-drawer-note">
                   Enable transcoding to switch between audio tracks.

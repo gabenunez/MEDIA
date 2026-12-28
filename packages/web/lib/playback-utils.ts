@@ -24,6 +24,12 @@ function isCommentaryTrack(track: MediaAudioTrack): boolean {
   return /\b(commentary|descriptive|audio description)\b/i.test(track.title ?? "");
 }
 
+/** Codecs Android TV can switch inside an original direct-play session without transcoding. */
+export function isNativeTvDirectAudioTrack(track: MediaAudioTrack): boolean {
+  const codec = normalizeCodecName(track.codec);
+  return Boolean(codec && NATIVE_TV_RELIABLE_AUDIO_CODECS.has(codec));
+}
+
 /**
  * Pick the primary audio track that an Android TV is most likely to decode
  * directly. Prefer the file's default when it is already broadly supported;
@@ -41,10 +47,7 @@ export function preferredNativeTvDirectAudioTrack(
   const normalized = normalizeCodecName(primary.codec);
   if (normalized && NATIVE_TV_RELIABLE_AUDIO_CODECS.has(normalized)) return primary;
 
-  const compatible = list.filter((track) => {
-    const codec = normalizeCodecName(track.codec);
-    return Boolean(codec && NATIVE_TV_RELIABLE_AUDIO_CODECS.has(codec));
-  });
+  const compatible = list.filter(isNativeTvDirectAudioTrack);
   if (compatible.length === 0) return primary;
 
   const primaryLanguage = primary.language?.trim().toLowerCase() || null;

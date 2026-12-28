@@ -35,6 +35,7 @@ import {
   resolvePlaybackStartSeconds,
   resolvePlaybackStream,
   preferredNativeTvDirectAudioTrack,
+  isNativeTvDirectAudioTrack,
   resolveSavedProgressPositionMs,
   nextEpisodeArtworkPaths,
   previewPathForWatchItem,
@@ -395,6 +396,13 @@ describe("preferredNativeTvDirectAudioTrack", () => {
 
   it("keeps a primary track that Android TV can decode directly", () => {
     expect(preferredNativeTvDirectAudioTrack([tracks[1], tracks[2]], 2)?.index).toBe(1);
+  });
+
+  it("identifies only codecs the native direct-play menu can switch safely", () => {
+    expect(isNativeTvDirectAudioTrack(tracks[1])).toBe(true);
+    expect(isNativeTvDirectAudioTrack(tracks[2])).toBe(true);
+    expect(isNativeTvDirectAudioTrack(tracks[0])).toBe(false);
+    expect(isNativeTvDirectAudioTrack({ ...tracks[1], codec: "dts" })).toBe(false);
   });
 
   it("keeps the primary track when no compatible embedded track exists", () => {
