@@ -47,4 +47,10 @@ class PlaybackPayloadTest {
     fun treatsHdDimensionsAsNonUhd() {
         assertFalse(payload(1080, 1920).isUhd)
     }
+    @Test
+    fun defaultsEmbeddedBitmapSubtitleToOffAndCarriesAnOrdinal() {
+        assertEquals(-1, payload(1080, 1920).embeddedSubtitleIndex)
+        assertEquals(2, payload(1080, 1920).copy(embeddedSubtitleIndex = 2).embeddedSubtitleIndex)
+    }
+
 }

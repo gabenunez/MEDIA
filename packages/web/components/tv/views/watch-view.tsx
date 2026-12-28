@@ -57,7 +57,9 @@ import { WebSubtitleCueOverlay } from "@/components/web-subtitle-cue-overlay";
 import { SubtitleSyncControls, useSubtitleSync } from "@/components/subtitle-sync-controls";
 import { SubtitleLoadNotice } from "@/components/subtitle-load-notice";
 import {
+  embeddedBitmapSubtitleOrdinal,
   formatSubtitleLabel,
+  resolveBitmapSubtitleRoute,
   isOnlineSubtitleSource,
   qualityLabel,
   resolveFallbackQuality,
@@ -118,6 +120,8 @@ import {
   resumeNativePlayback,
   seekNativePlayback,
   selectNativeAudioTrack,
+  selectNativeEmbeddedSubtitle,
+  supportsNativeEmbeddedBitmapSubtitles,
   startNativePlayback,
   stopNativePlayback,
   setNativeVideoDisplayMode,
@@ -581,7 +585,18 @@ export function TvWatchView() {
   );
 
   const activeSubtitleTrack = subtitles.find((track) => track.id === activeSubtitle) ?? null;
-  const burnSubtitleId = activeSubtitleTrack?.kind === "bitmap" ? activeSubtitleTrack.id : null;
+  const nativeEmbeddedSubtitleAllowed = usesNativePlayer &&
+    quality === "original" &&
+    !basePlaybackStream.usingHls &&
+    !audioRemuxRequired &&
+    supportsNativeEmbeddedBitmapSubtitles();
+  const bitmapSubtitleRoute = resolveBitmapSubtitleRoute(
+    activeSubtitle,
+    subtitles,
+    nativeEmbeddedSubtitleAllowed,
+  );
+  const nativeEmbeddedSubtitleOrdinal = bitmapSubtitleRoute.embeddedOrdinal;
+  const burnSubtitleId = bitmapSubtitleRoute.burnSubtitleId;
   const playbackStream = useMemo(() => {
     const resolved = resolvePlaybackStream(quality, streamInfo, {
       forceRemux,
@@ -1145,9 +1160,14 @@ export function TvWatchView() {
       const syncDelay = subtitleSync.offsetSeconds;
       const subtitleOffset = usingHls ? hlsStartOffsetRef.current : 0;
       const bitmapSelected = subtitles.find((track) => track.id === subtitleId)?.kind === "bitmap";
+      const embeddedSubtitle = nativeEmbeddedSubtitleAllowed && !usingHls
+        ? embeddedBitmapSubtitleOrdinal(subtitleId, subtitles)
+        : null;
       const timingKey =
         subtitleId == null || bitmapSelected
-          ? `${syncSession}:${syncEpoch}:off`
+          ? embeddedSubtitle != null
+            ? `${syncSession}:${syncEpoch}:embedded:${embeddedSubtitle}`
+            : `${syncSession}:${syncEpoch}:off`
           : `${syncSession}:${syncEpoch}:${subtitleId}:${usingHls ? subtitleOffset.toFixed(3) : "direct"}:${syncDelay.toFixed(3)}`;
       if (
         nativeSubtitleTimingKeyRef.current === timingKey &&
@@ -1161,7 +1181,11 @@ export function TvWatchView() {
           : undefined;
 
       if (subtitleId == null || bitmapSelected) {
-        applyNativeSubtitleTrack({});
+        if (embeddedSubtitle != null) {
+          if (!selectNativeEmbeddedSubtitle(embeddedSubtitle)) return false;
+        } else {
+          applyNativeSubtitleTrack({});
+        }
         nativeSubtitlesSyncedSessionRef.current = syncSession;
         nativeSubtitleTimingKeyRef.current = timingKey;
         return true;
@@ -1264,6 +1288,7 @@ export function TvWatchView() {
       applyNativePlaybackOverlayAlpha,
       subtitles,
       burnSubtitleId,
+      nativeEmbeddedSubtitleAllowed,
     ],
   );
 
@@ -1274,7 +1299,11 @@ export function TvWatchView() {
         setError("Enable transcoding to display bitmap subtitles.");
         return;
       }
-      const nextBurnId = nextTrack?.kind === "bitmap" ? nextTrack.id : null;
+      const nextBurnId = resolveBitmapSubtitleRoute(
+        subtitleId,
+        subtitles,
+        nativeEmbeddedSubtitleAllowed,
+      ).burnSubtitleId;
       const burnChanged = nextBurnId !== burnSubtitleId;
       selectSubtitle(subtitleId);
       if (burnChanged) {
@@ -1309,6 +1338,7 @@ export function TvWatchView() {
       syncNativeSubtitles,
       transcodingEnabled,
       usesNativePlayer,
+      nativeEmbeddedSubtitleAllowed,
     ],
   );
 
@@ -1949,6 +1979,9 @@ export function TvWatchView() {
         sourceWidth: streamInfo.width ?? 0,
         sourceFps: streamInfo.fps ?? undefined,
         audioTrackIndex: playbackAudioTrackIndex ?? undefined,
+        embeddedSubtitleIndex: !usingHls && nativeEmbeddedSubtitleOrdinal != null
+          ? nativeEmbeddedSubtitleOrdinal
+          : undefined,
       });
       applyNativePlaybackOverlayAlpha();
 

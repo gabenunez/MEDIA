@@ -1,6 +1,6 @@
 # Playback, tracks, and subtitle rendering
 
-MEDIA! chooses the least expensive playback path the current client can actually decode. Direct play stays first, HLS remux is used when only the container or audio needs changing, and a full HLS transcode is reserved for incompatible video, bitmap subtitles, or an explicit quality tier.
+MEDIA! chooses the least expensive playback path the current client can actually decode. Direct play stays first, HLS remux is used when only the container or audio needs changing, and a full HLS transcode is reserved for incompatible video, external bitmap subtitles, or an explicit quality tier. Android TV app 1.5.59 decodes embedded PGS and VobSub directly in Media3.
 
 ## Dynamic client capabilities
 
@@ -73,13 +73,15 @@ Bitmap subtitle codecs cannot be represented as WebVTT text. MEDIA! detects thes
 - External PGS `.sup` files.
 - External VobSub pairs with matching `.idx` and `.sub` files.
 
-Selecting a bitmap track starts an HLS transcode at the current position and burns the bitmap into the video with FFmpeg's overlay filter. The selected stream is marked on the HLS session, and hardware encoders receive the same filtered input as the CPU encoder. Bitmap subtitles need transcoding enabled; the player explains this instead of silently hiding the track.
+On Android TV app 1.5.59, selecting an embedded PGS or VobSub track enables Media3's native bitmap subtitle renderer on the existing Direct Play stream. This keeps original 4K video and audio running without starting an HLS transcode.
+
+For external bitmap files, web playback, and older Android TV builds, selecting a bitmap track starts an HLS transcode at the current position and burns the bitmap into the video with FFmpeg's overlay filter. The selected stream is marked on the HLS session, and hardware encoders receive the same filtered input as the CPU encoder. Bitmap burn-in needs transcoding enabled; the player explains this instead of silently hiding the track.
 
 Bitmap burn-in has intentional limitations:
 
 - Timing and positioning are baked into the encoded video, so the in-player subtitle offset controls are hidden.
-- Selecting or clearing a bitmap track restarts the stream at the current playback position.
-- Burned bitmap output goes through the normal CPU or hardware H.264 encoder path.
+- Burn-in selection or clearing restarts the stream at the current playback position. Native embedded bitmap switching does not restart.
+- Burned bitmap output goes through the normal CPU or hardware H.264 encoder path. Burn-in startup waits for one verified segment and gives CPU encoding a longer startup window.
 
 ## Intro and credits detection
 

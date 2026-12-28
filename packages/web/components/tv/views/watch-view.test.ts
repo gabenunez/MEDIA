@@ -31,7 +31,15 @@ function nativeWatchHarness(
   chapters?: MediaChapter[],
   overrides?: {
     audioTracks?: MediaAudioTrack[];
-    subtitles?: Array<{ id: number; language: string; label?: string; source?: "external" | "embedded" | "opensubtitles" | "wyzie" }>;
+    subtitles?: Array<{
+      id: number;
+      language: string;
+      label?: string;
+      source?: "external" | "embedded" | "opensubtitles" | "wyzie";
+      codec?: string | null;
+      kind?: "text" | "bitmap";
+      streamIndex?: number | null;
+    }>;
     opensubtitlesConfigured?: boolean;
     wyzieConfigured?: boolean;
     transcodingEnabled?: boolean;
@@ -51,6 +59,7 @@ function nativeWatchHarness(
   const raiseWebOverlay = vi.fn();
   const setSubtitleVtt = vi.fn((_vtt: string) => true);
   const setSubtitles = vi.fn((_url: string) => true);
+  const setEmbeddedSubtitle = vi.fn((_index: number) => true);
   const play = vi.fn<(payload: string) => void>();
   vi.stubGlobal("MediaAndroid", {
     play,
@@ -60,6 +69,7 @@ function nativeWatchHarness(
     raiseWebOverlay,
     setSubtitleVtt,
     setSubtitles,
+    setEmbeddedSubtitle,
   });
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -144,7 +154,7 @@ function nativeWatchHarness(
     vi.unstubAllGlobals();
     vi.useRealTimers();
   };
-  return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setAudioTrack, setWebOverlayAlpha, raiseWebOverlay, setSubtitleVtt, setSubtitles, mount, dispose };
+  return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setAudioTrack, setEmbeddedSubtitle, setWebOverlayAlpha, raiseWebOverlay, setSubtitleVtt, setSubtitles, mount, dispose };
 }
 
 it("ignores late native snapshots while the visible scrubber tracks the replacement player", async () => {
@@ -793,6 +803,39 @@ it("uses the Option B drawer for subtitles and quality", async () => {
     await advance(60);
     expect(container.querySelector('[data-tv-watch-menu][aria-label="Quality"]')).not.toBeNull();
     expect(container.querySelector("[data-tv-watch-popover]")).toBeNull();
+  } finally {
+    await dispose();
+  }
+});
+
+it("renders an embedded PGS subtitle natively without starting a 4K burn transcode", async () => {
+  const { mount, dispose, container, report, advance, play, setEmbeddedSubtitle } = nativeWatchHarness(undefined, {
+    subtitles: [
+      { id: 10, language: "English", label: "English SDH", source: "embedded", codec: "hdmv_pgs_subtitle", kind: "bitmap", streamIndex: 4 },
+      { id: 11, language: "English", label: "Commentary", source: "embedded", codec: "hdmv_pgs_subtitle", kind: "bitmap", streamIndex: 19 },
+    ],
+    transcodingEnabled: true,
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    const initialPlayCalls = play.mock.calls.length;
+    expect(JSON.parse(String(play.mock.lastCall?.[0] ?? "{}")).isHls).toBe(false);
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Subtitles:"]')?.click();
+    });
+    await advance(60);
+    const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Subtitles"]');
+    const commentary = [...(drawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])]
+      .find((button) => button.textContent?.includes("Commentary"));
+    await act(async () => { commentary?.click(); });
+    await advance(120);
+
+    expect(setEmbeddedSubtitle).toHaveBeenCalledWith(1);
+    expect(play).toHaveBeenCalledTimes(initialPlayCalls);
+    expect(play.mock.calls.every(([payload]) => !String(payload).includes("burn="))).toBe(true);
   } finally {
     await dispose();
   }

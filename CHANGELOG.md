@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.13 - 2026-12-27
+
+> **Beta release.** Embedded bitmap subtitles now render directly in the Android TV player at original 4K quality instead of starting a slow CPU burn-in transcode.
+
+### Embedded bitmap subtitles
+
+- Android TV app **1.5.59** enables Media3's built-in PGS and VobSub renderers and selects the requested embedded bitmap track directly. Rocky Horror's 4K HEVC HDR video can remain on Direct Play while subtitles appear.
+- Switching between embedded bitmap, text, and off uses the existing native player bridge without restarting the stream. External bitmap files and older app versions keep the burn-in fallback.
+- Burn-in fallback now starts from the first verified segment and allows a longer startup window for CPU encoding. It also captures FFmpeg diagnostics before removing a failed transcode directory.
+- Added web and Android tests for subtitle ordinal mapping, Direct Play selection without an HLS request, unsupported tracks, and the payload field.
+
+Install Android TV app **1.5.59** for native embedded bitmap subtitles. The server update also improves fallback burn-in for older TV builds.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.13`.
+
 ## 1.1.7-beta.12 - 2026-12-27
 
 > **Beta release.** Android TV subtitle search now recovers from transient provider failures and keeps alternative-provider results that could previously be discarded as empty.

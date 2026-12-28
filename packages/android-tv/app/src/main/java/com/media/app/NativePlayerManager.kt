@@ -217,10 +217,11 @@ class NativePlayerManager(
         playerView.subtitleView?.visibility = View.GONE
         ensureOverlaySubtitleView()
         applyStoredSubtitleStyles()
+        val embeddedBitmapSelected = !payload.isHls && payload.embeddedSubtitleIndex >= 0
         exoPlayer.trackSelectionParameters =
             exoPlayer.trackSelectionParameters
                 .buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !embeddedBitmapSelected)
                 .build()
         // Engage HDR window color mode before prepare so the first frame is
         // already presented on an HDR surface (late flips often stay SDR).
@@ -363,8 +364,10 @@ class NativePlayerManager(
 
                 override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                     if (player !== exoPlayer) return
-                    applyRequestedAudioTrack(exoPlayer, currentPayload ?: payload)
-                    playerView.subtitleView?.visibility = View.GONE
+                    val activePayload = currentPayload ?: payload
+                    applyRequestedAudioTrack(exoPlayer, activePayload)
+                    val embeddedVisible = applyRequestedEmbeddedSubtitle(exoPlayer, activePayload)
+                    playerView.subtitleView?.visibility = if (embeddedVisible) View.VISIBLE else View.GONE
                     applyStoredSubtitleStyles()
                     paintOverlayCues()
                     emitState()
@@ -436,10 +439,11 @@ class NativePlayerManager(
         stagingTransferStallAheadMs = setup.transferStallAheadMs
         exoPlayer.volume = 0f
         exoPlayer.playWhenReady = inForeground
+        val embeddedBitmapSelected = !payload.isHls && payload.embeddedSubtitleIndex >= 0
         exoPlayer.trackSelectionParameters =
             exoPlayer.trackSelectionParameters
                 .buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !embeddedBitmapSelected)
                 .build()
         preparePlaybackSource(exoPlayer, payload)
         exoPlayer.addListener(
@@ -454,6 +458,7 @@ class NativePlayerManager(
                 override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                     if (exoPlayer !== stagingPlayer) return
                     applyRequestedAudioTrack(exoPlayer, payload)
+                    applyRequestedEmbeddedSubtitle(exoPlayer, payload)
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -552,7 +557,8 @@ class NativePlayerManager(
         player = incoming
         playbackEpoch += 1
         playerView.setKeepContentOnPlayerReset(false)
-        playerView.subtitleView?.visibility = View.GONE
+        val embeddedVisible = applyRequestedEmbeddedSubtitle(incoming, payload)
+        playerView.subtitleView?.visibility = if (embeddedVisible) View.VISIBLE else View.GONE
         applyStoredSubtitleStyles()
         if (payload.isHdr || payload.dolbyVision) {
             setHdrContentActive(true)
@@ -781,6 +787,25 @@ class NativePlayerManager(
         return true
     }
 
+    /** Select an embedded PGS/VobSub track directly, without server burn-in. */
+    fun selectEmbeddedSubtitle(index: Int): Boolean {
+        val exoPlayer = player ?: return false
+        val payload = currentPayload ?: return false
+        val normalized = if (index >= 0) index else -1
+        val updated = payload.copy(
+            subtitleUrl = null,
+            embeddedSubtitleIndex = normalized,
+        )
+        currentPayload = updated
+        subtitleLoadGeneration += 1
+        overlayCues = emptyList()
+        lastOverlayTexts = emptyList()
+        overlaySubtitleView?.setCues(emptyList())
+        val visible = applyRequestedEmbeddedSubtitle(exoPlayer, updated)
+        playerView.subtitleView?.visibility = if (visible) View.VISIBLE else View.GONE
+        return visible
+    }
+
     fun updateSubtitles(subtitleUrl: String?): Boolean {
         val exoPlayer = player ?: return false
         val payload = currentPayload ?: return false
@@ -792,12 +817,16 @@ class NativePlayerManager(
             Log.w(TAG, "Blocked subtitle request outside the configured server origin")
             return false
         }
-        currentPayload = payload.copy(subtitleUrl = normalizedUrl)
+        currentPayload = payload.copy(
+            subtitleUrl = normalizedUrl,
+            embeddedSubtitleIndex = -1,
+        )
         exoPlayer.trackSelectionParameters =
             exoPlayer.trackSelectionParameters
                 .buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .build()
+        playerView.subtitleView?.visibility = View.GONE
 
         if (normalizedUrl == null) {
             subtitleLoadGeneration += 1
@@ -1129,6 +1158,42 @@ class NativePlayerManager(
         if (payload.isHls || payload.audioTrackIndex < 0) return
         if (selectedAudioTrackIndex(exoPlayer) == payload.audioTrackIndex) return
         selectAudioTrackOnPlayer(exoPlayer, payload.audioTrackIndex)
+    }
+
+    private fun applyRequestedEmbeddedSubtitle(
+        exoPlayer: ExoPlayer,
+        payload: PlaybackPayload,
+    ): Boolean {
+        if (payload.isHls || payload.embeddedSubtitleIndex < 0) {
+            exoPlayer.trackSelectionParameters =
+                exoPlayer.trackSelectionParameters
+                    .buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+            return false
+        }
+        val choice = NativeEmbeddedSubtitleSelection.find(
+            exoPlayer.currentTracks.groups,
+            payload.embeddedSubtitleIndex,
+        )
+        if (choice == null) {
+            exoPlayer.trackSelectionParameters =
+                exoPlayer.trackSelectionParameters
+                    .buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+            return false
+        }
+        if (choice.group.isTrackSelected(choice.trackIndex)) return true
+        exoPlayer.trackSelectionParameters =
+            exoPlayer.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(
+                    TrackSelectionOverride(choice.group.mediaTrackGroup, choice.trackIndex),
+                )
+                .build()
+        return true
     }
 
     private fun selectedAudioTrackIndex(exoPlayer: ExoPlayer): Int {

@@ -30,6 +30,8 @@ export interface NativePlaybackRequest {
   sourceFps?: number;
   /** Zero-based audio stream ordinal selected in the server probe. */
   audioTrackIndex?: number;
+  /** Zero-based embedded bitmap subtitle ordinal rendered directly by Media3. */
+  embeddedSubtitleIndex?: number;
 }
 
 export interface NativePlaybackState {
@@ -149,6 +151,22 @@ export function selectNativeAudioTrack(index: number): boolean {
 
 export function stopNativePlayback(): void {
   getAndroidBridge()?.stop?.();
+}
+
+/** Newer Android TV builds decode embedded PGS/VobSub cues directly in ExoPlayer. */
+export function supportsNativeEmbeddedBitmapSubtitles(): boolean {
+  return typeof getAndroidBridge()?.setEmbeddedSubtitle === "function";
+}
+
+/** Select a zero-based embedded bitmap track, or -1 to turn subtitles off. */
+export function selectNativeEmbeddedSubtitle(index: number): boolean {
+  const bridge = getAndroidBridge();
+  if (typeof bridge?.setEmbeddedSubtitle !== "function") return false;
+  try {
+    return bridge.setEmbeddedSubtitle(index) === true;
+  } catch {
+    return false;
+  }
 }
 
 /** Swap subtitle track without tearing down native playback. Returns false if unsupported. */
@@ -293,6 +311,7 @@ declare global {
       resume: () => void;
       seekTo: (positionMs: number) => void;
       setAudioTrack?: (index: number) => boolean;
+      setEmbeddedSubtitle?: (index: number) => boolean;
       stop: () => void;
       setSubtitles?: (subtitleUrl: string) => boolean;
       setSubtitleVtt?: (vtt: string) => boolean;

@@ -23,6 +23,8 @@ data class PlaybackPayload(
     val sourceFps: Float = 0f,
     /** Zero-based audio stream ordinal selected in the server probe, or -1. */
     val audioTrackIndex: Int = -1,
+    /** Zero-based embedded bitmap subtitle ordinal rendered directly by Media3, or -1. */
+    val embeddedSubtitleIndex: Int = -1,
 ) {
     /** Media3 may omit frame rate on MKV and MPEG-TS. Prefer the active track when known. */
     fun contentFrameRate(trackFps: Float?): Float =
@@ -65,6 +67,7 @@ data class PlaybackPayload(
                     sourceWidth = obj.optInt("sourceWidth", 0),
                     sourceFps = obj.optDouble("sourceFps", 0.0).toFloat(),
                     audioTrackIndex = obj.optInt("audioTrackIndex", -1),
+                    embeddedSubtitleIndex = obj.optInt("embeddedSubtitleIndex", -1),
                 )
             } catch (_: Exception) {
                 null

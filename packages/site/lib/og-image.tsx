@@ -464,7 +464,7 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.7-beta.12", label: "Keeps TV subtitle search results visible", color: colors.cyan },
+    { version: "v1.1.7-beta.13", label: "Plays embedded bitmap subtitles natively", color: colors.cyan },
     { version: "v1.1.6", label: "More original 4K buffered on Android TV", color: colors.cyan },
     { version: "v1.1.5", label: "Faster original 4K resume on Android TV", color: colors.cyan },
   ];
