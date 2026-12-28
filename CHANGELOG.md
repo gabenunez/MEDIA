@@ -2,6 +2,14 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.14 - 2026-12-27
+
+> **Beta release.** Packaging alignment for Android TV 1.5.59 on Google Play.
+
+- Android TV app **1.5.59** uses version code 75, Google Play application ID `app.projectmedia.tv`, and minimum SDK 24 for Play builds. Debug and sideload builds keep `com.media.app` and API 21 support.
+- Includes the embedded PGS/VobSub Direct Play renderer, native subtitle switching, and safer burn-in fallback from beta.13.
+- The signed Play bundle has been uploaded and submitted to Google Play closed beta review. The physical TV was not modified.
+
 ## 1.1.7-beta.13 - 2026-12-27
 
 > **Beta release.** Embedded bitmap subtitles now render directly in the Android TV player at original 4K quality instead of starting a slow CPU burn-in transcode.
