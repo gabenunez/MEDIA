@@ -108,7 +108,7 @@ export function LibraryManager({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-base font-semibold">Media Libraries</h2>
           <p className="text-sm text-muted-foreground">
@@ -116,7 +116,7 @@ export function LibraryManager({
           </p>
         </div>
         {!form && (
-          <Button onClick={openCreate}>
+          <Button onClick={openCreate} className="h-11 w-full sm:h-10 sm:w-auto">
             <FolderPlus className="h-4 w-4" />
             Add Library
           </Button>
@@ -132,7 +132,7 @@ export function LibraryManager({
       ) : null}
 
       {form && (
-        <div className="rounded-2xl bg-primary/10 p-5">
+        <div className="rounded-2xl bg-primary/10 p-4 sm:p-5">
           <h3 className="mb-4 font-medium">{form === "create" ? "New Library" : "Edit Library"}</h3>
           <LibraryForm
             key={form === "create" ? `create-${draft?.path ?? ""}` : form.id}
@@ -185,10 +185,11 @@ export function LibraryManager({
                   )}
                 </div>
 
-                <div className="flex shrink-0 gap-2">
+                <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
                   <Button
                     variant="outline"
                     size="sm"
+                    className="h-11 sm:h-9"
                     disabled={isScanning}
                     aria-label={isScanning ? `Scanning ${lib.name}` : `Scan ${lib.name}`}
                     onClick={() => void handleScan(lib.id)}
@@ -200,12 +201,20 @@ export function LibraryManager({
                     )}
                     {isScanning ? "Scanning…" : "Scan"}
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => setForm(lib)}>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label={`Edit ${lib.name}`}
+                    className="h-11 w-11 sm:h-10 sm:w-10"
+                    onClick={() => setForm(lib)}
+                  >
                     <Pencil className="h-4 w-4" />
                   </Button>
                   <Button
                     variant="outline"
-                    size="sm"
+                    size="icon"
+                    aria-label={`Remove ${lib.name}`}
+                    className="h-11 w-11 sm:h-10 sm:w-10"
                     disabled={deleting === lib.id}
                     onClick={() => handleDelete(lib)}
                   >
@@ -242,7 +251,7 @@ export function LibraryManager({
             <p className="mb-4 text-sm text-muted-foreground">
               Add a folder to start building your media library.
             </p>
-            <Button onClick={openCreate}>Add your first library</Button>
+            <Button onClick={openCreate} className="h-11 sm:h-10">Add your first library</Button>
           </div>
         )}
       </div>

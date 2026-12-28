@@ -98,7 +98,7 @@ function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-45",
+        "relative h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors after:absolute after:-inset-2 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-45",
         checked ? "bg-primary" : "bg-muted",
       )}
     >
@@ -134,14 +134,14 @@ function ColorPicker({
             aria-label={`${color} profile color`}
             onClick={() => onChange(color)}
             className={cn(
-              "rounded-lg p-0.5 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+              "grid h-11 w-11 place-items-center rounded-xl transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 sm:h-auto sm:w-auto sm:place-items-stretch sm:rounded-lg sm:p-0.5",
               selected && "ring-2 ring-primary ring-offset-2 ring-offset-background",
             )}
           >
             <ProfileAvatar
               name={previewName}
               color={color}
-              className="h-8 w-8 text-sm"
+              className="h-9 w-9 text-sm sm:h-8 sm:w-8"
             />
           </button>
         );
@@ -163,7 +163,7 @@ function RatingChipRow({
 }) {
   const selectedIndex = Math.max(0, labels.indexOf(value));
   return (
-    <div className={cn("grid gap-1.5", labels.length === 5 ? "grid-cols-5" : "grid-cols-6", disabled && "opacity-40")}>
+    <div className={cn("grid gap-1.5", labels.length === 5 ? "grid-cols-3 sm:grid-cols-5" : "grid-cols-3 sm:grid-cols-6", disabled && "opacity-40")}>
       {labels.map((label, index) => {
         const selected = index === selectedIndex;
         const allowed = index <= selectedIndex;
@@ -174,7 +174,7 @@ function RatingChipRow({
             disabled={disabled}
             onClick={() => onChange(label)}
             className={cn(
-              "flex h-9 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 disabled:cursor-default",
+              "flex h-11 items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 disabled:cursor-default sm:h-9",
               selected
                 ? "bg-primary text-primary-foreground"
                 : allowed
@@ -572,7 +572,7 @@ export function ProfileManager() {
             </div>
           </div>
           {!firstProfile ? (
-            <Button type="button" size="sm" onClick={chooseNewProfile}>
+            <Button type="button" size="sm" className="h-11 w-full sm:h-9 sm:w-auto" onClick={chooseNewProfile}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               {actorIsOwner ? "Add profile" : "Add child"}
             </Button>
@@ -605,7 +605,7 @@ export function ProfileManager() {
                 title={!editable ? "Only the owner can edit other Owner and Adult profiles" : undefined}
                 onClick={() => setSelectedId(profile.id)}
                 className={cn(
-                  "flex h-11 items-center gap-2 rounded-xl px-2 pr-3 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55",
+                  "flex h-11 max-w-full min-w-0 items-center gap-2 rounded-xl px-2 pr-3 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55",
                   selectedId === profile.id
                     ? "bg-card text-foreground shadow-sm ring-1 ring-primary/25"
                     : "text-muted-foreground hover:bg-card/55 hover:text-foreground",
@@ -618,11 +618,11 @@ export function ProfileManager() {
                   src={profile.avatarPath}
                   className="h-7 w-7 text-xs"
                 />
-                <span>{profile.name}</span>
-                <span className={cn("text-[10px] font-medium", profile.isChild ? "text-accent" : "text-muted-foreground")}>
+                <span className="min-w-0 truncate">{profile.name}</span>
+                <span className={cn("shrink-0 text-[10px] font-medium", profile.isChild ? "text-accent" : "text-muted-foreground")}>
                   {role}
                 </span>
-                {!editable ? <Lock className="h-3 w-3 text-muted-foreground" aria-hidden="true" /> : null}
+                {!editable ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
               </button>
             );
           })}
@@ -640,7 +640,7 @@ export function ProfileManager() {
         {error ? <p className="mt-3 text-xs text-red-400" role="alert">{error}</p> : null}
 
         {isNew ? (
-          <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <ProfileEditor
               draft={draft}
               setDraft={setDraft}
@@ -683,7 +683,7 @@ export function ProfileManager() {
             </div>
           </div>
         ) : detail ? (
-          <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <ProfileEditor
               draft={draft}
               setDraft={setDraft}
@@ -711,7 +711,7 @@ export function ProfileManager() {
               saving={saving}
             />
 
-            <div className="space-y-3">
+            <div className="min-w-0 space-y-3">
               <div className="rounded-2xl bg-muted/25 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold">{detail.name}&apos;s library</p>
@@ -780,14 +780,14 @@ export function ProfileManager() {
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Find a movie or series..."
                     aria-label="Find a movie or series to hide"
-                    className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                    className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-xs"
                   />
                   {search ? (
                     <button
                       type="button"
                       aria-label="Clear title search"
                       onClick={() => setSearch("")}
-                      className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      className="grid h-9 w-9 place-items-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:h-6 sm:w-6"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -817,7 +817,7 @@ export function ProfileManager() {
                                 type="button"
                                 size="sm"
                                 variant="secondary"
-                                className="h-7 rounded-lg px-2.5 text-[10px]"
+                                className="h-9 rounded-lg px-3 text-[11px] sm:h-7 sm:px-2.5 sm:text-[10px]"
                                 onClick={() => void addExclusion(item.id)}
                               >
                                 Hide
@@ -845,7 +845,7 @@ export function ProfileManager() {
                             aria-label={`Remove ${item.title} exclusion`}
                             disabled={removingId === item.id}
                             onClick={() => void removeExclusion(item.id)}
-                            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50"
+                            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50 sm:h-7 sm:w-7"
                           >
                             {removingId === item.id ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -997,7 +997,7 @@ function ProfileEditor({
 
   return (
     <div className="rounded-2xl bg-muted/25 p-4">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         <ProfileAvatarPicker
           hasCustomAvatar={hasCustomAvatar}
           previewName={draft.name}
@@ -1031,8 +1031,8 @@ function ProfileEditor({
               : "Watch history and favorites stay separate, with full library access."}
           </p>
         </div>
-        <div className="flex items-center gap-3 rounded-xl bg-background/45 px-3 py-2.5">
-          <div className="text-right">
+        <div className="flex w-full items-center justify-between gap-3 rounded-xl bg-background/45 px-3 py-2.5 sm:w-auto sm:justify-start">
+          <div className="min-w-0 text-left sm:text-right">
             <p className="text-xs font-semibold">
               {firstProfile
                 ? "Owner"
@@ -1221,7 +1221,7 @@ function ProfileEditor({
           {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
           {isNew ? "Create profile" : "Save changes"}
         </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onDiscard} disabled={saving}>
+        <Button type="button" variant="ghost" size="sm" className="h-11 sm:h-9" onClick={onDiscard} disabled={saving}>
           {isNew ? "Clear" : "Discard"}
         </Button>
         {!isNew && detail && detail.id !== 1 && !isCurrent && onDelete ? (
@@ -1231,7 +1231,7 @@ function ProfileEditor({
             size="sm"
             onClick={onDelete}
             disabled={saving}
-            className="ml-auto text-red-300 hover:bg-red-500/10 hover:text-red-200"
+            className="ml-auto h-11 text-red-300 hover:bg-red-500/10 hover:text-red-200 sm:h-9"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             Delete profile

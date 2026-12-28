@@ -2,6 +2,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { invalidateApiCache, seedApiCache } from "./api-cache";
+import { PROFILE_SWITCHED_EVENT } from "./profile-events";
 import {
   recordOptimisticHomeProgress,
   resetHomeProgressForTests,
@@ -98,6 +99,55 @@ describe("live Home", () => {
         }));
       });
       expect(container.textContent).toBe("Server Movie Night");
+    } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
+
+  it("drops the previous account's Home rows when the profile changes", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const adult = {
+      ...cached,
+      recentlyAdded: [{ id: 9, title: "Adult Movie", type: "movie" }],
+    } as unknown as HomeData;
+    const kid = {
+      ...cached,
+      recentlyAdded: [{ id: 4, title: "Kid Movie", type: "movie" }],
+    } as unknown as HomeData;
+    let resolveKid!: (response: Response) => void;
+    const fetchHome = vi.fn()
+      .mockResolvedValueOnce(Response.json(adult))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => {
+        resolveKid = resolve;
+      }));
+    vi.stubGlobal("fetch", fetchHome);
+    useScanStatus.mockReturnValue({ status: null, activeScan: null, isScanning: false });
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    function HomeProbe() {
+      const { data, loaded } = useLiveHomeData(null);
+      return createElement("span", null,
+        loaded ? data?.recentlyAdded[0]?.title ?? "none" : "loading");
+    }
+
+    try {
+      await act(async () => root.render(createElement(HomeProbe)));
+      expect(container.textContent).toBe("Adult Movie");
+
+      await act(async () => {
+        invalidateApiCache();
+        window.dispatchEvent(new CustomEvent(PROFILE_SWITCHED_EVENT, { detail: { profileId: 3 } }));
+      });
+      expect(container.textContent).toBe("loading");
+
+      await act(async () => {
+        resolveKid(Response.json(kid));
+      });
+      expect(container.textContent).toBe("Kid Movie");
+      expect(fetchHome).toHaveBeenCalledTimes(2);
     } finally {
       await act(async () => root.unmount());
       vi.unstubAllGlobals();

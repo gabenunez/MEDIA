@@ -218,10 +218,10 @@ export function AliasManager({
         {scan && scan.candidates.length > 0 ? (
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAll(true)}>
+              <Button type="button" variant="ghost" size="sm" className="h-11 sm:h-9" onClick={() => setAll(true)}>
                 Select all
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAll(false)}>
+              <Button type="button" variant="ghost" size="sm" className="h-11 sm:h-9" onClick={() => setAll(false)}>
                 Deselect all
               </Button>
             </div>

@@ -13,7 +13,7 @@
 
 [1.1.6](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.6) shows Skip theme automatically on Android TV and opens the animated next-episode card as credits begin. TV app **1.5.47** also reads ahead on original 4K streams and keeps more video buffered when the TV has enough free memory.
 
-> **MEDIA! beta:** [1.1.7-beta.15](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.7-beta.15) gives Android TV's Skip theme prompt a high-contrast focused state and keeps hidden playback controls closed when you skip. Android TV app **1.5.59** renders embedded PGS and VobSub subtitles directly and is in Google Play closed beta review.
+> **MEDIA! beta:** [1.1.7-beta.16](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.7-beta.16) clears old profile data immediately during Android TV profile switches, prevents phone input zoom, and makes Settings Studio fit small screens. Android TV app **1.5.60** keeps native playback on the active profile and includes the embedded PGS and VobSub renderer.
 
 MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
 
@@ -38,12 +38,12 @@ MEDIA! is a self-hosted media server for the movies, shows, and downloads you al
 | Capability | What it does |
 | --- | --- |
 | **Living-room ready** | Home opens with a featured title, Continue Watching, and your library nearby. Android TV uses predictable D-pad focus, whole rows, and a sidebar hidden until you press Left. Original 4K playback builds a reserve at your saved position before playing. |
-| **Polished web app** | Shares the same visual system with full-artwork shelves, whole-card carousels, keyboard navigation, selected and watched season states, scrollable episode lists, a header search field that stays at 16px on mobile, and Studio settings with per-tab URLs. |
+| **Polished web app** | Shares the same visual system with full-artwork shelves, whole-card carousels, keyboard navigation, selected and watched season states, scrollable episode lists, 16px text inputs on mobile, and Studio settings that adapt to phones with per-tab URLs. |
 | **Complete artwork** | Posters and episode stills expand to fill their frames on TV focus and web hover while keeping the full image visible. 4K displays receive sharper artwork, timeline sprites load immediately, and generated placeholders cover missing images. |
 | **Guided setup** | A welcome transition leads through reversible multi-folder setup, Docker shared-folder shortcuts, optional tested API keys, and a ready celebration that fades into your library. |
 | **Full playback** | Direct play, HLS remuxing, hardware transcoding, quality selection, multiple audio tracks, styled and bitmap subtitles, release-matched online subtitle search, chapters, previews, and per-device theme music controls. |
 | **Intro and credits** | IntroDB timestamps are checked first for intros, recaps, outros, and post-credits scenes. Local detection fills gaps and the seek bar marks each region. On Android TV, Skip theme appears automatically as a high-contrast focused action and episode credits open the next-episode card. |
-| **Libraries and profiles** | Organize movies and TV into libraries or custom Decks, mark favorites, and keep separate watch history for Owner, Adult, and Kids profiles with PINs, ratings, and avatars. |
+| **Libraries and profiles** | Organize movies and TV into libraries or custom Decks, mark favorites, and keep separate watch history for Owner, Adult, and Kids profiles with PINs, ratings, and avatars. Switching profiles clears the previous account and keeps Android TV native playback on the active profile. |
 | **Web watch parties** | Share an invite for one movie or episode and see how many guests are connected. Guests with access to the same MEDIA! server follow the host’s play, pause, and seek controls. See the [watch party guide](docs/playback.md#watch-parties-on-the-web). |
 | **Live activity and alerts** | Up next notifications surface updates and setup tasks. Active downloads appear immediately as catalog cards and are linked into the matching library automatically when finished. Scans, playback sessions, and background marker jobs show live progress, with state preserved across restarts and upgrades. |
 | **Casting and migration** | Cast to Chromecast, AirPlay, or Android TV, download original files, and import watched status and resume points from Plex. |
@@ -151,7 +151,7 @@ See the [playback guide](docs/playback.md) for codec detection, audio switching,
 
 ## Android TV app
 
-The Android TV client is a lightweight native shell that connects to your MEDIA! server and renders the app in a couch-first TV mode. Native ExoPlayer handles playback behind the interface, including HLS, direct play, audio-track switching, subtitles, and playback progress. If MEDIA! is restarting or unreachable, the TV keeps a focused reconnect state instead of exposing a broken page: the native shell intercepts main-frame 404/5xx responses, and the web TV shell detects failed API requests, retries automatically, and reloads catalog or settings pages once the server returns.
+The Android TV client is a lightweight native shell that connects to your MEDIA! server and renders the app in a couch-first TV mode. Native ExoPlayer handles playback behind the interface, including HLS, direct play, audio-track switching, subtitles, and playback progress. Profile switches clear the previous account's catalog and carry the active profile into native playback requests. If MEDIA! is restarting or unreachable, the TV keeps a focused reconnect state instead of exposing a broken page: the native shell intercepts main-frame 404/5xx responses, and the web TV shell detects failed API requests, retries automatically, and reloads catalog or settings pages once the server returns.
 
 ![MEDIA! Android TV quick setup with phone pairing and manual server connection](packages/site/public/screenshots/tv-setup.png)
 

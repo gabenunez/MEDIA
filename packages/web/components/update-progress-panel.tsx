@@ -115,7 +115,7 @@ export function UpdateProgressPanel({ progress, className, onDismiss }: UpdatePr
                 <button
                   type="button"
                   onClick={onDismiss}
-                  className="inline-flex h-7 items-center rounded-lg px-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                  className="inline-flex h-9 items-center rounded-lg px-3 sm:h-7 sm:px-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                 >
                   Dismiss
                 </button>
@@ -123,7 +123,7 @@ export function UpdateProgressPanel({ progress, className, onDismiss }: UpdatePr
               <button
                 type="button"
                 onClick={() => void copyFailure()}
-                className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-white/[0.055] px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/[0.055] px-3 sm:h-7 sm:px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
               >
                 {copied ? (
                   <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />

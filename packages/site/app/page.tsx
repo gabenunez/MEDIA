@@ -82,7 +82,7 @@ export default async function HomePage() {
         </div>
         <div>
           <h2>Profiles for the household</h2>
-          <p>Owner, Adult, and Kids profiles with PINs, ratings, hidden titles, custom pictures, and a focused chooser on TV and web.</p>
+          <p>Owner, Adult, and Kids profiles with PINs, ratings, hidden titles, custom pictures, and clean switches on TV and web.</p>
           <Link className="text-link" href="/docs/#accounts">Profile controls <ArrowRight aria-hidden="true" /></Link>
         </div>
         <div>

@@ -17,6 +17,7 @@ import {
   libraryCountsSignature,
   type CatalogStatusSnapshot,
 } from "@/lib/catalog-cache";
+import { PROFILE_SWITCHED_EVENT } from "@/lib/profile-events";
 import { scanPollDelayMs } from "@/lib/scan-poll";
 import { isTvClient } from "@/lib/tv-mode-detect";
 
@@ -56,6 +57,17 @@ export function ScanStatusProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    const onProfileSwitched = () => {
+      latestRefresh.current += 1;
+      previousCatalog.current = null;
+      setStatus(null);
+      void refresh();
+    };
+    window.addEventListener(PROFILE_SWITCHED_EVENT, onProfileSwitched);
+    return () => window.removeEventListener(PROFILE_SWITCHED_EVENT, onProfileSwitched);
+  }, [refresh]);
 
   useEffect(() => {
     if (!status) return;

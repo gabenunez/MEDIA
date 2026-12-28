@@ -48,6 +48,7 @@ class NativePlayerManager(
     private var player: ExoPlayer? = null
     private var serverUrl: String = ""
     private var sessionToken: String? = null
+    private var profileId: Int = 0
     private var currentPayload: PlaybackPayload? = null
     private var mediaSessionManager: PlaybackMediaSessionManager? = null
     private var inForeground = false
@@ -127,6 +128,7 @@ class NativePlayerManager(
     fun play(serverUrl: String, sessionToken: String?, payload: PlaybackPayload) {
         this.serverUrl = serverUrl
         this.sessionToken = sessionToken
+        this.profileId = payload.profileId
         if (!isTrustedPayload(payload, serverUrl)) {
             Log.w(TAG, "Blocked native playback request outside the configured server origin")
             emitJs("window.__mediaNativePlayer?.onError?.()")
@@ -150,6 +152,7 @@ class NativePlayerManager(
     private fun playImmediate(serverUrl: String, sessionToken: String?, payload: PlaybackPayload) {
         this.serverUrl = serverUrl
         this.sessionToken = sessionToken
+        this.profileId = payload.profileId
         currentPayload = payload
         watchNextEngagedAtMs = null
         playbackEnded = false
@@ -192,6 +195,7 @@ class NativePlayerManager(
         val mediaSourceFactory =
             authenticatedMediaSourceFactory(
                 sessionToken = sessionToken,
+                profileId = profileId,
                 transferListener = diagTransfers,
                 chunkBytes = setup.progressiveChunkBytes,
                 allowCleartext = allowCleartextServer,
@@ -422,6 +426,7 @@ class NativePlayerManager(
         val mediaSourceFactory =
             authenticatedMediaSourceFactory(
                 sessionToken = sessionToken,
+                profileId = profileId,
                 transferListener = diagTransfers,
                 chunkBytes = setup.progressiveChunkBytes,
                 allowCleartext = allowCleartextServer,
@@ -1134,11 +1139,8 @@ class NativePlayerManager(
             connection.connectTimeout = 20_000
             connection.readTimeout = 20_000
             connection.instanceFollowRedirects = false
-            if (!sessionToken.isNullOrBlank()) {
-                connection.setRequestProperty(
-                    "Cookie",
-                    "media_session=$sessionToken",
-                )
+            AuthSession.mediaCookieHeader(sessionToken, profileId)?.let { cookie ->
+                connection.setRequestProperty("Cookie", cookie)
             }
             connection.inputStream.bufferedReader().use { it.readText() }
         } catch (err: Exception) {

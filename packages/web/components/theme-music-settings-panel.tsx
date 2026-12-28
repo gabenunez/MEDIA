@@ -33,7 +33,7 @@ export function ThemeMusicSettingsPanel() {
           aria-checked={enabled}
           onClick={() => setEnabled(!enabled)}
           className={cn(
-            "relative h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+            "relative h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors after:absolute after:-inset-2 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
             enabled ? "bg-primary" : "bg-muted",
           )}
         >

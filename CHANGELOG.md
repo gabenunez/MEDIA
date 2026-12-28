@@ -2,6 +2,26 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.16 - 2026-12-28
+
+> **Beta release.** Android TV profile switches now clear the previous account immediately and keep native playback tied to the active profile. Phone inputs stay at 16px so they do not zoom when focused, and Settings fits small screens without horizontal overflow.
+
+### Android TV profiles
+
+- Switching profiles now invalidates cached profile data, stops playback from the previous account, ignores hidden focus traps, preloads the selected profile, and refreshes Home and library status. The previous account's titles no longer flash after a switch.
+- Android TV app **1.5.60** uses version code 76 and sends the active profile with native direct play, HLS, and subtitle requests. Native playback now follows the selected profile's restrictions and watch status after a switch.
+- Verified in the Android TV emulator: switching from an adult profile to a Kids profile removed adult titles immediately, restored D-pad navigation, and opened allowed native playback for the new profile.
+
+### Mobile web
+
+- Every text-entry control is at least 16px on phones to prevent automatic browser zoom. This covers shared inputs, onboarding API keys, settings selects, profile title search, watch-party links, and site search.
+- Settings Studio uses a two-column tab grid on phones, one-column cards at narrow widths, larger touch targets, and stacked actions for libraries, decks, profiles, updates, API keys, aliases, playback sessions, and passwords.
+- Added regression coverage for profile state clearing, profile-scoped native cookies, hidden focus-trap filtering, mobile input sizing, and the responsive Settings tabs.
+
+Install Android TV app **1.5.60** for profile-aware native playback and embedded PGS and VobSub rendering.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.16`.
+
 ## 1.1.7-beta.15 - 2026-12-28
 
 > **Beta release.** Android TV's Skip theme prompt is now a high-contrast focused action that stays visible over any scene without opening hidden playback controls.

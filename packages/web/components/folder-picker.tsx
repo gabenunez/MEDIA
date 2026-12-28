@@ -134,7 +134,7 @@ export function FolderPicker({
 
   return (
     <div className="space-y-2">
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           id={inputId}
           value={value}
@@ -142,7 +142,7 @@ export function FolderPicker({
           placeholder={placeholder}
           className={cn(validation && "ring-2 ring-red-400/50")}
         />
-        <Button type="button" variant="outline" onClick={openPicker}>
+        <Button type="button" variant="outline" className="h-11 w-full sm:h-10 sm:w-auto" onClick={openPicker}>
           <FolderOpen className="h-4 w-4" />
           Browse
         </Button>
@@ -191,7 +191,7 @@ export function FolderPicker({
                     key={entry.path}
                     type="button"
                     onClick={() => navigate(entry.path)}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted"
+                    className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted"
                   >
                     <Folder className="h-5 w-5 shrink-0 text-primary" />
                     <span className="truncate">{entry.name}</span>
@@ -205,20 +205,21 @@ export function FolderPicker({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 bg-muted/20 px-5 py-4">
+            <div className="grid grid-cols-2 gap-2 bg-muted/20 px-4 py-4 sm:flex sm:items-center sm:justify-between sm:px-5">
               <Button
                 type="button"
                 variant="ghost"
+                className="col-span-2 h-11 sm:col-span-1 sm:h-10"
                 disabled={!canGoUp}
                 onClick={goUp}
               >
                 Up
               </Button>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              <div className="contents sm:flex sm:gap-2">
+                <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={() => setOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="button" onClick={selectCurrent} disabled={!browse?.isDirectory}>
+                <Button type="button" className="h-11 sm:h-10" onClick={selectCurrent} disabled={!browse?.isDirectory}>
                   Select folder
                 </Button>
               </div>

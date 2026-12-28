@@ -464,7 +464,7 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.7-beta.15", label: "Makes Skip theme impossible to miss on TV", color: colors.lime },
+    { version: "v1.1.7-beta.16", label: "Fixes TV profile switches and phone input zoom", color: colors.lime },
     { version: "v1.1.6", label: "More original 4K buffered on Android TV", color: colors.cyan },
     { version: "v1.1.5", label: "Faster original 4K resume on Android TV", color: colors.cyan },
   ];

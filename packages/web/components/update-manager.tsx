@@ -124,6 +124,7 @@ export function UpdateManager() {
             <Button
               variant="outline"
               size="sm"
+              className="h-11 w-full sm:h-9 sm:w-auto"
               onClick={() => refresh(true)}
               disabled={checking || applying}
             >
@@ -232,30 +233,32 @@ export function UpdateManager() {
           )}
 
           {status && !status.updateAvailable && !status.updateInProgress && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CheckCircle2 className="h-4 w-4 text-accent" />
-              {status.latestVersion ? (
-                <>
-                  {onNewerBuild
-                    ? "You're on a newer build than the latest stable release."
-                    : `You're on the latest ${includeBetaReleases ? "build" : "release"}.`}
-                  {status.releaseUrl && (
-                    <>
-                      {" "}
-                      <a
-                        href={status.releaseUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-primary hover:text-accent"
-                      >
-                        View release notes
-                      </a>
-                    </>
-                  )}
-                </>
-              ) : (
-                <>No published releases found yet.</>
-              )}
+            <div className="flex items-start gap-2 text-sm text-muted-foreground">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+              <span className="min-w-0 break-words">
+                {status.latestVersion ? (
+                  <>
+                    {onNewerBuild
+                      ? "You're on a newer build than the latest stable release."
+                      : `You're on the latest ${includeBetaReleases ? "build" : "release"}.`}
+                    {status.releaseUrl ? (
+                      <>
+                        {" "}
+                        <a
+                          href={status.releaseUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary hover:text-accent"
+                        >
+                          View release notes
+                        </a>
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  "No published releases found yet."
+                )}
+              </span>
             </div>
           )}
 

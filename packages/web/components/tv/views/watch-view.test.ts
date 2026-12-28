@@ -18,6 +18,16 @@ vi.mock("next/navigation", () => {
   };
 });
 
+const profileState = vi.hoisted(() => ({
+  currentProfileId: null as number | null,
+}));
+
+vi.mock("@/components/profile-provider", () => ({
+  useOptionalProfiles: () => profileState.currentProfileId == null
+    ? null
+    : { currentProfile: { id: profileState.currentProfileId } },
+}));
+
 vi.mock("@/lib/use-seek-thumbnails", () => ({
   useSeekThumbnails: () => ({
     thumbnails: { spriteUrl: "/seek-sprite.jpg" },
@@ -156,6 +166,21 @@ function nativeWatchHarness(
   };
   return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setAudioTrack, setEmbeddedSubtitle, setWebOverlayAlpha, raiseWebOverlay, setSubtitleVtt, setSubtitles, mount, dispose };
 }
+
+it("sends the active profile with native playback so kid restrictions apply", async () => {
+  profileState.currentProfileId = 3;
+  const { mount, dispose, report, advance, play } = nativeWatchHarness();
+  try {
+    await mount();
+    await report(5);
+    await advance(60);
+    const payload = JSON.parse(String(play.mock.lastCall?.[0] ?? "{}"));
+    expect(payload.profileId).toBe(3);
+  } finally {
+    profileState.currentProfileId = null;
+    await dispose();
+  }
+});
 
 it("ignores late native snapshots while the visible scrubber tracks the replacement player", async () => {
   const { mount, dispose, container, report, advance } = nativeWatchHarness(undefined, {

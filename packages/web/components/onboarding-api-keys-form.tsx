@@ -166,7 +166,7 @@ export function OnboardingApiKeysForm({
                 placeholder={configured[key] ? "Paste a new key to replace" : "Paste API key"}
                 aria-label={`${name} API key`}
                 disabled={saving !== null}
-                className="h-9 bg-background/55 text-sm"
+                className="h-9 bg-background/55 text-base sm:text-sm"
               />
               <Button
                 type="button"

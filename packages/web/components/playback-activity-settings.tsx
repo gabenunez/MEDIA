@@ -199,7 +199,7 @@ function WatchActivityRow({
 
   return (
     <div className="rounded-xl bg-muted/25 p-3">
-      <div className="flex items-start gap-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
         <ActivityPoster item={item} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -260,6 +260,7 @@ function WatchActivityRow({
             type="button"
             variant="outline"
             size="sm"
+            className="col-start-2 h-11 justify-self-start sm:col-start-3 sm:row-start-1 sm:h-9 sm:justify-self-end"
             disabled={stopping}
             onClick={() => onStop(session!.id)}
           >
@@ -298,7 +299,7 @@ function SessionRow({
 
   return (
     <div className="rounded-xl bg-muted/25 p-3">
-      <div className="flex items-start gap-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
         <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-background/70 text-muted-foreground">
           {session.kind === "remux" ? (
             <Film className="h-4 w-4" />
@@ -351,6 +352,7 @@ function SessionRow({
             type="button"
             variant="outline"
             size="sm"
+            className="col-start-2 h-11 justify-self-start sm:col-start-3 sm:row-start-1 sm:h-9 sm:justify-self-end"
             disabled={stopping}
             onClick={() => onStop(session.id)}
           >
@@ -472,7 +474,7 @@ export function PlaybackActivitySettings() {
     >
       {loading ? (
         <div className="space-y-2" aria-label="Loading playback activity">
-          <Skeleton className="h-7 w-72 rounded-full" />
+          <Skeleton className="h-7 w-full max-w-72 rounded-full" />
           <Skeleton className="h-24 w-full rounded-xl" />
           <Skeleton className="h-24 w-full rounded-xl" />
         </div>
@@ -526,7 +528,7 @@ export function PlaybackActivitySettings() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="ml-auto"
+                className="h-11 w-full sm:ml-auto sm:h-9 sm:w-auto"
                 disabled={stoppingAll}
                 onClick={() => void handleStopAll()}
               >

@@ -110,6 +110,7 @@ import { usePlaybackMarkers } from "@/lib/use-playback-markers";
 import { activeIntroMarker, playbackMarkerSkipTargetSeconds, shouldFadeSkipIntroPrompt, tvIntroPromptChanged } from "@/lib/playback-markers";
 import { PlaybackMarkerSpans } from "@/components/playback-marker-spans";
 import { PlaybackSkipPrompt } from "@/components/playback-skip-prompt";
+import { useOptionalProfiles } from "@/components/profile-provider";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import {
   nativeTvPlayerAvailable,
@@ -293,6 +294,8 @@ function TvWatchScrubTrack({
 
 export function TvWatchView() {
   const isClient = useIsClient();
+  const profileContext = useOptionalProfiles();
+  const currentProfileId = profileContext?.currentProfile?.id ?? null;
   const router = useRouter();
   const { type, fileId, mediaId, routeStartSeconds, fromStart } = useWatchRouteParams();
   const usesNativePlayer = nativeTvPlayerAvailable();
@@ -1252,6 +1255,7 @@ export function TvWatchView() {
         title: titleRef.current || "MEDIA!",
         posterUrl: posterUrl ? toAbsoluteMediaUrl(posterUrl) : undefined,
         fileId,
+        profileId: currentProfileId ?? undefined,
         itemType: type === "movie" ? "movie" : "episode",
         startSeconds: usingHls ? 0 : absoluteTime,
         durationMs: sourceDurationMs || info.durationMs || 0,
@@ -1964,6 +1968,7 @@ export function TvWatchView() {
         title: titleRef.current || "MEDIA!",
         posterUrl: posterUrl ? toAbsoluteMediaUrl(posterUrl) : undefined,
         fileId,
+        profileId: currentProfileId ?? undefined,
         itemType: type === "movie" ? "movie" : "episode",
         startSeconds: usingHls ? 0 : startAt,
         durationMs: sourceDurationMs || streamInfo.durationMs || 0,
@@ -2205,6 +2210,7 @@ export function TvWatchView() {
     initialResumeSeconds,
     streamInfo,
     usesNativePlayer,
+    currentProfileId,
     forceRemux,
     playbackStream,
     applyNativePlaybackOverlayAlpha,

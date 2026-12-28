@@ -37,6 +37,28 @@ it("marks only actual remote focus and remembers where to return from a focus si
   }
 });
 
+it("ignores a hidden retained route focus trap and keeps the visible action usable", () => {
+  document.body.innerHTML = `<div id="nav"></div><main>
+    <div data-tv-focus-trap style="display: none"><button data-tv-item>Hidden profile</button></div>
+    <div data-tv-row data-tv-content-row><a id="watch" href="/media/1/" data-tv-item>View title</a></div>
+  </main>`;
+  const root = createRoot(document.querySelector("#nav")!);
+  try {
+    flushSync(() => root.render(createElement(TvSpatialNav, { children: null })));
+    const watch = document.querySelector<HTMLAnchorElement>("#watch")!;
+    const click = vi.fn((event: MouseEvent) => event.preventDefault());
+    watch.addEventListener("click", click);
+    focusTvItem(watch);
+
+    watch.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(click).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(watch);
+  } finally {
+    root.unmount();
+    document.body.replaceChildren();
+  }
+});
+
 it.each([false, true])("reveals the top on Up from the first shelf (second Home action: %s)", (multipleActions) => {
   document.body.innerHTML = `
     <div id="nav"></div>

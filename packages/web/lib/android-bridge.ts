@@ -11,6 +11,8 @@ export interface NativePlaybackRequest {
   title: string;
   posterUrl?: string;
   fileId: number;
+  /** Active MEDIA! profile; sent with the native media cookie. */
+  profileId?: number;
   itemType: "movie" | "episode";
   startSeconds: number;
   durationMs: number;

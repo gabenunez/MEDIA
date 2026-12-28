@@ -110,15 +110,30 @@ function getContentRows() {
   return contentRowsCache;
 }
 
+function isRenderedFocusTrap(trap: HTMLElement): boolean {
+  if (!trap.isConnected || trap.hidden) return false;
+  if (trap.closest("[inert]") || trap.closest("[aria-hidden='true']")) return false;
+  for (let node: HTMLElement | null = trap; node; node = node.parentElement) {
+    if (node.hidden || node.getAttribute("aria-hidden") === "true") return false;
+    const style = window.getComputedStyle(node);
+    if (
+      style.display === "none" ||
+      style.visibility === "hidden" ||
+      style.visibility === "collapse"
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function getActiveFocusTrap() {
   const traps = Array.from(
     document.querySelectorAll<HTMLElement>("[data-tv-focus-trap]"),
   );
   for (let i = traps.length - 1; i >= 0; i -= 1) {
     const trap = traps[i];
-    if (!trap.closest("[inert]") && trap.getAttribute("aria-hidden") !== "true") {
-      return trap;
-    }
+    if (isRenderedFocusTrap(trap)) return trap;
   }
   return null;
 }

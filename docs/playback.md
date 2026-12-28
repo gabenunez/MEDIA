@@ -1,6 +1,6 @@
 # Playback, tracks, and subtitle rendering
 
-MEDIA! chooses the least expensive playback path the current client can actually decode. Direct play stays first, HLS remux is used when only the container or audio needs changing, and a full HLS transcode is reserved for incompatible video, external bitmap subtitles, or an explicit quality tier. Android TV app 1.5.59 decodes embedded PGS and VobSub directly in Media3.
+MEDIA! chooses the least expensive playback path the current client can actually decode. Direct play stays first, HLS remux is used when only the container or audio needs changing, and a full HLS transcode is reserved for incompatible video, external bitmap subtitles, or an explicit quality tier. Android TV app 1.5.60 decodes embedded PGS and VobSub directly in Media3 and sends the active profile with native media requests.
 
 ## Dynamic client capabilities
 
@@ -73,7 +73,7 @@ Bitmap subtitle codecs cannot be represented as WebVTT text. MEDIA! detects thes
 - External PGS `.sup` files.
 - External VobSub pairs with matching `.idx` and `.sub` files.
 
-On Android TV app 1.5.59, selecting an embedded PGS or VobSub track enables Media3's native bitmap subtitle renderer on the existing Direct Play stream. This keeps original 4K video and audio running without starting an HLS transcode.
+On Android TV app 1.5.60, selecting an embedded PGS or VobSub track enables Media3's native bitmap subtitle renderer on the existing Direct Play stream. This keeps original 4K video and audio running without starting an HLS transcode.
 
 For external bitmap files, web playback, and older Android TV builds, selecting a bitmap track starts an HLS transcode at the current position and burns the bitmap into the video with FFmpeg's overlay filter. The selected stream is marked on the HLS session, and hardware encoders receive the same filtered input as the CPU encoder. Bitmap burn-in needs transcoding enabled; the player explains this instead of silently hiding the track.
 

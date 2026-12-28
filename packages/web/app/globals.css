@@ -23,7 +23,7 @@
     --web-page-gutter: clamp(1rem, 2vw, 2rem);
     --web-page-max-width: 80rem;
     --web-navbar-height: calc(7.8125rem + 1px);
-    --web-settings-studio-nav-height: 3.25rem;
+    --web-settings-studio-nav-height: 6.5rem;
     --subtitle-cue-size: 1.3em;
     --subtitle-cue-font: system-ui, -apple-system, "Segoe UI", sans-serif;
     --subtitle-cue-color: rgba(255, 255, 255, 1);
@@ -34,6 +34,12 @@
   @media (min-width: 640px) {
     :root {
       --web-navbar-height: calc(4.5rem + 1px);
+    }
+  }
+
+  @media (min-width: 768px) {
+    :root {
+      --web-settings-studio-nav-height: 3.25rem;
     }
   }
 
@@ -96,6 +102,28 @@
 
   html:not(.tv-mode) [data-tv-only] {
     display: none !important;
+  }
+
+  /* Mobile Safari zooms the page when a focused field is below 16px. */
+  @media (max-width: 767px), (pointer: coarse) {
+    html:not(.tv-mode)
+      :where(
+        input:not(
+          [type="checkbox"],
+          [type="radio"],
+          [type="range"],
+          [type="file"],
+          [type="hidden"],
+          [type="color"],
+          [type="button"],
+          [type="submit"],
+          [type="reset"]
+        ),
+        select,
+        textarea
+      ) {
+      font-size: 16px !important;
+    }
   }
 }
 
