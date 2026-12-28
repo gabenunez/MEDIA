@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7-beta.10 - 2026-12-27
+
+> **Beta release.** Android TV audio switching no longer attempts formats the TV cannot decode directly, preventing the immediate player failure when choosing a TrueHD track.
+
+### Android TV audio tracks
+
+- Original direct-play audio menus now show only tracks the TV can decode without transcoding. On a file with TrueHD 7.1, AC3 5.1, and an AC3 commentary track, TrueHD is omitted while the compatible tracks remain selectable.
+- The native player now checks Media3's decoder capability before applying any audio override. If an older web interface requests an unsupported track, the TV rejects it and keeps the current audio playing.
+- A rejected native audio switch stays on the current Direct Play stream. It never falls back to HLS, which avoids changing HDR color output mid-playback.
+- Added web and Android TV regressions for hiding TrueHD, switching to compatible commentary audio, and keeping playback stable when a selection is rejected.
+
+Install Android TV app **1.5.58** for the native decoder guard. The server update immediately filters the TV audio menu for existing app versions.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.10`.
+
 ## 1.1.7-beta.9 - 2026-12-27
 
 > **Beta release.** In-app beta updates now install the release you requested instead of rebuilding the version pinned to the active server slot.

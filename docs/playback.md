@@ -36,7 +36,7 @@ A party covers one movie or episode at a time and is available in the browser. T
 
 ## Audio tracks
 
-Every audio stream reported by `ffprobe` is listed in the player. The desktop web player shows an audio button only when the file has more than one selectable track. Android TV exposes the same tracks in its Audio drawer. Before original playback starts on Android TV, MEDIA! chooses a compatible embedded track when the file's primary track may need an unavailable hardware decoder. For example, an English AC3 5.1 track is preferred over a TrueHD primary track so the original video can stay on Direct Play.
+Every audio stream reported by `ffprobe` is listed in the player. The desktop web player shows an audio button only when the file has more than one selectable track. Android TV exposes the same tracks in its Audio drawer. Before original playback starts on Android TV, MEDIA! chooses a compatible embedded track when the file's primary track may need an unavailable hardware decoder. For example, an English AC3 5.1 track is preferred over a TrueHD primary track so the original video can stay on Direct Play. The Direct Play audio menu hides tracks the TV cannot switch without transcoding, and the native player rejects unsupported overrides before they reach MediaCodec. A rejected switch leaves the current audio playing on the original stream instead of falling back to HLS.
 
 When transcoding is enabled, selecting another track restarts at the current position with the chosen stream:
 
