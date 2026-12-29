@@ -2,6 +2,23 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.3 - 2026-12-29
+
+> **Beta release.** Android TV embedded subtitles, Skip theme focus, and weak subtitle search results now behave reliably.
+
+### Android TV playback
+
+- Android TV app **1.5.61** (version code 77) keeps embedded PGS and VobSub subtitles visible after ExoPlayer becomes ready. Embedded bitmap tracks can also be selected without enabling transcoding when the TV can decode them natively.
+- The focused Skip theme action keeps the current lime filled design even when Android WebView leaves DOM focus on the document body. Its ring and glow are no longer removed by the global TV focus reset.
+- The TV app build is required for the native embedded bitmap visibility fix. Android TV app 1.5.60 can still load the web interface fixes after the server updates.
+
+### Subtitle search
+
+- The web and TV subtitle pickers now render every returned result in one list, even when none is a strong match. Weak-only responses show a compact count such as `No strong match found · 10 options available`.
+- Android TV resets the subtitle result list to the top and focuses the first option whenever results arrive. Stale requests from an earlier search or a reopened dialog can no longer clear newer results.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.3`.
+
 ## 1.1.8-beta.2 - 2026-12-28
 
 > **Beta release.** The web Skip intro prompt now looks unmistakably active.
