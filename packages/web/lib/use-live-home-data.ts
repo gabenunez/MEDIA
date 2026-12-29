@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { api } from "@/lib/api";
 import { peekApiCache, seedApiCache } from "@/lib/api-cache";
 import { PROFILE_SWITCHED_EVENT } from "@/lib/profile-events";
@@ -10,33 +17,70 @@ import {
 } from "@/lib/home-progress";
 import { useScanStatus } from "@/components/scan-status-provider";
 import {
+  HOME_CLIENT_CACHE_TTL_MS,
   invalidateClientCatalogCache,
   libraryCountsSignature,
 } from "@/lib/catalog-cache";
 import type { HomeData } from "@/lib/server-api";
 
-const HOME_CLIENT_TTL_MS = 30_000;
+function sameJsonValue(left: unknown, right: unknown): boolean {
+  return left === right || JSON.stringify(left) === JSON.stringify(right);
+}
 
-/** First paint uses the client cache so returning home does not flash skeletons. */
-export function initialHomeData(seed: HomeData | null): HomeData | null {
-  return applyPendingHomeProgress(
-    peekApiCache<HomeData>("home", { allowStale: true }) ?? seed ?? null,
+/** Avoid repainting Home when a background refresh returns the same catalog. */
+function sameHomeData(previous: HomeData | null, next: HomeData): boolean {
+  if (!previous) return false;
+  return (
+    previous.tmdbConfigured === next.tmdbConfigured &&
+    previous.tvShelfPriority === next.tvShelfPriority &&
+    previous.spotlightLogoPath === next.spotlightLogoPath &&
+    previous.spotlightLogoDataUrl === next.spotlightLogoDataUrl &&
+    previous.spotlightLogoSize?.width === next.spotlightLogoSize?.width &&
+    previous.spotlightLogoSize?.height === next.spotlightLogoSize?.height &&
+    previous.nextEpisodeLogoPath === next.nextEpisodeLogoPath &&
+    previous.nextEpisodeLogoDataUrl === next.nextEpisodeLogoDataUrl &&
+    previous.nextEpisodeLogoSize?.width === next.nextEpisodeLogoSize?.width &&
+    previous.nextEpisodeLogoSize?.height === next.nextEpisodeLogoSize?.height &&
+    sameJsonValue(previous.recentPlay, next.recentPlay) &&
+    sameJsonValue(previous.continueWatching, next.continueWatching) &&
+    sameJsonValue(previous.recentlyAdded, next.recentlyAdded) &&
+    sameJsonValue(previous.favorites, next.favorites) &&
+    sameJsonValue(previous.libraries, next.libraries) &&
+    sameJsonValue(previous.decks, next.decks)
   );
 }
 
+/** First paint uses fresh cache or the server seed so returning Home stays steady. */
+export function initialHomeData(seed: HomeData | null): HomeData | null {
+  const fresh = peekApiCache<HomeData>("home");
+  const stale = fresh ?? peekApiCache<HomeData>("home", { allowStale: true });
+  return applyPendingHomeProgress(fresh ?? seed ?? stale ?? null);
+}
+
 export function useLiveHomeData(initialData: HomeData | null) {
-  const { status, activeScan, isScanning, refresh: refreshStatus } = useScanStatus();
+  const {
+    status,
+    activeScan,
+    isScanning,
+    catalogRevision = 0,
+    refresh: refreshStatus,
+  } = useScanStatus();
   const initial = useRef<HomeData | null>(initialHomeData(initialData));
   const [data, setData] = useState<HomeData | null>(() => initial.current);
   const [loaded, setLoaded] = useState(() => initial.current != null);
-  const previousCatalog = useRef<{ counts: string; isScanning: boolean } | null>(null);
+  const checkedInitialCatalog = useRef(false);
+  const seenCatalogRevision = useRef(catalogRevision);
   const latestRefresh = useRef(0);
 
   const refresh = useCallback(async (options?: { force?: boolean }) => {
     const request = ++latestRefresh.current;
     try {
       const next = await api.getHome(options);
-      if (request === latestRefresh.current) setData(next);
+      if (request === latestRefresh.current) {
+        startTransition(() => {
+          setData((previous) => sameHomeData(previous, next) ? previous : next);
+        });
+      }
     } catch (err) {
       if (request === latestRefresh.current) console.warn("Failed to load home data", err);
     } finally {
@@ -44,14 +88,14 @@ export function useLiveHomeData(initialData: HomeData | null) {
     }
   }, []);
 
-  useEffect(() => {
-    // Keep the first server payload as a seed. Live data is refreshed in place
-    // through the API, including when a write has blocked seeding.
+  useLayoutEffect(() => {
+    // Keep the server payload as a seed. Live data starts refreshing before
+    // the first browser paint when the client cache is already stale.
     if (initial.current) {
       seedApiCache(
         "home",
         initial.current,
-        hasPendingHomeProgress() ? 0 : HOME_CLIENT_TTL_MS,
+        hasPendingHomeProgress() ? 0 : HOME_CLIENT_CACHE_TTL_MS,
       );
     }
     void refresh();
@@ -61,6 +105,7 @@ export function useLiveHomeData(initialData: HomeData | null) {
   useEffect(() => {
     const onProfileSwitched = () => {
       latestRefresh.current += 1;
+      checkedInitialCatalog.current = false;
       setData(null);
       setLoaded(false);
       void refresh();
@@ -70,22 +115,27 @@ export function useLiveHomeData(initialData: HomeData | null) {
   }, [refresh]);
 
   useEffect(() => {
-    if (!status) return;
-    const counts = libraryCountsSignature(status.libraries);
-    const previous = previousCatalog.current;
-    previousCatalog.current = { counts, isScanning };
-    // The first poll can disagree with a cached server render, including when
-    // the last library was removed from another page.
-    const catalogChanged = previous
-      ? previous.isScanning || previous.counts !== counts
-      : data != null && libraryCountsSignature(data.libraries) !== counts;
-    // A scan can finish and change the counts in the same poll. Refresh once,
-    // including after scans that added episodes without adding a new title.
-    if (!isScanning && catalogChanged) {
+    if (seenCatalogRevision.current === catalogRevision) return;
+    seenCatalogRevision.current = catalogRevision;
+    checkedInitialCatalog.current = true;
+    // ScanStatusProvider invalidated the shared catalog caches before bumping
+    // the revision. Refresh Home once instead of invalidating it again here.
+    void refresh();
+  }, [catalogRevision, refresh]);
+
+  useEffect(() => {
+    if (!status || isScanning || checkedInitialCatalog.current) return;
+    checkedInitialCatalog.current = true;
+    // The first status poll can disagree with a cached server render, including
+    // when the last library was removed from another page.
+    if (
+      data != null &&
+      libraryCountsSignature(data.libraries) !== libraryCountsSignature(status.libraries)
+    ) {
       invalidateClientCatalogCache();
       void refresh();
     }
-  }, [status, isScanning, data, refresh]);
+  }, [data, isScanning, refresh, status]);
 
   useEffect(() => {
     const onVisible = () => {

@@ -17,7 +17,7 @@ describe("catalog cache", () => {
       path.join(path.dirname(fileURLToPath(import.meta.url)), "server-api.ts"),
       "utf8",
     );
-    expect(catalogCacheLife).toEqual({ stale: 60, revalidate: 60, expire: 300 });
+    expect(catalogCacheLife).toEqual({ stale: 30, revalidate: 30, expire: 300 });
     expect(mediaCacheLife).toEqual({ stale: 300, revalidate: 300, expire: 3600 });
     expect(source).toContain('"use cache"');
     expect(source).toContain("cacheTag(HOME_CATALOG_CACHE_TAG)");

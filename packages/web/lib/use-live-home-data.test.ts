@@ -1,7 +1,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { invalidateApiCache, seedApiCache } from "./api-cache";
+import { invalidateApiCache, markApiCacheStale, seedApiCache } from "./api-cache";
 import { PROFILE_SWITCHED_EVENT } from "./profile-events";
 import {
   recordOptimisticHomeProgress,
@@ -30,6 +30,7 @@ const cached = {
 afterEach(() => {
   invalidateApiCache();
   resetHomeProgressForTests();
+  vi.useRealTimers();
 });
 
 describe("initialHomeData", () => {
@@ -43,6 +44,14 @@ describe("initialHomeData", () => {
     const cachedLive = { ...cached, tmdbConfigured: true };
     seedApiCache("home", cachedLive, 30_000);
     expect(initialHomeData(seed)).toBe(cachedLive);
+  });
+
+  it("prefers a fresh server seed over expired client cache", () => {
+    vi.useFakeTimers();
+    seedApiCache("home", { ...cached, tmdbConfigured: true }, 1_000);
+    vi.advanceTimersByTime(2_000);
+    const seed = { ...cached, tmdbConfigured: false };
+    expect(initialHomeData(seed)).toBe(seed);
   });
 
   it("stays empty when nothing has been fetched yet", () => {
@@ -174,7 +183,7 @@ describe("live Home", () => {
     try {
       await act(async () => root.render(createElement(HomeProbe)));
       expect(container.textContent).toBe("Movies");
-      useScanStatus.mockReturnValue({ status: { libraries: [] }, activeScan: null, isScanning: false });
+      useScanStatus.mockReturnValue({ status: { libraries: [] }, activeScan: null, isScanning: false, catalogRevision: 0 });
       await act(async () => root.render(createElement(HomeProbe)));
       expect(container.textContent).toBe("No libraries");
       expect(fetchHome).toHaveBeenCalledOnce();
@@ -200,19 +209,21 @@ describe("live Home", () => {
       const { data } = useLiveHomeData(initialData);
       return createElement("span", null, data?.tmdbConfigured ? "updated" : "original");
     }
-    const renderPoll = async (isScanning: boolean, itemCount: number) => {
+    const renderPoll = async (isScanning: boolean, itemCount: number, catalogRevision: number) => {
       useScanStatus.mockReturnValue({
         status: { libraries: [{ id: 1, itemCount }] },
         activeScan: null,
         isScanning,
+        catalogRevision,
       });
       await act(async () => root.render(createElement(HomeProbe)));
     };
 
     try {
-      await renderPoll(true, 1);
+      await renderPoll(true, 1, 0);
       expect(fetchHome).not.toHaveBeenCalled();
-      await renderPoll(false, 2);
+      invalidateApiCache("home");
+      await renderPoll(false, 2, 1);
 
       expect(container.textContent).toBe("original");
       expect(fetchHome).toHaveBeenCalledOnce();
@@ -222,6 +233,41 @@ describe("live Home", () => {
         resolve(Response.json(cached));
       });
       expect(container.textContent).toBe("updated");
+    } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not repaint when a background refresh returns identical Home data", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const initialData = { ...cached, tmdbConfigured: false };
+    seedApiCache("home", initialData, 30_000);
+    markApiCacheStale("home");
+    const fetchHome = vi.fn(async () => Response.json({ ...initialData }));
+    vi.stubGlobal("fetch", fetchHome);
+    useScanStatus.mockReturnValue({
+      status: null,
+      activeScan: null,
+      isScanning: false,
+      catalogRevision: 0,
+    });
+
+    let renders = 0;
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    function HomeProbe() {
+      renders += 1;
+      const { data } = useLiveHomeData(initialData);
+      return createElement("span", null, data?.tmdbConfigured ? "updated" : "original");
+    }
+
+    try {
+      await act(async () => root.render(createElement(HomeProbe)));
+      await vi.waitFor(() => expect(fetchHome).toHaveBeenCalledOnce());
+      await act(async () => Promise.resolve());
+      expect(container.textContent).toBe("original");
+      expect(renders).toBe(1);
     } finally {
       await act(async () => root.unmount());
       vi.unstubAllGlobals();
