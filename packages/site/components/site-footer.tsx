@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { AGENT_GUIDE_PATH } from "@/lib/agent-guide";
 import { GITHUB_BLOB, GITHUB_ISSUES, GITHUB_REPO, IS_BETA } from "@/lib/content";
 
 export function SiteFooter() {
@@ -21,6 +22,7 @@ export function SiteFooter() {
             <Link href="/install/">Install</Link>
             <Link href="/docs/">Documentation</Link>
             <Link href="/changelog/">Changelog</Link>
+            <a href={AGENT_GUIDE_PATH}>agents.md</a>
           </div>
           <div>
             <p className="footer-heading">Project</p>
