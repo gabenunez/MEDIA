@@ -69,6 +69,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function weakResultsForFile(fileId: number, count: number): SubtitleSearchResult[] {
+  return Array.from({ length: count }, (_, index) => ({
+    ...weakResults[index % weakResults.length]!,
+    id: `weak-${fileId}-${index}`,
+    fileId: 100 + index,
+    release: `Dance.Moms.A.New.Era.S01E06.Option.${index + 1}`,
+    fileName: `Dance.Moms.A.New.Era.S01E06.Option.${index + 1}.srt`,
+    downloadToken: `weak-token-${fileId}-${index}`,
+  }));
+}
+
 describe("SubtitleSearchDialog TV fallback", () => {
   it("shows weak results under No strong match found and makes them selectable", async () => {
     mocks.searchSubtitles.mockResolvedValue({
@@ -130,6 +141,129 @@ describe("SubtitleSearchDialog TV fallback", () => {
         provider: "wyzie",
         downloadToken: "weak-token-1",
       });
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("renders every returned weak option and resets the list after another Search", async () => {
+    const initialResults = weakResultsForFile(4588, 10);
+    const refreshedResults = weakResultsForFile(4589, 3);
+    mocks.searchSubtitles
+      .mockResolvedValueOnce({
+        results: initialResults,
+        context: {
+          title: "Dance Moms: A New Era",
+          type: "episode",
+          seasonNumber: 1,
+          episodeNumber: 6,
+        },
+      })
+      .mockResolvedValueOnce({
+        results: refreshedResults,
+        context: {
+          title: "Dance Moms: A New Era",
+          type: "episode",
+          seasonNumber: 1,
+          episodeNumber: 6,
+        },
+      });
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(SubtitleSearchDialog, {
+          open: true,
+          onClose: vi.fn(),
+          fileId: 4588,
+          type: "episode",
+          opensubtitlesConfigured: true,
+          wyzieConfigured: true,
+          onDownloaded: vi.fn(),
+          tv: true,
+        }));
+        await Promise.resolve();
+      });
+
+      const resultButtons = () => container.querySelectorAll<HTMLButtonElement>(
+        ".tv-subtitle-search-result",
+      );
+      await vi.waitFor(() => expect(resultButtons()).toHaveLength(10));
+      expect(container.textContent).toContain("No strong match found · 10 options available");
+      expect([...resultButtons()].every((button) => !button.disabled)).toBe(true);
+
+      const scroller = container.querySelector<HTMLElement>(".tv-subtitle-search-results")!;
+      scroller.scrollTop = 480;
+      const searchButton = [...container.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent?.trim() === "Search");
+      expect(searchButton).not.toBeUndefined();
+
+      await act(async () => searchButton?.click());
+      await vi.waitFor(() => expect(resultButtons()).toHaveLength(3));
+
+      expect(container.textContent).toContain("No strong match found · 3 options available");
+      expect(container.textContent).toContain("Option.1");
+      expect(container.textContent).toContain("Option.3");
+      expect([...resultButtons()].every((button) => !button.disabled)).toBe(true);
+      expect(scroller.scrollTop).toBe(0);
+      expect(mocks.searchSubtitles).toHaveBeenCalledTimes(2);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("keeps newer results when an earlier search fails after the dialog reopens", async () => {
+    let rejectEarlier!: (reason?: unknown) => void;
+    mocks.searchSubtitles
+      .mockImplementationOnce(() => new Promise((_, reject) => {
+        rejectEarlier = reject;
+      }))
+      .mockResolvedValueOnce({
+        results: weakResults,
+        context: {
+          title: "Dance Moms: A New Era",
+          type: "episode",
+          seasonNumber: 1,
+          episodeNumber: 4,
+        },
+      });
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const render = (open: boolean) => act(async () => {
+      root.render(createElement(SubtitleSearchDialog, {
+        open,
+        onClose: vi.fn(),
+        fileId: 4588,
+        type: "episode",
+        opensubtitlesConfigured: true,
+        wyzieConfigured: true,
+        onDownloaded: vi.fn(),
+        tv: true,
+      }));
+      await Promise.resolve();
+    });
+    try {
+      await render(true);
+      await vi.waitFor(() => expect(mocks.searchSubtitles).toHaveBeenCalledTimes(1));
+      await render(false);
+      await render(true);
+      await vi.waitFor(() => expect(mocks.searchSubtitles).toHaveBeenCalledTimes(2));
+
+      const resultButtons = () => container.querySelectorAll<HTMLButtonElement>(
+        ".tv-subtitle-search-result",
+      );
+      await vi.waitFor(() => expect(resultButtons()).toHaveLength(2));
+
+      await act(async () => {
+        rejectEarlier(new Error("Earlier search failed"));
+        await Promise.resolve();
+      });
+      expect(resultButtons()).toHaveLength(2);
+      expect(container.textContent).not.toContain("Earlier search failed");
     } finally {
       await act(async () => root.unmount());
     }
