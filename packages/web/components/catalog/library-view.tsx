@@ -13,6 +13,7 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { routes } from "@/lib/routes";
 import { useOptionalScanStatus } from "@/components/scan-status-provider";
 import { pendingDownloadTile } from "@/lib/pending-downloads";
+import { titleCountLabel } from "@/lib/pluralize";
 
 export function LibraryView() {
   const isClient = useIsClient();
@@ -73,7 +74,7 @@ function Collection({ kind, id }: { kind: "deck" | "library"; id: number }) {
       backHref={routes.browse()}
       leadingItems={pendingTiles}
       loadPage={load}
-      describe={(total) => tvPageMeta([label, members, `${total} titles`])}
+      describe={(total) => tvPageMeta([label, members, titleCountLabel(total)])}
       empty="No titles here yet."
       renderItem={(item, index) => <TvPoster key={item.id} item={item} layout="grid" priority={index < 8} />}
     />

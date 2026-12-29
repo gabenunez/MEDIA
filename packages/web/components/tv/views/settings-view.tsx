@@ -24,6 +24,7 @@ import { getAndroidTvAccountAction } from "@/lib/android-bridge";
 import { routes } from "@/lib/routes";
 import { focusTvItem } from "@/lib/tv-focus";
 import { useDocumentTitle } from "@/lib/use-document-title";
+import { countLabel, titleCountLabel } from "@/lib/pluralize";
 
 function formatLastScanned(value?: string | null): string {
   if (!value) return "Never scanned";
@@ -39,10 +40,6 @@ function formatLastScanned(value?: string | null): string {
 
 function libraryTypeLabel(library: SettingsLibrary): string {
   return library.type === "movies" ? "Movies" : "TV Shows";
-}
-
-function titleCountLabel(count: number): string {
-  return `${count} ${count === 1 ? "title" : "titles"}`;
 }
 
 function TvSettingsRowsSkeleton() {
@@ -245,7 +242,7 @@ export function TvSettingsView() {
   const scanAllDetail = scanCount > 0
     ? scans.length === 1
       ? `${scans[0].message ?? "Scanning library"} · ${scans[0].progress}%`
-      : `${averageProgress}% overall · ${scans.length} scans in progress`
+      : `${averageProgress}% overall · ${countLabel(scans.length, "scan")} in progress`
     : scanningAll
       ? singleStartingLibrary
         ? `Preparing ${singleStartingLibrary.name} for scanning…`

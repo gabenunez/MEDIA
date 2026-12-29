@@ -8,6 +8,7 @@ import {
   Subtitles,
   Volume2,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const outlineIcons = {
   buffering: Loader2,
@@ -21,14 +22,14 @@ const outlineIcons = {
 };
 
 type TvWatchIconProps =
-  | { icon: keyof typeof outlineIcons | "restart" | "play" | "pause" }
-  | { icon: "back" | "forward"; seconds: number };
+  | { icon: keyof typeof outlineIcons | "restart" | "play" | "pause"; className?: string }
+  | { icon: "back" | "forward"; seconds: number; className?: string };
 
 export function TvWatchIcon(props: TvWatchIconProps) {
   const { icon } = props;
   if (icon === "back" || icon === "forward") {
     return (
-      <svg className="tv-watch-icon" viewBox="0 0 32 32" aria-hidden="true">
+      <svg className={cn("tv-watch-icon", props.className)} viewBox="0 0 32 32" aria-hidden="true">
         <path
           d="M5 19a11 11 0 1 0 3-11M8 2v6h6"
           transform={icon === "forward" ? "translate(32 0) scale(-1 1)" : undefined}
@@ -54,7 +55,7 @@ export function TvWatchIcon(props: TvWatchIconProps) {
 
   if (icon === "restart" || icon === "play" || icon === "pause") {
     return (
-      <svg className="tv-watch-icon" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+      <svg className={cn("tv-watch-icon", props.className)} viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
         {icon === "pause" ? (
           <>
             <rect x="8" y="5" width="6" height="22" rx="1.5" />
@@ -73,7 +74,7 @@ export function TvWatchIcon(props: TvWatchIconProps) {
   }
 
   const Icon = outlineIcons[icon];
-  const glyph = <Icon className="tv-watch-icon" strokeWidth={2.25} aria-hidden="true" />;
+  const glyph = <Icon className={cn("tv-watch-icon", props.className)} strokeWidth={2.25} aria-hidden="true" />;
   return icon === "buffering" ? (
     <span className="motion-safe:animate-spin">{glyph}</span>
   ) : glyph;

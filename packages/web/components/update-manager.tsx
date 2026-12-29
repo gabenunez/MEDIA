@@ -9,7 +9,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { formatReleaseDate } from "@/lib/update-utils";
+import { formatReleaseDate, summarizeReleaseNotes } from "@/lib/update-utils";
 import { useUpdateStatus } from "@/components/update-status-provider";
 import { useApplyUpdate } from "@/components/use-apply-update";
 import { UpdateProgressPanel } from "@/components/update-progress-panel";
@@ -26,6 +26,14 @@ export function UpdateManager() {
   const [betaPreferenceMessage, setBetaPreferenceMessage] = useState<string | null>(null);
 
   const releaseDate = formatReleaseDate(status?.publishedAt ?? null);
+  const releasePreview = summarizeReleaseNotes(status?.releaseNotes ?? null);
+  const releaseName = status?.latestReleaseName?.trim();
+  const versionLabel = status?.latestVersion ? `v${status.latestVersion}` : null;
+  const updateCardTitle = versionLabel
+    ? releaseName && releaseName.toLowerCase().includes(versionLabel.toLowerCase())
+      ? `${releaseName} is ready`
+      : `${status?.latestIsPrerelease ? "Beta update" : "MEDIA!"} ${versionLabel} is ready`
+    : "Update ready";
   const includeBetaReleases =
     optimisticBetaPreference ?? status?.includeBetaReleases ?? false;
   const onNewerBuild = Boolean(
@@ -191,13 +199,14 @@ export function UpdateManager() {
 
           {status?.updateAvailable && !status.updateInProgress && (
             <div className="rounded-xl bg-accent/10 px-4 py-4">
-              <p className="font-medium">
-                {status.latestIsPrerelease ? "Beta update" : "Update"} available: v{status.latestVersion}
-                {status.latestReleaseName ? `: ${status.latestReleaseName}` : ""}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-medium">{updateCardTitle}</p>
+                <span className="inline-flex h-5 items-center rounded-full bg-accent/15 px-2 text-[10px] font-bold uppercase tracking-[0.08em] text-accent">
+                  {status.latestIsPrerelease ? "Beta" : "Stable"}
+                </span>
+              </div>
               <ReleaseNotes
-                notes={status.releaseNotes ?? null}
-                scrollable
+                notes={releasePreview}
                 className="mt-3 bg-background/60"
               />
               <div className="mt-4 flex flex-wrap gap-2">

@@ -199,6 +199,13 @@ describe("ProfileManager", () => {
       await flush();
       expect(container.textContent).toContain("Set up your first profile");
       expect(container.textContent).toContain("Owner");
+      const palette = container.querySelector<HTMLElement>('[role="radiogroup"][aria-label="Profile color"]');
+      expect(palette?.className.split(/\s+/)).toEqual(expect.arrayContaining([
+        "grid",
+        "grid-cols-3",
+        "gap-y-4",
+        "sm:flex",
+      ]));
 
       const nameInput = container.querySelector<HTMLInputElement>('input[aria-label="Profile name"]');
       expect(nameInput).toBeTruthy();

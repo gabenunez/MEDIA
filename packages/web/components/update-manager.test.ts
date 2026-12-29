@@ -153,4 +153,40 @@ describe("UpdateManager beta releases setting", () => {
 
     await act(async () => root.unmount());
   });
+
+  it("shows one clear release title and keeps long notes out of a nested scroll box", async () => {
+    mocks.status = {
+      ...stableStatus,
+      currentVersion: "1.1.7",
+      latestVersion: "1.1.8",
+      latestReleaseName: "MEDIA! v1.1.8",
+      updateAvailable: true,
+      releaseNotes: [
+        "MEDIA! 1.1.8 makes playback calmer.",
+        "",
+        "### Playback",
+        "",
+        "- First outcome",
+        "- Second outcome",
+        "- Third outcome",
+        "- Fourth outcome",
+      ].join("\n"),
+    };
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(createElement(UpdateManager));
+      });
+
+      expect(container.textContent).toContain("MEDIA! v1.1.8 is ready");
+      expect(container.textContent).toContain("Stable");
+      expect(container.textContent).not.toContain("Update available: v1.1.8: MEDIA! v1.1.8");
+      expect(container.querySelector(".overflow-y-auto")).toBeNull();
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
 });

@@ -17,8 +17,6 @@ import {
   Minimize,
   Pause,
   Play,
-  SkipBack,
-  SkipForward,
   Subtitles,
   Settings2,
   Users,
@@ -54,6 +52,7 @@ import {
   previewPathForWatchItem,
   type PlaybackMediaDetail,
 } from "@/lib/playback-utils";
+import { TvWatchIcon } from "@/components/tv/tv-watch-icon";
 import {
   attachQualityHandoffPoller,
   catchUpHlsPlayback,
@@ -2126,7 +2125,7 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
                     onClick={() => skipRelative(-10)}
                     aria-label="Back 10 seconds"
                   >
-                    <SkipBack className="h-5 w-5" />
+                    <TvWatchIcon icon="back" seconds={10} className="h-6 w-6" />
                   </Button>
                 </WatchControlHint>
                 <WatchControlHint label={isPlaying ? "Pause" : "Play"}>
@@ -2152,7 +2151,7 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
                     onClick={() => skipRelative(30)}
                     aria-label="Forward 30 seconds"
                   >
-                    <SkipForward className="h-5 w-5" />
+                    <TvWatchIcon icon="forward" seconds={30} className="h-6 w-6" />
                   </Button>
                 </WatchControlHint>
                 </>}

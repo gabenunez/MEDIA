@@ -82,6 +82,13 @@ describe("shared web and TV media detail", () => {
     expect(mediaView.slice(actionsAt, actionsEnd)).not.toContain("<DirectDownloadButton");
   });
 
+  it("uses the shared 10-second and 30-second arrows in web player controls", () => {
+    expect(watchClient).toContain('<TvWatchIcon icon="back" seconds={10} className="h-6 w-6" />');
+    expect(watchClient).toContain('<TvWatchIcon icon="forward" seconds={30} className="h-6 w-6" />');
+    expect(watchClient).not.toContain("SkipBack");
+    expect(watchClient).not.toContain("SkipForward");
+  });
+
   it("uses integrated episode actions and a touch overflow sheet on web", () => {
     const episodeActionsAt = mediaView.indexOf("<TvEpisodeActions");
     const episodeActionsEnd = mediaView.indexOf("/>", episodeActionsAt);

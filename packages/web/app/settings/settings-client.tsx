@@ -50,6 +50,7 @@ import { useBrowserPathname } from "@/lib/use-browser-pathname";
 import { withBasePath } from "@/lib/base-path";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { countLabel } from "@/lib/pluralize";
 import {
   SETTINGS_STUDIO_SECTIONS,
   SETTINGS_STUDIO_TABS,
@@ -810,7 +811,7 @@ export function SettingsClient({
                       <StatusRow
                         label="MEDIA! library"
                         ok={plexPreview.mediaMovieFiles + plexPreview.mediaEpisodes > 0}
-                        okText={`${plexPreview.mediaMovieFiles} movies / ${plexPreview.mediaEpisodes} episodes`}
+                        okText={`${countLabel(plexPreview.mediaMovieFiles, "movie")} / ${countLabel(plexPreview.mediaEpisodes, "episode")}`}
                         failText="No scanned media yet"
                       />
                     </div>
