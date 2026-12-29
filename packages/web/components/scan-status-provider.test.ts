@@ -18,6 +18,42 @@ afterEach(() => {
 });
 
 describe("ScanStatusProvider", () => {
+  it("does not rerender consumers when an idle status poll returns identical data", async () => {
+    const status = {
+      libraries: [{ id: 1, name: "Movies" }],
+    } as unknown as ServerStatus;
+    vi.spyOn(api, "getStatus").mockResolvedValue(status);
+    let renders = 0;
+    function RefreshProbe() {
+      renders += 1;
+      const value = useScanStatus();
+      return createElement(
+        "button",
+        { type: "button", onClick: () => void value.refresh() },
+        value.status?.libraries[0]?.name ?? "loading",
+      );
+    }
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(ScanStatusProvider, null, createElement(RefreshProbe)));
+        await Promise.resolve();
+      });
+      const settledRenders = renders;
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>("button")?.click();
+        await Promise.resolve();
+      });
+      expect(container.textContent).toBe("Movies");
+      expect(renders).toBe(settledRenders);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
   it("drops the previous profile's library status when the profile changes", async () => {
     let resolveKid!: (status: ServerStatus) => void;
     vi.spyOn(api, "getStatus")

@@ -1,5 +1,5 @@
 import { isWatchCompleted } from "@media-app/shared";
-import { and, desc, eq, exists, gt, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, gte, inArray, or, sql } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/index.js";
 import {
   mediaItems,
@@ -351,6 +351,8 @@ export async function listContinueWatching(
     page?: number;
     limit?: number;
     exactTotal?: boolean;
+    /** Restrict saved progress rows to entries updated at or after this epoch millisecond. */
+    updatedAfterMs?: number;
     profile?: ProfileRecord;
   } = {},
 ): Promise<{
@@ -381,10 +383,16 @@ export async function listContinueWatching(
   const orphanIds: number[] = [];
   const items: ContinueWatchingEntry[] = [];
 
+  const progressWhere = options.updatedAfterMs == null
+    ? eq(watchProgress.profileId, profileId)
+    : and(
+        eq(watchProgress.profileId, profileId),
+        gte(watchProgress.updatedAt, new Date(options.updatedAfterMs)),
+      );
   let progressOffset = 0;
   while (items.length < needed) {
     const batch = await db.query.watchProgress.findMany({
-      where: eq(watchProgress.profileId, profileId),
+      where: progressWhere,
       orderBy: [desc(watchProgress.updatedAt), desc(watchProgress.id)],
       ...(exactTotal
         ? {}

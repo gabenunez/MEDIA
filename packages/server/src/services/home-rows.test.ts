@@ -329,6 +329,55 @@ describe("listContinueWatching", () => {
   });
 });
 
+describe("listContinueWatching activity window", () => {
+  it("restricts saved progress rows to the requested recent window", async () => {
+    const fixture = runMigrations(
+      ":memory:",
+      fileURLToPath(new URL("../../drizzle", import.meta.url)),
+    );
+    const { db, sqlite } = fixture;
+    try {
+      const now = Date.UTC(2026, 11, 29, 12, 0, 0);
+      db.insert(libraries).values({ id: 1, name: "Movies", path: "/movies", type: "movies" }).run();
+      db.insert(mediaItems).values([
+        { id: 1, libraryId: 1, type: "movie", title: "Recent Movie" },
+        { id: 2, libraryId: 1, type: "movie", title: "Old Movie" },
+      ]).run();
+      db.insert(movieFiles).values([
+        { id: 10, mediaItemId: 1, filePath: "/movies/recent.mkv", durationMs: 600_000 },
+        { id: 20, mediaItemId: 2, filePath: "/movies/old.mkv", durationMs: 600_000 },
+      ]).run();
+      db.insert(watchProgress).values([
+        {
+          profileId: 1,
+          itemType: "movie",
+          itemId: 10,
+          positionMs: 120_000,
+          durationMs: 600_000,
+          updatedAt: new Date(now - 5_000),
+        },
+        {
+          profileId: 1,
+          itemType: "movie",
+          itemId: 20,
+          positionMs: 120_000,
+          durationMs: 600_000,
+          updatedAt: new Date(now - 120_000),
+        },
+      ]).run();
+
+      const result = await listContinueWatching(db, {
+        exactTotal: false,
+        updatedAfterMs: now - 30_000,
+      });
+
+      expect(result.items.map((item) => item.title)).toEqual(["Recent Movie"]);
+    } finally {
+      sqlite.close();
+    }
+  });
+});
+
 describe("TV Home shelf priority", () => {
   const importedAt = new Date("2026-11-25T20:00:00.000Z");
   const playedAt = new Date("2026-11-26T20:00:00.000Z");

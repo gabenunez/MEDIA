@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -34,6 +35,10 @@ type ScanStatusContextValue = {
 const EMPTY_PENDING_DOWNLOADS: PendingDownload[] = [];
 const ScanStatusContext = createContext<ScanStatusContextValue | null>(null);
 
+function sameServerStatus(previous: ServerStatus | null, next: ServerStatus): boolean {
+  return previous === next || JSON.stringify(previous) === JSON.stringify(next);
+}
+
 export function ScanStatusProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<ServerStatus | null>(null);
   const [catalogRevision, setCatalogRevision] = useState(0);
@@ -49,7 +54,9 @@ export function ScanStatusProvider({ children }: { children: ReactNode }) {
     const request = ++latestRefresh.current;
     try {
       const next = await api.getStatus();
-      if (request === latestRefresh.current) setStatus(next);
+      if (request === latestRefresh.current) {
+        setStatus((previous) => sameServerStatus(previous, next) ? previous : next);
+      }
       return next;
     } catch {
       return null;
@@ -122,17 +129,17 @@ export function ScanStatusProvider({ children }: { children: ReactNode }) {
     };
   }, [hasPendingDownloads, isScanning, refresh]);
 
+  const value = useMemo<ScanStatusContextValue>(() => ({
+    status,
+    activeScan,
+    pendingDownloads,
+    isScanning,
+    catalogRevision,
+    refresh,
+  }), [activeScan, catalogRevision, isScanning, pendingDownloads, refresh, status]);
+
   return (
-    <ScanStatusContext.Provider
-      value={{
-        status,
-        activeScan,
-        pendingDownloads,
-        isScanning,
-        catalogRevision,
-        refresh,
-      }}
-    >
+    <ScanStatusContext.Provider value={value}>
       {children}
     </ScanStatusContext.Provider>
   );
