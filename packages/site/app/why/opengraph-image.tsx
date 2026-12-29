@@ -9,9 +9,7 @@ export default function WhyOpenGraphImage() {
     eyebrow: "Why MEDIA!",
     titleLines: ["Free to watch.", "Great to use."],
     accentLine: 1,
-    description:
-      "MEDIA! was created because Plex was becoming out of reach. It is a solid, completely free alternative with a UI built for movie night.",
-    chips: ["No subscription", "No paywall", "MIT licensed", "Your files"],
+    description: "A complete, open-source media server built for movie night. No paywall.",
     visual: "why",
   });
 }

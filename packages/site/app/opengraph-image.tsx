@@ -7,12 +7,10 @@ export const contentType = "image/png";
 
 export default function OpenGraphImage() {
   return createOgImage({
-    eyebrow: IS_BETA ? "Self-hosted movies & TV · Open beta" : "Self-hosted movies & TV",
+    eyebrow: "Self-hosted movies & TV",
     titleLines: ["Your movies", "and TV."],
     accentLine: 1,
-    description:
-      "Stream from your own folders on Android TV, the web, or your phone — with your server, your rules.",
-    chips: [...(IS_BETA ? ["Open beta"] : []), "Android TV", "Web app", "Private"],
+    description: "Stream your own library on Android TV, the web, and your phone.",
     visual: "home",
   });
 }

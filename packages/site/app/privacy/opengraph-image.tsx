@@ -9,9 +9,7 @@ export default function PrivacyOpenGraphImage() {
     eyebrow: "Privacy",
     titleLines: ["Your library.", "Your server."],
     accentLine: 1,
-    description:
-      "Your media stays in your folders. There is no MEDIA! cloud account, and optional third-party services are contacted only when you use them.",
-    chips: ["Self-hosted", "No cloud account", "Optional providers"],
+    description: "Your media stays in your folders. No cloud account, no central library.",
     visual: "privacy",
   });
 }
