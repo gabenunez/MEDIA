@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.6 - 2026-12-29
+
+> **Beta release.** Refreshes Home faster without flashing stale content.
+
+- Home now uses one catalog invalidation path, so a scan or library-count change triggers one `/api/home` request instead of several simultaneous refreshes.
+- Expired client data no longer replaces a fresh server seed. Home starts refreshing before paint and waits for fresh data when returning to a stale cache.
+- Background refreshes that return identical data no longer repaint Home.
+- Home client cache now refreshes after 15 seconds and server catalog revalidation runs every 30 seconds.
+- The notification center only rerenders when its available tasks change.
+
+No new Android TV app build is required. Android TV app **1.5.62** loads these web improvements.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.6`.
+
 ## 1.1.8-beta.5 - 2026-12-29
 
 > **Beta release.** Faster API, polling, artwork, and update checks.
