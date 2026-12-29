@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   gatewayRouteForState,
   nextSlotHealthState,
+  resolveSlotRestartDelayMs,
   resolveRuntimeFailoverCooldownMs,
   resolveRuntimeFailoverTimeoutMs,
   SLOT_HEALTH_CHECK_INTERVAL_MS,
@@ -117,5 +118,8 @@ describe("slot API health monitoring", () => {
     expect(resolveRuntimeFailoverTimeoutMs("not-a-number")).toBe(120_000);
     expect(resolveRuntimeFailoverCooldownMs("1")).toBe(5_000);
     expect(resolveRuntimeFailoverCooldownMs("")).toBe(15_000);
+    expect(resolveSlotRestartDelayMs("30000")).toBe(30_000);
+    expect(resolveSlotRestartDelayMs("100")).toBe(1_000);
+    expect(resolveSlotRestartDelayMs("")).toBe(5_000);
   });
 });
