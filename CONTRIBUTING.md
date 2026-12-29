@@ -47,9 +47,10 @@ pnpm --filter @media-app/site build
 
 - Open prerelease work against the `beta` branch. Beta builds use SemVer prerelease versions such as `1.0.2-beta.1`.
 - Promote tested beta changes to `main` for stable releases. Stable versions use `X.Y.Z` and are the only versions published as `latest` Docker images.
-- Use the Release workflow to advance either channel; it checks out the matching branch and applies that channel's version bump and GitHub prerelease setting.
-- Before tagging a stable release, review `README.md` and `packages/site` and update feature lists, screenshots, installation docs, FAQ content, release cards, and metadata to match the release. Do the same for a beta when user-facing behavior, setup, settings, or screenshots changed.
-- Commit README and website updates before running `scripts/release.sh`, and run `pnpm --filter @media-app/site test`, `typecheck`, and `build` so the published release includes current documentation.
+- Merging a pull request into `beta` runs the Release workflow automatically. It bumps the prerelease version, commits and pushes to `beta`, tags the release, and publishes the GitHub prerelease.
+- Run the Release workflow with channel `stable` when it is time to cut a stable release. It runs the tests, bumps the version and changelog, pushes a `release/vX.Y.Z` branch, and prints a link for opening the pull request into protected `main`. Merging that pull request tags the merged commit and publishes the stable release without pushing directly to `main`.
+- Before dispatching a stable release, review `README.md` and `packages/site` and update feature lists, screenshots, installation docs, FAQ content, release cards, and metadata to match the release. Do the same for a beta when user-facing behavior, setup, settings, or screenshots changed. Commit README and website updates to the release branch before it is merged.
+- `scripts/release.sh` remains available for manually cutting a release from a matching branch after its README and website updates are committed.
 
 ## Design and TV changes
 

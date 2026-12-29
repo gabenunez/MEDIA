@@ -14,9 +14,13 @@ on:
         options:
           - beta
           - stable
+      title:
+        description: Release title (optional)
+        required: false
+        type: string
 
 concurrency:
-  group: release-${{ github.event.pull_request.base.ref || github.event.inputs.channel || 'stable' }}
+  group: release-${{ github.event.inputs.channel || (github.event.pull_request.base.ref == 'beta' && 'beta' || 'stable') }}
   cancel-in-progress: false
 
 permissions:
@@ -24,12 +28,17 @@ permissions:
 
 jobs:
   release:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+        (github.event.pull_request.base.ref == 'beta' ||
+         startsWith(github.event.pull_request.head.ref, 'release/')))
     runs-on: ubuntu-latest
     env:
-      RELEASE_CHANNEL: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.channel || (github.event.pull_request.base.ref == 'beta' && 'beta' || 'stable') }}
+      RELEASE_CHANNEL: ${{ github.event.inputs.channel || (github.event.pull_request.base.ref == 'beta' && 'beta' || 'stable') }}
       RELEASE_BRANCH: ${{ github.event.inputs.channel == 'beta' && 'beta' || github.event.pull_request.base.ref || 'main' }}
-      RELEASE_TITLE: ${{ github.event.pull_request.title || (github.event.inputs.channel == 'beta' && 'Beta release' || 'Maintenance release') }}
+      RELEASE_MODE: ${{ github.event_name == 'pull_request' && (github.event.pull_request.base.ref == 'beta' && 'beta' || 'finalize') || (github.event.inputs.channel == 'beta' && 'beta' || 'prepare-stable') }}
+      RELEASE_TITLE: ${{ github.event.pull_request.title || github.event.inputs.title || (github.event.inputs.channel == 'beta' && 'Beta release' || 'Maintenance release') }}
     steps:
       - name: Checkout release branch
         uses: actions/checkout@v4
@@ -43,7 +52,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -51,42 +60,95 @@ jobs:
       - name: Run tests
         run: pnpm test
 
-      - name: Bump version and changelog
-        id: release
+      - name: Prepare release metadata
+        if: env.RELEASE_MODE != 'finalize'
         env:
-          RELEASE_CHANNEL: ${{ env.RELEASE_CHANNEL }}
           PR_TITLE: ${{ env.RELEASE_TITLE }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: node scripts/auto-release.mjs
 
-      - name: Commit release
+      - name: Resolve release metadata
+        id: release
+        shell: bash
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="v${VERSION}"
+          if [[ "$RELEASE_MODE" == "finalize" && "$VERSION" == *-* ]]; then
+            echo "Stable releases must use a stable version, got ${VERSION}" >&2
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Create stable release branch
+        if: env.RELEASE_MODE == 'prepare-stable'
+        shell: bash
         env:
-          VERSION: ${{ steps.release.outputs.version }}
-          RELEASE_TITLE: ${{ env.RELEASE_TITLE }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: git checkout -b "release/${TAG}"
+
+      - name: Commit release metadata
+        if: env.RELEASE_MODE != 'finalize'
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add CHANGELOG.md package.json packages/web/package.json packages/server/package.json packages/shared/package.json packages/site/package.json
-          git commit -m "Release v${VERSION}: ${RELEASE_TITLE}"
+          git commit -m "Prepare ${TAG} for ${RELEASE_CHANNEL} release"
 
-      - name: Push version commit and tag
+      - name: Push release branch
+        if: env.RELEASE_MODE != 'finalize'
+        shell: bash
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
-          git tag -a "$TAG" -m "Release $TAG"
-          git push origin "HEAD:${RELEASE_BRANCH}"
-          git push origin "$TAG"
+          if [[ "$RELEASE_MODE" == "beta" ]]; then
+            git push origin "HEAD:${RELEASE_BRANCH}"
+          else
+            git push origin "HEAD:release/${TAG}"
+          fi
 
-      - name: Publish GitHub release
+      - name: Show stable release pull request link
+        if: env.RELEASE_MODE == 'prepare-stable'
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          PR_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...release/${TAG}?expand=1"
+          echo "Open and merge the stable release pull request: ${PR_URL}"
+          {
+            printf '## Stable release %s\n\n' "$TAG"
+            printf 'Open and merge the [stable release pull request](%s).\n\n' "$PR_URL"
+            printf 'Merging it will tag and publish %s without pushing to protected main.\n\n' "$TAG"
+          } >> "$GITHUB_STEP_SUMMARY"
+          node scripts/extract-changelog.mjs "$TAG" > release-notes.md
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Tag and publish GitHub release
+        if: env.RELEASE_MODE == 'beta' || env.RELEASE_MODE == 'finalize'
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
-          VERSION: ${{ steps.release.outputs.version }}
-          RELEASE_CHANNEL: ${{ env.RELEASE_CHANNEL }}
         run: |
           node scripts/extract-changelog.mjs "$TAG" > release-notes.md
-          if [[ "$RELEASE_CHANNEL" == "stable" ]]; then
-            gh release create "$TAG" --title "MEDIA! $TAG" --notes-file release-notes.md --latest
+          git fetch origin --tags --force
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            git tag -a "$TAG" -m "Release $TAG"
+            git push origin "$TAG"
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [[ "$RELEASE_CHANNEL" == "beta" ]]; then
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "MEDIA! $TAG" --notes-file release-notes.md --prerelease --latest=false
+            else
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "MEDIA! $TAG" --notes-file release-notes.md --prerelease=false --latest
+            fi
           else
-            gh release create "$TAG" --title "MEDIA! $TAG" --notes-file release-notes.md --prerelease --latest=false
+            if [[ "$RELEASE_CHANNEL" == "beta" ]]; then
+              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "MEDIA! $TAG" --notes-file release-notes.md --verify-tag --prerelease --latest=false
+            else
+              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "MEDIA! $TAG" --notes-file release-notes.md --verify-tag --latest
+            fi
           fi
