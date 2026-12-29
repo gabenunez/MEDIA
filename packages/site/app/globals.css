@@ -350,7 +350,7 @@ h1 { text-wrap: balance; }
   color: var(--cyan);
 }
 .search-field:focus-within { outline: 2px solid var(--cyan); outline-offset: 2px; }
-.search-field input { min-width: 0; width: 100%; height: 44px; border: 0; outline: none; background: transparent; color: var(--text); }
+.search-field input { min-width: 0; width: 100%; height: 44px; border: 0; outline: none; background: transparent; color: var(--text); font-size: 16px; }
 .search-field input::placeholder { color: var(--muted); }
 .changelog-count { flex: none; color: var(--muted); font-size: 0.86rem; }
 .release-version { display: inline-flex; align-items: center; gap: 8px; }

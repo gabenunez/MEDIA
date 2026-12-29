@@ -835,6 +835,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun setEmbeddedSubtitle(index: Int): Boolean {
+            if (!nativePlayer.isActive() || index < -1) return false
+            runOnUiThread {
+                if (playbackInForeground) nativePlayer.selectEmbeddedSubtitle(index)
+            }
+            return true
+        }
+
+        @JavascriptInterface
         fun setSubtitles(subtitleUrl: String): Boolean {
             if (!nativePlayer.isActive()) return false
             runOnUiThread {

@@ -42,8 +42,8 @@ export function SettingsSection({
 
   if (!collapsible) {
     return (
-      <Card className={className} {...cardProps}>
-        <CardContent className="p-4 sm:p-5">
+      <Card className={cn("min-w-0", className)} {...cardProps}>
+        <CardContent className="min-w-0 p-4 sm:p-5">
           <div className="mb-4 flex items-start gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
               <Icon className="h-4 w-4" aria-hidden="true" />
@@ -63,7 +63,7 @@ export function SettingsSection({
                 ) : null}
               </div>
               {description ? (
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
+                <p className="mt-1 break-words text-sm leading-relaxed text-muted-foreground">{description}</p>
               ) : null}
             </div>
           </div>
@@ -80,8 +80,8 @@ export function SettingsSection({
   };
 
   return (
-    <Card className={className} {...cardProps}>
-      <CardContent className="p-4 sm:p-5">
+    <Card className={cn("min-w-0", className)} {...cardProps}>
+      <CardContent className="min-w-0 p-4 sm:p-5">
         <button
           type="button"
           aria-expanded={expanded}

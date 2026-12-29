@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { peekApiCache, seedApiCache } from "@/lib/api-cache";
+import { PROFILE_SWITCHED_EVENT } from "@/lib/profile-events";
 import {
   applyPendingHomeProgress,
   hasPendingHomeProgress,
@@ -55,6 +56,17 @@ export function useLiveHomeData(initialData: HomeData | null) {
     }
     void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+  }, [refresh]);
+
+  useEffect(() => {
+    const onProfileSwitched = () => {
+      latestRefresh.current += 1;
+      setData(null);
+      setLoaded(false);
+      void refresh();
+    };
+    window.addEventListener(PROFILE_SWITCHED_EVENT, onProfileSwitched);
+    return () => window.removeEventListener(PROFILE_SWITCHED_EVENT, onProfileSwitched);
   }, [refresh]);
 
   useEffect(() => {

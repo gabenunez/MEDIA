@@ -91,10 +91,6 @@ export function isUnderUnpackDir(sourcePath: string, downloadRoot: string): bool
   return isUnderDirNames(sourcePath, downloadRoot, UNPACK_DIR_NAMES);
 }
 
-export function isUnderFailedDir(sourcePath: string, downloadRoot: string): boolean {
-  return isUnderDirNames(sourcePath, downloadRoot, FAILED_DIR_NAMES);
-}
-
 /**
  * A download is only ready to alias once it is a real, complete file:
  *  - a regular file (not a dangling/symlinked placeholder),

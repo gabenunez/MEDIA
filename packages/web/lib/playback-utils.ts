@@ -1,5 +1,6 @@
 import type { StreamQuality } from "@/lib/api";
 import type { StreamInfo } from "@/lib/api";
+import type { MediaAudioTrack } from "@media-app/shared";
 import { hasJudderyHevcDecoder, nativeTvPlayerAvailable } from "@/lib/android-bridge";
 import {
   containerPrefersHlsRemux,
@@ -16,6 +17,54 @@ import {
 import { readStoredItemPlaybackQuality } from "@/lib/quality-selection-storage";
 
 export const PROGRESS_SAVE_MS = 10_000;
+
+const NATIVE_TV_RELIABLE_AUDIO_CODECS = new Set(["aac", "mp3", "mp4a", "ac3", "eac3"]);
+
+function isCommentaryTrack(track: MediaAudioTrack): boolean {
+  return /\b(commentary|descriptive|audio description)\b/i.test(track.title ?? "");
+}
+
+/** Codecs Android TV can switch inside an original direct-play session without transcoding. */
+export function isNativeTvDirectAudioTrack(track: MediaAudioTrack): boolean {
+  const codec = normalizeCodecName(track.codec);
+  return Boolean(codec && NATIVE_TV_RELIABLE_AUDIO_CODECS.has(codec));
+}
+
+/**
+ * Pick the primary audio track that an Android TV is most likely to decode
+ * directly. Prefer the file's default when it is already broadly supported;
+ * when the default is lossless or unusual, keep its language and channel
+ * layout by selecting a compatible embedded track instead of switching video.
+ */
+export function preferredNativeTvDirectAudioTrack(
+  tracks: readonly MediaAudioTrack[] | null | undefined,
+  preferredStreamIndex?: number | null,
+): MediaAudioTrack | null {
+  const list = tracks ?? [];
+  if (list.length === 0) return null;
+  const primary = list.find((track) => track.streamIndex === preferredStreamIndex) ??
+    list.find((track) => track.isDefault) ?? list[0];
+  const normalized = normalizeCodecName(primary.codec);
+  if (normalized && NATIVE_TV_RELIABLE_AUDIO_CODECS.has(normalized)) return primary;
+
+  const compatible = list.filter(isNativeTvDirectAudioTrack);
+  if (compatible.length === 0) return primary;
+
+  const primaryLanguage = primary.language?.trim().toLowerCase() || null;
+  return [...compatible].sort((left, right) => {
+    const commentaryDifference = Number(isCommentaryTrack(left)) - Number(isCommentaryTrack(right));
+    if (commentaryDifference !== 0) return commentaryDifference;
+    const leftLanguage = left.language?.trim().toLowerCase() || null;
+    const rightLanguage = right.language?.trim().toLowerCase() || null;
+    const languageDifference = Number(rightLanguage === primaryLanguage) - Number(leftLanguage === primaryLanguage);
+    if (languageDifference !== 0) return languageDifference;
+    const defaultDifference = Number(Boolean(right.isDefault)) - Number(Boolean(left.isDefault));
+    if (defaultDifference !== 0) return defaultDifference;
+    const channelDifference = (right.channels ?? 0) - (left.channels ?? 0);
+    if (channelDifference !== 0) return channelDifference;
+    return left.index - right.index;
+  })[0];
+}
 
 /** Completion always wins over a lagging final timeupdate/native state event. */
 export function resolveSavedProgressPositionMs({

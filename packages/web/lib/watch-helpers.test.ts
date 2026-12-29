@@ -10,6 +10,8 @@ import {
   resolveFallbackQuality,
   subtitleTrackCode,
   subtitleTrackDetail,
+  embeddedBitmapSubtitleOrdinal,
+  resolveBitmapSubtitleRoute,
   subtitleTrackTitle,
 } from "./watch-helpers.js";
 
@@ -154,5 +156,58 @@ describe("subtitle row labels", () => {
     expect(subtitleTrackCode(sub)).toBe("CC");
     expect(subtitleTrackTitle(sub)).toBe("Subtitle");
     expect(subtitleTrackDetail(sub)).toBe("Embedded");
+  });
+});
+
+describe("embeddedBitmapSubtitleOrdinal", () => {
+  const tracks = [
+    { id: 1, language: "English", source: "embedded" as const, kind: "bitmap" as const, streamIndex: 4 },
+    { id: 2, language: "English", source: "embedded" as const, kind: "text" as const },
+    { id: 3, language: "French", source: "embedded" as const, kind: "bitmap" as const, streamIndex: 6 },
+    { id: 4, language: "Commentary", source: "embedded" as const, kind: "bitmap" as const, streamIndex: 19 },
+    { id: 5, language: "English", source: "external" as const, kind: "bitmap" as const, streamIndex: 22 },
+  ];
+
+  it("maps embedded bitmap tracks to their native track ordinal in stream order", () => {
+    expect(embeddedBitmapSubtitleOrdinal(1, tracks)).toBe(0);
+    expect(embeddedBitmapSubtitleOrdinal(3, tracks)).toBe(1);
+    expect(embeddedBitmapSubtitleOrdinal(4, tracks)).toBe(2);
+  });
+
+  it("uses burn-in only for external bitmaps, text, or no selection", () => {
+    expect(embeddedBitmapSubtitleOrdinal(2, tracks)).toBeNull();
+    expect(embeddedBitmapSubtitleOrdinal(5, tracks)).toBeNull();
+    expect(embeddedBitmapSubtitleOrdinal(null, tracks)).toBeNull();
+  });
+});
+
+describe("resolveBitmapSubtitleRoute", () => {
+  const tracks = [
+    { id: 10, language: "English", source: "embedded" as const, kind: "bitmap" as const, streamIndex: 4 },
+    { id: 11, language: "English", source: "embedded" as const, kind: "bitmap" as const, streamIndex: 19 },
+    { id: 12, language: "English", source: "external" as const, kind: "bitmap" as const },
+    { id: 13, language: "English", source: "embedded" as const, kind: "text" as const, streamIndex: 3 },
+  ];
+
+  it("keeps supported embedded bitmap subtitles on native Direct Play", () => {
+    expect(resolveBitmapSubtitleRoute(11, tracks, true)).toEqual({
+      embeddedOrdinal: 1,
+      burnSubtitleId: null,
+    });
+  });
+
+  it("uses burn-in for external bitmaps and older TV builds", () => {
+    expect(resolveBitmapSubtitleRoute(12, tracks, true)).toEqual({
+      embeddedOrdinal: null,
+      burnSubtitleId: 12,
+    });
+    expect(resolveBitmapSubtitleRoute(11, tracks, false)).toEqual({
+      embeddedOrdinal: null,
+      burnSubtitleId: 11,
+    });
+    expect(resolveBitmapSubtitleRoute(13, tracks, true)).toEqual({
+      embeddedOrdinal: null,
+      burnSubtitleId: null,
+    });
   });
 });

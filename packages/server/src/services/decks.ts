@@ -6,7 +6,7 @@ import {
   libraries,
   mediaItems,
 } from "../db/schema.js";
-import { validateLibraryPath } from "../utils/paths.js";
+import { isPathUnderRoot, validateLibraryPath } from "../utils/paths.js";
 import { TILE_COLUMNS } from "./media-list.js";
 import { profileVisibilitySql, type ProfileRecord } from "./profiles.js";
 
@@ -20,10 +20,9 @@ export function parseDeckPaths(raw: string): string[] {
   }
 }
 
-export async function resolveDeckPaths(
-  db: DatabaseInstance,
+export function resolveDeckPaths(
   paths: string[],
-): Promise<{ valid: boolean; error?: string; resolvedPaths?: string[] }> {
+): { valid: boolean; error?: string; resolvedPaths?: string[] } {
   if (!paths.length) {
     return { valid: false, error: "At least one folder path is required" };
   }
@@ -182,12 +181,7 @@ function libraryNamesForPaths(
 
   for (const deckPath of deckPaths) {
     for (const lib of allLibraries) {
-      if (
-        path.resolve(deckPath) === path.resolve(lib.path) ||
-        path.resolve(deckPath).startsWith(path.resolve(lib.path) + path.sep)
-      ) {
-        names.add(lib.name);
-      }
+      if (isPathUnderRoot(lib.path, deckPath)) names.add(lib.name);
     }
   }
 
@@ -198,7 +192,7 @@ export async function createDeck(
   db: DatabaseInstance,
   data: { name: string; paths: string[]; sortOrder?: number },
 ) {
-  const resolved = await resolveDeckPaths(db, data.paths);
+  const resolved = resolveDeckPaths(data.paths);
   if (!resolved.valid || !resolved.resolvedPaths) {
     throw new Error(resolved.error ?? "Invalid deck paths");
   }
@@ -227,7 +221,7 @@ export async function updateDeck(
 
   let pathsJson = existing.paths;
   if (data.paths !== undefined) {
-    const resolved = await resolveDeckPaths(db, data.paths);
+    const resolved = resolveDeckPaths(data.paths);
     if (!resolved.valid || !resolved.resolvedPaths) {
       throw new Error(resolved.error ?? "Invalid deck paths");
     }
@@ -259,12 +253,7 @@ export function inferDeckTypes(
 
   for (const deckPath of paths) {
     for (const lib of librariesList) {
-      if (
-        path.resolve(deckPath) === path.resolve(lib.path) ||
-        path.resolve(deckPath).startsWith(path.resolve(lib.path) + path.sep)
-      ) {
-        types.add(lib.type as "movies" | "tv");
-      }
+      if (isPathUnderRoot(lib.path, deckPath)) types.add(lib.type as "movies" | "tv");
     }
   }
 

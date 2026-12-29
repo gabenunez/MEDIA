@@ -1,18 +1,5 @@
 export type SubtitleKind = "text" | "bitmap";
 
-export type SubtitleCodec =
-  | "ass"
-  | "ssa"
-  | "srt"
-  | "vtt"
-  | "mov_text"
-  | "hdmv_pgs_subtitle"
-  | "dvd_subtitle"
-  | "dvb_subtitle"
-  | "xsub"
-  | "vobsub"
-  | string;
-
 const BITMAP_SUBTITLE_CODECS = new Set([
   "hdmv_pgs_subtitle",
   "pgs",

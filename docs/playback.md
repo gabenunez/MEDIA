@@ -1,6 +1,6 @@
 # Playback, tracks, and subtitle rendering
 
-MEDIA! chooses the least expensive playback path the current client can actually decode. Direct play stays first, HLS remux is used when only the container or audio needs changing, and a full HLS transcode is reserved for incompatible video, bitmap subtitles, or an explicit quality tier.
+MEDIA! chooses the least expensive playback path the current client can actually decode. Direct play stays first, HLS remux is used when only the container or audio needs changing, and a full HLS transcode is reserved for incompatible video, external bitmap subtitles, or an explicit quality tier. Android TV app 1.5.60 decodes embedded PGS and VobSub directly in Media3 and sends the active profile with native media requests.
 
 ## Dynamic client capabilities
 
@@ -18,9 +18,9 @@ Native Android TV playback continues to use ExoPlayer's native codec path, which
 
 ### Native Android TV buffering
 
-Android TV sizes ExoPlayer's buffer from available heap and system memory. Original 4K streams start buffering at the saved playback position and normally need 8 seconds of video. On a slower connection, the TV can wait up to five extra seconds for more video, but stops waiting for the extra reserve 15 seconds after the player starts preparing the stream. It then continues filling the buffer during playback. A refill mid-movie can also build a larger reserve without making the viewer wait indefinitely. On devices with enough memory, UHD keeps a 160 MB allocator floor for large HLS segments and can buffer a minute or more within its byte limit. Low-RAM devices remain capped at 24 MiB. Starting with Android TV app 1.5.47, original 4K playback can read the next range in parallel and use a longer forward buffer when both the app heap and system memory have room. The TV measures memory when playback starts. The time cap can grow to 96 seconds, but the byte cap still stops loading earlier when needed. The startup threshold and memory limits under pressure stay the same. Progressive reads use bounded HTTP ranges with a 20 second socket read timeout and a 25 second budget across active I/O calls. Intentional pauses while the playback buffer is full do not count. When native recovery restarts an HLS stream at the current position, MEDIA! stops the superseded remux session first so old encoders do not compete with the replacement.
+Android TV sizes ExoPlayer's buffer from available heap and system memory. Original 4K streams start buffering at the saved playback position and normally need 8 seconds of video. On a slower connection, the TV can wait up to five extra seconds for more video, but stops waiting for the extra reserve 15 seconds after the player starts preparing the stream. It then continues filling the buffer during playback. A refill mid-movie can also build a larger reserve without making the viewer wait indefinitely. On devices with enough memory, UHD keeps a 160 MB allocator floor for large HLS segments and can buffer a minute or more within its byte limit. Low-RAM devices remain capped at 24 MiB. Starting with Android TV app 1.5.47, original 4K playback can read the next range in parallel and use a longer forward buffer when both the app heap and system memory have room. Android TV app 1.5.60 keeps up to three adjacent ranges in flight and refills both queued ranges as soon as one moves into the player buffer, so the network connection stays productive while cached bytes drain. The TV reserves 24 MiB outside ExoPlayer's allocator for those ranges. The time cap can grow to 96 seconds, but the byte cap still stops loading earlier when needed. The startup threshold and memory limits under pressure stay the same. Progressive reads use bounded HTTP ranges with a 20 second socket read timeout and a 25 second budget across active I/O calls. Intentional pauses while the playback buffer is full do not count. When native recovery restarts an HLS stream at the current position, MEDIA! stops the superseded remux session first so old encoders do not compete with the replacement.
 
-Direct 4K playback tops up earlier once there is both time and memory to refill. A slow refill can continue as long as playable video is arriving. Short underruns no longer start a second stream that sends the same 4K video. The updated Media3 extractor handles HEVC segment boundaries when HLS is needed for compatibility.
+Direct 4K playback tops up earlier once there is both time and memory to refill. A slow refill can continue as long as playable video is arriving. Short underruns no longer start a second stream that sends the same 4K video. On Android TV, an original stream stays on Direct Play after a decoder or buffer error instead of switching to HLS mid-playback. The updated Media3 extractor handles HEVC segment boundaries when HLS is selected explicitly.
 
 ## Watch parties on the web
 
@@ -36,7 +36,7 @@ A party covers one movie or episode at a time and is available in the browser. T
 
 ## Audio tracks
 
-Every audio stream reported by `ffprobe` is listed in the player. The desktop web player shows an audio button only when the file has more than one selectable track. Android TV exposes the same tracks in its Audio drawer.
+Every audio stream reported by `ffprobe` is listed in the player. The desktop web player shows an audio button only when the file has more than one selectable track. Android TV exposes the same tracks in its Audio drawer. Before original playback starts on Android TV, MEDIA! chooses a compatible embedded track when the file's primary track may need an unavailable hardware decoder. For example, an English AC3 5.1 track is preferred over a TrueHD primary track so the original video can stay on Direct Play. The Direct Play audio menu hides tracks the TV cannot switch without transcoding, and the native player rejects unsupported overrides before they reach MediaCodec. A rejected switch leaves the current audio playing on the original stream instead of falling back to HLS.
 
 When transcoding is enabled, selecting another track restarts at the current position with the chosen stream:
 
@@ -61,6 +61,10 @@ ASS/SSA is converted into styled WebVTT rather than flattened to plain text. The
 
 User appearance settings still control overall size, font, color, opacity, background, and edge treatment unless the authored subtitle supplies a more specific style. The web DOM overlay renders the full generated style set; native player support for advanced WebVTT CSS classes can vary by platform.
 
+Online subtitle search ranks results against the selected video before showing them. An OpenSubtitles file-hash match is marked **Exact file match**. Other results are scored by release name, source, resolution, video codec, edition, release group, and the frame rate reported by the provider; results with a conflicting frame rate are labeled and moved to the bottom. The picker separates recommended matches from other results and explains the evidence. When none of the results is a strong match, every available option stays visible under **No strong match found**, and Android TV focuses the first result so it can be selected with the remote. Search and track-list responses are never cached, so a previous empty response cannot hide a new result or a downloaded subtitle. Providers do not return subtitle duration before download, so a recommendation is still an estimate until you try it.
+
+After a subtitle downloads, MEDIA! compares its last timed cue with the video runtime. The picker displays a warning when the subtitle ends far earlier or runs well past the end of the video, which can indicate a different episode, cut, or frame rate. The check allows a credit-sized ending gap. It does not detect a small constant timing offset, so use the player's subtitle timing controls for fine adjustments.
+
 ## Bitmap subtitles
 
 Bitmap subtitle codecs cannot be represented as WebVTT text. MEDIA! detects these formats and exposes them as explicit bitmap tracks:
@@ -69,13 +73,15 @@ Bitmap subtitle codecs cannot be represented as WebVTT text. MEDIA! detects thes
 - External PGS `.sup` files.
 - External VobSub pairs with matching `.idx` and `.sub` files.
 
-Selecting a bitmap track starts an HLS transcode at the current position and burns the bitmap into the video with FFmpeg's overlay filter. The selected stream is marked on the HLS session, and hardware encoders receive the same filtered input as the CPU encoder. Bitmap subtitles need transcoding enabled; the player explains this instead of silently hiding the track.
+On Android TV app 1.5.60, selecting an embedded PGS or VobSub track enables Media3's native bitmap subtitle renderer on the existing Direct Play stream. This keeps original 4K video and audio running without starting an HLS transcode.
+
+For external bitmap files, web playback, and older Android TV builds, selecting a bitmap track starts an HLS transcode at the current position and burns the bitmap into the video with FFmpeg's overlay filter. The selected stream is marked on the HLS session, and hardware encoders receive the same filtered input as the CPU encoder. Bitmap burn-in needs transcoding enabled; the player explains this instead of silently hiding the track.
 
 Bitmap burn-in has intentional limitations:
 
 - Timing and positioning are baked into the encoded video, so the in-player subtitle offset controls are hidden.
-- Selecting or clearing a bitmap track restarts the stream at the current playback position.
-- Burned bitmap output goes through the normal CPU or hardware H.264 encoder path.
+- Burn-in selection or clearing restarts the stream at the current playback position. Native embedded bitmap switching does not restart.
+- Burned bitmap output goes through the normal CPU or hardware H.264 encoder path. Burn-in startup waits for one verified segment and gives CPU encoding a longer startup window.
 
 ## Intro and credits detection
 
@@ -89,7 +95,7 @@ Movie credits inference samples the final 10% of the file, capped at 15 minutes.
 
 For recap-style shows whose clips change every episode, such as Dance Moms, a season with no recurring audio intro falls back to reading the opening on-screen lower-thirds. Text such as PREVIOUSLY ON and COMING UP is confirmed with OCR, and the pre-roll block is saved as the episode intro. This OCR fallback uses Tesseract when it is available and is included in the Docker image.
 
-Analysis runs in the background, one file at a time, at low process priority. It pauses while media is streaming and throttles itself during thumbnail work. The player highlights detected intros and credits on the seek bar. On Android TV, Skip theme appears automatically when the intro starts. It takes focus if the seek bar is hidden, so OK skips straight to the end of the theme. The prompt fades once 25% of the title has played. When episode credits start, the animated next-episode card offers Play now and Cancel. Back dismisses the card. If a scene follows the credits, the card waits for your choice and does not auto-advance. Movies and the last available episode do not show a next-episode card.
+Analysis runs in the background, one file at a time, at low process priority. It pauses while media is streaming and throttles itself during thumbnail work. The player highlights detected intros and credits on the seek bar. On Android TV, Skip theme appears automatically when the intro starts. It takes focus if the seek bar is hidden, so OK skips straight to the end of the theme. The focused button fills with accent color and shows the destination time, and skipping does not open controls that were hidden. The prompt fades once 25% of the title has played. When episode credits start, the animated next-episode card offers Play now and Cancel. Back dismisses the card. If a scene follows the credits, the card waits for your choice and does not auto-advance. Movies and the last available episode do not show a next-episode card.
 
 Completed IntroDB checks and local marker results are stored per file in the catalog database. Restarts and upgrades resume only unfinished or changed files. Regular staged installs share the original install's data directory, and Docker installs keep the same database in the mounted `/data` volume.
 

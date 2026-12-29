@@ -322,6 +322,23 @@ export interface SubtitleTrack {
   streamIndex?: number | null;
 }
 
+export type SubtitleMatchConfidence =
+  | "exact"
+  | "strong"
+  | "possible"
+  | "unverified"
+  | "mismatch";
+
+export type SubtitleTimingVerdict = "unknown" | "within-range" | "ends-early" | "ends-late";
+
+export interface SubtitleTimingAssessment {
+  verdict: SubtitleTimingVerdict;
+  subtitleEndMs: number | null;
+  videoDurationMs: number | null;
+  /** Subtitle end minus video duration: negative ends early, positive runs late. */
+  differenceMs: number | null;
+}
+
 export interface SubtitleSearchResult {
   id: string;
   fileId: number;
@@ -335,6 +352,11 @@ export interface SubtitleSearchResult {
   provider?: "opensubtitles" | "wyzie";
   sourceLabel?: string;
   downloadToken: string;
+  /** Evidence-based estimate of how likely this subtitle fits this video file. */
+  matchConfidence: SubtitleMatchConfidence;
+  matchScore: number;
+  /** Short, user-facing reasons behind the match confidence. */
+  matchReasons: string[];
 }
 
 export interface HomePlayTarget {
@@ -941,7 +963,7 @@ export const api = {
       tracks: SubtitleTrack[];
       opensubtitlesConfigured: boolean;
       wyzieConfigured: boolean;
-    }>(`/api/subtitles/list?fileId=${fileId}&type=${type}`),
+    }>(`/api/subtitles/list?fileId=${fileId}&type=${type}`, { cache: "no-store" }),
   searchSubtitles: (fileId: number, type: "movie" | "episode", languages = "en") =>
     fetchApi<{
       results: SubtitleSearchResult[];
@@ -954,6 +976,7 @@ export const api = {
       };
     }>(
       `/api/subtitles/search?fileId=${fileId}&type=${type}&languages=${encodeURIComponent(languages)}`,
+      { cache: "no-store" },
     ),
   downloadSubtitle: (data: {
     fileId: number;
@@ -961,7 +984,12 @@ export const api = {
     provider?: "opensubtitles" | "wyzie";
     downloadToken: string;
   }) =>
-    fetchApi<{ success: boolean; track: SubtitleTrack }>("/api/subtitles/download", {
+    fetchApi<{
+      success: boolean;
+      track: SubtitleTrack;
+      /** Post-download runtime comparison; absent on older servers. */
+      timing?: SubtitleTimingAssessment;
+    }>("/api/subtitles/download", {
       method: "POST",
       body: JSON.stringify(data),
     }),

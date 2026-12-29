@@ -105,14 +105,6 @@ const BACKEND_SPECS: Record<HardwareBackend, BackendSpec> = {
   },
 };
 
-export const HARDWARE_BACKENDS: readonly HardwareBackend[] = [
-  "videotoolbox",
-  "vaapi",
-  "qsv",
-  "nvenc",
-  "amf",
-];
-
 const runtimeFailures = new Map<HardwareBackend, string>();
 let capabilityCache: {
   key: string;

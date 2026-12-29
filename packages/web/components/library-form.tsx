@@ -185,6 +185,7 @@ export function LibraryForm({
                 aria-pressed={type === option}
                 variant={type === option ? "default" : "outline"}
                 size="sm"
+                className="h-11 sm:h-9"
                 onClick={() => chooseType(option)}
               >
                 {option === "movies" ? <Film /> : <Tv />}

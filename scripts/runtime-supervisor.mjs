@@ -21,6 +21,8 @@ import {
   reloadGateway,
   resolveConfigDir,
   resolveReleasePorts,
+  resolveRuntimeFailoverCooldownMs,
+  resolveRuntimeFailoverTimeoutMs,
   runtimePaths,
   sleep,
   startSlotSupervisor,
@@ -360,11 +362,22 @@ function fallbackCandidates(state, failedSlot) {
   const candidates = [];
   const seen = new Set();
   const opposite = failedSlot === "blue" ? "green" : "blue";
-  const failedReleaseDir = state.slots?.[failedSlot]?.releaseDir || null;
-  const add = (slotHint, entry, prefixHint, allowRoot = false) => {
+  const failedEntry = state.slots?.[failedSlot] || null;
+  const failedReleaseDir = failedEntry?.releaseDir || null;
+  const stagedReleaseRoot = path.resolve(PATHS.releasesDir) + path.sep;
+  const activeReleaseIsStaged = Boolean(
+    failedReleaseDir && path.resolve(failedReleaseDir).startsWith(stagedReleaseRoot),
+  );
+  const add = (slotHint, entry, prefixHint, allowRoot = false, allowSameRelease = false) => {
     if (!entry?.releaseDir || !hasReleaseBuild(entry.releaseDir)) return;
-    if (!allowRoot && entry.releaseDir === ROOT) return;
-    if (entry.releaseDir === failedReleaseDir) return;
+    if (!allowRoot && path.resolve(entry.releaseDir) === path.resolve(ROOT)) return;
+    if (
+      !allowSameRelease &&
+      failedReleaseDir &&
+      path.resolve(entry.releaseDir) === path.resolve(failedReleaseDir)
+    ) {
+      return;
+    }
     const slot = slotHint && slotHint !== failedSlot && SLOT_NAMES.includes(slotHint)
       ? slotHint
       : opposite;
@@ -384,6 +397,18 @@ function fallbackCandidates(state, failedSlot) {
       ),
     });
   };
+  if (activeReleaseIsStaged) {
+    // A fresh process in the opposite slot can recover a transient failure of
+    // the immutable active release. If that still fails, continue with the
+    // older staged releases below. Never fall back to the mutable root checkout.
+    add(
+      opposite,
+      failedEntry,
+      failedEntry?.publicPrefix ?? state.publicPrefix ?? config.publicPrefix,
+      false,
+      true,
+    );
+  }
   add(
     state.previous?.slot,
     state.previous,
@@ -421,8 +446,14 @@ function fallbackCandidates(state, failedSlot) {
       // release scan is best effort
     }
   }
-  // The root checkout can contain stale compiled artifacts after syncRootFromRelease.
-  // Use it only after every staged release has been considered.
+  if (activeReleaseIsStaged) {
+    // Once an installation has moved to versioned releases, never fall back to the
+    // mutable root checkout. Its compiled artifacts can lag behind copied source files.
+    return candidates;
+  }
+
+  // Legacy installations have no versioned active release. Only in that state may the
+  // root checkout be tried, and only after every staged release has been considered.
   add(
     state.previous?.slot,
     state.previous,
@@ -435,19 +466,6 @@ function fallbackCandidates(state, failedSlot) {
     state.slots?.[opposite]?.publicPrefix,
     true,
   );
-  if (failedSlot && hasReleaseBuild(ROOT) && state.slots?.[failedSlot]?.releaseDir !== ROOT) {
-    add(
-      opposite,
-      {
-        releaseId: `root-${readPackageVersion(ROOT) || "current"}`,
-        releaseDir: ROOT,
-      },
-      state.previous?.releaseDir === ROOT
-        ? state.previous.publicPrefix
-        : config.publicPrefix,
-      true,
-    );
-  }
   return candidates;
 }
 
@@ -571,8 +589,8 @@ async function superviseSlots() {
   }
   unhealthySince ||= now;
 
-  const timeoutMs = Math.max(5, Number(process.env.MEDIA_FAILOVER_TIMEOUT_SECONDS || 30)) * 1000;
-  const cooldownMs = Math.max(5, Number(process.env.MEDIA_FAILOVER_COOLDOWN_SECONDS || 15)) * 1000;
+  const timeoutMs = resolveRuntimeFailoverTimeoutMs(process.env.MEDIA_FAILOVER_TIMEOUT_SECONDS);
+  const cooldownMs = resolveRuntimeFailoverCooldownMs(process.env.MEDIA_FAILOVER_COOLDOWN_SECONDS);
   if (
     now - unhealthySince >= timeoutMs &&
     now - lastFailoverAttemptAt >= cooldownMs
@@ -673,8 +691,10 @@ pruneLogs();
 const logPruneTimer = setInterval(pruneLogs, 24 * 60 * 60 * 1000);
 logPruneTimer.unref();
 
+let supervisionInProgress = false;
 const timer = setInterval(async () => {
-  if (shuttingDown) return;
+  if (shuttingDown || supervisionInProgress) return;
+  supervisionInProgress = true;
   try {
     await ensureGateway();
     await superviseSlots();
@@ -685,6 +705,8 @@ const timer = setInterval(async () => {
       "MEDIA! runtime supervision tick failed:",
       err instanceof Error ? err.stack : err,
     );
+  } finally {
+    supervisionInProgress = false;
   }
 }, 1_000);
 

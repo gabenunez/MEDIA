@@ -22,7 +22,6 @@ import {
   Play,
   Search,
   SlidersHorizontal,
-  Subtitles,
   XCircle,
 } from "lucide-react";
 import {
@@ -389,7 +388,7 @@ export function SettingsClient({
   }
 
   return (
-    <div className="space-y-5" data-settings-studio="" data-settings-tab={activeStudioTab}>
+    <div className="min-w-0 space-y-5" data-settings-studio="" data-settings-tab={activeStudioTab}>
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-primary">
@@ -404,11 +403,11 @@ export function SettingsClient({
         </div>
       </header>
 
-      <div className="settings-studio-sticky z-20 flex items-center gap-2 rounded-2xl bg-card/90 p-1.5 shadow-[0_18px_46px_rgba(0,0,0,0.22)] ring-1 ring-border/50 backdrop-blur-xl">
+      <div className="settings-studio-sticky z-20 flex flex-col gap-2 rounded-2xl bg-card/90 p-1.5 shadow-[0_18px_46px_rgba(0,0,0,0.22)] ring-1 ring-border/50 backdrop-blur-xl md:flex-row md:items-center">
         <nav
           role="tablist"
           aria-label="Settings sections"
-          className="scrollbar-hide flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+          className="grid w-full grid-cols-2 gap-1 md:flex md:min-w-0 md:flex-1 md:items-center md:overflow-x-auto"
         >
           {SETTINGS_STUDIO_TABS.map((tab) => {
             const Icon = SETTINGS_STUDIO_ICONS[tab.id];
@@ -425,7 +424,7 @@ export function SettingsClient({
                 onClick={() => selectStudioTab(tab.id)}
                 onKeyDown={(event) => handleStudioTabKeyDown(event, tab.id)}
                 className={cn(
-                  "inline-flex h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                  "inline-flex h-11 min-w-0 items-center justify-start gap-2 rounded-xl px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 sm:px-3.5 md:h-10 md:shrink-0 md:justify-center",
                   active
                     ? "bg-primary text-primary-foreground shadow-[0_10px_26px_hsl(var(--primary)/0.18)]"
                     : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
@@ -449,7 +448,7 @@ export function SettingsClient({
               const sectionId = event.target.value;
               if (sectionId) jumpToStudioSection(sectionId);
             }}
-            className="h-full w-full appearance-none rounded-xl bg-muted/35 py-0 pl-8 pr-8 text-xs text-muted-foreground outline-none transition-colors hover:bg-muted/50 focus:bg-muted/55 focus:ring-2 focus:ring-primary/55"
+            className="h-full w-full appearance-none rounded-xl bg-muted/35 py-0 pl-8 pr-8 text-base text-muted-foreground sm:text-xs outline-none transition-colors hover:bg-muted/50 focus:bg-muted/55 focus:ring-2 focus:ring-primary/55"
           >
             <option value="">Jump to setting</option>
             {SETTINGS_STUDIO_TABS.map((tab) => (
@@ -485,8 +484,8 @@ export function SettingsClient({
         data-settings-panel="libraries"
         hidden={activeStudioTab !== "libraries"}
       >
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.82fr)]">
-          <div id="media-libraries" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.82fr)]">
+          <div id="media-libraries" tabIndex={-1} className="min-w-0 settings-studio-jump-target focus:outline-none">
             <Card className="min-h-[10rem]">
               <CardContent className="p-4 sm:p-5">
                 {initialLoad ? (
@@ -500,7 +499,7 @@ export function SettingsClient({
               </CardContent>
             </Card>
           </div>
-          <div id="library-decks" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
+          <div id="library-decks" tabIndex={-1} className="min-w-0 settings-studio-jump-target focus:outline-none">
             <Card className="min-h-[8rem]">
               <CardContent className="p-4 sm:p-5">
                 {initialLoad ? (
@@ -552,7 +551,7 @@ export function SettingsClient({
                 hardwareDirty.current = true;
                 setHardwareAcceleration(event.target.value as HardwareAccelerationBackend);
               }}
-              className="flex h-11 w-full rounded-xl bg-muted/45 px-3.5 py-2 text-sm text-foreground outline-none focus:bg-muted/60 focus:ring-2 focus:ring-primary/55"
+              className="flex h-11 w-full rounded-xl bg-muted/45 px-3.5 py-2 text-base text-foreground outline-none focus:bg-muted/60 sm:text-sm focus:ring-2 focus:ring-primary/55"
             >
               {HARDWARE_ACCELERATION_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -665,8 +664,8 @@ export function SettingsClient({
         data-settings-panel="connections"
         hidden={activeStudioTab !== "connections"}
       >
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.82fr)]">
-          <div className="space-y-4">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.82fr)]">
+          <div className="min-w-0 space-y-4">
             <div className="settings-studio-jump-target">
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={4} />
@@ -674,7 +673,7 @@ export function SettingsClient({
                 <ApiKeysSettings settings={settings} onChange={() => loadSettings()} />
               ) : null}
             </div>
-            <div id="reverse-proxy" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
+            <div id="reverse-proxy" tabIndex={-1} className="min-w-0 settings-studio-jump-target focus:outline-none">
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={2} />
               ) : settings ? (
@@ -726,7 +725,7 @@ export function SettingsClient({
               ) : null}
             </div>
           </div>
-          <div id="import-from-plex" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
+          <div id="import-from-plex" tabIndex={-1} className="min-w-0 settings-studio-jump-target focus:outline-none">
             <SettingsSection
               icon={History}
               title="Import from Plex"
@@ -772,9 +771,9 @@ export function SettingsClient({
                       value={plexPath}
                       onChange={(e) => setPlexPath(e.target.value)}
                       placeholder="Optional (auto-detect when empty)"
-                      className="font-mono text-xs"
+                      className="font-mono text-base sm:text-xs"
                     />
-                    <p className="text-xs text-muted-foreground">
+                    <p className="break-words text-xs text-muted-foreground">
                       Usually{" "}
                       <span className="font-mono">
                         …/Plex Media Server/Plug-in Support/Databases/com.plexapp.plugins.library.db
@@ -882,8 +881,8 @@ export function SettingsClient({
         data-settings-panel="system"
         hidden={activeStudioTab !== "system"}
       >
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.48fr)_minmax(300px,0.8fr)]">
-          <div className="space-y-4">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.48fr)_minmax(300px,0.8fr)]">
+          <div className="min-w-0 space-y-4">
             <div id="updates" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               {initialLoad ? <SettingsStudioLoadingCard lines={3} /> : <UpdateManager />}
             </div>
@@ -941,6 +940,7 @@ export function SettingsClient({
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button
                         size="sm"
+                        className="h-11 sm:h-9"
                         onClick={handleSavePassword}
                         disabled={
                           savingPassword ||
@@ -958,12 +958,13 @@ export function SettingsClient({
                           <Button
                             variant="outline"
                             size="sm"
+                            className="h-11 sm:h-9"
                             onClick={handleRemovePassword}
                             disabled={savingPassword || !currentPassword.trim()}
                           >
                             Remove password
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={handleLogout}>
+                          <Button variant="ghost" size="sm" className="h-11 sm:h-9" onClick={handleLogout}>
                             <LogOut className="mr-2 h-4 w-4" />
                             Sign out
                           </Button>
@@ -979,7 +980,7 @@ export function SettingsClient({
               </SettingsSection>
             </div>
           </div>
-          <div id="system-status" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
+          <div id="system-status" tabIndex={-1} className="min-w-0 settings-studio-jump-target focus:outline-none">
             {initialLoad ? (
               <SettingsStudioLoadingCard lines={3} />
             ) : settings ? (

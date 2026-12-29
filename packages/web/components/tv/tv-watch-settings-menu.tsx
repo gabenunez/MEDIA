@@ -134,40 +134,6 @@ export function TvWatchDrawer({
   );
 }
 
-export function TvWatchMenuPanel({
-  title,
-  description,
-  children,
-  className,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <TvWatchSideSheet>
-      <aside
-        data-tv-watch-menu=""
-        className={cn("flex h-full min-h-0 flex-col", className)}
-      >
-        <div
-          data-tv-watch-menu-header=""
-          className="shrink-0 border-b border-white/10 px-4 py-3"
-        >
-          <h2 className="watch-title truncate text-lg">{title}</h2>
-          {description ? (
-            <p className="mt-0.5 truncate text-sm text-white/55">{description}</p>
-          ) : null}
-        </div>
-        <div data-tv-scroll-viewport="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
-          {children}
-        </div>
-      </aside>
-    </TvWatchSideSheet>
-  );
-}
-
 export function TvWatchMenuSectionLabel({ children }: { children: ReactNode }) {
   return (
     <p className="tv-watch-menu-section-label px-1 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground first:pt-0">

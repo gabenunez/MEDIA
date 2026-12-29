@@ -2,6 +2,8 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type UserProfile } from "@/lib/api";
+import { invalidateApiCache, peekApiCache, seedApiCache } from "@/lib/api-cache";
+import { PROFILE_SWITCHED_EVENT } from "@/lib/profile-events";
 import { ProfileProvider, useProfiles } from "./profile-provider";
 
 const avatarCache = vi.hoisted(() => ({
@@ -63,6 +65,7 @@ function ProfileSwitchProbe() {
 }
 
 afterEach(() => {
+  invalidateApiCache();
   avatarCache.preloadProfileAvatar.mockClear();
   vi.restoreAllMocks();
   document.body.replaceChildren();
@@ -121,6 +124,48 @@ describe("ProfileProvider switching", () => {
       });
       expect(container.textContent).toContain("Maya:selected");
     } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
+
+  it("clears cached profile data and stops native playback before announcing a switch", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const stop = vi.fn();
+    const raiseWebOverlay = vi.fn();
+    vi.stubGlobal("MediaAndroid", { stop, raiseWebOverlay });
+    vi.spyOn(api, "getProfiles").mockResolvedValue({
+      profiles: [mainProfile, mayaProfile],
+      currentProfileId: 1,
+      selected: true,
+    });
+    vi.spyOn(api, "switchProfile").mockResolvedValue({
+      success: true,
+      profile: mayaProfile,
+    });
+    seedApiCache("home", { oldAccount: true }, 60_000);
+    const switched: number[] = [];
+    const onSwitched = (event: Event) => {
+      switched.push((event as CustomEvent<{ profileId: number }>).detail.profileId);
+    };
+    window.addEventListener(PROFILE_SWITCHED_EVENT, onSwitched);
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(ProfileProvider, null, createElement(ProfileSwitchProbe)));
+      });
+      await act(async () => { await Promise.resolve(); });
+      await act(async () => { container.querySelector("button")?.click(); });
+
+      expect(peekApiCache("home")).toBeUndefined();
+      expect(stop).toHaveBeenCalledOnce();
+      expect(raiseWebOverlay).toHaveBeenCalledOnce();
+      expect(switched).toEqual([2]);
+    } finally {
+      window.removeEventListener(PROFILE_SWITCHED_EVENT, onSwitched);
       await act(async () => root.unmount());
       vi.unstubAllGlobals();
     }

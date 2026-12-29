@@ -308,15 +308,6 @@ export async function streamRoutes(
     };
   }
 
-  async function resolveSourceHeight(
-    file: StreamFile,
-    probeIn?: Awaited<ReturnType<typeof probeFile>>,
-  ): Promise<number | null> {
-    if (file.height) return file.height;
-    const probe = probeIn ?? (await probeFile(file.filePath));
-    return probe?.height ?? null;
-  }
-
   async function resolvePlaybackTitle(
     fileId: number,
     type: "movie" | "episode",
@@ -883,10 +874,10 @@ export async function streamRoutes(
         // Continue the same segment sequence. A fresh clear resets the
         // playlist under a client that is still requesting the old index.
         const resume = isResume ? prepareHlsResume(outputDir) : null;
-        // New sessions: 2 segments (~12s) so the client can start sooner and
-        // keep buffering. Resume after a dead encode: 1 segment is enough to
-        // re-enter the playlist without another ~24s cold wait.
-        const minSegments = isResume ? 1 : 2;
+        // New sessions normally wait for 2 segments so the buffer starts
+        // comfortably. Bitmap burn-in is much slower than copy/remux, so it
+        // starts from the first verified segment and gets a longer startup budget.
+        const minSegments = isResume || burnedSubtitle ? 1 : 2;
         let ready = true;
         if (hlsQuality === "remux") {
           const remuxSession = startHlsRemux(
@@ -919,7 +910,7 @@ export async function streamRoutes(
             dynamicRange: probe?.dynamicRange,
             resume,
             transcoding: config.transcoding,
-            timeoutMs: 90_000,
+            timeoutMs: burnedSubtitle ? 180_000 : 90_000,
             minSegments,
             allowHardware: !isResume,
             burnSubtitle: burnedSubtitle?.input ?? null,
@@ -929,11 +920,11 @@ export async function streamRoutes(
         }
         session.lastServedSegmentIndex = lastServed;
         if (!ready) {
-          stopHlsSession(sessionId);
           const logPath = path.join(outputDir, "ffmpeg.log");
           const logTail = fs.existsSync(logPath)
             ? fs.readFileSync(logPath, "utf-8").slice(-2000)
             : "";
+          stopHlsSession(sessionId);
           request.log.error({ sessionId, logTail }, "Transcoding failed to start");
           return reply.status(500).send({ error: "Transcoding failed to start" });
         }

@@ -30,10 +30,3 @@ export function parsePagination(query: {
   );
   return { page, limit };
 }
-
-/** Parse a numeric route param, returning null when it is not a valid id. */
-export function parseIdParam(value: string | undefined): number | null {
-  if (value == null) return null;
-  const id = parseInt(value, 10);
-  return Number.isFinite(id) && id > 0 ? id : null;
-}

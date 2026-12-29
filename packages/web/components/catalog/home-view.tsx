@@ -457,7 +457,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
           continueWatching.length > 0 ||
           recentlyAdded.length > 0 ||
           pendingTiles.length > 0) && (
-        <TvRow title="Browse" icon={<Layers />} className="tv-home-browse-shelf" homeShelf>
+        <TvRow title="Browse" className="tv-home-browse-shelf" homeShelf>
           {continueWatching.length > 0 && (
             <TvBrowseCard
               href={routes.continueWatching()}

@@ -389,16 +389,9 @@ export const scanJobs = sqliteTable("scan_jobs", {
 });
 
 export type Profile = typeof profiles.$inferSelect;
-export type ProfileTitleExclusion = typeof profileTitleExclusions.$inferSelect;
-export type ProfileWatchedItem = typeof profileWatchedItems.$inferSelect;
 export type Library = typeof libraries.$inferSelect;
 export type MediaItem = typeof mediaItems.$inferSelect;
-export type TvSeason = typeof tvSeasons.$inferSelect;
-export type TvEpisode = typeof tvEpisodes.$inferSelect;
-export type MovieFile = typeof movieFiles.$inferSelect;
 export type Subtitle = typeof subtitles.$inferSelect;
-export type WatchProgress = typeof watchProgress.$inferSelect;
 export type PlaybackMarkerRow = typeof playbackMarkers.$inferSelect;
 export type Favorite = typeof favorites.$inferSelect;
-export type ScanJob = typeof scanJobs.$inferSelect;
 export type LibraryDeck = typeof libraryDecks.$inferSelect;

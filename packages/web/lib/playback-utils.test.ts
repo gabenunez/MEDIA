@@ -34,6 +34,8 @@ import {
   resolveWatchSessionQuality,
   resolvePlaybackStartSeconds,
   resolvePlaybackStream,
+  preferredNativeTvDirectAudioTrack,
+  isNativeTvDirectAudioTrack,
   resolveSavedProgressPositionMs,
   nextEpisodeArtworkPaths,
   previewPathForWatchItem,
@@ -369,6 +371,54 @@ describe("resolvePlaybackStream with browser HEVC", () => {
       hlsQuality: "remux",
       audioCompatNotice: null,
     });
+  });
+});
+
+describe("preferredNativeTvDirectAudioTrack", () => {
+  const tracks = [
+    {
+      index: 0, streamIndex: 1, language: "eng", codec: "truehd", channels: 8,
+      channelLayout: "7.1", isDefault: true,
+    },
+    {
+      index: 1, streamIndex: 2, language: "eng", codec: "ac3", channels: 6,
+      channelLayout: "5.1(side)", isDefault: true,
+    },
+    {
+      index: 2, streamIndex: 3, language: "eng", title: "Commentary", codec: "ac3",
+      channels: 2, channelLayout: "stereo", isDefault: false,
+    },
+  ] as const;
+
+  it("selects the compatible 5.1 AC3 track for a TrueHD primary track", () => {
+    expect(preferredNativeTvDirectAudioTrack(tracks, 1)?.index).toBe(1);
+  });
+
+  it("keeps a primary track that Android TV can decode directly", () => {
+    expect(preferredNativeTvDirectAudioTrack([tracks[1], tracks[2]], 2)?.index).toBe(1);
+  });
+
+  it("identifies only codecs the native direct-play menu can switch safely", () => {
+    expect(isNativeTvDirectAudioTrack(tracks[1])).toBe(true);
+    expect(isNativeTvDirectAudioTrack(tracks[2])).toBe(true);
+    expect(isNativeTvDirectAudioTrack(tracks[0])).toBe(false);
+    expect(isNativeTvDirectAudioTrack({ ...tracks[1], codec: "dts" })).toBe(false);
+  });
+
+  it("keeps the primary track when no compatible embedded track exists", () => {
+    expect(preferredNativeTvDirectAudioTrack([tracks[0]], 1)?.index).toBe(0);
+  });
+
+  it("avoids commentary and keeps the primary language when choosing a fallback", () => {
+    const tracksWithLanguages = [
+      tracks[0],
+      { ...tracks[2], index: 1, streamIndex: 2, title: "Director commentary", isDefault: false },
+      { ...tracks[2], index: 2, streamIndex: 3, title: "Spanish", language: "spa", isDefault: true },
+    ];
+    const english = preferredNativeTvDirectAudioTrack(tracksWithLanguages, 1);
+    expect(english?.index).toBe(2);
+    expect(english?.language).toBe("spa");
+    expect(english?.title).toBe("Spanish");
   });
 });
 

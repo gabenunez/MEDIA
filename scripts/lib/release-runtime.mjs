@@ -5,6 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 
+/** Resolve the source ref for an update while keeping an explicit release tag authoritative. */
+export function resolveUpdateTarget(env = process.env) {
+  const releaseTag = env.MEDIA_RELEASE_TAG?.trim() || null;
+  const ref =
+    releaseTag ||
+    env.MEDIA_RELEASE_REF?.trim() ||
+    env.MEDIA_BRANCH?.trim() ||
+    "main";
+  return { releaseTag, ref };
+}
+
 export const SLOT_NAMES = ["blue", "green"];
 
 export function sleep(ms) {
@@ -265,6 +276,34 @@ export function gatewayRouteForState(state) {
     apiPort,
     webPort,
   };
+}
+
+export const SLOT_HEALTH_CHECK_INTERVAL_MS = 5_000;
+export const SLOT_HEALTH_TIMEOUT_MS = 4_000;
+export const SLOT_MAX_API_FAILURE_STREAK = 8;
+export const DEFAULT_RUNTIME_FAILOVER_TIMEOUT_SECONDS = 120;
+export const DEFAULT_RUNTIME_FAILOVER_COOLDOWN_SECONDS = 15;
+
+export function resolveRuntimeFailoverTimeoutMs(configuredSeconds) {
+  const parsed = Number(configuredSeconds);
+  const seconds = Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : DEFAULT_RUNTIME_FAILOVER_TIMEOUT_SECONDS;
+  return Math.max(5, seconds) * 1000;
+}
+
+export function resolveRuntimeFailoverCooldownMs(configuredSeconds) {
+  const parsed = Number(configuredSeconds);
+  const seconds = Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : DEFAULT_RUNTIME_FAILOVER_COOLDOWN_SECONDS;
+  return Math.max(5, seconds) * 1000;
+}
+
+export function nextSlotHealthState(previousFailures, status, limit = SLOT_MAX_API_FAILURE_STREAK) {
+  if (status === 200) return { failures: 0, restart: false };
+  const failures = Math.max(0, Number(previousFailures) || 0) + 1;
+  return { failures, restart: failures >= limit };
 }
 
 export async function httpStatus(url, timeoutMs = 3000) {

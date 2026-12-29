@@ -20,6 +20,18 @@ class AuthSessionTest {
         assertFalse(cookies.any { it.contains("Max-Age") || it.contains("Secure") })
     }
 
+
+    @Test
+    fun mediaCookieHeaderCarriesSessionAndActiveProfile() {
+        assertEquals(
+            "media_session=tv_token; media_profile=3",
+            AuthSession.mediaCookieHeader("tv_token", 3),
+        )
+        assertEquals("media_profile=3", AuthSession.mediaCookieHeader(null, 3))
+        assertEquals("media_session=tv_token", AuthSession.mediaCookieHeader("tv_token", 0))
+        assertEquals(null, AuthSession.mediaCookieHeader(null, 0))
+    }
+
     @Test
     fun cookieLookupUrls_includesPathAndOriginVariants() {
         val urls = AuthSession.cookieLookupUrls("https://media.example.com/media-app")

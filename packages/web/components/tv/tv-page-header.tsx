@@ -1,14 +1,14 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
+import { useId, useLayoutEffect, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { TvFocusButton, TvFocusLink } from "@/components/tv/tv-focus-link";
+import { TvFocusButton } from "@/components/tv/tv-focus-link";
 import { PendingDownloadsStatus } from "@/components/pending-downloads-status";
 import { ScanProgressBanner } from "@/components/scan-progress";
 import { useOptionalScanStatus } from "@/components/scan-status-provider";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
-import { focusTvItem, resetTvScrollPosition } from "@/lib/tv-focus";
+import { resetTvScrollPosition } from "@/lib/tv-focus";
 import { routes } from "@/lib/routes";
 import { useTvMode } from "@/lib/tv-mode";
 import { cn } from "@/lib/utils";
@@ -44,33 +44,6 @@ export function TvEmptyState({
       <p className="text-xl font-semibold leading-snug text-muted-foreground">{children}</p>
       {action ? <div className="tv-empty-state-action mt-8 flex justify-center">{action}</div> : null}
     </div>
-  );
-}
-
-export function TvInfoPage({ title, children, browse = false }: {
-  title: string;
-  children: ReactNode;
-  browse?: boolean;
-}) {
-  const home = useRef<HTMLAnchorElement>(null);
-  useLayoutEffect(() => {
-    markTvBootContentReady();
-    if (home.current) focusTvItem(home.current);
-  }, []);
-
-  return (
-    <TvPageShell>
-      <TvPageHeader title={title} />
-      <div data-tv-whole-row="" className="max-w-2xl space-y-3 rounded-2xl bg-card/80 p-5 text-lg leading-snug">
-        {children}
-        <nav data-tv-row="" data-tv-content-row="" data-tv-wrap-nav="" className="flex flex-wrap gap-2">
-          <TvFocusLink ref={home} href={routes.home()} className="inline-flex min-h-11 items-center px-4">Back to Home</TvFocusLink>
-          {browse && (
-            <TvFocusLink href={routes.browse()} className="inline-flex min-h-11 items-center px-4">Browse collections</TvFocusLink>
-          )}
-        </nav>
-      </div>
-    </TvPageShell>
   );
 }
 

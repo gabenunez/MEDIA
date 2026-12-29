@@ -48,6 +48,7 @@ class NativePlayerManager(
     private var player: ExoPlayer? = null
     private var serverUrl: String = ""
     private var sessionToken: String? = null
+    private var profileId: Int = 0
     private var currentPayload: PlaybackPayload? = null
     private var mediaSessionManager: PlaybackMediaSessionManager? = null
     private var inForeground = false
@@ -127,6 +128,7 @@ class NativePlayerManager(
     fun play(serverUrl: String, sessionToken: String?, payload: PlaybackPayload) {
         this.serverUrl = serverUrl
         this.sessionToken = sessionToken
+        this.profileId = payload.profileId
         if (!isTrustedPayload(payload, serverUrl)) {
             Log.w(TAG, "Blocked native playback request outside the configured server origin")
             emitJs("window.__mediaNativePlayer?.onError?.()")
@@ -150,6 +152,7 @@ class NativePlayerManager(
     private fun playImmediate(serverUrl: String, sessionToken: String?, payload: PlaybackPayload) {
         this.serverUrl = serverUrl
         this.sessionToken = sessionToken
+        this.profileId = payload.profileId
         currentPayload = payload
         watchNextEngagedAtMs = null
         playbackEnded = false
@@ -192,6 +195,7 @@ class NativePlayerManager(
         val mediaSourceFactory =
             authenticatedMediaSourceFactory(
                 sessionToken = sessionToken,
+                profileId = profileId,
                 transferListener = diagTransfers,
                 chunkBytes = setup.progressiveChunkBytes,
                 allowCleartext = allowCleartextServer,
@@ -217,10 +221,11 @@ class NativePlayerManager(
         playerView.subtitleView?.visibility = View.GONE
         ensureOverlaySubtitleView()
         applyStoredSubtitleStyles()
+        val embeddedBitmapSelected = !payload.isHls && payload.embeddedSubtitleIndex >= 0
         exoPlayer.trackSelectionParameters =
             exoPlayer.trackSelectionParameters
                 .buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !embeddedBitmapSelected)
                 .build()
         // Engage HDR window color mode before prepare so the first frame is
         // already presented on an HDR surface (late flips often stay SDR).
@@ -363,8 +368,10 @@ class NativePlayerManager(
 
                 override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                     if (player !== exoPlayer) return
-                    applyRequestedAudioTrack(exoPlayer, currentPayload ?: payload)
-                    playerView.subtitleView?.visibility = View.GONE
+                    val activePayload = currentPayload ?: payload
+                    applyRequestedAudioTrack(exoPlayer, activePayload)
+                    val embeddedVisible = applyRequestedEmbeddedSubtitle(exoPlayer, activePayload)
+                    playerView.subtitleView?.visibility = if (embeddedVisible) View.VISIBLE else View.GONE
                     applyStoredSubtitleStyles()
                     paintOverlayCues()
                     emitState()
@@ -419,6 +426,7 @@ class NativePlayerManager(
         val mediaSourceFactory =
             authenticatedMediaSourceFactory(
                 sessionToken = sessionToken,
+                profileId = profileId,
                 transferListener = diagTransfers,
                 chunkBytes = setup.progressiveChunkBytes,
                 allowCleartext = allowCleartextServer,
@@ -436,10 +444,11 @@ class NativePlayerManager(
         stagingTransferStallAheadMs = setup.transferStallAheadMs
         exoPlayer.volume = 0f
         exoPlayer.playWhenReady = inForeground
+        val embeddedBitmapSelected = !payload.isHls && payload.embeddedSubtitleIndex >= 0
         exoPlayer.trackSelectionParameters =
             exoPlayer.trackSelectionParameters
                 .buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !embeddedBitmapSelected)
                 .build()
         preparePlaybackSource(exoPlayer, payload)
         exoPlayer.addListener(
@@ -454,6 +463,7 @@ class NativePlayerManager(
                 override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                     if (exoPlayer !== stagingPlayer) return
                     applyRequestedAudioTrack(exoPlayer, payload)
+                    applyRequestedEmbeddedSubtitle(exoPlayer, payload)
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -552,7 +562,8 @@ class NativePlayerManager(
         player = incoming
         playbackEpoch += 1
         playerView.setKeepContentOnPlayerReset(false)
-        playerView.subtitleView?.visibility = View.GONE
+        val embeddedVisible = applyRequestedEmbeddedSubtitle(incoming, payload)
+        playerView.subtitleView?.visibility = if (embeddedVisible) View.VISIBLE else View.GONE
         applyStoredSubtitleStyles()
         if (payload.isHdr || payload.dolbyVision) {
             setHdrContentActive(true)
@@ -650,7 +661,9 @@ class NativePlayerManager(
             )
         val lookAhead = payload.isUhd && !payload.isHls &&
             profile.targetBufferBytes >= DeviceBufferBudget.UHD_MIN_TARGET_BYTES
-        val allocatorBytes = profile.targetBufferBytes - if (lookAhead) OrderedRangeReadAhead.MAX_BYTES else 0
+        val readAheadReserve =
+            if (lookAhead) OrderedRangeReadAhead.reservedBytes(profile.progressiveChunkBytes) else 0L
+        val allocatorBytes = (profile.targetBufferBytes - readAheadReserve).coerceAtLeast(0L).toInt()
         val loadControl =
             TimeBandLoadControl.create(
                 profile.minBufferMs,
@@ -779,6 +792,25 @@ class NativePlayerManager(
         return true
     }
 
+    /** Select an embedded PGS/VobSub track directly, without server burn-in. */
+    fun selectEmbeddedSubtitle(index: Int): Boolean {
+        val exoPlayer = player ?: return false
+        val payload = currentPayload ?: return false
+        val normalized = if (index >= 0) index else -1
+        val updated = payload.copy(
+            subtitleUrl = null,
+            embeddedSubtitleIndex = normalized,
+        )
+        currentPayload = updated
+        subtitleLoadGeneration += 1
+        overlayCues = emptyList()
+        lastOverlayTexts = emptyList()
+        overlaySubtitleView?.setCues(emptyList())
+        val visible = applyRequestedEmbeddedSubtitle(exoPlayer, updated)
+        playerView.subtitleView?.visibility = if (visible) View.VISIBLE else View.GONE
+        return visible
+    }
+
     fun updateSubtitles(subtitleUrl: String?): Boolean {
         val exoPlayer = player ?: return false
         val payload = currentPayload ?: return false
@@ -790,12 +822,16 @@ class NativePlayerManager(
             Log.w(TAG, "Blocked subtitle request outside the configured server origin")
             return false
         }
-        currentPayload = payload.copy(subtitleUrl = normalizedUrl)
+        currentPayload = payload.copy(
+            subtitleUrl = normalizedUrl,
+            embeddedSubtitleIndex = -1,
+        )
         exoPlayer.trackSelectionParameters =
             exoPlayer.trackSelectionParameters
                 .buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .build()
+        playerView.subtitleView?.visibility = View.GONE
 
         if (normalizedUrl == null) {
             subtitleLoadGeneration += 1
@@ -1103,11 +1139,8 @@ class NativePlayerManager(
             connection.connectTimeout = 20_000
             connection.readTimeout = 20_000
             connection.instanceFollowRedirects = false
-            if (!sessionToken.isNullOrBlank()) {
-                connection.setRequestProperty(
-                    "Cookie",
-                    "media_session=$sessionToken",
-                )
+            AuthSession.mediaCookieHeader(sessionToken, profileId)?.let { cookie ->
+                connection.setRequestProperty("Cookie", cookie)
             }
             connection.inputStream.bufferedReader().use { it.readText() }
         } catch (err: Exception) {
@@ -1129,6 +1162,42 @@ class NativePlayerManager(
         selectAudioTrackOnPlayer(exoPlayer, payload.audioTrackIndex)
     }
 
+    private fun applyRequestedEmbeddedSubtitle(
+        exoPlayer: ExoPlayer,
+        payload: PlaybackPayload,
+    ): Boolean {
+        if (payload.isHls || payload.embeddedSubtitleIndex < 0) {
+            exoPlayer.trackSelectionParameters =
+                exoPlayer.trackSelectionParameters
+                    .buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+            return false
+        }
+        val choice = NativeEmbeddedSubtitleSelection.find(
+            exoPlayer.currentTracks.groups,
+            payload.embeddedSubtitleIndex,
+        )
+        if (choice == null) {
+            exoPlayer.trackSelectionParameters =
+                exoPlayer.trackSelectionParameters
+                    .buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+            return false
+        }
+        if (choice.group.isTrackSelected(choice.trackIndex)) return true
+        exoPlayer.trackSelectionParameters =
+            exoPlayer.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(
+                    TrackSelectionOverride(choice.group.mediaTrackGroup, choice.trackIndex),
+                )
+                .build()
+        return true
+    }
+
     private fun selectedAudioTrackIndex(exoPlayer: ExoPlayer): Int {
         var ordinal = 0
         for (group in exoPlayer.currentTracks.groups) {
@@ -1142,25 +1211,21 @@ class NativePlayerManager(
     }
 
     private fun selectAudioTrackOnPlayer(exoPlayer: ExoPlayer, index: Int): Boolean {
-        if (index < 0) return false
-        var ordinal = 0
-        for (group in exoPlayer.currentTracks.groups) {
-            if (group.type != C.TRACK_TYPE_AUDIO) continue
-            for (trackIndex in 0 until group.length) {
-                if (ordinal == index) {
-                    val parameters = exoPlayer.trackSelectionParameters
-                        .buildUpon()
-                        .setOverrideForType(
-                            TrackSelectionOverride(group.mediaTrackGroup, trackIndex),
-                        )
-                        .build()
-                    exoPlayer.trackSelectionParameters = parameters
-                    return true
-                }
-                ordinal += 1
+        val choice = NativeAudioTrackSelection.findSupported(exoPlayer.currentTracks.groups, index)
+        if (choice == null) {
+            if (index >= 0) {
+                PlaybackDiag.event("AUDIO_TRACK_REJECTED", "index" to index, "reason" to "unsupported")
             }
+            return false
         }
-        return false
+        val parameters = exoPlayer.trackSelectionParameters
+            .buildUpon()
+            .setOverrideForType(
+                TrackSelectionOverride(choice.group.mediaTrackGroup, choice.trackIndex),
+            )
+            .build()
+        exoPlayer.trackSelectionParameters = parameters
+        return true
     }
 
     private fun buildMediaItem(request: PlaybackPayload): MediaItem {

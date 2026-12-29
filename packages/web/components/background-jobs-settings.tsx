@@ -421,6 +421,7 @@ export function BackgroundJobsSettings() {
             type="button"
             variant="outline"
             size="sm"
+            className="h-11 sm:h-9"
             onClick={() => void refresh()}
           >
             <RefreshCw className="h-3.5 w-3.5" />

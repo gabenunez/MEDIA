@@ -63,6 +63,52 @@ export function subtitleTrackDetail(sub: SubtitleTrack): string {
   return format ? `${base} · ${format}` : base;
 }
 
+/** Ordinal of an embedded bitmap subtitle among the native text tracks. */
+export function embeddedBitmapSubtitleOrdinal(
+  trackId: number | null | undefined,
+  subtitles: SubtitleTrack[],
+): number | null {
+  if (trackId == null) return null;
+  const selected = subtitles.find((track) => track.id === trackId);
+  if (
+    selected?.source !== "embedded" ||
+    selected.kind !== "bitmap" ||
+    !Number.isInteger(selected.streamIndex)
+  ) {
+    return null;
+  }
+  const embeddedBitmaps = subtitles
+    .filter(
+      (track) =>
+        track.source === "embedded" &&
+        track.kind === "bitmap" &&
+        Number.isInteger(track.streamIndex),
+    )
+    .sort((left, right) => Number(left.streamIndex) - Number(right.streamIndex));
+  const ordinal = embeddedBitmaps.findIndex((track) => track.id === trackId);
+  return ordinal >= 0 ? ordinal : null;
+}
+
+/** Choose native bitmap decoding for supported embedded tracks, otherwise burn-in. */
+export function resolveBitmapSubtitleRoute(
+  trackId: number | null | undefined,
+  subtitles: SubtitleTrack[],
+  nativeEmbeddedSupported: boolean,
+): { embeddedOrdinal: number | null; burnSubtitleId: number | null } {
+  const selected = trackId == null
+    ? null
+    : subtitles.find((track) => track.id === trackId) ?? null;
+  if (selected?.kind !== "bitmap") {
+    return { embeddedOrdinal: null, burnSubtitleId: null };
+  }
+  const embeddedOrdinal = nativeEmbeddedSupported
+    ? embeddedBitmapSubtitleOrdinal(trackId, subtitles)
+    : null;
+  return embeddedOrdinal != null
+    ? { embeddedOrdinal, burnSubtitleId: null }
+    : { embeddedOrdinal: null, burnSubtitleId: selected.id };
+}
+
 export function nextFallbackQuality(
   current: StreamQuality,
   available: StreamQuality[],

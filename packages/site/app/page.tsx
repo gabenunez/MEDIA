@@ -82,12 +82,12 @@ export default async function HomePage() {
         </div>
         <div>
           <h2>Profiles for the household</h2>
-          <p>Owner, Adult, and Kids profiles with PINs, ratings, hidden titles, custom pictures, and a focused chooser on TV and web.</p>
+          <p>Owner, Adult, and Kids profiles with PINs, ratings, hidden titles, custom pictures, and clean switches on TV and web.</p>
           <Link className="text-link" href="/docs/#accounts">Profile controls <ArrowRight aria-hidden="true" /></Link>
         </div>
         <div>
           <h2>Every track, handled</h2>
-          <p>Switch audio, style subtitles, skip intros and credits, and control theme music. MEDIA! keeps playback smooth across web and Android TV.</p>
+          <p>Switch audio, style subtitles, skip intros and credits with a high-contrast TV prompt, and control theme music. MEDIA! keeps playback smooth across web and Android TV.</p>
           <Link className="text-link" href="/docs/#tracks-subtitles">Playback details <ArrowRight aria-hidden="true" /></Link>
         </div>
       </section>

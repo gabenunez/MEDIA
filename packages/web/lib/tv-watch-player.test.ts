@@ -562,7 +562,7 @@ describe("TV watch player — wiring (do not revert)", () => {
     expect(nestedRowMove).toBeLessThan(immediateVertical);
   });
 
-  it("never auto-downgrades native UHD after a playback failure", () => {
+  it("never auto-downgrades native UHD or switches original playback to HLS", () => {
     const failurePath = watchView.slice(
       watchView.indexOf("const failThroughNativePlayback"),
       watchView.indexOf("const failThroughNativePlaybackRef"),
@@ -570,8 +570,10 @@ describe("TV watch player — wiring (do not revert)", () => {
     expect(failurePath).not.toContain("changeQuality");
     expect(failurePath).not.toContain("setQuality");
     expect(failurePath).not.toContain("1080p");
-    expect(failurePath).toContain("setForceRemux(true)");
-    expect(failurePath).toContain("requestStreamRestartAt(restartAt)");
+    expect(failurePath).not.toContain("setForceRemux");
+    expect(failurePath).not.toContain("nativeRemuxFallbackRef");
+    expect(failurePath).not.toContain("requestStreamRestartAt");
+    expect(failurePath).toContain("Playback stopped on the original stream");
   });
 });
 

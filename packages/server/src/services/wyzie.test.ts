@@ -141,4 +141,19 @@ describe("WyzieService.search", () => {
       /Invalid Wyzie download URL/,
     );
   });
+
+  it("treats an HTTP 200 error payload as a provider failure instead of an empty result list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: "rate limit exceeded" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })),
+    );
+    const service = new WyzieService({
+      get: () => ({ subtitles: { wyzie_api_key: "test-key" } }) as never,
+    });
+    await expect(service.search({ imdbId: "tt0412142", languages: "en" }))
+      .rejects.toThrow(/Wyzie API error: rate limit exceeded/);
+  });
 });

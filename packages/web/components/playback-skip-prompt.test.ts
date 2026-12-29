@@ -38,6 +38,9 @@ describe("PlaybackSkipPrompt", () => {
     expect(html).toContain('class="watch-skip-button"');
     expect(html).toContain('data-kind="intro"');
     expect(html).toContain("watch-skip-icon");
+    expect(html).toContain("watch-skip-copy");
+    expect(html).toContain("watch-skip-label");
+    expect(html).not.toContain("watch-skip-target");
     expect(html).toContain("Skip intro");
   });
 
@@ -67,6 +70,10 @@ describe("PlaybackSkipPrompt", () => {
     expect(html).toContain('data-tv-item=""');
     expect(html).toContain('data-tv-skip-marker="intro"');
     expect(html).toContain('data-raised="true"');
+    expect(html).toContain("watch-skip-label");
+    expect(html).toContain("Skip theme");
+    expect(html).toContain("watch-skip-target");
+    expect(html).toContain("Jump to 1:30");
   });
 
   it("marks a faded intro prompt inert and non-focusable on TV", () => {

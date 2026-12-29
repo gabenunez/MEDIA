@@ -9,11 +9,9 @@ import type { AppConfig } from "@media-app/shared";
 import { eq } from "drizzle-orm";
 import { runMigrations, type DatabaseInstance } from "../db/index.js";
 import {
-  favorites,
   libraries,
   mediaItems,
   movieFiles,
-  profileTitleExclusions,
   profiles,
   watchProgress,
 } from "../db/schema.js";

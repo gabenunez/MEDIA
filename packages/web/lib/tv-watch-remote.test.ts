@@ -592,7 +592,7 @@ describe("TV watch remote — wiring (do not revert)", () => {
     const starts = [...watchView.matchAll(/startNativePlayback\(\{/g)];
     expect(starts.length).toBeGreaterThanOrEqual(2);
     for (const match of starts) {
-      const after = watchView.slice(match.index ?? 0, (match.index ?? 0) + 1200);
+      const after = watchView.slice(match.index ?? 0, (match.index ?? 0) + 1500);
       expect(after).toContain("applyNativePlaybackOverlayAlpha()");
       expect(after).not.toMatch(/setNativeWebOverlayAlpha\(\s*0\s*\)/);
     }

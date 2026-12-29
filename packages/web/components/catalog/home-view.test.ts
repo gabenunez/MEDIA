@@ -208,6 +208,10 @@ it("uses the same spotlight on web and exposes shelf and setup links without scr
     expect(container.querySelector("[data-pwa-install-banner]")).toBeNull();
     expect(container.textContent).not.toContain("Install MEDIA!");
     expect([...container.querySelectorAll("a")].some((link) => /^\/browse\/?$/.test(link.getAttribute("href") ?? ""))).toBe(true);
+    const browseHeading = [...container.querySelectorAll("[data-tv-home-shelf] h2")]
+      .find((heading) => heading.textContent?.trim() === "Browse");
+    expect(browseHeading).toBeTruthy();
+    expect(browseHeading?.querySelector(".tv-section-heading-icon")).toBeNull();
   } finally {
     mode.tv = true;
   }

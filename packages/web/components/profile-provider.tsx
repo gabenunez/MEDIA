@@ -11,7 +11,10 @@ import {
   type ReactNode,
 } from "react";
 import { api, type UserProfile } from "@/lib/api";
+import { raiseNativeWebOverlay, stopNativePlayback } from "@/lib/android-bridge";
+import { invalidateApiCache } from "@/lib/api-cache";
 import { preloadProfileAvatar } from "@/lib/profile-avatar-cache";
+import { announceProfileSwitched } from "@/lib/profile-events";
 
 type ProfileContextValue = {
   profiles: UserProfile[];
@@ -26,6 +29,19 @@ type ProfileContextValue = {
 };
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
+
+function stopPlaybackForProfileSwitch(): void {
+  if (typeof document !== "undefined") {
+    document.documentElement.removeAttribute("data-native-video");
+    for (const video of document.querySelectorAll("video")) {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
+  }
+  raiseNativeWebOverlay();
+  stopNativePlayback();
+}
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
@@ -84,6 +100,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     const result = await api.switchProfile(profileId, pin);
     await preloadProfileAvatar(result.profile.avatarPath);
     refreshRequest.current += 1;
+    invalidateApiCache();
+    stopPlaybackForProfileSwitch();
     setProfiles((current) => {
       const index = current.findIndex((profile) => profile.id === result.profile.id);
       if (index === -1) return current;
@@ -94,6 +112,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     setCurrentProfileId(result.profile.id);
     setSelected(true);
     setError(null);
+    announceProfileSwitched(result.profile.id);
   }, []);
 
   const currentProfile = useMemo(

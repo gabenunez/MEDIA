@@ -48,8 +48,8 @@ android {
         applicationId = "com.media.app"
         minSdk = 21
         targetSdk = 34
-        versionCode = 63
-        versionName = "1.5.47"
+        versionCode = 76
+        versionName = "1.5.60"
         resValue("bool", "publish_launcher_watch_next", "true")
         resValue("bool", "allow_cleartext_server", "true")
         ndk {
@@ -100,6 +100,21 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
+androidComponents {
+    // Play automatic protection requires API 24; sideload keeps API 21.
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        variant.minSdk = 24
+    }
+    // This Play ID is separate from the existing sideload and debug installs.
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.applicationId.set("app.projectmedia.tv")
     }
 }
 

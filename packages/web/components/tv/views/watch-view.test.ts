@@ -18,6 +18,16 @@ vi.mock("next/navigation", () => {
   };
 });
 
+const profileState = vi.hoisted(() => ({
+  currentProfileId: null as number | null,
+}));
+
+vi.mock("@/components/profile-provider", () => ({
+  useOptionalProfiles: () => profileState.currentProfileId == null
+    ? null
+    : { currentProfile: { id: profileState.currentProfileId } },
+}));
+
 vi.mock("@/lib/use-seek-thumbnails", () => ({
   useSeekThumbnails: () => ({
     thumbnails: { spriteUrl: "/seek-sprite.jpg" },
@@ -31,7 +41,15 @@ function nativeWatchHarness(
   chapters?: MediaChapter[],
   overrides?: {
     audioTracks?: MediaAudioTrack[];
-    subtitles?: Array<{ id: number; language: string; label?: string; source?: "external" | "embedded" | "opensubtitles" | "wyzie" }>;
+    subtitles?: Array<{
+      id: number;
+      language: string;
+      label?: string;
+      source?: "external" | "embedded" | "opensubtitles" | "wyzie";
+      codec?: string | null;
+      kind?: "text" | "bitmap";
+      streamIndex?: number | null;
+    }>;
     opensubtitlesConfigured?: boolean;
     wyzieConfigured?: boolean;
     transcodingEnabled?: boolean;
@@ -51,6 +69,7 @@ function nativeWatchHarness(
   const raiseWebOverlay = vi.fn();
   const setSubtitleVtt = vi.fn((_vtt: string) => true);
   const setSubtitles = vi.fn((_url: string) => true);
+  const setEmbeddedSubtitle = vi.fn((_index: number) => true);
   const play = vi.fn<(payload: string) => void>();
   vi.stubGlobal("MediaAndroid", {
     play,
@@ -60,6 +79,7 @@ function nativeWatchHarness(
     raiseWebOverlay,
     setSubtitleVtt,
     setSubtitles,
+    setEmbeddedSubtitle,
   });
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -144,8 +164,23 @@ function nativeWatchHarness(
     vi.unstubAllGlobals();
     vi.useRealTimers();
   };
-  return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setAudioTrack, setWebOverlayAlpha, raiseWebOverlay, setSubtitleVtt, setSubtitles, mount, dispose };
+  return { container, press, remoteKey, report, advance, chrome, badge, hold, play, seekTo, setAudioTrack, setEmbeddedSubtitle, setWebOverlayAlpha, raiseWebOverlay, setSubtitleVtt, setSubtitles, mount, dispose };
 }
+
+it("sends the active profile with native playback so kid restrictions apply", async () => {
+  profileState.currentProfileId = 3;
+  const { mount, dispose, report, advance, play } = nativeWatchHarness();
+  try {
+    await mount();
+    await report(5);
+    await advance(60);
+    const payload = JSON.parse(String(play.mock.lastCall?.[0] ?? "{}"));
+    expect(payload.profileId).toBe(3);
+  } finally {
+    profileState.currentProfileId = null;
+    await dispose();
+  }
+});
 
 it("ignores late native snapshots while the visible scrubber tracks the replacement player", async () => {
   const { mount, dispose, container, report, advance } = nativeWatchHarness(undefined, {
@@ -168,7 +203,7 @@ it("ignores late native snapshots while the visible scrubber tracks the replacem
   }
 });
 
-it("reveals and focuses the theme on a native clock tick with chrome hidden", async () => {
+it("auto-focuses the theme with chrome hidden and keeps controls closed after skipping", async () => {
   const { mount, dispose, container, chrome, press, report, advance, seekTo, setWebOverlayAlpha, raiseWebOverlay } =
     nativeWatchHarness(undefined, { type: "episode", markers: [{
       kind: "intro", startMs: 60_000, endMs: 90_000, skipToMs: 90_000,
@@ -195,6 +230,7 @@ it("reveals and focuses the theme on a native clock tick with chrome hidden", as
 
     await press("Enter");
     expect(seekTo).toHaveBeenLastCalledWith(90_000);
+    expect(chrome()).toBe("hidden");
     await report(90);
     await advance(300);
     expect(container.querySelector("[data-tv-skip-marker]")).toBeNull();
@@ -213,7 +249,7 @@ it("auto-focuses TV skip actions when chrome is hidden and keeps them reachable 
     confidence: 0.95,
     source: "hybrid",
   }];
-  const { mount, dispose, container, press, report, advance, seekTo } = nativeWatchHarness(undefined, {
+  const { mount, dispose, container, chrome, press, report, advance, seekTo } = nativeWatchHarness(undefined, {
     type: "episode",
     markers,
   });
@@ -244,6 +280,7 @@ it("auto-focuses TV skip actions when chrome is hidden and keeps them reachable 
 
     await press("Enter");
     expect(seekTo).toHaveBeenLastCalledWith(90_000);
+    expect(chrome()).toBe("visible");
   } finally {
     await dispose();
   }
@@ -798,6 +835,95 @@ it("uses the Option B drawer for subtitles and quality", async () => {
   }
 });
 
+it("renders an embedded PGS subtitle natively without starting a 4K burn transcode", async () => {
+  const { mount, dispose, container, report, advance, play, setEmbeddedSubtitle } = nativeWatchHarness(undefined, {
+    subtitles: [
+      { id: 10, language: "English", label: "English SDH", source: "embedded", codec: "hdmv_pgs_subtitle", kind: "bitmap", streamIndex: 4 },
+      { id: 11, language: "English", label: "Commentary", source: "embedded", codec: "hdmv_pgs_subtitle", kind: "bitmap", streamIndex: 19 },
+    ],
+    transcodingEnabled: true,
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    const initialPlayCalls = play.mock.calls.length;
+    expect(JSON.parse(String(play.mock.lastCall?.[0] ?? "{}")).isHls).toBe(false);
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Subtitles:"]')?.click();
+    });
+    await advance(60);
+    const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Subtitles"]');
+    const commentary = [...(drawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])]
+      .find((button) => button.textContent?.includes("Commentary"));
+    await act(async () => { commentary?.click(); });
+    await advance(120);
+
+    expect(setEmbeddedSubtitle).toHaveBeenCalledWith(1);
+    expect(play).toHaveBeenCalledTimes(initialPlayCalls);
+    expect(play.mock.calls.every(([payload]) => !String(payload).includes("burn="))).toBe(true);
+  } finally {
+    await dispose();
+  }
+});
+
+it("selects compatible AC3 before starting original direct play on Android TV", async () => {
+  const { mount, dispose, play, advance } = nativeWatchHarness(undefined, {
+    transcodingEnabled: true,
+    audioTracks: [
+      {
+        index: 0, streamIndex: 1, language: "eng", codec: "truehd", channels: 8,
+        channelLayout: "7.1", isDefault: true, isOriginal: false,
+      },
+      {
+        index: 1, streamIndex: 2, language: "eng", codec: "ac3", channels: 6,
+        channelLayout: "5.1(side)", isDefault: true, isOriginal: false,
+      },
+      {
+        index: 2, streamIndex: 3, language: "eng", title: "Commentary", codec: "ac3",
+        channels: 2, channelLayout: "stereo", isDefault: false, isOriginal: false,
+      },
+    ],
+  });
+  try {
+    await mount();
+    await advance(60);
+    const payload = JSON.parse(String(play.mock.lastCall?.[0] ?? "{}"));
+    expect(payload.isHls).toBe(false);
+    expect(payload.url).toContain("/api/stream/42?");
+    expect(payload.url).not.toContain("/hls/");
+    expect(payload.audioTrackIndex).toBe(1);
+  } finally {
+    await dispose();
+  }
+});
+
+it("never switches native original playback to HLS after a decoder error", async () => {
+  const { mount, dispose, container, play, advance } = nativeWatchHarness(undefined, {
+    transcodingEnabled: true,
+    audioTracks: [{
+      index: 0, streamIndex: 1, language: "eng", codec: "truehd", channels: 8,
+      channelLayout: "7.1", isDefault: true, isOriginal: false,
+    }],
+  });
+  try {
+    await mount();
+    await advance(60);
+    const initialCalls = play.mock.calls.length;
+    expect(initialCalls).toBe(1);
+    expect(JSON.parse(String(play.mock.lastCall?.[0])).isHls).toBe(false);
+
+    await act(async () => { window.__mediaNativePlayer?.onError?.(); });
+    await advance(60);
+    expect(play).toHaveBeenCalledTimes(initialCalls);
+    expect(container.textContent).toContain("Playback stopped on the original stream");
+    expect(play.mock.calls.every(([payload]) => !String(payload).includes("/hls/"))).toBe(true);
+  } finally {
+    await dispose();
+  }
+});
+
 it("shows alternate audio in the drawer and switches direct native playback", async () => {
   const { mount, dispose, container, report, advance, setAudioTrack } = nativeWatchHarness(undefined, {
     audioTracks: [
@@ -841,7 +967,7 @@ it("shows alternate audio in the drawer and switches direct native playback", as
   }
 });
 
-it("restarts through HLS with the chosen audio when direct track selection is unavailable", async () => {
+it("keeps the current native audio and never switches to HLS when a track is rejected", async () => {
   const { mount, dispose, container, report, advance, setAudioTrack, play } = nativeWatchHarness(undefined, {
     transcodingEnabled: true,
     audioTracks: [
@@ -860,21 +986,62 @@ it("restarts through HLS with the chosen audio when direct track selection is un
     await mount();
     await report(60);
     await advance(60);
+    const playCalls = play.mock.calls.length;
     await act(async () => {
       container.querySelector<HTMLButtonElement>('[aria-label^="Audio:"]')?.click();
     });
     await advance(60);
     const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Audio"]');
-    const spanish = [...(drawer?.querySelectorAll<HTMLButtonElement>("[data-tv-item]") ?? [])]
+    const spanish = [...(drawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])]
       .find((button) => button.textContent?.includes("Spanish"));
     await act(async () => { spanish?.click(); });
     await advance(120);
-    const payload = JSON.parse(String(play.mock.lastCall?.[0] ?? "{}"));
-    expect(payload.url).toContain("/hls/master.m3u8");
-    expect(payload.url).toContain("quality=remux");
-    expect(payload.url).toContain("audio=1");
-    expect(payload.isHls).toBe(true);
-    expect(payload.audioTrackIndex).toBe(1);
+
+    expect(setAudioTrack).toHaveBeenCalledWith(1);
+    expect(play).toHaveBeenCalledTimes(playCalls);
+    expect(play.mock.calls.every(([payload]) => !String(payload).includes("/hls/"))).toBe(true);
+    expect(drawer?.querySelector('[role="alert"]')?.textContent).toContain("current audio is still playing");
+  } finally {
+    await dispose();
+  }
+});
+
+it("omits unsupported TrueHD from the native direct audio menu while allowing AC3 commentary", async () => {
+  const { mount, dispose, container, report, advance, setAudioTrack } = nativeWatchHarness(undefined, {
+    transcodingEnabled: true,
+    audioTracks: [
+      {
+        index: 0, streamIndex: 1, language: "eng", codec: "truehd", channels: 8,
+        channelLayout: "7.1", isDefault: true, isOriginal: false,
+      },
+      {
+        index: 1, streamIndex: 2, language: "eng", codec: "ac3", channels: 6,
+        channelLayout: "5.1(side)", isDefault: true, isOriginal: false,
+      },
+      {
+        index: 2, streamIndex: 3, language: "eng", title: "Commentary", codec: "ac3",
+        channels: 2, channelLayout: "stereo", isDefault: false, isOriginal: false,
+      },
+    ],
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Audio:"]')?.click();
+    });
+    await advance(60);
+    const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Audio"]');
+    const options = [...(drawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])];
+    expect(options).toHaveLength(2);
+    expect(drawer?.textContent).not.toContain("Dolby TrueHD");
+    expect(drawer?.textContent).toContain("Dolby Digital 5.1");
+
+    const commentary = options.find((button) => button.textContent?.includes("Commentary"));
+    await act(async () => { commentary?.click(); });
+    await advance(60);
+    expect(setAudioTrack).toHaveBeenCalledWith(2);
   } finally {
     await dispose();
   }

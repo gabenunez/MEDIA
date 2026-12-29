@@ -2,7 +2,7 @@ import { execFile, execSync, spawn, type ChildProcess } from "node:child_process
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { HlsQuality, MediaAudioTrack, MediaChapter, TranscodeQuality, TranscodingConfig, TranscodeSessionReport } from "@media-app/shared";
+import type { MediaAudioTrack, MediaChapter, TranscodeQuality, TranscodingConfig, TranscodeSessionReport } from "@media-app/shared";
 import {
   TRANSCODE_PRESETS,
   effectiveTranscodeHeight,
@@ -23,7 +23,6 @@ import {
   type TranscodeSessionMetadata,
 } from "./transcode-session-tracker.js";
 import {
-  getProcessOwnerSlot,
   isProcessOwnerAlive,
   isOwnedByOtherLiveProcess,
   readProcessOwner,
@@ -47,7 +46,6 @@ const IDLE_SESSION_MS = 10 * 60 * 1000;
  * cleanup (IDLE_SESSION_MS) remains the hard ceiling.
  */
 const ACTIVELY_SERVING_MS = 5 * 60 * 1000;
-export const PRUNE_CACHE_MS = 60 * 60 * 1000;
 const FFMPEG_CACHE_MS = 5 * 60 * 1000;
 let ffmpegAvailabilityCache: { available: boolean; checkedAt: number } | null = null;
 /** Max segments retained on disk and in the live playlist (~30 min at 6 s). */
@@ -201,29 +199,6 @@ function audioMapArgs(audioStreamIndex?: number | null): string[] {
     return ["-map", `0:${audioStreamIndex}`];
   }
   return ["-map", "0:a:0?"];
-}
-
-const HEVC_ENCODER_CACHE_MS = 10 * 60 * 1000;
-let hevcEncoderCache: { available: boolean; checkedAt: number } | null = null;
-
-/** libx265 produces hvc1 MP4s that iPhone Safari decodes in hardware. */
-export async function checkHevcEncoderAvailable(): Promise<boolean> {
-  const now = Date.now();
-  if (hevcEncoderCache && now - hevcEncoderCache.checkedAt < HEVC_ENCODER_CACHE_MS) {
-    return hevcEncoderCache.available;
-  }
-
-  try {
-    const { stdout } = await execFileAsync("ffmpeg", ["-hide_banner", "-encoders"], {
-      timeout: 8_000,
-    });
-    const available = stdout.includes("libx265");
-    hevcEncoderCache = { available, checkedAt: now };
-    return available;
-  } catch {
-    hevcEncoderCache = { available: false, checkedAt: now };
-    return false;
-  }
 }
 
 export async function checkFfmpegAvailable(): Promise<boolean> {
@@ -796,8 +771,6 @@ export function startHlsTranscode(
   stopHlsSession(sessionId);
   fs.mkdirSync(outputDir, { recursive: true });
   const playlistPath = `${outputDir}/master.m3u8`;
-  const preset = TRANSCODE_PRESETS[quality];
-  const height = effectiveTranscodeHeight(quality, sourceHeight);
 
   // Resume keeps segment_000..N on disk. Clearing them resets the playlist
   // the client is already playing and the next segment request 500s.
@@ -1214,10 +1187,6 @@ export function isHlsSessionOwnedByOtherProcess(outputDir: string): boolean {
   return hasLiveForeignFfmpegInDir(outputDir);
 }
 
-export function getHlsSessionOwnerSlot(outputDir: string): string | null {
-  return getProcessOwnerSlot(outputDir);
-}
-
 export function listHlsSegments(outputDir: string): string[] {
   if (!fs.existsSync(outputDir)) return [];
 
@@ -1535,10 +1504,6 @@ export function annotateHlsSession(
 
 export function markHlsSessionActive(sessionId: string): void {
   transcodeSessionTracker.markActive(sessionId);
-}
-
-export function touchHlsSession(sessionId: string): void {
-  transcodeSessionTracker.touch(sessionId);
 }
 
 /** Mark a playlist request so a pending close-stop yields to resumed playback. */

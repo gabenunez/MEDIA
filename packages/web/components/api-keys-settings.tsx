@@ -187,6 +187,7 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
               <Button
                 variant="outline"
                 size="sm"
+                className="h-11 sm:h-9"
                 onClick={handleRefreshMetadata}
                 disabled={refreshingMetadata || savingTmdb}
               >
@@ -332,12 +333,12 @@ function ApiKeyRow({
         </span>
       </div>
 
-      <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+      <p className="break-words text-sm leading-relaxed text-muted-foreground">{description}</p>
 
       {configured && keyPreview && (
         <p className="text-sm text-muted-foreground">
           Current key:{" "}
-          <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs text-accent">
+          <code className="break-all rounded bg-secondary px-1.5 py-0.5 font-mono text-xs text-accent">
             {keyPreview}
           </code>
         </p>
@@ -355,7 +356,7 @@ function ApiKeyRow({
           size="sm"
           onClick={onSave}
           disabled={saving || !value.trim()}
-          className="shrink-0"
+          className="h-11 shrink-0 sm:h-9"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           Save key

@@ -124,10 +124,3 @@ export function isPathUnderRoot(rootPath: string, targetPath: string): boolean {
   if (target === root) return true;
   return target.startsWith(root + path.sep);
 }
-
-export function validateDeckPath(
-  folderPath: string,
-  _libraryRoots?: string[],
-): { valid: boolean; error?: string; resolvedPath?: string } {
-  return validateLibraryPath(folderPath);
-}

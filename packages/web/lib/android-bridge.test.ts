@@ -199,3 +199,93 @@ describe("selectNativeAudioTrack", () => {
     expect(setAudioTrack).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("native embedded bitmap subtitles", () => {
+  afterEach(() => {
+    vi.resetModules();
+    // @ts-expect-error happy-dom window cleanup
+    delete globalThis.window;
+  });
+
+  it("uses direct Media3 selection when the APK supports it", async () => {
+    const setEmbeddedSubtitle = vi.fn((index: number) => index === 2 || index === -1);
+    globalThis.window = {
+      location: { origin: "https://media.example" },
+      MediaAndroid: {
+        logout: () => {},
+        play: () => {},
+        pause: () => {},
+        resume: () => {},
+        seekTo: () => {},
+        stop: () => {},
+        setEmbeddedSubtitle,
+      },
+    } as unknown as Window & typeof globalThis;
+
+    const {
+      supportsNativeEmbeddedBitmapSubtitles,
+      selectNativeEmbeddedSubtitle,
+    } = await import("./android-bridge");
+    expect(supportsNativeEmbeddedBitmapSubtitles()).toBe(true);
+    expect(selectNativeEmbeddedSubtitle(2)).toBe(true);
+    expect(selectNativeEmbeddedSubtitle(-1)).toBe(true);
+    expect(selectNativeEmbeddedSubtitle(4)).toBe(false);
+  });
+
+  it("keeps older APKs on the burn-in fallback", async () => {
+    globalThis.window = {
+      location: { origin: "https://media.example" },
+      MediaAndroid: {
+        logout: () => {},
+        play: () => {},
+        pause: () => {},
+        resume: () => {},
+        seekTo: () => {},
+        stop: () => {},
+      },
+    } as unknown as Window & typeof globalThis;
+
+    const {
+      supportsNativeEmbeddedBitmapSubtitles,
+      selectNativeEmbeddedSubtitle,
+    } = await import("./android-bridge");
+    expect(supportsNativeEmbeddedBitmapSubtitles()).toBe(false);
+    expect(selectNativeEmbeddedSubtitle(0)).toBe(false);
+  });
+});
+
+describe("startNativePlayback", () => {
+  afterEach(() => {
+    vi.resetModules();
+    // @ts-expect-error happy-dom window cleanup
+    delete globalThis.window;
+  });
+
+  it("serializes the active profile for native media requests", async () => {
+    const play = vi.fn();
+    globalThis.window = {
+      location: { origin: "https://media.example" },
+      MediaAndroid: {
+        logout: () => {},
+        play,
+        pause: () => {},
+        resume: () => {},
+        seekTo: () => {},
+        stop: () => {},
+      },
+    } as unknown as Window & typeof globalThis;
+
+    const { startNativePlayback } = await import("./android-bridge");
+    startNativePlayback({
+      url: "https://media.example/api/stream/1?type=movie",
+      title: "Movie",
+      fileId: 1,
+      profileId: 3,
+      itemType: "movie",
+      startSeconds: 0,
+      durationMs: 10_000,
+      isHls: false,
+    });
+    expect(JSON.parse(String(play.mock.calls[0]?.[0]))).toMatchObject({ profileId: 3 });
+  });
+});

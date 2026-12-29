@@ -26,6 +26,15 @@ object AuthSession {
         return mapOf("Cookie" to "media_session=$token")
     }
 
+    /** Session and active media profile cookies for native media requests. */
+    internal fun mediaCookieHeader(token: String?, profileId: Int): String? {
+        val cookies = buildList {
+            if (!token.isNullOrBlank()) add("media_session=$token")
+            if (profileId > 0) add("media_profile=$profileId")
+        }
+        return cookies.takeIf { it.isNotEmpty() }?.joinToString("; ")
+    }
+
     fun webViewCookies(serverUrl: String, token: String): List<String> {
         val lifetime = if (token.startsWith("tv_")) "; Max-Age=$TV_COOKIE_MAX_AGE_SECONDS" else ""
         val secure = if (serverUrl.startsWith("https://", ignoreCase = true)) "; Secure" else ""

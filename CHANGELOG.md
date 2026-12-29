@@ -2,6 +2,251 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7 - 2026-12-28
+
+MEDIA! 1.1.7 brings the full 1.1.7 beta line to stable, with steadier Android TV playback, native embedded bitmap subtitles, cleaner profile switching, stronger subtitle search, and mobile settings fixes.
+
+### Android TV playback
+
+- Android TV app **1.5.60** (version code 76) keeps up to three ranges of original 4K video in flight and refills the pipeline continuously. Native playback stays on Direct Play after decoder or buffer errors instead of switching to HLS mid-playback.
+- MEDIA! chooses a compatible embedded audio track before original playback starts, hides tracks the TV cannot switch to directly, and rejects unsupported overrides without changing the current audio or video path.
+- Embedded PGS and VobSub subtitles render directly in Media3 on the existing Direct Play stream. Selecting an embedded bitmap track no longer starts a slow burn-in transcode.
+- Skip theme is a high-contrast focused action that shows its destination time and never opens hidden playback controls. Profile switches clear the previous account immediately, restore D-pad navigation, and send the active profile with native requests.
+
+### Subtitle search
+
+- Online subtitle search ranks candidates with file-hash, release-name, source, resolution, codec, edition, release-group, and frame-rate evidence. Weak results remain selectable under **No strong match found**, and downloaded subtitles warn when their last cue conflicts with the video runtime.
+- Provider failures retry once and still fall back to results from the other provider. Search and track-list responses bypass browser and service-worker caches so fresh results are never hidden behind an empty response.
+
+### Web, profiles, and reliability
+
+- Every text-entry control stays at 16px on phones to prevent automatic browser zoom. Settings Studio uses a two-column tab grid on mobile, one-column cards at narrow widths, larger touch targets, and stacked actions.
+- Updates pin the exact requested release tag. Automatic failover remains on immutable staged releases, and server health probes tolerate brief host stalls without overlapping or restarting active playback.
+- Theme and subtitle downloads connect only to verified public HTTPS addresses. Authenticated API responses stay out of browser cache storage, and unused helpers and dependencies were removed.
+
+Update MEDIA! from **Settings → System → Updates**, or use `ghcr.io/gabenunez/media:v1.1.7` for Docker and keep your existing data and configuration mounts. Android TV app **1.5.60** is the matching TV build for native playback, embedded bitmap subtitles, audio selection, and profile switching.
+
+## 1.1.7-beta.16 - 2026-12-28
+
+> **Beta release.** Android TV profile switches now clear the previous account immediately and keep native playback tied to the active profile. Phone inputs stay at 16px so they do not zoom when focused, and Settings fits small screens without horizontal overflow.
+
+### Android TV profiles
+
+- Switching profiles now invalidates cached profile data, stops playback from the previous account, ignores hidden focus traps, preloads the selected profile, and refreshes Home and library status. The previous account's titles no longer flash after a switch.
+- Android TV app **1.5.60** uses version code 76 and sends the active profile with native direct play, HLS, and subtitle requests. Native playback now follows the selected profile's restrictions and watch status after a switch.
+- Verified in the Android TV emulator: switching from an adult profile to a Kids profile removed adult titles immediately, restored D-pad navigation, and opened allowed native playback for the new profile.
+
+### Mobile web
+
+- Every text-entry control is at least 16px on phones to prevent automatic browser zoom. This covers shared inputs, onboarding API keys, settings selects, profile title search, watch-party links, and site search.
+- Settings Studio uses a two-column tab grid on phones, one-column cards at narrow widths, larger touch targets, and stacked actions for libraries, decks, profiles, updates, API keys, aliases, playback sessions, and passwords.
+- Added regression coverage for profile state clearing, profile-scoped native cookies, hidden focus-trap filtering, mobile input sizing, and the responsive Settings tabs.
+
+Install Android TV app **1.5.60** for profile-aware native playback and embedded PGS and VobSub rendering.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.16`.
+
+## 1.1.7-beta.15 - 2026-12-28
+
+> **Beta release.** Android TV's Skip theme prompt is now a high-contrast focused action that stays visible over any scene without opening hidden playback controls.
+
+- Restyled the TV skip prompt with a larger focused label and destination time, solid accent fill, dark separation gap, and thick outer ring. When focus moves elsewhere, it remains a clear dark glass card.
+- Skipping an intro now keeps the player chrome in its prior state. Hidden controls stay hidden, and visible controls remain open.
+- Added regression coverage for the target time, hidden-control skipping, visible-control skipping, and button click propagation.
+
+No new Android TV app build is required. Install Android TV app **1.5.59** separately for the native bitmap subtitle renderer.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.15`.
+
+## 1.1.7-beta.14 - 2026-12-27
+
+> **Beta release.** Packaging alignment for Android TV 1.5.59 on Google Play.
+
+- Android TV app **1.5.59** uses version code 75, Google Play application ID `app.projectmedia.tv`, and minimum SDK 24 for Play builds. Debug and sideload builds keep `com.media.app` and API 21 support.
+- Includes the embedded PGS/VobSub Direct Play renderer, native subtitle switching, and safer burn-in fallback from beta.13.
+- The signed Play bundle has been uploaded and submitted to Google Play closed beta review. The physical TV was not modified.
+
+## 1.1.7-beta.13 - 2026-12-27
+
+> **Beta release.** Embedded bitmap subtitles now render directly in the Android TV player at original 4K quality instead of starting a slow CPU burn-in transcode.
+
+### Embedded bitmap subtitles
+
+- Android TV app **1.5.59** enables Media3's built-in PGS and VobSub renderers and selects the requested embedded bitmap track directly. Rocky Horror's 4K HEVC HDR video can remain on Direct Play while subtitles appear.
+- Switching between embedded bitmap, text, and off uses the existing native player bridge without restarting the stream. External bitmap files and older app versions keep the burn-in fallback.
+- Burn-in fallback now starts from the first verified segment and allows a longer startup window for CPU encoding. It also captures FFmpeg diagnostics before removing a failed transcode directory.
+- Added web and Android tests for subtitle ordinal mapping, Direct Play selection without an HLS request, unsupported tracks, and the payload field.
+
+Install Android TV app **1.5.59** for native embedded bitmap subtitles. The server update also improves fallback burn-in for older TV builds.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.13`.
+
+## 1.1.7-beta.12 - 2026-12-27
+
+> **Beta release.** Android TV subtitle search now recovers from transient provider failures and keeps alternative-provider results that could previously be discarded as empty.
+
+### TV subtitle search
+
+- Wyzie aggregates results from several subtitle sites, including OpenSubtitles. MEDIA! was dropping those Wyzie results whenever an OpenSubtitles key was configured, even if the direct OpenSubtitles search returned nothing. Duplicate files are already removed during merge, so valid provider results now remain available as a fallback.
+- An HTTP 200 payload containing a provider error is now treated as a failure instead of an empty result list. A failed provider search retries once, and the server records each provider's outcome and result count without logging credentials.
+- When every available provider returns no usable result and one of them failed, the TV shows the provider error instead of the misleading "No subtitles found" message.
+- Long-running TV pages now check the server version once a minute and when the app becomes visible. After a server update they reload the current web bundle once, unless native playback or a TV menu is active. A guard prevents reload loops if an old document is still being served.
+
+Verified in the Android TV emulator against production: The Rocky Horror Picture Show returned 66 selectable results, with focus on the first strong match. Automated coverage also verifies House S2E16 returns results, provider retry recovery, error reporting, and the TV version refresh guard.
+
+No new Android TV app build is required. Install Android TV app **1.5.58** separately for the native audio decoder guard from beta.10.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.12`.
+
+## 1.1.7-beta.11 - 2026-12-27
+
+> **Beta release.** Outbound artwork and subtitle downloads are pinned to verified public HTTPS addresses, and browser cache storage no longer retains authenticated account responses.
+
+### Security and cleanup
+
+- Theme and subtitle downloads now validate every DNS result at connection time and connect to the address that passed the check. Redirects are not followed, responses remain size-limited, and IPv4-mapped, NAT64, 6to4, private, loopback, link-local, documentation, and other non-public IPv6 destinations are rejected.
+- The service worker now bypasses every authenticated API route, including favorites, continue watching, recently added, libraries, decks, recommendations, and profile exclusions. Only public poster artwork is eligible for CacheStorage, while profile pictures always stay network-only. This prevents one profile or signed-in session from seeing cached data from another after a switch or sign-out.
+- Removed unused media, FFmpeg, hardware, subtitle, and TV interface helpers plus the obsolete FFmpeg progress module. Deck path matching and route error responses now share their existing utilities, and the TypeScript configs enforce unused locals and parameters so dead code is caught before release.
+- Production dependency audit reports no known vulnerabilities.
+
+No new Android TV build is required. Install Android TV app **1.5.58** separately for the native audio decoder guard from beta.10.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.11`.
+
+## 1.1.7-beta.10 - 2026-12-27
+
+> **Beta release.** Android TV audio switching no longer attempts formats the TV cannot decode directly, preventing the immediate player failure when choosing a TrueHD track.
+
+### Android TV audio tracks
+
+- Original direct-play audio menus now show only tracks the TV can decode without transcoding. On a file with TrueHD 7.1, AC3 5.1, and an AC3 commentary track, TrueHD is omitted while the compatible tracks remain selectable.
+- The native player now checks Media3's decoder capability before applying any audio override. If an older web interface requests an unsupported track, the TV rejects it and keeps the current audio playing.
+- A rejected native audio switch stays on the current Direct Play stream. It never falls back to HLS, which avoids changing HDR color output mid-playback.
+- Added web and Android TV regressions for hiding TrueHD, switching to compatible commentary audio, and keeping playback stable when a selection is rejected.
+
+Install Android TV app **1.5.58** for the native decoder guard. The server update immediately filters the TV audio menu for existing app versions.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.10`.
+
+## 1.1.7-beta.9 - 2026-12-27
+
+> **Beta release.** In-app beta updates now install the release you requested instead of rebuilding the version pinned to the active server slot.
+
+### Update reliability
+
+- An in-app update request now gives `MEDIA_RELEASE_TAG` priority over any `MEDIA_RELEASE_REF` inherited from the running slot. Previously, a server launched from a pinned beta ref rebuilt that same ref when asked to install a newer beta and could report success without changing versions.
+- The update trigger also pins both the release tag and source ref to the requested version, preventing stale slot environment values from overriding future beta installs.
+- Added regression coverage for the exact beta.7-to-beta.8 failure case while preserving explicit refs for manual deploys.
+
+Includes every subtitle search fix from v1.1.7-beta.8 and the continuous Android TV 4K prefetch pipeline from v1.1.7-beta.7.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.9`. This update changes the server updater. Android TV playback improvements continue to use app version **1.5.57**.
+
+## 1.1.7-beta.8 - 2026-12-27
+
+> **Beta release.** Online subtitle searches now show every available result, even when none of them is a strong match for the video.
+
+### Subtitle search
+
+- When a search returns only weak matches, the web and Android TV pickers show all of them under **No strong match found** instead of hiding the list. TV automatically focuses the first result so the remote can select and adjust it.
+- Subtitle searches and downloaded-track lists now bypass browser and service worker caches, and the server marks both responses `no-store`. A previous empty search or an older track list can no longer hide fresh results or a newly downloaded subtitle.
+- Results with missing or older confidence metadata are treated as **Unverified** instead of losing their visible status.
+
+Includes the continuous Android TV 4K prefetch pipeline from v1.1.7-beta.7.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.8`. This update changes the server and web interface. Android TV playback improvements continue to use app version **1.5.57**.
+
+## 1.1.7-beta.7 - 2026-12-27
+
+> **Beta release.** Android TV now keeps original 4K playback continuously supplied with parallel range downloads, preventing repeated pauses on high-bitrate movies.
+
+### Android TV 4K playback
+
+- Original UHD streams keep up to three adjacent byte ranges in flight. As one prefetched range moves into the player buffer, both queued ranges refill immediately instead of leaving the network idle while cached bytes drain.
+- The range pipeline stays ordered across normal boundaries, partial responses, seeks, and closes. A partial network failure retries from the exact first missing byte so playback cannot skip or replay video.
+- The TV reserves 24 MiB outside ExoPlayer's allocator for cached and in-flight ranges. The extra parallelism stays inside the existing memory profile, including the tighter limits under memory pressure and on low-RAM devices.
+- Original playback remains on native Direct Play throughout. The player never switches to HLS to recover a buffer underrun.
+
+Install Android TV app **1.5.57** to receive this playback fix. Updating the server alone does not change the native range pipeline on an older TV build.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.7`. This release also includes every server and web fix from v1.1.7-beta.6 and earlier betas.
+
+## 1.1.7-beta.6 - 2026-12-27
+
+> **Beta release.** Server supervision is more resistant to temporary host stalls and avoids piling up health probes while the API is busy.
+
+### Server supervision
+
+- The slot API monitor now tolerates up to eight missed probes over roughly a minute before restarting the same slot. This covers the longest event-loop pauses observed on loaded servers while still recovering from a genuinely unresponsive API.
+- The runtime supervisor runs one health pass at a time. Previously, a slow probe could overlap later ticks and accumulate parallel health checks during the same stall.
+- Version failover now waits 120 seconds by default, giving same-slot recovery time to restore service before another release is considered. `MEDIA_FAILOVER_TIMEOUT_SECONDS` and `MEDIA_FAILOVER_COOLDOWN_SECONDS` still override the defaults, and invalid values fall back safely.
+
+Includes the Android TV Direct Play and audio-selection fixes from v1.1.7-beta.5 and the failover improvements from v1.1.7-beta.4.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.6`. This update changes server supervision only; no new Android TV build is needed.
+
+## 1.1.7-beta.5 - 2026-12-27
+
+> **Beta release.** Android TV keeps original movies on native Direct Play, and the server tolerates brief API stalls without restarting active playback.
+
+### Android TV original playback
+
+- Pick a compatible embedded audio track before starting original playback on Android TV. When a file offers TrueHD as its primary track and an English AC3 5.1 track as an alternative, the TV uses AC3 so the original video stays on the native decoder path.
+- Native original playback no longer switches to HLS after a decoder error or stalled buffer. If Direct Play cannot continue, the player shows an error so another audio track or retry can be chosen without changing HDR or color handling mid-playback.
+
+### Server reliability
+
+- The slot supervisor now allows a sustained run of failed API health probes before restarting a slot. A brief event-loop pause no longer kills the API and web processes during an active stream and triggers 502 responses on HLS segments.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.5`. This update changes the web player and server supervision; no new Android TV build is needed.
+
+## 1.1.7-beta.4 - 2026-12-26
+
+> **Beta release.** Update failover now stays on immutable versioned releases and can no longer land on stale build files in the install checkout after a crash or failed health check.
+
+### Update reliability
+
+- When the active versioned release becomes unhealthy, MEDIA! first restarts that exact release in the opposite slot. A fresh process and ports can recover a transient crash without changing versions.
+- If the retry still fails, failover rolls back to the previous healthy staged release instead of touching the install root. Older staged releases remain available as recovery candidates.
+- Once an install is running a versioned release, automatic failover never uses the mutable root checkout. Its compiled files can lag behind synced source and previously pointed the recovery process at the wrong database after an update.
+- Added blue/green coverage for a transient crash that recovers on retry, a persistent failure that rolls back to the previous staged release, and confirmation that neither path uses the install root.
+
+Also includes the shorter homepage feature copy from main and all improvements from v1.1.7-beta.3, including subtitle matching and the mobile header search fix.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.4`. This update changes the server, updater, and web interface; no new Android TV app build is needed.
+
+## 1.1.7-beta.3 - 2026-12-26
+
+> **Beta release.** The Browse shelf heading on Home is now text only.
+
+- Removed the stacked-layers icon beside **Browse** on Home so its heading matches the other shelves. The icons on the Browse shortcut cards are unchanged.
+
+Includes the release-matched subtitle search and post-download timing warnings from v1.1.7-beta.2, plus the mobile header search zoom fix from v1.1.7-beta.1.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.3`. This update changes the web interface only; no new Android TV app build is needed.
+
+## 1.1.7-beta.2 - 2026-12-26
+
+> **Beta release.** Online subtitle search now recommends releases that match your video and flags downloaded subtitles whose timing looks wrong.
+
+### Subtitle matching
+
+- Ranks OpenSubtitles and Wyzie results by evidence that the subtitle fits the actual video file. An OpenSubtitles file-hash match comes first, followed by matching release names, source, resolution, video codec, edition, release group, and frame rate. Downloads only break close ties.
+- Groups the picker into **Recommended for this video** and **Other results**. Each subtitle shows why it was recommended, with labels for exact file matches, strong matches, possible matches, unverified results, and conflicting frame rates. Works in the web player and Android TV interface.
+- Checks the downloaded subtitle's last timed cue against the video runtime. If the subtitle ends far too early or runs well past the video, the picker stays open with a warning so another result can be chosen. The check allows for normal end-credit gaps; small timing offsets still use the subtitle timing controls.
+
+Also includes the mobile header search zoom fix from v1.1.7-beta.1.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.2`. This update changes the server and web interface; no new Android TV app build is needed.
+
+## 1.1.7-beta.1 - 2026-12-26
+
+> **Beta release.** Header search stays at a steady scale when tapped on mobile.
+
+- Search fields in the mobile and tablet header now use 16px text, preventing iOS Safari from zooming the page while you type. The full Search page already uses 16px.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.7-beta.1`. This update changes the web interface only; no new Android TV build is needed.
+
 ## 1.1.6 - 2026-12-26
 
 MEDIA! 1.1.6 brings the Android TV playback improvements from both v1.1.6 betas to stable.

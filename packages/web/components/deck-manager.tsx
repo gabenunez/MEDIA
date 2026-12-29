@@ -117,7 +117,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-base font-semibold">Library Decks</h2>
           <p className="text-sm text-muted-foreground">
@@ -125,7 +125,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
           </p>
         </div>
         {!showForm && (
-          <Button onClick={openCreate}>
+          <Button onClick={openCreate} className="h-11 w-full sm:h-10 sm:w-auto">
             <FolderPlus className="h-4 w-4" />
             Add Deck
           </Button>
@@ -133,7 +133,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
       </div>
 
       {showForm && (
-        <div className="rounded-2xl bg-primary/10 p-5">
+        <div className="rounded-2xl bg-primary/10 p-4 sm:p-5">
           <h3 className="mb-4 font-medium">
             {editing ? "Edit Deck" : "New Deck"}
           </h3>
@@ -219,7 +219,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
 
             {error && <p className="text-sm text-red-400">{error}</p>}
 
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 onClick={handleSave}
                 disabled={saving || !name.trim() || paths.length === 0}
@@ -263,13 +263,21 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
                 </div>
               </div>
 
-              <div className="flex shrink-0 gap-2">
-                <Button variant="outline" size="sm" onClick={() => openEdit(deck)}>
+              <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={`Edit ${deck.name}`}
+                  className="h-11 w-11 sm:h-10 sm:w-10"
+                  onClick={() => openEdit(deck)}
+                >
                   <Pencil className="h-4 w-4" />
                 </Button>
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="icon"
+                  aria-label={`Remove ${deck.name}`}
+                  className="h-11 w-11 sm:h-10 sm:w-10"
                   disabled={deleting === deck.id}
                   onClick={() => handleDelete(deck)}
                 >
@@ -291,7 +299,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
             <p className="mb-4 text-sm text-muted-foreground">
               Create a deck to browse a hand-picked set of folders.
             </p>
-            <Button onClick={openCreate}>Create your first deck</Button>
+            <Button onClick={openCreate} className="h-11 sm:h-10">Create your first deck</Button>
           </div>
         )}
       </div>

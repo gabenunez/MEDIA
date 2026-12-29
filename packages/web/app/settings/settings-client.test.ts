@@ -166,6 +166,29 @@ describe("SettingsClient Studio", () => {
     }
   });
 
+  it("uses a two-column settings tab grid on phones instead of hidden horizontal overflow", async () => {
+    const { container, root } = await renderSettings();
+    try {
+      const nav = container.querySelector<HTMLElement>('[role="tablist"]')!;
+      const navClasses = nav.className.split(/\s+/);
+      expect(navClasses).toContain("grid");
+      expect(navClasses).toContain("grid-cols-2");
+      expect(navClasses).toContain("md:flex");
+      expect(navClasses).not.toContain("overflow-x-auto");
+
+      for (const tab of container.querySelectorAll<HTMLButtonElement>('[role="tab"]')) {
+        expect(tab.className.split(/\s+/)).toContain("h-11");
+      }
+      expect(
+        container.querySelector<HTMLSelectElement>('select[aria-label="Jump to setting"]')
+          ?.className.split(/\s+/),
+      ).toContain("text-base");
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+
   it("stacks every Playback section in one column", async () => {
     const { container, root } = await renderSettings("playback");
     try {

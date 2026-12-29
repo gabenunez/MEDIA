@@ -1,4 +1,4 @@
-import { canResumePlayback, isWatchCompleted } from "@media-app/shared";
+import { canResumePlayback } from "@media-app/shared";
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 

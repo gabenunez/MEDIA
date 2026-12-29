@@ -10,6 +10,7 @@ import java.io.IOException
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class AuthenticatedHttpDataSourceFactory(
     private val sessionToken: String?,
+    private val profileId: Int = 0,
     private val transferListener: DiagTransferListener? = null,
     private val readTimeoutMs: Int = 120_000,
     allowCleartext: Boolean = true,
@@ -27,11 +28,8 @@ class AuthenticatedHttpDataSourceFactory(
 
     override fun createDataSource(): HttpDataSource {
         val dataSource = upstream.createDataSource()
-        if (!sessionToken.isNullOrBlank()) {
-            dataSource.setRequestProperty(
-                "Cookie",
-                "media_session=$sessionToken",
-            )
+        AuthSession.mediaCookieHeader(sessionToken, profileId)?.let { cookie ->
+            dataSource.setRequestProperty("Cookie", cookie)
         }
         return dataSource
     }
@@ -51,17 +49,18 @@ class AuthenticatedHttpDataSourceFactory(
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun authenticatedMediaSourceFactory(
     sessionToken: String?,
+    profileId: Int = 0,
     transferListener: DiagTransferListener? = null,
     chunkBytes: Long = 0L,
     readTimeoutMs: Int = if (chunkBytes > 0L) 20_000 else 120_000,
     allowCleartext: Boolean = true,
     progressiveLookAhead: Boolean = false,
 ): DefaultMediaSourceFactory {
-    val authed = AuthenticatedHttpDataSourceFactory(sessionToken, transferListener, readTimeoutMs, allowCleartext)
+    val authed = AuthenticatedHttpDataSourceFactory(sessionToken, profileId, transferListener, readTimeoutMs, allowCleartext)
     val factory: HttpDataSource.Factory =
         if (chunkBytes > 0L) {
             val readAhead = if (progressiveLookAhead) {
-                AuthenticatedHttpDataSourceFactory(sessionToken, null, readTimeoutMs, allowCleartext)
+                AuthenticatedHttpDataSourceFactory(sessionToken, profileId, null, readTimeoutMs, allowCleartext)
             } else null
             ChunkedHttpDataSourceFactory(authed, chunkBytes, readAhead)
         } else {

@@ -17,7 +17,7 @@ import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { useTvMode } from "@/lib/tv-mode";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import type { UserProfile } from "@/lib/api";
+import { api, type UserProfile } from "@/lib/api";
 
 export function ProfileChooser({
   mode,
@@ -65,6 +65,9 @@ export function ProfileChooser({
     setPinError(null);
     try {
       await switchProfile(profile.id, pinValue);
+      // Warm the newly selected profile before routing Home so the previous
+      // profile's catalog is never painted and the switch feels immediate.
+      await api.getHome().catch(() => undefined);
       setPinProfile(null);
       setPin("");
       if (mode === "page" || (selected && profile.id === currentProfile?.id)) {

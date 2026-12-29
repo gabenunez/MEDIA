@@ -1,6 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/index.js";
-import { libraries, mediaItems } from "../db/schema.js";
+import { mediaItems } from "../db/schema.js";
 import { profileVisibilitySql, type ProfileRecord } from "./profiles.js";
 
 export async function getLibraryItemCounts(

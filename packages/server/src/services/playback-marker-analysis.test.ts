@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   AUDIO_FEATURE_STRIDE,
-  VISUAL_FEATURE_STRIDE,
   detectCreditsMarker,
   detectSeasonIntroMarkers,
   markersFromChapters,

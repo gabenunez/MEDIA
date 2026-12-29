@@ -5,6 +5,7 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { resolveUpdateTarget } from "./lib/release-runtime.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const tempRoots = [];
@@ -71,6 +72,12 @@ import path from "node:path";
 const version = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8")).version;
 if (fs.existsSync(path.resolve(process.cwd(), ".stub-fail"))) {
   console.error("stub API failed with a deliberate error");
+  process.exit(1);
+}
+const failOnce = path.resolve(process.cwd(), ".stub-fail-once");
+if (fs.existsSync(failOnce)) {
+  fs.rmSync(failOnce, { force: true });
+  console.error("stub API failed once with a deliberate error");
   process.exit(1);
 }
 const port = Number(process.env.MEDIA_INTERNAL_API_PORT);
@@ -201,7 +208,9 @@ async function waitForHealth(
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error("runtime did not become healthy");
+  throw new Error(
+    `runtime did not become healthy (expected version=${expectedVersion ?? "any"}, release=${expectedReleaseId ?? "any"})`,
+  );
 }
 
 async function waitForExit(child, timeoutMs = 10_000) {
@@ -236,6 +245,28 @@ async function stopPid(pid) {
     // already gone
   }
 }
+
+describe("update target resolution", () => {
+  it("uses the requested in-app release tag instead of an inherited slot pin", () => {
+    expect(resolveUpdateTarget({
+      MEDIA_RELEASE_TAG: "v1.1.7-beta.8",
+      MEDIA_RELEASE_REF: "v1.1.7-beta.7",
+      MEDIA_BRANCH: "main",
+    })).toEqual({ releaseTag: "v1.1.7-beta.8", ref: "v1.1.7-beta.8" });
+  });
+
+  it("keeps explicit refs for manual deploys and defaults to main", () => {
+    expect(resolveUpdateTarget({ MEDIA_RELEASE_REF: "v1.1.7-beta.7" })).toEqual({
+      releaseTag: null,
+      ref: "v1.1.7-beta.7",
+    });
+    expect(resolveUpdateTarget({ MEDIA_BRANCH: "beta" })).toEqual({
+      releaseTag: null,
+      ref: "beta",
+    });
+    expect(resolveUpdateTarget({})).toEqual({ releaseTag: null, ref: "main" });
+  });
+});
 
 describe("release manager blue/green flow", () => {
   it("promotes, drains, syncs, and rolls back without replacing the gateway", async () => {
@@ -585,7 +616,7 @@ describe("release manager blue/green flow", () => {
     }
   }, 20_000);
 
-  it("fails over to the previous release when the promoted slot becomes unhealthy", async () => {
+  it("retries an unhealthy versioned release, then rolls back to the previous staged release without using root", async () => {
     const install = fs.mkdtempSync(path.join(os.tmpdir(), "media-release-failover-"));
     tempRoots.push(install);
     const home = path.join(install, "home");
@@ -651,9 +682,10 @@ describe("release manager blue/green flow", () => {
       await new Promise((resolve) => setTimeout(resolve, 4_000));
       expect((await waitForHealth(publicPort, 5_000, "2.0.0")).version).toBe("2.0.0");
 
-      fs.writeFileSync(path.join(before.state.slots.green.releaseDir, ".stub-fail"), "");
+      fs.writeFileSync(path.join(before.state.slots.green.releaseDir, ".stub-fail-once"), "");
       await stopPid(before.slots.green.pid);
-      await waitForHealth(publicPort, 20_000, null, "root-v1.0.0");
+      const activeReleaseId = before.state.slots.green.releaseId;
+      await waitForHealth(publicPort, 20_000, null, activeReleaseId);
       const after = JSON.parse(
         await runCommand(
           process.execPath,
@@ -663,14 +695,64 @@ describe("release manager blue/green flow", () => {
         ),
       );
       expect(after.state.activeSlot).toBe("blue");
+      expect(after.state.slots.blue.releaseId).toBe(activeReleaseId);
+      expect(after.state.slots.blue.releaseDir).toBe(before.state.slots.green.releaseDir);
+      expect(after.state.slots.blue.releaseDir).not.toBe(install);
       expect(after.gateway.pid).toBe(before.gateway.pid);
+
+      // Publish one more version, then make it fail persistently. Retrying the
+      // active release once is not enough in that case; the supervisor must roll
+      // back to the previous immutable staged release and still avoid root.
+      const previousStaged = after.state.slots[after.state.activeSlot];
+      const source3 = path.join(install, "source-3");
+      await writeStubApp(source3, "3.0.0", true);
+      await runCommand(
+        process.execPath,
+        [path.join(install, "scripts/release-manager.mjs"), "update"],
+        { ...env, MEDIA_RELEASE_SOURCE_DIR: source3 },
+        install,
+      );
+      await waitForHealth(publicPort, 20_000, "3.0.0");
+      const current = JSON.parse(
+        await runCommand(
+          process.execPath,
+          [path.join(install, "scripts/release-manager.mjs"), "status"],
+          env,
+          install,
+        ),
+      );
+      const failedSlot = current.state.activeSlot;
+      const failedEntry = current.state.slots[failedSlot];
+      const failedLive = current.slots[failedSlot];
+      expect(failedEntry.releaseDir).not.toBe(install);
+      expect(failedEntry.releaseDir).not.toBe(previousStaged.releaseDir);
+      expect(failedLive.pid).toBeTypeOf("number");
+      fs.writeFileSync(path.join(failedEntry.releaseDir, ".stub-fail"), "");
+      await stopPid(failedLive.pid);
+
+      await waitForHealth(publicPort, 20_000, "2.0.0", previousStaged.releaseId);
+      const rolledBack = JSON.parse(
+        await runCommand(
+          process.execPath,
+          [path.join(install, "scripts/release-manager.mjs"), "status"],
+          env,
+          install,
+        ),
+      );
+      const activeAfterRollback = rolledBack.state.slots[rolledBack.state.activeSlot];
+      expect(rolledBack.state.activeSlot).not.toBe(failedSlot);
+      expect(activeAfterRollback.releaseId).toBe(previousStaged.releaseId);
+      expect(activeAfterRollback.releaseDir).toBe(previousStaged.releaseDir);
+      expect(activeAfterRollback.releaseDir).not.toBe(install);
+      expect(activeAfterRollback.releaseDir).not.toBe(failedEntry.releaseDir);
+      expect(rolledBack.gateway.pid).toBe(after.gateway.pid);
     } catch (err) {
       throw new Error(`${err instanceof Error ? err.message : err}\n--- runtime ---\n${output}`);
     } finally {
       runtime.kill("SIGTERM");
       await waitForExit(runtime);
     }
-  }, 30_000);
+  }, 45_000);
 
   it("brings the candidate online through the emergency gateway if supervision cannot start", async () => {
     const install = fs.mkdtempSync(path.join(os.tmpdir(), "media-release-emergency-"));

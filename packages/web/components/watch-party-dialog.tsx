@@ -65,7 +65,7 @@ export function WatchPartyDialog({
                 readOnly
                 value={invite}
                 onFocus={(event) => event.currentTarget.select()}
-                className="min-w-32 flex-1 rounded-lg border border-white/20 bg-black p-2 text-sm text-white"
+                className="min-w-32 flex-1 rounded-lg border border-white/20 bg-black p-2 text-base text-white sm:text-sm"
               />
               <Button onClick={copyInvite}>
                 <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" /> {copied ? "Copied" : "Copy link"}

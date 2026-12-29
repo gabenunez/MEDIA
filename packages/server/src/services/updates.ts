@@ -772,6 +772,7 @@ export function triggerUpdate(releaseTag: string, installDir = detectInstallDir(
       ...process.env,
       MEDIA_NONINTERACTIVE: "1",
       MEDIA_RELEASE_TAG: releaseTag,
+      MEDIA_RELEASE_REF: releaseTag,
       MEDIA_INSTALL_DIR: installDir,
       MEDIA_REPO: `https://github.com/${GITHUB_REPO}.git`,
       GIT_TERMINAL_PROMPT: "0",
