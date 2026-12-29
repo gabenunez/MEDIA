@@ -2,6 +2,19 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.2 - 2026-12-28
+
+> **Beta release.** The web Skip intro prompt now looks unmistakably active.
+
+- The web Skip intro action fills with the lime intro accent, flips its label and icon disc to dark ink, and adds an outer accent ring plus soft glow.
+- The prompt shows its destination time beside the label, such as `0:42`, using tabular numerals and a subtle divider.
+- Skip credits inherits the same treatment automatically in the cyan primary accent.
+- The Android TV prompt and its existing focus behavior are unchanged.
+
+Includes every visual consistency fix from v1.1.8-beta.1. No new Android TV app build is required. Android TV app **1.5.60** loads the web interface updates from the server.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.2`.
+
 ## 1.1.8-beta.1 - 2026-12-28
 
 > **Beta release.** A visual consistency pass for web, phones, and TV mode.
