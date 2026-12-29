@@ -1299,15 +1299,20 @@ export function TvWatchView() {
   const selectSubtitleOnNative = useCallback(
     (subtitleId: number | null) => {
       const nextTrack = subtitles.find((track) => track.id === subtitleId) ?? null;
-      if (nextTrack?.kind === "bitmap" && !transcodingEnabled) {
-        setError("Enable transcoding to display bitmap subtitles.");
-        return;
-      }
-      const nextBurnId = resolveBitmapSubtitleRoute(
+      const nextBitmapRoute = resolveBitmapSubtitleRoute(
         subtitleId,
         subtitles,
         nativeEmbeddedSubtitleAllowed,
-      ).burnSubtitleId;
+      );
+      if (
+        nextTrack?.kind === "bitmap" &&
+        !transcodingEnabled &&
+        nextBitmapRoute.burnSubtitleId != null
+      ) {
+        setError("Enable transcoding to display bitmap subtitles.");
+        return;
+      }
+      const nextBurnId = nextBitmapRoute.burnSubtitleId;
       const burnChanged = nextBurnId !== burnSubtitleId;
       selectSubtitle(subtitleId);
       if (burnChanged) {

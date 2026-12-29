@@ -330,8 +330,10 @@ class NativePlayerManager(
                             applySdUpscaleEffect(exoPlayer)
                             applyDisplayMode()
                             applyStoredSubtitleStyles()
-                            applyRequestedAudioTrack(exoPlayer, currentPayload ?: payload)
-                            playerView.subtitleView?.visibility = View.GONE
+                            val activePayload = currentPayload ?: payload
+                            applyRequestedAudioTrack(exoPlayer, activePayload)
+                            val embeddedVisible = applyRequestedEmbeddedSubtitle(exoPlayer, activePayload)
+                            playerView.subtitleView?.visibility = if (embeddedVisible) View.VISIBLE else View.GONE
                             emitState()
                         }
 
