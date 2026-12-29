@@ -240,6 +240,37 @@ it("auto-focuses the theme with chrome hidden and keeps controls closed after sk
   }
 });
 
+it("shows the focused Skip theme state when Android WebView refuses DOM focus", async () => {
+  const focus = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(() => {});
+  const { mount, dispose, container, report, advance, seekTo } = nativeWatchHarness(undefined, {
+    type: "episode",
+    markers: [{
+      kind: "intro", startMs: 60_000, endMs: 90_000, skipToMs: 90_000,
+      confidence: 0.95, source: "hybrid",
+    }],
+  });
+  window.history.replaceState(null, "", "/watch/episode/42/");
+  try {
+    await mount();
+    await report(59.9);
+    await advance(10_000);
+    await report(60);
+    await advance(60);
+
+    const skip = container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="intro"]');
+    expect(document.activeElement).not.toBe(skip);
+    expect(skip?.hasAttribute("data-tv-focused")).toBe(true);
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(seekTo).toHaveBeenLastCalledWith(90_000);
+  } finally {
+    focus.mockRestore();
+    await dispose();
+  }
+});
+
 it("auto-focuses TV skip actions when chrome is hidden and keeps them reachable from the scrubber", async () => {
   const markers: PlaybackMarker[] = [{
     kind: "intro",
