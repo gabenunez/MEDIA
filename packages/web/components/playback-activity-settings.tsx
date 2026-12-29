@@ -38,6 +38,16 @@ import {
 import { cn, formatWatchLength } from "@/lib/utils";
 
 const POLL_MS = 3_000;
+const IDLE_POLL_MS = 8_000;
+
+export function playbackActivityPollDelayMs(
+  snapshot: PlaybackActivitySnapshot | null,
+): number {
+  if (!snapshot) return IDLE_POLL_MS;
+  const hasOpenDevice = snapshot.watchStatus.items.some((item) => item.playbackState != null);
+  const hasActiveSession = snapshot.transcodeSessions.sessions.some(transcodeSessionIsActive);
+  return hasOpenDevice || hasActiveSession ? POLL_MS : IDLE_POLL_MS;
+}
 
 export function playbackFileKey(
   mediaType: string | null | undefined,
@@ -376,28 +386,46 @@ export function PlaybackActivitySettings() {
   const [stoppingAll, setStoppingAll] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<PlaybackActivitySnapshot | null> => {
     try {
       const next = await api.getPlaybackActivity();
       setSnapshot(next);
       setError(null);
       setNowMs(Date.now());
+      return next;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't refresh playback activity.");
+      return null;
     }
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    const clearTimer = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    };
+    const schedule = (next: PlaybackActivitySnapshot | null) => {
+      if (cancelled || document.visibilityState === "hidden") return;
+      timer = setTimeout(poll, playbackActivityPollDelayMs(next));
+    };
     const poll = async () => {
-      await refresh();
-      if (!cancelled) timer = setTimeout(poll, POLL_MS);
+      timer = null;
+      if (cancelled || document.visibilityState === "hidden") return;
+      const next = await refresh();
+      if (!cancelled) schedule(next);
+    };
+    const onVisibility = () => {
+      clearTimer();
+      if (document.visibilityState === "visible") void poll();
     };
     void poll();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelled = true;
-      if (timer) clearTimeout(timer);
+      clearTimer();
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [refresh]);
 

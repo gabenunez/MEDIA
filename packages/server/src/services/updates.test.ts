@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   checkForUpdates,
   dismissUpdateFailure,
+  getCurrentVersion,
   getUpdateProgress,
   isUpdateInProgress,
   normalizeReleaseTag,
@@ -85,6 +86,24 @@ describe("selectLatestRelease", () => {
 
   it("ignores non-semver tags", () => {
     expect(selectLatestRelease([release("nightly")], true)).toBeNull();
+  });
+});
+
+describe("getCurrentVersion", () => {
+  it("caches the release version across frequent health checks", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-version-cache-"));
+    const previousReleaseDir = process.env.MEDIA_RELEASE_DIR;
+    delete process.env.MEDIA_RELEASE_DIR;
+    try {
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ version: "1.2.3" }));
+      expect(getCurrentVersion(dir)).toBe("1.2.3");
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ version: "9.9.9" }));
+      expect(getCurrentVersion(dir)).toBe("1.2.3");
+    } finally {
+      if (previousReleaseDir === undefined) delete process.env.MEDIA_RELEASE_DIR;
+      else process.env.MEDIA_RELEASE_DIR = previousReleaseDir;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

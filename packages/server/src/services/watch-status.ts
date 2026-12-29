@@ -234,6 +234,7 @@ export async function listWatchStatus(
         page: 1,
         limit: perProfileLimit,
         exactTotal: false,
+        updatedAfterMs: activeCutoff,
         profile,
       });
       const publicProfile = toWatchProfile(profile);

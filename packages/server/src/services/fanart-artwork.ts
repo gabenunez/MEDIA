@@ -182,6 +182,10 @@ export class FanartArtworkService {
   private readonly imagesDir: string;
   private readonly inFlight = new Map<string, Promise<ArtworkSyncResult>>();
   private readonly inlineInFlight = new Map<string, Promise<Buffer | null>>();
+  private readonly inlinePresentation = new Map<string, {
+    dataUrl: string | null;
+    inlineSize?: { width: number; height: number } | null;
+  }>();
   private readonly misses = new Map<string, { retryAfter: number; outcome: MissOutcome }>();
   private readonly downloads = new PQueue({ concurrency: 4 });
 
@@ -255,11 +259,35 @@ export class FanartArtworkService {
     return hasTrimmed && !rejections.some(Boolean) ? trimmed : null;
   }
 
+  private rememberInlinePresentation(
+    inlinePath: string,
+    value: { dataUrl: string | null; inlineSize?: { width: number; height: number } | null },
+  ) {
+    if (this.inlinePresentation.size >= 256) {
+      const oldest = this.inlinePresentation.keys().next().value;
+      if (oldest !== undefined) this.inlinePresentation.delete(oldest);
+    }
+    this.inlinePresentation.set(inlinePath, value);
+  }
+
   async cachedLogo(item: ArtworkItem, options?: { prepareInline?: boolean }) {
     const file = await this.cachedLogoFile(item);
     if (!file) return null;
     const inlinePath = this.inlineLogoPath(file);
-    let compact: Buffer | null = await fs.readFile(inlinePath).catch(() => null);
+    const cached = this.inlinePresentation.get(inlinePath);
+    if (cached) {
+      if (!options?.prepareInline) return { dataUrl: cached.dataUrl, inlineSize: null };
+      if (cached.inlineSize !== undefined) {
+        return {
+          dataUrl: cached.inlineSize ? cached.dataUrl : null,
+          inlineSize: cached.inlineSize,
+        };
+      }
+    }
+
+    let compact: Buffer | null = cached?.dataUrl === null
+      ? null
+      : await fs.readFile(inlinePath).catch(() => null);
     if (!compact && options?.prepareInline) {
       // Existing libraries may have the full logo but no compact copy. Repair
       // the single Home logo from the local cache, never from Fanart on load.
@@ -273,16 +301,30 @@ export class FanartArtworkService {
       }
       compact = await pending;
     }
-    if (!compact?.length || compact.length > MAX_INLINE_LOGO_BYTES) return { dataUrl: null, inlineSize: null };
-    const inlineSize = options?.prepareInline
-      ? await sharp(compact, { limitInputPixels: MAX_LOGO_PIXELS }).metadata()
-        .then(({ format, width, height }) => format === "webp" && width && height ? { width, height } : null)
-        .catch(() => null)
-      : null;
-    return {
-      dataUrl: !options?.prepareInline || inlineSize ? `data:image/webp;base64,${compact.toString("base64")}` : null,
-      inlineSize,
-    };
+    if (!compact?.length) {
+      // A non-Home read must not cache a miss: Home can still repair a compact
+      // copy from the existing trimmed logo on its next request.
+      if (options?.prepareInline) {
+        this.rememberInlinePresentation(inlinePath, { dataUrl: null, inlineSize: null });
+      }
+      return { dataUrl: null, inlineSize: null };
+    }
+    if (compact.length > MAX_INLINE_LOGO_BYTES) {
+      this.rememberInlinePresentation(inlinePath, { dataUrl: null, inlineSize: null });
+      return { dataUrl: null, inlineSize: null };
+    }
+
+    const dataUrl = cached?.dataUrl ?? `data:image/webp;base64,${compact.toString("base64")}`;
+    if (!options?.prepareInline) {
+      this.rememberInlinePresentation(inlinePath, { dataUrl, inlineSize: cached?.inlineSize });
+      return { dataUrl, inlineSize: null };
+    }
+
+    const inlineSize = cached?.inlineSize ?? await sharp(compact, { limitInputPixels: MAX_LOGO_PIXELS }).metadata()
+      .then(({ format, width, height }) => format === "webp" && width && height ? { width, height } : null)
+      .catch(() => null);
+    this.rememberInlinePresentation(inlinePath, { dataUrl, inlineSize });
+    return { dataUrl: inlineSize ? dataUrl : null, inlineSize };
   }
 
   async readCachedLogo(item: ArtworkItem): Promise<Buffer | null> {
@@ -440,11 +482,13 @@ export class FanartArtworkService {
         .toBuffer();
       if (compact.length <= MAX_INLINE_LOGO_BYTES) {
         await this.writeCacheFile(destination, compact);
+        this.inlinePresentation.delete(destination);
         return true;
       }
     }
     // Record that this logo needs the normal endpoint rather than re-encoding on every scan.
     await this.writeCacheFile(destination, Buffer.alloc(0));
+    this.inlinePresentation.delete(destination);
     return false;
   }
 

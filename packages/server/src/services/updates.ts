@@ -130,39 +130,46 @@ function findInstallDirFrom(startDir: string): string | null {
   return null;
 }
 
+let cachedInstallDir: { key: string; value: string } | null = null;
+let cachedVersion: { key: string; value: string } | null = null;
+
 export function detectInstallDir(): string {
-  if (process.env.MEDIA_INSTALL_DIR?.trim()) {
-    return process.env.MEDIA_INSTALL_DIR.trim();
-  }
+  const explicit = process.env.MEDIA_INSTALL_DIR?.trim();
+  if (explicit) return explicit;
+
+  const cacheKey = `${process.cwd()}\0${__dirname}`;
+  if (cachedInstallDir?.key === cacheKey) return cachedInstallDir.value;
 
   const fromCwd = findInstallDirFrom(process.cwd());
-  if (fromCwd) return fromCwd;
-
-  const fromModule = findInstallDirFrom(__dirname);
-  if (fromModule) return fromModule;
-
-  if (fs.existsSync("/opt/media-app/scripts/update.sh")) {
-    return "/opt/media-app";
+  let resolved = fromCwd;
+  if (!resolved) resolved = findInstallDirFrom(__dirname);
+  if (!resolved && fs.existsSync("/opt/media-app/scripts/update.sh")) {
+    resolved = "/opt/media-app";
   }
-
-  return process.cwd();
+  cachedInstallDir = { key: cacheKey, value: resolved ?? process.cwd() };
+  return cachedInstallDir.value;
 }
 
 export function getCurrentVersion(installDir = detectInstallDir()): string {
   const candidates = [process.env.MEDIA_RELEASE_DIR?.trim(), installDir].filter(Boolean) as string[];
+  const cacheKey = candidates.join("\0");
+  if (cachedVersion?.key === cacheKey) return cachedVersion.value;
+
   for (const dir of candidates) {
     try {
       const pkgPath = path.join(dir, "package.json");
       const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as { version?: string };
       if (pkg.version?.trim()) {
-        return normalizeVersion(pkg.version);
+        cachedVersion = { key: cacheKey, value: normalizeVersion(pkg.version) };
+        return cachedVersion.value;
       }
     } catch {
       // try the next candidate
     }
   }
 
-  return "0.0.0";
+  cachedVersion = { key: cacheKey, value: "0.0.0" };
+  return cachedVersion.value;
 }
 
 const getConfigDir = resolveConfigDir;

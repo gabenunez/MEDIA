@@ -50,6 +50,31 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+describe("UpdateStatusProvider initial check", () => {
+  it("uses the server cache first and forces only explicit refreshes", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    mocks.checkForUpdates.mockResolvedValue(baseStatus);
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(UpdateStatusProvider, null, createElement(Probe)));
+        await Promise.resolve();
+      });
+      expect(mocks.checkForUpdates).toHaveBeenNthCalledWith(1, false);
+
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>("#refresh")?.click();
+        await Promise.resolve();
+      });
+      expect(mocks.checkForUpdates).toHaveBeenNthCalledWith(2, true);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});
+
 describe("UpdateStatusProvider preference changes", () => {
   it("ignores an older update check that resolves after the beta preference changed", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

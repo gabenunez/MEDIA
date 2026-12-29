@@ -3,7 +3,10 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TranscodeSessionSnapshot } from "@media-app/shared";
 import type { PlaybackActivitySnapshot } from "@/lib/api";
-import { PlaybackActivitySettings } from "./playback-activity-settings";
+import {
+  PlaybackActivitySettings,
+  playbackActivityPollDelayMs,
+} from "./playback-activity-settings";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -175,6 +178,17 @@ async function renderPlaybackActivity() {
   await vi.waitFor(() => expect(container.textContent).toContain("Owner Movie"));
   return { container, root };
 }
+
+describe("playbackActivityPollDelayMs", () => {
+  it("polls quickly for open playback and backs off while idle", () => {
+    expect(playbackActivityPollDelayMs(snapshot)).toBe(3_000);
+    expect(playbackActivityPollDelayMs({
+      watchStatus: { ...snapshot.watchStatus, items: [] },
+      transcodeSessions: { ...snapshot.transcodeSessions, sessions: [] },
+    })).toBe(8_000);
+    expect(playbackActivityPollDelayMs(null)).toBe(8_000);
+  });
+});
 
 describe("PlaybackActivitySettings", () => {
   it("combines watch progress with profile and explicit transcoding status", async () => {
