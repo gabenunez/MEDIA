@@ -43,6 +43,7 @@ export function PlaybackSkipPrompt({
   const targetLabel = marker.skipToMs > 0
     ? `Jump to ${formatDuration(marker.skipToMs)}`
     : "Jump to start";
+  const targetTime = marker.skipToMs > 0 ? formatDuration(marker.skipToMs) : null;
   const content = (
     <>
       <span className="watch-skip-icon" aria-hidden="true">
@@ -50,7 +51,11 @@ export function PlaybackSkipPrompt({
       </span>
       <span className="watch-skip-copy">
         <span className="watch-skip-label">{label}</span>
-        {tv && <span className="watch-skip-target">{targetLabel}</span>}
+        {tv ? (
+          <span className="watch-skip-target">{targetLabel}</span>
+        ) : targetTime ? (
+          <span className="watch-skip-target">{targetTime}</span>
+        ) : null}
       </span>
     </>
   );

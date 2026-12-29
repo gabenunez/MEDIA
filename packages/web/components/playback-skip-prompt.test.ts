@@ -23,7 +23,7 @@ const creditsMarker: PlaybackMarker = {
 };
 
 describe("PlaybackSkipPrompt", () => {
-  it("renders a bottom-right glass action with placement flags", () => {
+  it("renders a filled web action with its destination time and placement flags", () => {
     const html = renderToStaticMarkup(
       createElement(PlaybackSkipPrompt, {
         marker: introMarker,
@@ -40,8 +40,9 @@ describe("PlaybackSkipPrompt", () => {
     expect(html).toContain("watch-skip-icon");
     expect(html).toContain("watch-skip-copy");
     expect(html).toContain("watch-skip-label");
-    expect(html).not.toContain("watch-skip-target");
+    expect(html).toContain("watch-skip-target");
     expect(html).toContain("Skip intro");
+    expect(html).toContain("1:30");
   });
 
   it("uses the primary-tone variant for credits and omits inactive placement flags", () => {
@@ -55,6 +56,8 @@ describe("PlaybackSkipPrompt", () => {
     expect(html).not.toContain("data-beside-next-episode");
     expect(html).toContain('data-kind="credits"');
     expect(html).toContain("Skip credits");
+    expect(html).toContain("watch-skip-target");
+    expect(html).toContain("10:00");
   });
 
   it("uses the focusable TV button and TV placement class on Android TV", () => {
