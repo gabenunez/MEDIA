@@ -250,6 +250,37 @@ describe("poster title wrapping", () => {
   });
 });
 
+describe("web skip intro active prompt", () => {
+  const css = readTvGlobalsCss(webRoot);
+
+  it("floods the web action with the current accent and inverts its icon", () => {
+    const buttonAt = css.indexOf("\n  .watch-skip-button {\n    --watch-skip-accent-hsl");
+    expect(buttonAt).toBeGreaterThan(-1);
+    const button = extractCssBlock(css.slice(buttonAt), ".watch-skip-button {");
+    expect(button).toMatch(/background:\s*hsl\(var\(--watch-skip-accent-hsl\)\)/);
+    expect(button).toMatch(/color:\s*hsl\(var\(--watch-skip-accent-ink-hsl\)\)/);
+    expect(button).toMatch(/0 0 0 4px hsl\(var\(--watch-skip-accent-hsl\) \/ 0\.15\)/);
+    expect(button).toMatch(/0 0 30px hsl\(var\(--watch-skip-accent-hsl\) \/ 0\.3\)/);
+
+    const icon = extractCssBlock(css, ".watch-skip-icon {");
+    expect(icon).toMatch(/background:\s*hsl\(var\(--watch-skip-accent-ink-hsl\)\)/);
+    expect(icon).toMatch(/color:\s*hsl\(var\(--watch-skip-accent-hsl\)\)/);
+  });
+
+  it("shows the destination time on web while leaving the TV rest state intact", () => {
+    const target = extractCssBlock(
+      css,
+      ".watch-skip-prompt:not(.watch-skip-prompt--tv) .watch-skip-target {",
+    );
+    expect(target).toMatch(/display:\s*inline-flex/);
+    expect(target).toMatch(/border-left:\s*1px solid/);
+    expect(target).toMatch(/font-variant-numeric:\s*tabular-nums/);
+
+    const tvButton = extractCssBlock(css, ".watch-skip-prompt--tv .watch-skip-button {");
+    expect(tvButton).toMatch(/background:\s*rgb\(4 20 22 \/ 0\.95\)/);
+  });
+});
+
 describe("web desktop max-width container", () => {
   const css = readTvGlobalsCss(webRoot);
 
