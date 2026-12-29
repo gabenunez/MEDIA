@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.5 - 2026-12-29
+
+> **Beta release.** Faster API, polling, artwork, and update checks.
+
+- Playback session monitoring reads only the recent activity window and keeps open paused devices visible. Live playback polls quickly, idle pages back off, and hidden pages stop polling.
+- Health checks cache release metadata and stop writing verbose logs for every probe.
+- Initial update checks reuse the 15-minute cache instead of forcing a remote request. Explicit refresh actions still check immediately.
+- Idle status polls with unchanged data avoid rerendering the app shell.
+- Processed Home logos are reused from memory instead of repeating disk and encoding work.
+
+No new Android TV app build is required. Android TV app **1.5.62** loads these server and web improvements.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.5`.
+
 ## 1.1.8-beta.4 - 2026-12-29
 
 > **Beta release.** Android TV 1.5.62 publishes the beta.3 fixes with a fresh Google Play version code.

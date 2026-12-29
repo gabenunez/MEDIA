@@ -464,7 +464,7 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.8-beta.4", label: "Keeps Android TV subtitles, focus, and search options visible", color: colors.lime },
+    { version: "v1.1.8-beta.5", label: "Faster API, polling, artwork, and update checks", color: colors.lime },
     { version: "v1.1.7", label: "Steadier Android TV playback and subtitle search", color: colors.cyan },
     { version: "v1.1.6", label: "More original 4K buffered on Android TV", color: colors.cyan },
   ];
