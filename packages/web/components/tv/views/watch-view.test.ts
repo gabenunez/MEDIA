@@ -868,6 +868,70 @@ it("renders an embedded PGS subtitle natively without starting a 4K burn transco
   }
 });
 
+it("keeps embedded PGS subtitles selectable when transcoding is disabled", async () => {
+  const { mount, dispose, container, report, advance, play, setEmbeddedSubtitle } = nativeWatchHarness(undefined, {
+    subtitles: [
+      { id: 10, language: "English", label: "English SDH", source: "embedded", codec: "hdmv_pgs_subtitle", kind: "bitmap", streamIndex: 4 },
+      { id: 11, language: "English", label: "Commentary", source: "embedded", codec: "hdmv_pgs_subtitle", kind: "bitmap", streamIndex: 19 },
+    ],
+    transcodingEnabled: false,
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    const initialPlayCalls = play.mock.calls.length;
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Subtitles:"]')?.click();
+    });
+    await advance(60);
+    const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Subtitles"]');
+    const commentary = [...(drawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])]
+      .find((button) => button.textContent?.includes("Commentary"));
+    await act(async () => { commentary?.click(); });
+    await advance(120);
+
+    expect(setEmbeddedSubtitle).toHaveBeenCalledWith(1);
+    expect(play).toHaveBeenCalledTimes(initialPlayCalls);
+    expect(container.querySelector("[data-tv-watch-error]")).toBeNull();
+  } finally {
+    await dispose();
+  }
+});
+
+it("requires transcoding for external bitmap subtitles without native decoding", async () => {
+  const { mount, dispose, container, report, advance, play, setEmbeddedSubtitle } = nativeWatchHarness(undefined, {
+    subtitles: [
+      { id: 12, language: "English", label: "External bitmap", source: "external", codec: "sup", kind: "bitmap" },
+    ],
+    transcodingEnabled: false,
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    const initialPlayCalls = play.mock.calls.length;
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Subtitles:"]')?.click();
+    });
+    await advance(60);
+    const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Subtitles"]');
+    const external = [...(drawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])]
+      .find((button) => button.textContent?.includes("External bitmap"));
+    await act(async () => { external?.click(); });
+    await advance(120);
+
+    expect(setEmbeddedSubtitle).not.toHaveBeenCalled();
+    expect(play).toHaveBeenCalledTimes(initialPlayCalls);
+    expect(container.querySelector("[data-tv-watch-error]")?.textContent)
+      .toContain("Enable transcoding to display bitmap subtitles.");
+  } finally {
+    await dispose();
+  }
+});
+
 it("selects compatible AC3 before starting original direct play on Android TV", async () => {
   const { mount, dispose, play, advance } = nativeWatchHarness(undefined, {
     transcodingEnabled: true,
