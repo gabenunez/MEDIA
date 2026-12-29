@@ -74,7 +74,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "How does MEDIA! buffer original 4K on Android TV?",
     answer:
-      "Android TV app 1.5.57 keeps up to three adjacent ranges of an original 4K stream in flight, so high-bitrate movies continue filling the buffer while earlier cached bytes drain. It measures available memory when playback starts, reserves memory for cached and in-flight ranges, and builds a larger buffer during playback when there is room. Devices under memory pressure keep their existing limits. Original playback stays direct after a decoder or buffer error instead of switching to HLS mid-playback.",
+      "Android TV app 1.5.60 keeps up to three adjacent ranges of an original 4K stream in flight, so high-bitrate movies continue filling the buffer while earlier cached bytes drain. It measures available memory when playback starts, reserves memory for cached and in-flight ranges, and builds a larger buffer during playback when there is room. Devices under memory pressure keep their existing limits. Original playback stays direct after a decoder or buffer error instead of switching to HLS mid-playback.",
   },
   {
     id: "intro-credits",

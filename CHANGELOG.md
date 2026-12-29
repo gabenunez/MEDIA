@@ -2,6 +2,30 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.7 - 2026-12-28
+
+MEDIA! 1.1.7 brings the full 1.1.7 beta line to stable, with steadier Android TV playback, native embedded bitmap subtitles, cleaner profile switching, stronger subtitle search, and mobile settings fixes.
+
+### Android TV playback
+
+- Android TV app **1.5.60** (version code 76) keeps up to three ranges of original 4K video in flight and refills the pipeline continuously. Native playback stays on Direct Play after decoder or buffer errors instead of switching to HLS mid-playback.
+- MEDIA! chooses a compatible embedded audio track before original playback starts, hides tracks the TV cannot switch to directly, and rejects unsupported overrides without changing the current audio or video path.
+- Embedded PGS and VobSub subtitles render directly in Media3 on the existing Direct Play stream. Selecting an embedded bitmap track no longer starts a slow burn-in transcode.
+- Skip theme is a high-contrast focused action that shows its destination time and never opens hidden playback controls. Profile switches clear the previous account immediately, restore D-pad navigation, and send the active profile with native requests.
+
+### Subtitle search
+
+- Online subtitle search ranks candidates with file-hash, release-name, source, resolution, codec, edition, release-group, and frame-rate evidence. Weak results remain selectable under **No strong match found**, and downloaded subtitles warn when their last cue conflicts with the video runtime.
+- Provider failures retry once and still fall back to results from the other provider. Search and track-list responses bypass browser and service-worker caches so fresh results are never hidden behind an empty response.
+
+### Web, profiles, and reliability
+
+- Every text-entry control stays at 16px on phones to prevent automatic browser zoom. Settings Studio uses a two-column tab grid on mobile, one-column cards at narrow widths, larger touch targets, and stacked actions.
+- Updates pin the exact requested release tag. Automatic failover remains on immutable staged releases, and server health probes tolerate brief host stalls without overlapping or restarting active playback.
+- Theme and subtitle downloads connect only to verified public HTTPS addresses. Authenticated API responses stay out of browser cache storage, and unused helpers and dependencies were removed.
+
+Update MEDIA! from **Settings → System → Updates**, or use `ghcr.io/gabenunez/media:v1.1.7` for Docker and keep your existing data and configuration mounts. Android TV app **1.5.60** is the matching TV build for native playback, embedded bitmap subtitles, audio selection, and profile switching.
+
 ## 1.1.7-beta.16 - 2026-12-28
 
 > **Beta release.** Android TV profile switches now clear the previous account immediately and keep native playback tied to the active profile. Phone inputs stay at 16px so they do not zoom when focused, and Settings fits small screens without horizontal overflow.
