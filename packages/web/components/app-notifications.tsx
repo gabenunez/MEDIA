@@ -39,11 +39,24 @@ export function AppNotifications() {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const applyHome = useCallback((next: HomeData) => {
+    setHome((previous) => {
+      if (
+        previous &&
+        previous.tmdbConfigured === next.tmdbConfigured &&
+        hasCatalogContent(previous) === hasCatalogContent(next)
+      ) {
+        return previous;
+      }
+      return next;
+    });
+  }, []);
+
   const loadHome = useCallback(() => {
     let cancelled = false;
     void api.getHome()
       .then((next) => {
-        if (!cancelled) setHome(next);
+        if (!cancelled) applyHome(next);
       })
       .catch(() => {
         // Keep the last known task state through transient API failures.
@@ -51,7 +64,7 @@ export function AppNotifications() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applyHome]);
 
   useLayoutEffect(() => {
     setTmdbDismissed(readDismissedTask(tmdbTaskDismissedKey));
@@ -61,7 +74,7 @@ export function AppNotifications() {
 
   useEffect(() => {
     const refresh = () => {
-      void api.getHome().then(setHome).catch(() => {});
+      void api.getHome().then(applyHome).catch(() => {});
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") refresh();
@@ -72,7 +85,7 @@ export function AppNotifications() {
       window.removeEventListener(HOME_CACHE_INVALIDATED_EVENT, refresh);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [applyHome]);
 
   useEffect(() => {
     setOpen(false);
