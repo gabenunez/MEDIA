@@ -15,6 +15,7 @@ import {
   pidAlive,
   readConfigFields,
   resolveConfigDir,
+  resolveSlotRestartDelayMs,
   runtimePaths,
   sleep,
   slotLockPath,
@@ -46,6 +47,7 @@ const WEB_PORT = Number(args.webPort);
 const PUBLIC_PORT = Number(args.publicPort);
 const PUBLIC_PREFIX = normalizePublicPrefix(args.publicPrefix || readConfigFields(path.join(ROOT, "config.yaml")).publicPrefix);
 const RELEASE_ID = args.releaseId || process.env.MEDIA_RELEASE_ID || "";
+const RESTART_DELAY_MS = resolveSlotRestartDelayMs(process.env.MEDIA_SLOT_RESTART_DELAY_MS);
 const PATHS = runtimePaths(ROOT);
 const STATUS_FILE = slotStatusPath(ROOT, SLOT);
 const LOCK_DIR = slotLockPath(ROOT, SLOT);
@@ -331,11 +333,13 @@ async function runGeneration() {
   const ready = await waitForSlotReady();
   if (stopping) return;
   if (!ready) {
-    console.error(`MEDIA! ${SLOT} slot failed readiness checks — retrying in 5s`);
+    console.error(
+      `MEDIA! ${SLOT} slot failed readiness checks — retrying in ${Math.round(RESTART_DELAY_MS / 1000)}s`,
+    );
     await stopChildren();
     if (!stopping) {
       writeStatus({ state: "retrying", ready: false });
-      restartTimer = setTimeout(() => void runGeneration(), 5_000);
+      restartTimer = setTimeout(() => void runGeneration(), RESTART_DELAY_MS);
     }
     return;
   }

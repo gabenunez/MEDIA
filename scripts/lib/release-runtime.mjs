@@ -281,8 +281,16 @@ export function gatewayRouteForState(state) {
 export const SLOT_HEALTH_CHECK_INTERVAL_MS = 5_000;
 export const SLOT_HEALTH_TIMEOUT_MS = 4_000;
 export const SLOT_MAX_API_FAILURE_STREAK = 8;
+export const DEFAULT_SLOT_RESTART_DELAY_MS = 5_000;
 export const DEFAULT_RUNTIME_FAILOVER_TIMEOUT_SECONDS = 120;
 export const DEFAULT_RUNTIME_FAILOVER_COOLDOWN_SECONDS = 15;
+
+export function resolveSlotRestartDelayMs(configuredMs) {
+  const parsed = Number(configuredMs);
+  return Number.isFinite(parsed) && parsed > 0
+    ? Math.max(1_000, parsed)
+    : DEFAULT_SLOT_RESTART_DELAY_MS;
+}
 
 export function resolveRuntimeFailoverTimeoutMs(configuredSeconds) {
   const parsed = Number(configuredSeconds);

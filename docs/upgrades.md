@@ -42,7 +42,7 @@ In-app updates trigger the same flow and always fetch the release tag requested 
 - Release retention defaults to four builds and can be adjusted with `MEDIA_KEEP_RELEASES`.
 - Active request/stream draining defaults to 120 seconds and can be adjusted with `MEDIA_DRAIN_TIMEOUT_SECONDS`.
 - The runtime supervisor serializes health checks and the active slot restart handles a brief unresponsive period first. Automatic release failover waits 120 seconds by default so the same slot can recover before traffic moves to another release. Adjust this with `MEDIA_FAILOVER_TIMEOUT_SECONDS`; invalid values fall back to the default.
-- Slot API probes allow a sustained failure window before restarting the slot, protecting active streams from brief event-loop pauses. The web health check also retries transient render or proxy stalls before marking a release unhealthy.
+- Slot API probes allow a sustained failure window before restarting the slot, protecting active streams from brief event-loop pauses. The web health check also retries transient render or proxy stalls before marking a release unhealthy. Slot readiness retries default to 5 seconds and can be adjusted with `MEDIA_SLOT_RESTART_DELAY_MS`.
 - Once an installation is running a versioned staged release, automatic failover never uses the mutable install checkout. Its compiled artifacts can lag behind synced source files and point a recovery process at stale data paths. Only legacy installs that have not adopted staged releases may use the root checkout.
 
 For installs that predate staged releases, the first transition adopts the stable gateway once. Subsequent upgrades do not restart the service.
