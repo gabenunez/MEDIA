@@ -1,9 +1,12 @@
 import { invalidateApiCache } from "./api-cache";
 
+/** Client Home cache. A stale entry reconciles before the next paint. */
+export const HOME_CLIENT_CACHE_TTL_MS = 15_000;
+
 /** Shared catalog pages. A library scan busts these immediately. */
 export const catalogCacheLife = {
-  stale: 60,
-  revalidate: 60,
+  stale: 30,
+  revalidate: 30,
   expire: 300,
 } as const;
 

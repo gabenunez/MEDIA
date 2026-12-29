@@ -1,4 +1,5 @@
 import { cachedFetch, invalidateApiCache } from "./api-cache";
+import { HOME_CLIENT_CACHE_TTL_MS } from "./catalog-cache";
 import {
   clearPendingHomeProgress,
   reconcileServerHomeProgress,
@@ -673,7 +674,7 @@ export const api = {
         const data = await fetchApi<HomeData>("/api/home");
         return reconcileServerHomeProgress(data, revision);
       },
-      30_000,
+      HOME_CLIENT_CACHE_TTL_MS,
       { waitForFresh: true, force: options?.force },
     ),
   getDecks: () =>
