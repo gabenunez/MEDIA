@@ -142,7 +142,7 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     cancelledRef.current = false;
 
-    void refresh(true, { reschedule: false }).then((next) => {
+    void refresh(false, { reschedule: false }).then((next) => {
       if (cancelledRef.current) return;
       wasUpdatingRef.current = Boolean(next?.updateInProgress);
       schedulePoll(wasUpdatingRef.current ? 0 : UPDATE_POLL_MS);

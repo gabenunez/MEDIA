@@ -118,7 +118,7 @@ export async function apiRoutes(
   };
 
   // Always public — used by start-prod / Docker healthchecks without a session.
-  app.get("/api/health", async () => ({
+  app.get("/api/health", { logLevel: "warn" }, async () => ({
     ok: true,
     version: getCurrentVersion(),
     releaseId: process.env.MEDIA_RELEASE_ID || null,
