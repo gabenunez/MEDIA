@@ -18,6 +18,7 @@ import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { useTvMode } from "@/lib/tv-mode";
 import { TvGrid } from "@/components/tv/tv-row";
 import { useOptionalScanStatus } from "@/components/scan-status-provider";
+import { titleCountLabel } from "@/lib/pluralize";
 
 export function BrowseView() {
   const isTv = useTvMode();
@@ -97,7 +98,7 @@ export function BrowseView() {
             layout="grid"
             href={routes.recentlyAdded()}
             title="Recently Added"
-            detail={`${recentTitleCount} titles`}
+            detail={titleCountLabel(recentTitleCount)}
             icon={
               <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <Sparkles className="h-6 w-6" />
@@ -122,7 +123,7 @@ export function BrowseView() {
             key={`deck-${deck.id}`}
             href={routes.deck(deck.id)}
             title={deck.name}
-            detail={[`Deck · ${deck.itemCount ?? 0} titles`, ...(!isTv ? deck.libraryNames : [])].join(" · ")}
+            detail={[`Deck · ${titleCountLabel(deck.itemCount ?? 0)}`, ...(!isTv ? deck.libraryNames : [])].join(" · ")}
           />
         ))}
         {libraries.map((lib) => (
@@ -131,7 +132,7 @@ export function BrowseView() {
             key={`library-${lib.id}`}
             href={routes.library(lib.id)}
             title={lib.name}
-            detail={`${lib.type === "movies" ? "Movies" : "TV"} · ${(lib.itemCount ?? 0) + pendingDownloads.filter((item) => item.libraryId === lib.id).length} titles`}
+            detail={`${lib.type === "movies" ? "Movies" : "TV Shows"} · ${titleCountLabel((lib.itemCount ?? 0) + pendingDownloads.filter((item) => item.libraryId === lib.id).length)}`}
             icon={
               <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <LibraryIcon type={lib.type} />

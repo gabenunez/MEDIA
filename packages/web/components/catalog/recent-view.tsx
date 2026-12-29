@@ -8,6 +8,7 @@ import { TvPoster } from "@/components/tv/tv-poster";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useOptionalScanStatus } from "@/components/scan-status-provider";
 import { pendingDownloadTile } from "@/lib/pending-downloads";
+import { titleCountLabel } from "@/lib/pluralize";
 
 export function RecentView({ initialPage }: { initialPage?: PaginatedPageData<MediaItem> | null }) {
   useDocumentTitle("Recently Added");
@@ -19,7 +20,7 @@ export function RecentView({ initialPage }: { initialPage?: PaginatedPageData<Me
       initialPage={initialPage}
       leadingItems={pendingDownloads.map(pendingDownloadTile)}
       loadPage={api.getRecentlyAdded}
-      describe={(total) => total ? `${total} titles` : undefined}
+      describe={(total) => total ? titleCountLabel(total) : undefined}
       empty="Nothing here yet."
       emptyAction={{ href: routes.settingsSection("media-libraries"), label: "Open settings" }}
       renderItem={(item, index) => <TvPoster key={item.id} item={item} layout="grid" priority={index < 8} />}

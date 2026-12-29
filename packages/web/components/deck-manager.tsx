@@ -14,6 +14,7 @@ import { api, type LibraryDeck, type SettingsLibrary } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FolderPicker } from "@/components/folder-picker";
+import { countLabel, titleCountLabel } from "@/lib/pluralize";
 
 interface DeckManagerProps {
   libraries: SettingsLibrary[];
@@ -248,8 +249,7 @@ export function DeckManager({ libraries, decks, onChange }: DeckManagerProps) {
                   <p className="font-medium">{deck.name}</p>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {deck.itemCount} titles / {deck.paths.length} folder
-                  {deck.paths.length === 1 ? "" : "s"}
+                  {titleCountLabel(deck.itemCount ?? 0)} / {countLabel(deck.paths.length, "folder")}
                   {deck.libraryNames.length
                     ? ` / ${deck.libraryNames.join(", ")}`
                     : ""}

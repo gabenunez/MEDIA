@@ -227,6 +227,27 @@ describe("web episode list scrollbar", () => {
     );
     expect(splitList).toMatch(/padding-right:\s*1rem/);
   });
+
+  it("puts the TV episode list on an opaque backing plate", () => {
+    const tvList = extractCssBlock(css, ".tv-ui .tv-media-episode-list {");
+    expect(tvList).toMatch(/padding:\s*0\.5rem/);
+    expect(tvList).toMatch(/border-radius:\s*1rem/);
+    expect(tvList).toMatch(/background:\s*hsl\(var\(--background\)\)/);
+  });
+});
+
+describe("poster title wrapping", () => {
+  const css = readTvGlobalsCss(webRoot);
+
+  it("clamps wrapped titles to two lines and disables hover marquee on touch screens", () => {
+    const wrap = extractCssBlock(css, ".poster-title-label-wrap {");
+    expect(wrap).toMatch(/display:\s*-webkit-box/);
+    expect(wrap).toMatch(/-webkit-line-clamp:\s*2/);
+    expect(wrap).toMatch(/white-space:\s*normal/);
+    expect(wrap).toMatch(/text-overflow:\s*ellipsis/);
+    expect(css).toContain("@media (max-width: 639px), (hover: none)");
+    expect(css).toContain(".catalog-ui .poster-title-link .poster-title-marquee {");
+  });
 });
 
 describe("web desktop max-width container", () => {
@@ -445,7 +466,7 @@ describe("TV media detail layouts", () => {
       /padding:\s*0\.125rem\s+clamp\(0\.45rem,\s*1vw,\s*0\.85rem\)\s+0\.125rem\s+0\.125rem/,
     );
     expect(extractCssBlock(css, ".tv-ui .tv-media-episode-list {")).toMatch(
-      /padding-block:\s*0\.1875rem/,
+      /padding:\s*0\.5rem/,
     );
     expect(extractCssBlock(css, ".tv-ui .tv-media-episodes {")).toMatch(
       /padding-bottom:\s*max\(0\.75rem,\s*5vh\)/,

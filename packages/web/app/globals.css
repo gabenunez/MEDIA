@@ -1099,6 +1099,26 @@
     display: inline-block;
   }
 
+  .poster-title-label-wrap {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-overflow: ellipsis;
+  }
+
+  @media (max-width: 639px), (hover: none) {
+    .catalog-ui .poster-title-link .poster-title-marquee {
+      display: none;
+    }
+
+    .catalog-ui .poster-title-link[data-title-overflow] > .poster-title-label {
+      opacity: 1 !important;
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .poster-title-link:is(:hover, :focus-visible, .tv-poster-link:focus) .poster-title[data-title-overflow] > .poster-title-label {
       /* Keep the label in flow while the single line moves. */
@@ -2282,7 +2302,12 @@
 
   .tv-ui .tv-media-episode-list {
     gap: 0.5rem;
-    padding-block: 0.1875rem;
+    padding: 0.5rem;
+    border-radius: 1rem;
+    background: hsl(var(--background));
+    box-shadow:
+      inset 0 0 0 1px hsl(var(--foreground) / 0.06),
+      0 1.25rem 2.75rem hsl(var(--background) / 0.58);
   }
 
   .tv-ui .tv-media-episodes {

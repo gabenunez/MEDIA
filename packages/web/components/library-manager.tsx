@@ -18,6 +18,7 @@ import { DockerLibraryGuide } from "@/components/docker-library-guide";
 import { ScanProgressBanner } from "@/components/scan-progress";
 import { useScanStatus } from "@/components/scan-status-provider";
 import { cn } from "@/lib/utils";
+import { itemCountLabel } from "@/lib/pluralize";
 
 interface LibraryManagerProps {
   libraries: SettingsLibrary[];
@@ -173,7 +174,7 @@ export function LibraryManager({
                   </div>
                   <p className="mt-1 truncate text-sm text-muted-foreground">{lib.path}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {lib.type === "movies" ? "Movies" : "TV Shows"} / {lib.itemCount ?? 0} items
+                    {lib.type === "movies" ? "Movies" : "TV Shows"} / {itemCountLabel(lib.itemCount ?? 0)}
                     {lib.lastScannedAt &&
                       ` / Last scanned ${new Date(lib.lastScannedAt).toLocaleString()}`}
                   </p>

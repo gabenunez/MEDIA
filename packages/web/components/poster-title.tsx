@@ -11,7 +11,7 @@ export function PosterTitle({
 }) {
   return (
     <p className={cn("poster-title relative", className)}>
-      <span className={cn("poster-title-label", wrap ? "line-clamp-2" : "block truncate")}>
+      <span className={cn("poster-title-label", wrap ? "poster-title-label-wrap" : "block truncate")}>
         {title}
       </span>
       <span className="poster-title-marquee" aria-hidden="true">

@@ -122,7 +122,11 @@ function ColorPicker({
   previewName: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Profile color">
+    <div
+      className="mx-auto grid w-[11.5rem] grid-cols-3 justify-items-center gap-x-3 gap-y-4 sm:mx-0 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2"
+      role="radiogroup"
+      aria-label="Profile color"
+    >
       {PROFILE_AVATAR_COLORS.map((color) => {
         const selected = value === color;
         return (

@@ -217,6 +217,32 @@ it("uses the same spotlight on web and exposes shelf and setup links without scr
   }
 });
 
+it("uses singular count copy on web Home shortcuts", () => {
+  mode.tv = false;
+  try {
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(createElement(HomeView, {
+      initialData: {
+        ...home,
+        libraries: [{
+          id: 1,
+          name: "TV Shows",
+          type: "tv",
+          path: "/tv",
+          itemCount: 1,
+        }],
+      },
+    }));
+
+    expect(container.textContent).toContain("1 new title");
+    expect(container.textContent).toContain("1 title");
+    expect(container.textContent).not.toContain("1 titles");
+    expect(container.textContent).not.toContain("1 new titles");
+  } finally {
+    mode.tv = true;
+  }
+});
+
 it("does not render the library scan loader in web home chrome", () => {
   mode.tv = false;
   live.isScanning = true;

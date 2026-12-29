@@ -24,7 +24,7 @@ it("shows progress and results under the corresponding library", () => {
   useScanStatus.mockReturnValue({ status: { activeScans }, activeScan: activeScans[0] });
   const libraries: SettingsLibrary[] = [
     { id: 1, name: "Movies", type: "movies", path: "/movies", pathExists: true },
-    { id: 2, name: "TV Shows", type: "tv", path: "/shows", pathExists: true },
+    { id: 2, name: "TV Shows", type: "tv", path: "/shows", pathExists: true, itemCount: 1 },
     {
       id: 3, name: "Archive", type: "movies", path: "/archive", pathExists: true,
       scanResult: { status: "completed", message: "Scan complete: 3 files checked.", completedAt: null },
@@ -38,6 +38,8 @@ it("shows progress and results under the corresponding library", () => {
     "Checking Fanart artwork · 2 of 5 titles · 2 searches · 1 logo savedScanning · 90%",
     "Checking video files · 3 of 13Scanning · 20%",
   ]);
+  expect(container.textContent).toContain("TV Shows / 1 item");
+  expect(container.textContent).not.toContain("TV Shows / 1 items");
   expect(container.querySelector('[aria-label="Scanning Movies"]')?.hasAttribute("disabled")).toBe(true);
   expect(container.querySelector('[aria-label="Scanning TV Shows"]')?.hasAttribute("disabled")).toBe(true);
   expect(container.querySelector('[aria-label="Scan Archive"]')?.hasAttribute("disabled")).toBe(false);

@@ -26,6 +26,7 @@ import { withBasePath } from "@/lib/base-path";
 import type { HomeData } from "@/lib/server-api";
 import { useOptionalScanStatus } from "@/components/scan-status-provider";
 import { pendingDownloadTile } from "@/lib/pending-downloads";
+import { countLabel, titleCountLabel } from "@/lib/pluralize";
 
 const welcomeSeenKey = `media:welcome-seen:${withBasePath("/")}`;
 const firstViewingKey = `media:first-viewing:${withBasePath("/")}`;
@@ -474,7 +475,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
             <TvBrowseCard
               href={routes.recentlyAdded()}
               title="Recently Added"
-              detail={`${recentlyAdded.length + pendingTiles.length} new titles`}
+              detail={countLabel(recentlyAdded.length + pendingTiles.length, "new title", "new titles")}
               icon={
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Sparkles className="h-4 w-4" />
@@ -507,7 +508,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
               key={`deck-${deck.id}`}
               href={routes.deck(deck.id)}
               title={deck.name}
-              detail={[`${deck.itemCount ?? 0} titles`, ...(!isTv ? deck.libraryNames : [])].join(" · ")}
+              detail={[titleCountLabel(deck.itemCount ?? 0), ...(!isTv ? deck.libraryNames : [])].join(" · ")}
             />
           ))}
           {libraries.map((lib) => (
@@ -515,7 +516,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
               key={`library-${lib.id}`}
               href={routes.library(lib.id)}
               title={lib.name}
-              detail={`${lib.itemCount ?? 0} titles`}
+              detail={titleCountLabel(lib.itemCount ?? 0)}
               icon={
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <LibraryIcon type={lib.type} />
