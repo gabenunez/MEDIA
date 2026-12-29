@@ -163,6 +163,8 @@ export function SubtitleSearchDialog({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const firstResultRef = useRef<HTMLButtonElement>(null);
+  const resultsScrollRef = useRef<HTMLDivElement>(null);
+  const searchGenerationRef = useRef(0);
   const onlineSearchConfigured = opensubtitlesConfigured || wyzieConfigured;
   const sourceSummary = [
     opensubtitlesConfigured ? "OpenSubtitles" : null,
@@ -173,6 +175,8 @@ export function SubtitleSearchDialog({
 
   useEffect(() => {
     if (!open) {
+      searchGenerationRef.current += 1;
+      setLoading(false);
       setResults([]);
       setTimingNotice(null);
       setError(null);
@@ -180,25 +184,32 @@ export function SubtitleSearchDialog({
   }, [open]);
 
   const runSearch = async () => {
+    const generation = ++searchGenerationRef.current;
     setLoading(true);
     setTimingNotice(null);
     setError(null);
+    if (resultsScrollRef.current) resultsScrollRef.current.scrollTop = 0;
     try {
       const data = await api.searchSubtitles(fileId, type, languages);
-      setResults(data.results);
-      setContextTitle(
-        data.context.seasonNumber !== undefined
-          ? `${data.context.title} S${data.context.seasonNumber}E${data.context.episodeNumber}`
-          : data.context.title,
-      );
-      if (!data.results.length) {
+      if (generation !== searchGenerationRef.current) return;
+      const nextResults = Array.isArray(data.results) ? data.results : [];
+      setResults(nextResults);
+      if (data.context) {
+        setContextTitle(
+          data.context.seasonNumber !== undefined
+            ? `${data.context.title} S${data.context.seasonNumber}E${data.context.episodeNumber}`
+            : data.context.title,
+        );
+      }
+      if (!nextResults.length) {
         setError("No subtitles found. Try another language code (e.g. en, es, fr).");
       }
     } catch (err) {
+      if (generation !== searchGenerationRef.current) return;
       setError(err instanceof Error ? err.message : "Search failed");
       setResults([]);
     } finally {
-      setLoading(false);
+      if (generation === searchGenerationRef.current) setLoading(false);
     }
   };
 
@@ -214,6 +225,7 @@ export function SubtitleSearchDialog({
 
     requestAnimationFrame(() => {
       if (results.length > 0 && firstResultRef.current) {
+        if (resultsScrollRef.current) resultsScrollRef.current.scrollTop = 0;
         focusTvItem(firstResultRef.current);
         return;
       }
@@ -221,7 +233,7 @@ export function SubtitleSearchDialog({
         if (closeButtonRef.current) focusTvItem(closeButtonRef.current);
       }
     });
-  }, [open, tv, onlineSearchConfigured, results.length, loading]);
+  }, [open, tv, onlineSearchConfigured, results, loading]);
 
   const handleDownload = async (result: SubtitleSearchResult) => {
     const key = subtitleResultKey(result);
@@ -253,9 +265,10 @@ export function SubtitleSearchDialog({
 
   if (!open) return null;
 
-  const recommendedResults = results.filter(isRecommendedMatch);
-  const otherResults = results.filter((result) => !isRecommendedMatch(result));
-  const firstVisibleResult = recommendedResults[0] ?? otherResults[0] ?? null;
+  const hasRecommendedResults = results.some(isRecommendedMatch);
+  const resultsHeading = hasRecommendedResults
+    ? `${results.length} subtitle ${results.length === 1 ? "result" : "results"}`
+    : `No strong match found · ${results.length} ${results.length === 1 ? "option" : "options"} available`;
   const timingMessage = timingNotice ? subtitleTimingNotice(timingNotice) : null;
 
   if (tv) {
@@ -327,6 +340,7 @@ export function SubtitleSearchDialog({
               )}
 
               <div
+                ref={resultsScrollRef}
                 data-tv-row=""
                 data-tv-content-row=""
                 data-tv-vertical=""
@@ -339,82 +353,38 @@ export function SubtitleSearchDialog({
                     Searching subtitles...
                   </p>
                 ) : results.length ? (
-                  <div>
-                    {recommendedResults.length > 0 && (
-                      <section aria-label="Recommended subtitle matches">
-                        <h4 className="px-1 pb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
-                          Recommended for this video
-                        </h4>
-                        {recommendedResults.map((result) => {
-                          const key = subtitleResultKey(result);
-                          return (
-                            <TvFocusButton
-                              key={key}
-                              ref={result === firstVisibleResult ? firstResultRef : undefined}
-                              variant="card"
-                              disabled={downloadingId === key}
-                              onClick={() => handleDownload(result)}
-                              className="tv-subtitle-search-result mb-1.5 flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <SubtitleResultDetails result={result} tv />
-                              </div>
-                              {downloadingId === key ? (
-                                <Loader2 className="mt-1 h-5 w-5 shrink-0 animate-spin text-primary" />
-                              ) : (
-                                <Download className="mt-1 h-5 w-5 shrink-0 text-primary" />
-                              )}
-                            </TvFocusButton>
-                          );
-                        })}
-                      </section>
-                    )}
-
-                    {otherResults.length > 0 && (
-                      <section
-                        aria-label="Other subtitle results"
-                        className={cn(recommendedResults.length > 0 && "mt-3 border-t border-white/10 pt-3")}
-                      >
-                        <h4
-                          className={cn(
-                            "px-1 pb-1.5 text-xs font-semibold uppercase tracking-[0.08em]",
-                            recommendedResults.length > 0 ? "text-white/55" : "text-amber-200",
-                          )}
+                  <section aria-label="Subtitle results" aria-live="polite">
+                    <h4
+                      className={cn(
+                        "px-1 pb-1.5 text-xs font-semibold uppercase tracking-[0.08em]",
+                        hasRecommendedResults ? "text-primary" : "text-amber-200",
+                      )}
+                    >
+                      {resultsHeading}
+                    </h4>
+                    {results.map((result, index) => {
+                      const key = subtitleResultKey(result);
+                      return (
+                        <TvFocusButton
+                          key={`${key}:${index}`}
+                          ref={index === 0 ? firstResultRef : undefined}
+                          variant="card"
+                          disabled={downloadingId === key}
+                          onClick={() => handleDownload(result)}
+                          className="tv-subtitle-search-result mb-1.5 flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left"
                         >
-                          {recommendedResults.length > 0 ? "Other results" : "No strong match found"}
-                        </h4>
-                        {recommendedResults.length === 0 && (
-                          <p className="px-1 pb-2.5 text-sm leading-snug text-white/60">
-                            None of these subtitles share this video&apos;s release name or enough
-                            technical details to predict sync. You can still try one and adjust its
-                            timing during playback.
-                          </p>
-                        )}
-                        {otherResults.map((result) => {
-                          const key = subtitleResultKey(result);
-                          return (
-                            <TvFocusButton
-                              key={key}
-                              ref={result === firstVisibleResult ? firstResultRef : undefined}
-                              variant="card"
-                              disabled={downloadingId === key}
-                              onClick={() => handleDownload(result)}
-                              className="tv-subtitle-search-result mb-1.5 flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <SubtitleResultDetails result={result} tv />
-                              </div>
-                              {downloadingId === key ? (
-                                <Loader2 className="mt-1 h-5 w-5 shrink-0 animate-spin text-primary" />
-                              ) : (
-                                <Download className="mt-1 h-5 w-5 shrink-0 text-primary" />
-                              )}
-                            </TvFocusButton>
-                          );
-                        })}
-                      </section>
-                    )}
-                  </div>
+                          <div className="min-w-0 flex-1">
+                            <SubtitleResultDetails result={result} tv />
+                          </div>
+                          {downloadingId === key ? (
+                            <Loader2 className="mt-1 h-5 w-5 shrink-0 animate-spin text-primary" />
+                          ) : (
+                            <Download className="mt-1 h-5 w-5 shrink-0 text-primary" />
+                          )}
+                        </TvFocusButton>
+                      );
+                    })}
+                  </section>
                 ) : (
                   <p className="px-3 py-8 text-center text-sm text-muted-foreground">
                     {error ?? "No results yet"}
@@ -502,98 +472,48 @@ export function SubtitleSearchDialog({
               </div>
             )}
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+            <div ref={resultsScrollRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
               {loading ? (
                 <p className="px-3 py-8 text-center text-sm text-muted-foreground">
                   Searching subtitles...
                 </p>
               ) : results.length ? (
-                <div>
-                  {recommendedResults.length > 0 && (
-                    <section aria-label="Recommended subtitle matches">
-                      <h4 className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
-                        Recommended for this video
-                      </h4>
-                      {recommendedResults.map((result) => {
-                        const key = subtitleResultKey(result);
-                        return (
-                          <div
-                            key={key}
-                            className="flex items-start gap-3 rounded-xl px-3 py-3 hover:bg-muted/60"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <SubtitleResultDetails result={result} />
-                            </div>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={downloadingId === key}
-                              onClick={() => handleDownload(result)}
-                            >
-                              {downloadingId === key ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Download className="h-4 w-4" />
-                              )}
-                              Use
-                            </Button>
-                          </div>
-                        );
-                      })}
-                    </section>
-                  )}
-
-                  {otherResults.length > 0 && (
-                    <section
-                      aria-label="Other subtitle results"
-                      className={cn(
-                        recommendedResults.length > 0 && "mt-3 border-t border-border/60 pt-2",
-                      )}
-                    >
-                      <h4
-                        className={cn(
-                          "px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.08em]",
-                          recommendedResults.length > 0 ? "text-muted-foreground" : "text-amber-200",
-                        )}
+                <section aria-label="Subtitle results" aria-live="polite">
+                  <h4
+                    className={cn(
+                      "px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.08em]",
+                      hasRecommendedResults ? "text-primary" : "text-amber-200",
+                    )}
+                  >
+                    {resultsHeading}
+                  </h4>
+                  {results.map((result, index) => {
+                    const key = subtitleResultKey(result);
+                    return (
+                      <div
+                        key={`${key}:${index}`}
+                        className="flex items-start gap-3 rounded-xl px-3 py-3 hover:bg-muted/60"
                       >
-                        {recommendedResults.length > 0 ? "Other results" : "No strong match found"}
-                      </h4>
-                      {recommendedResults.length === 0 && (
-                        <p className="px-3 pb-2 text-xs leading-relaxed text-muted-foreground">
-                          None of these subtitles share this video&apos;s release name or enough
-                          technical details to predict sync. You can still try one and adjust its
-                          timing during playback.
-                        </p>
-                      )}
-                      {otherResults.map((result) => {
-                        const key = subtitleResultKey(result);
-                        return (
-                          <div
-                            key={key}
-                            className="flex items-start gap-3 rounded-xl px-3 py-3 hover:bg-muted/60"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <SubtitleResultDetails result={result} />
-                            </div>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={downloadingId === key}
-                              onClick={() => handleDownload(result)}
-                            >
-                              {downloadingId === key ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Download className="h-4 w-4" />
-                              )}
-                              Use
-                            </Button>
-                          </div>
-                        );
-                      })}
-                    </section>
-                  )}
-                </div>
+                        <div className="min-w-0 flex-1">
+                          <SubtitleResultDetails result={result} />
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={downloadingId === key}
+                          onClick={() => handleDownload(result)}
+                        >
+                          {downloadingId === key ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Download className="h-4 w-4" />
+                          )}
+                          Use
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </section>
               ) : (
                 <p className="px-3 py-8 text-center text-sm text-muted-foreground">
                   {error ?? "No results yet"}
