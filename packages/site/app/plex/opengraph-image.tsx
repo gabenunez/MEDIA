@@ -9,9 +9,7 @@ export default function PlexOpenGraphImage() {
     eyebrow: "Switch from Plex",
     titleLines: ["Keep your files.", "Keep your place."],
     accentLine: 1,
-    description:
-      "Point MEDIA! at the folders you already use and bring over watched status and resume points from your Plex library.",
-    chips: ["Resume points", "Watched status", "No reorganizing"],
+    description: "Use your existing folders and bring over watched status and resume points.",
     visual: "plex",
   });
 }

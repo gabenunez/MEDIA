@@ -12,9 +12,8 @@ export default function ChangelogOpenGraphImage() {
     accentLine: 1,
     description:
       IS_BETA
-        ? "Beta builds are built in the open, published to GitHub, and available through in-app updates."
-        : "Every release is built in the open, published to GitHub, and available through in-app updates.",
-    chips: [...(IS_BETA ? ["Open beta"] : []), "Open source", "Release notes"],
+        ? "Open beta updates, published on GitHub and available in the app."
+        : "Every release is built in the open and available in the app.",
     visual: "changelog",
   });
 }

@@ -9,9 +9,7 @@ export default function InstallOpenGraphImage() {
     eyebrow: "Install MEDIA!",
     titleLines: ["Up and running", "in minutes."],
     accentLine: 1,
-    description:
-      "Start with Docker Compose on any home server. Or install on Linux, build from source, and pair your Android TV with a QR code.",
-    chips: ["Docker Compose", "Linux", "From source", "QR pairing"],
+    description: "Start with Docker Compose, or install on Linux and pair your Android TV.",
     visual: "install",
   });
 }
