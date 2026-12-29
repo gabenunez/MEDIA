@@ -2,6 +2,16 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.4 - 2026-12-29
+
+> **Beta release.** Android TV 1.5.62 publishes the beta.3 fixes with a fresh Google Play version code.
+
+- Android TV app **1.5.62** uses version code 78 and contains the embedded PGS and VobSub visibility fix, reliable focused Skip theme state, and complete subtitle search result list from v1.1.8-beta.3.
+- Google Play closed testing now uses version code 78 after version code 77 was reserved by an incorrect draft upload.
+- Web, server, and configuration behavior is unchanged from v1.1.8-beta.3.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.4`.
+
 ## 1.1.8-beta.3 - 2026-12-29
 
 > **Beta release.** Android TV embedded subtitles, Skip theme focus, and weak subtitle search results now behave reliably.
