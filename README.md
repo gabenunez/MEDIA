@@ -9,49 +9,41 @@
   <a href="https://github.com/gabenunez/MEDIA/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabenunez/MEDIA/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
 </p>
 
-> **MEDIA! 1.1.7 is here.** Install the latest stable release with Docker, on Linux, or from source.
+> **Stable:** [MEDIA! 1.1.7](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.7). Beta builds are on [GitHub Releases](https://github.com/gabenunez/MEDIA/releases).
 
-[1.1.7](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.7) steadies Android TV with continuous parallel 4K reads, native PGS and VobSub subtitles, decoder-safe audio switching, and profile-aware playback. Subtitle search now ranks matches and warns on timing, Skip theme is clearer, mobile inputs no longer zoom, and Settings fits small screens. TV app **1.5.60** is the matching Android TV build.
+MEDIA! is a free, self-hosted media server for the movies and TV you already own. Stream from a browser or Android TV without a subscription or cloud account.
 
-MEDIA! is a self-hosted media server for the movies, shows, and downloads you already own. Keep your files where they are, stream from a browser or Android TV, and pick up on any screen.
-
-[Website](https://www.projectmedia.app) · [Install](#install) · [Docs & FAQ](https://www.projectmedia.app/docs/) · [Features](#features) · [Plex migration](#switching-from-plex) · [Android TV](#android-tv-app) · [Development](#development) · [Privacy](https://www.projectmedia.app/privacy/) · [Changelog](CHANGELOG.md)
+[Website](https://www.projectmedia.app) · [Install](#install) · [Docs](https://www.projectmedia.app/docs/) · [Plex migration](#switching-from-plex) · [Android TV](#android-tv-app) · [Changelog](CHANGELOG.md) · [Privacy](https://www.projectmedia.app/privacy/)
 
 ## Screenshots
 
 | Web app | Android TV |
 | --- | --- |
-| ![MEDIA! web Home with a featured series, Continue Watching, and Fresh from your library](packages/site/public/screenshots/web-home.png) | ![MEDIA! Android TV Home with D-pad focus, resume action, and download status](packages/site/public/screenshots/tv-home.png) |
+| ![MEDIA! web Home](packages/site/public/screenshots/web-home.png) | ![MEDIA! Android TV Home](packages/site/public/screenshots/tv-home.png) |
 
 | Web series page | Android TV series page |
 | --- | --- |
-| ![MEDIA! web series page with the rights-cleared Orbit Lab demo, season picker, and episode list](packages/site/public/screenshots/web-series.png) | ![MEDIA! Android TV series page with the rights-cleared Orbit Lab demo, season picker, and episode list](packages/site/public/screenshots/tv-series.png) |
+| ![MEDIA! web series page](packages/site/public/screenshots/web-series.png) | ![MEDIA! Android TV series page](packages/site/public/screenshots/tv-series.png) |
 
-| Studio library settings | Android TV library settings |
+| Web settings | Android TV settings |
 | --- | --- |
-| ![MEDIA! web Studio settings with tabbed navigation, Media Libraries, and Library Decks](packages/site/public/screenshots/web-settings.png) | ![MEDIA! Android TV settings showing the scan dashboard and live download status](packages/site/public/screenshots/tv-settings.png) |
+| ![MEDIA! web Studio settings](packages/site/public/screenshots/web-settings.png) | ![MEDIA! Android TV settings](packages/site/public/screenshots/tv-settings.png) |
 
 ## Features
 
-| Capability | What it does |
-| --- | --- |
-| **Living-room ready** | Home opens with a featured title, Continue Watching, and your library nearby. Android TV uses predictable D-pad focus, whole rows, and a sidebar hidden until you press Left. Original 4K playback builds a reserve at your saved position, then keeps up to three ranges in flight so high-bitrate video arrives continuously. |
-| **Polished web app** | Shares the same visual system with full-artwork shelves, whole-card carousels, keyboard navigation, selected and watched season states, scrollable episode lists, 16px text inputs on mobile, and Studio settings that adapt to phones with per-tab URLs. |
-| **Complete artwork** | Posters and episode stills expand to fill their frames on TV focus and web hover while keeping the full image visible. 4K displays receive sharper artwork, timeline sprites load immediately, and generated placeholders cover missing images. |
-| **Guided setup** | A welcome transition leads through reversible multi-folder setup, Docker shared-folder shortcuts, optional tested API keys, and a ready celebration that fades into your library. |
-| **Full playback** | Direct play, parallel original 4K reads, HLS remuxing, hardware transcoding, quality selection, decoder-safe audio switching, native embedded PGS and VobSub subtitles on TV, styled subtitles, release-matched online search with timing checks, chapters, previews, and per-device theme music controls. |
-| **Intro and credits** | IntroDB timestamps are checked first for intros, recaps, outros, and post-credits scenes. Local detection fills gaps and the seek bar marks each region. On Android TV, Skip theme appears automatically as a high-contrast focused action and episode credits open the next-episode card. |
-| **Libraries and profiles** | Organize movies and TV into libraries or custom Decks, mark favorites, and keep separate watch history for Owner, Adult, and Kids profiles with PINs, ratings, and avatars. Switching profiles clears the previous account and keeps Android TV native playback on the active profile. |
-| **Web watch parties** | Share an invite for one movie or episode and see how many guests are connected. Guests with access to the same MEDIA! server follow the host’s play, pause, and seek controls. See the [watch party guide](docs/playback.md#watch-parties-on-the-web). |
-| **Live activity and alerts** | Up next notifications surface updates and setup tasks. Active downloads appear immediately as catalog cards and are linked into the matching library automatically when finished. Scans, playback sessions, and background marker jobs show live progress, with state preserved across restarts and upgrades. |
-| **Casting and migration** | Cast to Chromecast, AirPlay, or Android TV, download original files, and import watched status and resume points from Plex. |
+- **Playback:** Direct play, HLS remuxing, hardware transcoding, original 4K buffering, audio tracks, styled and bitmap subtitles, subtitle search, intro and credits skipping, and next-episode prompts.
+- **Casting and downloads:** Chromecast, AirPlay, Android TV casting, and direct downloads.
+- **Libraries:** Movies, TV, custom Decks, favorites, live download cards, and Plex watch-history import.
+- **Profiles:** Owner, Adult, and Kids profiles with PINs, ratings, hidden titles, and avatars.
+- **Artwork:** 4K posters, backdrops, episode stills, timeline previews, and generated placeholders for missing images.
+- **Setup and updates:** Guided onboarding, optional API keys tested before saving, Docker and native installs, staged updates, and rollback.
+- **Monitoring:** Active playback sessions, encoding status, scans, downloads, and background marker jobs.
 
 ## Install
 
 ### Docker Compose (recommended)
 
 ```yaml
-# docker-compose.yml
 services:
   media:
     image: ghcr.io/gabenunez/media:latest
@@ -66,25 +58,25 @@ services:
       - /path/to/tv:/media/tv:ro
 ```
 
-Replace `/path/to/movies` and `/path/to/tv` with your own folders. Remove a mount if you only have movies or TV, then run:
+Set your media paths, remove unused mounts, then run:
 
 ```bash
 docker compose up -d
 ```
 
-Open `http://localhost:1818` and add your media folders. When MEDIA! detects Docker, onboarding, Browse, and **Settings → Libraries → Media Libraries** list folders already shared under `/media` so you can add one or more as libraries; the app also shows the exact volume and `docker compose up -d --force-recreate` steps needed to share another drive. **Settings → System → Updates** keeps the Docker pull/recreate command visible for container installs. For proxy setup and more examples, see [docs/docker.md](docs/docker.md).
+Open `http://localhost:1818`. Docker installs list folders already mounted under `/media` so you can add them as libraries. See [docs/docker.md](docs/docker.md) for reverse proxy and troubleshooting details.
 
-### Linux VPS without Docker
+### Linux without Docker
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/gabenunez/MEDIA/main/install.sh | bash
 ```
 
-When the installer finishes, open `http://YOUR_SERVER:1818` and add your media folders.
+Open `http://YOUR_SERVER:1818` and add your folders.
 
 ### From source
 
-Requirements: Node.js 20 or later, pnpm, and FFmpeg.
+Requires Node.js 20 or later, pnpm, and FFmpeg.
 
 ```bash
 git clone https://github.com/gabenunez/MEDIA.git
@@ -94,33 +86,28 @@ pnpm build
 pnpm start
 ```
 
-For development with hot reload, run `./scripts/dev.sh`.
-
-### Update
+### Updates
 
 - **Docker:** `docker compose pull && docker compose up -d`
-- **Linux/source installs:** open **Settings → System → Updates**, or run `./update.sh`. Updates build in an isolated release directory, start beside the running server, switch traffic only after release-level health checks pass, drain active streams, and keep the previous release for rollback and automatic failover on immutable versioned builds. If promotion fails, the current version stays online and the update dialog shows the captured error reason with a Copy error button.
-- **Rollback:** `pnpm rollback` promotes the previously active staged release.
-- **Beta releases:** stable releases are used by default. Enable **Beta releases** in **Settings → System → Updates** to include prerelease builds. Update checks use the cached release feed on projectmedia.app, which refreshes from GitHub every five minutes. For Docker, replace `latest` with a prerelease tag from [GitHub Releases](https://github.com/gabenunez/MEDIA/releases) before pulling and recreating the container.
+- **Linux or source:** use **Settings → System → Updates** or run `./update.sh`.
+- **Rollback:** `pnpm rollback` restores the previous staged release.
+- **Betas:** enable **Beta releases** in **Settings → System → Updates**. For Docker, set the image tag to a beta tag from [GitHub Releases](https://github.com/gabenunez/MEDIA/releases).
 
-See [docs/upgrades.md](docs/upgrades.md) for the staged release, health check, drain, backup, and rollback flow.
+Updates stage a new release beside the running server, check health before switching traffic, drain active streams, and keep the previous release for rollback. See [docs/upgrades.md](docs/upgrades.md).
 
 ## Setup
 
-1. Open MEDIA! and press **Continue** on the welcome screen.
-2. Create the owner profile or skip it for now. You can add Adult and Kids profiles later with PINs, rating limits, hidden titles, and custom cropped pictures.
-3. Add one or more libraries for your movies or TV shows. Choose each folder, whether to scan it as Movies or TV Shows, and any library name you like. On Docker installs, onboarding lets you select one or more shared folders under `/media`, `/mnt`, and custom mounts, with on-screen steps when another host drive must be added.
-4. Scan the libraries. Before the first title screen, MEDIA! offers an optional API keys step for posters, online subtitles, and TV theme music. Entered keys are tested with each provider before saving, and you can skip the step.
-5. Press **Go to your library** on the ready screen to fade into your library. You can change API keys later under **Settings → Connections → API keys**.
-6. Use **Settings → Libraries → Media Libraries** to rescan, review the latest result, or create custom Decks.
+1. Open MEDIA! and press **Continue**.
+2. Create an owner profile or skip it for now.
+3. Add one or more folders, choosing Movies or TV Shows and a library name for each.
+4. Scan the library. Enter optional API keys if you want metadata, subtitle search, or theme music, or skip the step.
+5. Press **Go to your library**.
 
-Playback works without any API keys. Adding a valid TMDB key searches for matching titles and fills in posters, overviews, genres, ratings, and backdrops while keeping existing files and watch progress. When artwork is unavailable or fails to load, generated placeholders fill posters, backdrops, and episode stills. The TMDB key setup task can be dismissed from the notification menu. To separate same-name titles, include the release or premiere year in folder or file names, such as `Little Women (1994).mkv`, `Little Women (2019).mkv`, and `Little Women (2017)/Season 01/`.
+Playback works without API keys. A TMDB key adds posters, descriptions, genres, ratings, and backdrops. Use release or premiere years in file and folder names when titles collide, such as `Little Women (1994).mkv` and `Little Women (2019).mkv`.
 
 ## Switching from Plex
 
-Keep your existing movie and TV folders and add them to MEDIA!. To bring over your place in each title:
-
-1. Stop Plex and locate `com.plexapp.plugins.library.db` on the host, or mount Plex's configuration folder read-only for Docker.
+1. Stop Plex and locate `com.plexapp.plugins.library.db`, or mount Plex's configuration folder read-only for Docker.
 2. In MEDIA!, open **Settings → Connections → Import from Plex**.
 3. Review the matches and select **Import watch history**.
 
@@ -128,87 +115,57 @@ MEDIA! imports watched status and resume points for matched titles. Plex account
 
 ## Integrations
 
-All API keys are optional for playback.
+API keys are optional for playback.
 
-| Integration | What it adds | Setup |
+| Integration | Adds | Setup |
 | --- | --- | --- |
-| **[TMDB](https://www.themoviedb.org/)** | Posters, descriptions, cast, and metadata matching | [Free API key](https://www.themoviedb.org/settings/api) in **Settings → Connections → API keys** |
-| **[fanart.tv](https://fanart.tv/)** | Clear title logos, player backgrounds, and TV theme music | [Free API key](https://fanart.tv/get-an-api-key/) in **Settings → Connections → API keys** |
-| **[ThemerrDB](https://app.lizardbyte.dev/ThemerrDB)** | Movie theme music and a TV fallback when fanart.tv has none | Automatic through `yt-dlp` |
-| **[IntroDB](https://introdb.app/)** | Community intro, recap, outro, and post-credits timestamps checked before local playback-marker analysis | Automatic anonymous reads from `api.introdb.app`. TMDB-supplied IMDb IDs are stored and missing IDs are backfilled during scans. |
-| **[OpenSubtitles](https://www.opensubtitles.com/)** | Subtitle search and downloads during playback | [Consumer API key](https://www.opensubtitles.com/en/consumers) in **Settings → Connections → API keys** |
-| **[Wyzie](https://docs.wyzie.io/)** | Additional subtitle sources including SubDL and Podnapisi | [Wyzie key](https://store.wyzie.io/redeem) in **Settings → Connections → API keys** |
+| **[TMDB](https://www.themoviedb.org/)** | Posters, descriptions, cast, ratings, backdrops, and IMDb IDs | [API key](https://www.themoviedb.org/settings/api) in **Settings → Connections → API keys** |
+| **[fanart.tv](https://fanart.tv/)** | Logos, backgrounds, and TV theme music | [API key](https://fanart.tv/get-an-api-key/) in **Settings → Connections → API keys** |
+| **[ThemerrDB](https://app.lizardbyte.dev/ThemerrDB)** | Movie themes and TV theme fallback | Automatic through `yt-dlp` |
+| **[IntroDB](https://introdb.app/)** | Intro, recap, outro, and post-credits timestamps | Automatic |
+| **[OpenSubtitles](https://www.opensubtitles.com/)** and **[Wyzie](https://docs.wyzie.io/)** | Online subtitle search and downloads | Optional keys in **Settings → Connections → API keys** |
 | **Plex** | Watched status and resume-point migration | **Settings → Connections → Import from Plex** |
-| **Google Chromecast** | Cast from the web player to a Chromecast device | Built in for Cast-capable Chrome browsers on desktop or Android on the same network as the TV. Public casting requires a trusted HTTPS address; FFmpeg handles formats Chromecast cannot play directly. |
-| **Apple AirPlay** | Send the current video to AirPlay devices | Built in when the active browser video exposes Safari/WebKit's native AirPlay route picker. |
-| **MEDIA! on Android TV** | Send playback from a phone or browser to a TV on the same network | Use the cast button on the watch page while the TV app is open |
-
-Also built in: FFmpeg HLS remuxing and CPU or hardware-accelerated transcoding (VideoToolbox, VAAPI, Quick Sync, NVENC, and AMF when available), runtime client capability detection, selectable audio tracks on web and TV, styled ASS/SSA/SRT subtitles, bitmap PGS/DVD/VobSub burn-in, a one-column **Settings → Playback → Playback sessions** dashboard combining open playing and paused devices with profile details and explicit encoding status, a **Settings → Playback → Background jobs** progress view, local `theme.mp3` support, PWA installation, direct downloads on phones and desktop, and optional timeline preview generation. The server prepares compact preview sprites in the background, one file at a time, so a newly added title may not have previews on its first play. Videos can be downloaded directly from the web player to phones and desktop.
-
-See the [playback guide](docs/playback.md) for codec detection, audio switching, styled and bitmap subtitle behavior, and session telemetry.
 
 ## Android TV app
 
-The Android TV client is a lightweight native shell that connects to your MEDIA! server and renders the app in a couch-first TV mode. Native ExoPlayer handles playback behind the interface, including HLS, direct play, audio-track switching, subtitles, and playback progress. Profile switches clear the previous account's catalog and carry the active profile into native playback requests. If MEDIA! is restarting or unreachable, the TV keeps a focused reconnect state instead of exposing a broken page: the native shell intercepts main-frame 404/5xx responses, and the web TV shell detects failed API requests, retries automatically, and reloads catalog or settings pages once the server returns.
+The Android TV client is a native shell for the MEDIA! interface. ExoPlayer handles Direct Play, HLS, audio switching, subtitles, profiles, and playback progress with D-pad navigation. The current app is **1.5.60**.
 
-Android TV app **1.5.60** is the matching build for MEDIA! 1.1.7. It keeps original 4K video on Direct Play with parallel range reads, renders embedded PGS and VobSub subtitles without a transcode, restricts audio choices to formats the TV can decode directly, and sends the active profile with native requests.
+Requirements: JDK 17+, Android SDK Platform 35, and ADB.
 
-![MEDIA! Android TV quick setup with phone pairing and manual server connection](packages/site/public/screenshots/tv-setup.png)
-
-**Requirements:** JDK 17+, Android SDK Platform 35, ADB, and a TV on the same network as your server.
-
-Build the sideload APK:
+Build and install the sideload APK:
 
 ```bash
 pnpm android:build:release
-```
-
-The APK is written to `packages/android-tv/app/build/outputs/apk/sideload/app-sideload.apk`. To build and install it on a connected TV automatically, run `pnpm tv-deploy:release`.
-
-Manual install:
-
-```bash
 adb connect TV_IP
 adb install packages/android-tv/app/build/outputs/apk/sideload/app-sideload.apk
 ```
 
-Open **MEDIA!** from the Android TV launcher, then scan the QR code with your phone or enter the server address and port with the remote. Sideload builds support LAN connections over HTTP. To change servers later, open the left navigation rail and choose **Server settings → Change server**.
+Then open **MEDIA!** on the TV and scan the QR code or enter the server address. Sideload builds support LAN HTTP. Play builds enforce HTTPS.
 
-For a debug build, use `pnpm android:build`; the output is `packages/android-tv/app/build/outputs/apk/debug/app-debug.apk`. Use `pnpm android:bundle` to create the Play bundle at `packages/android-tv/app/build/outputs/bundle/release/app-release.aab`. Set `MEDIA_UPLOAD_STORE_FILE`, `MEDIA_UPLOAD_STORE_PASSWORD`, `MEDIA_UPLOAD_KEY_ALIAS`, and `MEDIA_UPLOAD_KEY_PASSWORD` to sign it with the Play upload key; without them the bundle is unsigned. Play builds enforce HTTPS, omit sideload-only HTTP and Watch Next support, and include the privacy notice.
-
-The [Android TV quality checklist](docs/android-tv-quality.md) records the current Tier 3 audit, lint and bundle verification, Play Console submission steps, and remaining device-lab checks.
+Debug APK: `pnpm android:build`. Play bundle: `pnpm android:bundle`. Configure `MEDIA_UPLOAD_STORE_FILE`, `MEDIA_UPLOAD_STORE_PASSWORD`, `MEDIA_UPLOAD_KEY_ALIAS`, and `MEDIA_UPLOAD_KEY_PASSWORD` to sign the bundle. See the [Android TV quality checklist](docs/android-tv-quality.md) for release checks.
 
 ## Development
 
-MEDIA! is a pnpm and Turborepo monorepo:
-
 | Package | Purpose |
 | --- | --- |
-| `packages/server` | Fastify API, SQLite catalog, scanner, metadata, artwork, subtitles, streaming, and FFmpeg jobs |
-| `packages/web` | Next.js app for web and the TV-mode experience embedded by Android TV |
-| `packages/android-tv` | Android TV shell, pairing, native ExoPlayer integration, and TV launcher integration |
-| `packages/shared` | Shared types, constants, and playback utilities |
-| `packages/site` | Next.js promotional site with optimized screenshots, installation guides, Plex migration guide, and changelog |
+| `packages/server` | Fastify API, SQLite catalog, scanner, metadata, subtitles, streaming, and FFmpeg jobs |
+| `packages/web` | Next.js web app and TV interface |
+| `packages/android-tv` | Android TV shell and native ExoPlayer integration |
+| `packages/shared` | Shared types and playback utilities |
+| `packages/site` | Promotional site, docs, screenshots, and changelog |
 
 ```bash
 pnpm install
-pnpm dev          # run the app in development
-pnpm build        # build every package
-pnpm test         # run the workspace test suites
-pnpm typecheck    # type-check every package
-```
-
-The promotional site uses the latest screenshots from `packages/site/public/screenshots`:
-
-```bash
-pnpm site:dev     # development server at http://localhost:3001
-pnpm site:build   # production build with Next.js image optimization
-pnpm site:start   # serve the production build at http://localhost:3001
+pnpm dev          # app at http://localhost:3000
+pnpm build
+pnpm test
+pnpm typecheck
+pnpm site:dev     # site at http://localhost:3001
 ```
 
 ## Contributing
 
-Bug reports, design feedback, documentation fixes, and focused pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report vulnerabilities privately through [SECURITY.md](SECURITY.md).
+Issues and focused pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report vulnerabilities privately through [SECURITY.md](SECURITY.md).
 
 ## License
 
