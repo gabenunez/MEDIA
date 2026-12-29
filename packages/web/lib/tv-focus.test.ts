@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { focusFirstWatchMenuItem, focusTvItem, revealTvContentStart } from "./tv-focus";
 
 function mount(markup: string) {
@@ -46,6 +46,26 @@ it("starts at the selected menu choice only when it can receive focus", () => {
   english.disabled = true;
   expect(focusFirstWatchMenuItem(menu)).toBe(true);
   expect(document.activeElement).toBe(off);
+});
+
+it("keeps visual TV focus when Android WebView refuses DOM focus", () => {
+  const main = mount(`<main>
+    <button data-tv-item>Skip theme</button>
+    <div style="display: none"><button data-tv-item>Hidden route action</button></div>
+  </main>`);
+  const [visible, hidden] = main.querySelectorAll("button");
+  const focus = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(() => {});
+  try {
+    focusTvItem(visible);
+    expect(document.activeElement).not.toBe(visible);
+    expect(visible.hasAttribute("data-tv-focused")).toBe(true);
+
+    focusTvItem(hidden);
+    expect(hidden.hasAttribute("data-tv-focused")).toBe(false);
+    expect(document.querySelectorAll("[data-tv-focused]")).toHaveLength(1);
+  } finally {
+    focus.mockRestore();
+  }
 });
 
 it("reveals just the clipped end of a standard shelf and keeps the previous shelf in sight", () => {

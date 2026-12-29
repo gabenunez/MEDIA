@@ -267,6 +267,23 @@ describe("web skip intro active prompt", () => {
     expect(icon).toMatch(/color:\s*hsl\(var\(--watch-skip-accent-hsl\)\)/);
   });
 
+  it("keeps the TV Skip theme focus ring outside the global TV focus reset", () => {
+    const focused = extractCssBlock(
+      css,
+      ".watch-skip-prompt--tv .watch-skip-button[data-tv-focused],",
+    );
+    expect(focused).toMatch(/0 0 0 0\.16em #051413/);
+    expect(focused).toMatch(/0 0 0 0\.34em hsl\(var\(--watch-skip-accent-hsl\)\)/);
+    expect(focused).toMatch(/0 0 1\.8em hsl\(var\(--watch-skip-accent-hsl\) \/ 0\.36\)/);
+
+    const reset = extractCssBlock(
+      css,
+      ".tv-ui [data-tv-item]:is(:focus, [data-tv-focused]):not(.watch-skip-button) {",
+    );
+    expect(reset).toMatch(/box-shadow:\s*none !important/);
+    expect(css).not.toContain(".tv-ui [data-tv-item]:is(:focus, [data-tv-focused]) {");
+  });
+
   it("shows the destination time on web while leaving the TV rest state intact", () => {
     const target = extractCssBlock(
       css,
