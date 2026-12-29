@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.1 - 2026-12-28
+
+> **Beta release.** A visual consistency pass for web, phones, and TV mode.
+
+- Web poster titles now wrap across two full lines on phones instead of clipping mid-word, and the hover marquee is disabled on touch layouts.
+- TV episode lists sit on an opaque backing plate so bright backdrops no longer show through row gaps as a stray progress bar.
+- Web player 10 and 30 second controls now use the same circular time arrows as TV mode.
+- Count labels use singular and plural grammar across Home, Browse, Library lists, Decks, and Settings. Browse also names TV libraries consistently as **TV Shows**.
+- Phone profile colors use a balanced three-column grid, and the first-run layout no longer leaves one color orphaned on its own row.
+- Update cards show the release name once, summarize the top three outcomes, and move the complete notes behind the existing **Release notes** action instead of using a nested scrollbar.
+
+No new Android TV app build is required. Android TV app **1.5.60** loads these web interface updates from the server.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.1`.
+
 ## 1.1.7 - 2026-12-28
 
 MEDIA! 1.1.7 brings the full 1.1.7 beta line to stable, with steadier Android TV playback, native embedded bitmap subtitles, cleaner profile switching, stronger subtitle search, and mobile settings fixes.
