@@ -5142,7 +5142,7 @@
     color: hsl(var(--foreground) / 0.8);
   }
 
-  .tv-ui [data-tv-item]:is(:focus, [data-tv-focused]) {
+  .tv-ui [data-tv-item]:is(:focus, [data-tv-focused]):not(.watch-skip-button) {
     outline: none !important;
     box-shadow: none !important;
   }

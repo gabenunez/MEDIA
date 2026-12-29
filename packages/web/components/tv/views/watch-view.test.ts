@@ -240,6 +240,37 @@ it("auto-focuses the theme with chrome hidden and keeps controls closed after sk
   }
 });
 
+it("shows the focused Skip theme state when Android WebView refuses DOM focus", async () => {
+  const focus = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(() => {});
+  const { mount, dispose, container, report, advance, seekTo } = nativeWatchHarness(undefined, {
+    type: "episode",
+    markers: [{
+      kind: "intro", startMs: 60_000, endMs: 90_000, skipToMs: 90_000,
+      confidence: 0.95, source: "hybrid",
+    }],
+  });
+  window.history.replaceState(null, "", "/watch/episode/42/");
+  try {
+    await mount();
+    await report(59.9);
+    await advance(10_000);
+    await report(60);
+    await advance(60);
+
+    const skip = container.querySelector<HTMLButtonElement>('[data-tv-skip-marker="intro"]');
+    expect(document.activeElement).not.toBe(skip);
+    expect(skip?.hasAttribute("data-tv-focused")).toBe(true);
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(seekTo).toHaveBeenLastCalledWith(90_000);
+  } finally {
+    focus.mockRestore();
+    await dispose();
+  }
+});
+
 it("auto-focuses TV skip actions when chrome is hidden and keeps them reachable from the scrubber", async () => {
   const markers: PlaybackMarker[] = [{
     kind: "intro",
@@ -863,6 +894,70 @@ it("renders an embedded PGS subtitle natively without starting a 4K burn transco
     expect(setEmbeddedSubtitle).toHaveBeenCalledWith(1);
     expect(play).toHaveBeenCalledTimes(initialPlayCalls);
     expect(play.mock.calls.every(([payload]) => !String(payload).includes("burn="))).toBe(true);
+  } finally {
+    await dispose();
+  }
+});
+
+it("keeps embedded PGS subtitles selectable when transcoding is disabled", async () => {
+  const { mount, dispose, container, report, advance, play, setEmbeddedSubtitle } = nativeWatchHarness(undefined, {
+    subtitles: [
+      { id: 10, language: "English", label: "English SDH", source: "embedded", codec: "hdmv_pgs_subtitle", kind: "bitmap", streamIndex: 4 },
+      { id: 11, language: "English", label: "Commentary", source: "embedded", codec: "hdmv_pgs_subtitle", kind: "bitmap", streamIndex: 19 },
+    ],
+    transcodingEnabled: false,
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    const initialPlayCalls = play.mock.calls.length;
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Subtitles:"]')?.click();
+    });
+    await advance(60);
+    const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Subtitles"]');
+    const commentary = [...(drawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])]
+      .find((button) => button.textContent?.includes("Commentary"));
+    await act(async () => { commentary?.click(); });
+    await advance(120);
+
+    expect(setEmbeddedSubtitle).toHaveBeenCalledWith(1);
+    expect(play).toHaveBeenCalledTimes(initialPlayCalls);
+    expect(container.querySelector("[data-tv-watch-error]")).toBeNull();
+  } finally {
+    await dispose();
+  }
+});
+
+it("requires transcoding for external bitmap subtitles without native decoding", async () => {
+  const { mount, dispose, container, report, advance, play, setEmbeddedSubtitle } = nativeWatchHarness(undefined, {
+    subtitles: [
+      { id: 12, language: "English", label: "External bitmap", source: "external", codec: "sup", kind: "bitmap" },
+    ],
+    transcodingEnabled: false,
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    const initialPlayCalls = play.mock.calls.length;
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Subtitles:"]')?.click();
+    });
+    await advance(60);
+    const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Subtitles"]');
+    const external = [...(drawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])]
+      .find((button) => button.textContent?.includes("External bitmap"));
+    await act(async () => { external?.click(); });
+    await advance(120);
+
+    expect(setEmbeddedSubtitle).not.toHaveBeenCalled();
+    expect(play).toHaveBeenCalledTimes(initialPlayCalls);
+    expect(container.querySelector("[data-tv-watch-error]")?.textContent)
+      .toContain("Enable transcoding to display bitmap subtitles.");
   } finally {
     await dispose();
   }

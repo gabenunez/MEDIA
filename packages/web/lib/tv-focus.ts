@@ -229,9 +229,23 @@ export function revealTvItem(el: HTMLElement) {
   }
 }
 
+function canUseVisualFocusFallback(el: HTMLElement) {
+  if (!el.isConnected || !el.hasAttribute("data-tv-item")) return false;
+  if (el.tabIndex < 0 || el.matches(":disabled, [aria-disabled='true']")) return false;
+  if (el.closest("[hidden], [inert], [aria-hidden='true']")) return false;
+  // Android TV WebView can refuse DOM focus while the JS remote layer owns the
+  // visual focus state. Keep hidden retained routes from receiving that state.
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+  }
+  return true;
+}
+
 export function focusTvItem(el: HTMLElement) {
   el.focus({ preventScroll: true });
-  if (el.ownerDocument.activeElement !== el) return;
+  const domFocused = el.ownerDocument.activeElement === el;
+  if (!domFocused && !canUseVisualFocusFallback(el)) return;
   syncTvFocusedAttribute(el);
   revealTvItem(el);
 }
