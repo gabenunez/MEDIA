@@ -5,6 +5,7 @@ import chokidar, { type FSWatcher } from "chokidar";
 import PQueue from "p-queue";
 import {
   parseMovieFilename,
+  parseEpisodeFilename,
   parseEpisodeFromPath,
   isVideoFile,
   isUnknownVideoCandidate,
@@ -15,6 +16,7 @@ import {
   type ScanPhase,
 } from "@media-app/shared";
 import type { ConfigManager } from "../config.js";
+import { isPathUnderRoot } from "../utils/paths.js";
 import type { DatabaseInstance } from "../db/index.js";
 import {
   libraries,
@@ -543,7 +545,20 @@ export class ScannerService {
     const root = readLibraryRoot(lib.path);
     try {
       if (!root) throw new Error(`Library path is unavailable: ${lib.path}`);
-      const files = await this.collectVideoFiles(lib.path);
+      const discoveredFiles = await this.collectVideoFiles(lib.path);
+      const files = lib.type === "movies"
+        ? await this.removeMisclassifiedEpisodeAliases(discoveredFiles)
+        : discoveredFiles;
+      const removedAliases = discoveredFiles.length !== files.length;
+      if (removedAliases) {
+        console.log(
+          `Removed ${countLabel(
+            discoveredFiles.length - files.length,
+            "misclassified episode alias",
+            "misclassified episode aliases",
+          )} from ${lib.name}`,
+        );
+      }
       const pathsSeen = new Set(files);
       report({ phase: "reconcile", progress: 5, message: "Comparing files with the library…" });
       const checkDatesAfterImport = pathsSeen.size > 0 && isSameLibraryRoot(root) &&
@@ -594,7 +609,7 @@ export class ScannerService {
 
       // An unmounted volume can expose an empty directory during a startup
       // scan. A manual scan or a watcher on the original directory can clear it.
-      if ((files.length > 0 || options.reconcileEmpty) && isSameLibraryRoot(root)) {
+      if ((files.length > 0 || removedAliases || options.reconcileEmpty) && isSameLibraryRoot(root)) {
         await this.reconcileRemovals(libraryId, this.unseenFiles(libraryId, pathsSeen),
           () => isSameLibraryRoot(root), true);
       }
@@ -1255,6 +1270,43 @@ export class ScannerService {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Older aliases treated paired filenames such as S01E04E05 as movies. Remove
+   * only links that this app created under a movie library and pointed into the
+   * configured download folder; regular files and unrelated symlinks are kept.
+   * The matching catalog rows are removed by normal reconciliation below.
+   */
+  private async removeMisclassifiedEpisodeAliases(files: string[]): Promise<string[]> {
+    const downloadRoot = this.config.downloads_dir?.trim();
+    if (!downloadRoot) return files;
+
+    const kept: string[] = [];
+    for (const filePath of files) {
+      if (!parseEpisodeFilename(path.basename(filePath))) {
+        kept.push(filePath);
+        continue;
+      }
+
+      try {
+        const stat = await fs.promises.lstat(filePath);
+        if (!stat.isSymbolicLink()) {
+          kept.push(filePath);
+          continue;
+        }
+        const rawTarget = await fs.promises.readlink(filePath);
+        const target = path.resolve(path.dirname(filePath), rawTarget);
+        if (!isPathUnderRoot(downloadRoot, target)) {
+          kept.push(filePath);
+          continue;
+        }
+        await fs.promises.unlink(filePath);
+      } catch {
+        kept.push(filePath);
+      }
+    }
+    return kept;
   }
 
   private async collectVideoFiles(dir: string): Promise<string[]> {

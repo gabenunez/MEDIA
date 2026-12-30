@@ -2,8 +2,10 @@ import type { ParsedEpisode } from "../types.js";
 import { isVideoFile } from "./movie.js";
 
 const EPISODE_PATTERNS = [
-  /\b[Ss](\d{1,2})[Ee](\d{1,3})\b/,
-  /\b(\d{1,2})[xX](\d{1,3})\b/,
+  // Consume the whole multi-episode marker so paired files are still TV
+  // episodes and the trailing E05 is not left in the episode title.
+  /(?<![A-Za-z0-9])[Ss](\d{1,2})[Ee](\d{1,3})(?:(?:[._-]?[Ee]\d{1,3})|(?:[-_]\d{1,3}))*(?![A-Za-z0-9])/,
+  /(?<![A-Za-z0-9])(\d{1,2})[xX](\d{1,3})(?:(?:[._-]?[xX]\d{1,3})|(?:[-_]\d{1,3}))*(?![A-Za-z0-9])/,
   /\b[Ss]eason\s*(\d{1,2}).*?[Ee]pisode\s*(\d{1,3})\b/i,
   /\b[Ee]p(?:isode)?\.?\s*(\d{1,3})\b/,
 ];
