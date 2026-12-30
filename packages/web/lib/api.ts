@@ -701,7 +701,7 @@ export const api = {
         totalPages: number;
       }>(`/api/libraries/${id}/items?page=${page}`),
     ),
-  getMedia: (id: number, options?: { slim?: boolean }) =>
+  getMedia: (id: number, options?: { slim?: boolean; force?: boolean }) =>
     cachedFetch(
       `media:${id}`,
       () =>
@@ -709,6 +709,7 @@ export const api = {
           `/api/media/${id}${options?.slim ? "?slim=1" : ""}`,
         ),
       60_000,
+      { force: options?.force },
     ),
   getRelatedMedia: (id: number) =>
     cachedFetch(`media:${id}:related`, () =>

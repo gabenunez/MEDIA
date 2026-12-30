@@ -9,7 +9,8 @@ export interface VideoPlaybackEventHandlers {
   onPause: () => void;
   onSaveProgress: () => void;
   onBufferUpdate: () => void;
-  onEnded: () => void;
+  /** Epoch captured when the listener was attached; rejects stale media events. */
+  onEnded: (mediaEpoch?: string | number) => void;
   onCurrentTime: (seconds: number) => void;
   onDuration: (seconds: number) => void;
   onBuffering: (buffering: boolean, midPlayback: boolean) => void;
@@ -85,8 +86,9 @@ export function useVideoPlaybackEvents(options: UseVideoPlaybackEventsOptions): 
         : video.currentTime;
       handlersRef.current.onSeekResolved(actual);
     };
+    const attachedEpoch = mediaEpoch;
     const onEnded = () => {
-      handlersRef.current.onEnded();
+      handlersRef.current.onEnded(attachedEpoch);
       handlersRef.current.onSaveProgress();
     };
 

@@ -69,6 +69,20 @@ describe("parseEpisodeFromPath", () => {
     });
   });
 
+  it("keeps the show identity separate from the release episode title", () => {
+    expect(
+      parseEpisodeFromPath(
+        "/media/tv/Elena Of Avalor/Season 01/Elena.Of.Avalor.S01E18.My.Fair.Naomi.AAC2.0.1080p.WEBRip.x265-PoF.mkv",
+        libraryRoot,
+      ),
+    ).toMatchObject({
+      showName: "Elena Of Avalor",
+      season: 1,
+      episode: 18,
+      episodeTitle: "My Fair Naomi",
+    });
+  });
+
   it("returns null when no episode number is found", () => {
     expect(
       parseEpisodeFromPath("/media/tv/Breaking Bad/Season 01/pilot.mkv", libraryRoot),

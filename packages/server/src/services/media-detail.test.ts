@@ -108,3 +108,83 @@ describe("loadTvSeasonsWithEpisodes progress", () => {
     }
   });
 });
+
+describe("loadTvSeasonsWithEpisodes metadata alignment", () => {
+  it("repairs shifted episode titles and stills without exposing file paths", async () => {
+    const fixture = runMigrations(
+      ":memory:",
+      fileURLToPath(new URL("../../drizzle", import.meta.url)),
+    );
+    const { db, sqlite } = fixture;
+    const pathFor = (episode: number, title: string) =>
+      `/media/TV Shows/Elena Of Avalor/Season 01/Elena.Of.Avalor.S01E${String(episode).padStart(2, "0")}.${title}.AAC2.0.1080p.WEBRip.x265-PoF.mkv`;
+    try {
+      db.insert(libraries).values({ id: 1, name: "TV", type: "tv", path: "/media/tv" }).run();
+      db.insert(mediaItems).values({ id: 361, libraryId: 1, title: "Elena Of Avalor", type: "tv" }).run();
+      db.insert(tvSeasons).values({ id: 1, mediaItemId: 361, seasonNumber: 1 }).run();
+      db.insert(tvEpisodes).values([
+        {
+          id: 6738,
+          seasonId: 1,
+          episodeNumber: 18,
+          title: "King of the Carnaval",
+          overview: "carnaval overview",
+          stillPath: "/api/images/tmdb-18.jpg",
+          filePath: pathFor(18, "My.Fair.Naomi"),
+        },
+        {
+          id: 6736,
+          seasonId: 1,
+          episodeNumber: 19,
+          title: "My Fair Naomi",
+          overview: "naomi overview",
+          stillPath: "/api/images/tmdb-19.jpg",
+          filePath: pathFor(19, "Spirit.Monkey.Business"),
+        },
+        {
+          id: 6720,
+          seasonId: 1,
+          episodeNumber: 20,
+          title: "Spirit Monkey Business",
+          overview: "spirit overview",
+          stillPath: "/api/images/tmdb-20.jpg",
+          filePath: pathFor(20, "Wizard-in-Training"),
+        },
+      ]).run();
+
+      const [season] = await loadTvSeasonsWithEpisodes(db, 361, { profileId: 1 });
+      expect(season?.episodes[0]).toMatchObject({
+        id: 6738,
+        episodeNumber: 18,
+        title: "My Fair Naomi",
+        overview: "naomi overview",
+        stillPath: "/api/images/tmdb-19.jpg",
+      });
+      expect(season?.episodes[1]).toMatchObject({
+        id: 6736,
+        episodeNumber: 19,
+        title: "Spirit Monkey Business",
+        overview: "spirit overview",
+        stillPath: "/api/images/tmdb-20.jpg",
+      });
+      expect(season?.episodes[2]).toMatchObject({
+        id: 6720,
+        episodeNumber: 20,
+        title: "Wizard in Training",
+        overview: null,
+        stillPath: null,
+      });
+      expect(season?.episodes[0]).not.toHaveProperty("filePath");
+
+      const [slimSeason] = await loadTvSeasonsWithEpisodes(db, 361, {
+        profileId: 1,
+        slim: true,
+      });
+      expect(slimSeason?.episodes[0]).toMatchObject({ title: "My Fair Naomi" });
+      expect(slimSeason?.episodes[0]).not.toHaveProperty("overview");
+      expect(slimSeason?.episodes[0]).not.toHaveProperty("filePath");
+    } finally {
+      sqlite.close();
+    }
+  });
+});

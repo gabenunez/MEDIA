@@ -173,6 +173,8 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
   const [activeVideoSlot, setActiveVideoSlot] = useState<"a" | "b">("a");
   const activeVideoSlotRef = useRef<"a" | "b">("a");
   activeVideoSlotRef.current = activeVideoSlot;
+  const currentPlaybackEpochRef = useRef(`${type}:${fileId}:${activeVideoSlot}`);
+  currentPlaybackEpochRef.current = `${type}:${fileId}:${activeVideoSlot}`;
   const attachVideoA = useCallback((video: HTMLVideoElement | null) => {
     video?.setAttribute("x-webkit-airplay", "allow");
     videoARef.current = video;
@@ -847,7 +849,7 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
 
     let cancelled = false;
     api
-      .getMedia(parseInt(mediaId, 10))
+      .getMedia(parseInt(mediaId, 10), { force: true })
       .then((data) => {
         if (cancelled) return;
         const media = data as unknown as MediaDetail;
@@ -1216,7 +1218,7 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
     usingHlsPlayback,
     hlsStartOffset,
     optimisticAbsoluteSeconds,
-    mediaEpoch: activeVideoSlot,
+    mediaEpoch: currentPlaybackEpochRef.current,
     handlers: {
       onPlay: () => {
         setIsPlaying(true);
@@ -1237,7 +1239,9 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
         saveProgress();
       },
       onBufferUpdate: updateBufferedPosition,
-      onEnded: () => {
+      onEnded: (attachedEpoch) => {
+        const endedEpoch = currentPlaybackEpochRef.current;
+        if (attachedEpoch !== endedEpoch) return;
         const video = videoRef.current;
         const sourceSeconds = (sourceDurationMs || 0) / 1000;
         if (
@@ -1284,6 +1288,7 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
         };
         setIsPlaying(false);
         void saveProgressRef.current(true).then(() => {
+          if (currentPlaybackEpochRef.current !== endedEpoch) return;
           if (!inParty) notifyPlaybackEnded();
         });
       },

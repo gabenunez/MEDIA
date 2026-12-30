@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/index.js";
 import { tvEpisodes, tvSeasons, watchProgress } from "../db/schema.js";
+import { resolveStoredEpisodeMetadataByFile } from "./episode-metadata.js";
 import { DEFAULT_PROFILE_ID } from "./profiles.js";
 
 type SeasonEpisode = { id: number; episodeNumber: number };
@@ -82,9 +83,14 @@ export async function loadTvSeasonsWithEpisodes(
       overview: !options.slim,
       durationMs: true,
       stillPath: true,
+      // Internal only: used to align legacy rows whose TMDB numbering shifted,
+      // then removed before the response is returned.
+      filePath: true,
     },
     orderBy: [asc(tvEpisodes.seasonId), asc(tvEpisodes.episodeNumber)],
   });
+
+  const alignedMetadata = resolveStoredEpisodeMetadataByFile(episodes);
 
   const episodeIds = episodes.map((episode) => episode.id);
   const progressRows = episodeIds.length
@@ -112,10 +118,20 @@ export async function loadTvSeasonsWithEpisodes(
   return consolidateSeasonsByNumber(
     seasons.map((season) => ({
       ...season,
-      episodes: (episodesBySeasonId.get(season.id) ?? []).map((episode) => ({
-        ...episode,
-        watchProgress: progressByEpisodeId.get(episode.id) ?? null,
-      })),
+      episodes: (episodesBySeasonId.get(season.id) ?? []).map((episode) => {
+        const { filePath: _filePath, ...publicEpisode } = episode;
+        const storedOverview = "overview" in episode ? episode.overview : undefined;
+        const aligned = alignedMetadata.get(episode.id);
+        return {
+          ...publicEpisode,
+          title: aligned ? aligned.title : episode.title,
+          ...(options.slim
+            ? {}
+            : { overview: aligned ? aligned.overview : storedOverview ?? null }),
+          stillPath: aligned ? aligned.stillPath : null,
+          watchProgress: progressByEpisodeId.get(episode.id) ?? null,
+        };
+      }),
     })),
   );
 }
