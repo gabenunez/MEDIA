@@ -298,6 +298,10 @@ export function TvWatchView() {
   const currentProfileId = profileContext?.currentProfile?.id ?? null;
   const router = useRouter();
   const { type, fileId, mediaId, routeStartSeconds, fromStart } = useWatchRouteParams();
+  const currentFileIdRef = useRef(fileId);
+  const currentWatchTypeRef = useRef(type);
+  currentFileIdRef.current = fileId;
+  currentWatchTypeRef.current = type;
   const usesNativePlayer = nativeTvPlayerAvailable();
   const { snapshot: serverConnection } = useServerConnectionState();
   const connectionUnreachable = serverConnection.status === "unreachable";
@@ -350,6 +354,8 @@ export function TvWatchView() {
   const [activeVideoSlot, setActiveVideoSlot] = useState<"a" | "b">("a");
   const activeVideoSlotRef = useRef<"a" | "b">("a");
   activeVideoSlotRef.current = activeVideoSlot;
+  const currentPlaybackEpochRef = useRef(`${type}:${fileId}:${activeVideoSlot}`);
+  currentPlaybackEpochRef.current = `${type}:${fileId}:${activeVideoSlot}`;
   const attachVideoA = useCallback((video: HTMLVideoElement | null) => {
     videoARef.current = video;
     if (activeVideoSlotRef.current === "a") videoRef.current = video;
@@ -1362,6 +1368,15 @@ export function TvWatchView() {
     return registerNativePlayerHandlers({
       onState: (state) => {
         if (!Number.isFinite(state.currentTime) || state.currentTime < 0) return;
+        const activeStream = streamInfoRef.current;
+        const activeType = currentWatchTypeRef.current === "movie" ? "movie" : "episode";
+        if (
+          !activeStream ||
+          activeStream.id !== currentFileIdRef.current ||
+          activeStream.type !== activeType
+        ) {
+          return;
+        }
         const previousEpoch = nativePlaybackEpochRef.current;
         const epochState = resolveNativePlaybackEpochState({
           incomingEpoch: state.playbackEpoch,
@@ -1592,8 +1607,27 @@ export function TvWatchView() {
       onError: () => {
         failThroughNativePlaybackRef.current();
       },
-      onEnded: () => {
-        const sourceSeconds = (streamInfoRef.current?.durationMs || 0) / 1000;
+      onEnded: (ended) => {
+        if (nativeAwaitingFreshEpochRef.current) return;
+        const activeStream = streamInfoRef.current;
+        const activeType = currentWatchTypeRef.current === "movie" ? "movie" : "episode";
+        if (
+          !activeStream ||
+          activeStream.id !== currentFileIdRef.current ||
+          activeStream.type !== activeType
+        ) {
+          return;
+        }
+        const endedEpoch = ended?.playbackEpoch;
+        if (
+          typeof endedEpoch === "number" &&
+          Number.isFinite(endedEpoch) &&
+          endedEpoch !== nativePlaybackEpochRef.current
+        ) {
+          return;
+        }
+        const endedFileId = currentFileIdRef.current;
+        const sourceSeconds = (activeStream.durationMs || 0) / 1000;
         if (
           usingHlsRef.current &&
           isSpuriousHlsEnded({
@@ -1609,6 +1643,23 @@ export function TvWatchView() {
         }
         setIsPlaying(false);
         void saveProgressRef.current(true).then(() => {
+          if (currentFileIdRef.current !== endedFileId) return;
+          if (nativeAwaitingFreshEpochRef.current) return;
+          const currentStream = streamInfoRef.current;
+          if (
+            !currentStream ||
+            currentStream.id !== endedFileId ||
+            currentStream.type !== activeType
+          ) {
+            return;
+          }
+          if (
+            typeof endedEpoch === "number" &&
+            Number.isFinite(endedEpoch) &&
+            endedEpoch !== nativePlaybackEpochRef.current
+          ) {
+            return;
+          }
           notifyPlaybackEndedRef.current();
         });
       },
@@ -1827,7 +1878,7 @@ export function TvWatchView() {
 
     let cancelled = false;
     api
-      .getMedia(parseInt(mediaId, 10))
+      .getMedia(parseInt(mediaId, 10), { force: true })
       .then((data) => {
         if (cancelled) return;
         const media = data as unknown as PlaybackMediaDetail;
@@ -2648,7 +2699,7 @@ export function TvWatchView() {
     usingHlsPlayback,
     hlsStartOffset,
     optimisticAbsoluteSeconds,
-    mediaEpoch: activeVideoSlot,
+    mediaEpoch: currentPlaybackEpochRef.current,
     handlers: {
       onPlay: () => {
         setIsPlaying(true);
@@ -2671,7 +2722,9 @@ export function TvWatchView() {
         saveProgress();
       },
       onBufferUpdate: updateBufferedPosition,
-      onEnded: () => {
+      onEnded: (attachedEpoch) => {
+        const endedEpoch = currentPlaybackEpochRef.current;
+        if (attachedEpoch !== endedEpoch) return;
         const video = videoRef.current;
         const sourceSeconds = (sourceDurationMs || 0) / 1000;
         if (
@@ -2712,6 +2765,7 @@ export function TvWatchView() {
         };
         setIsPlaying(false);
         void saveProgressRef.current(true).then(() => {
+          if (currentPlaybackEpochRef.current !== endedEpoch) return;
           notifyPlaybackEnded();
         });
       },

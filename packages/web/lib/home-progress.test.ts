@@ -182,6 +182,33 @@ describe("applyHomeProgress", () => {
     expect(next.spotlightLogoDataUrl).toBe("data:series-logo");
   });
 
+  it("skips duplicate rows for the same episode number on optimistic advancement", () => {
+    const media: HomeProgressMedia = {
+      ...showMedia,
+      seasons: [{
+        seasonNumber: 1,
+        episodes: [
+          { id: 11, episodeNumber: 1, title: "Pilot", durationMs: 600_000 },
+          { id: 12, episodeNumber: 2, title: "Second", stillPath: "/ep2.jpg", durationMs: 600_000 },
+          { id: 14, episodeNumber: 2, title: "Second duplicate", stillPath: "/ep2b.jpg", durationMs: 600_000 },
+          { id: 13, episodeNumber: 3, title: "Third", stillPath: "/ep3.jpg", durationMs: 600_000 },
+        ],
+      }],
+    };
+    const next = applyHomeProgress(baseHome, episodeContext({
+      fileId: 12,
+      positionMs: 600_000,
+      completed: true,
+      media,
+    }));
+
+    expect(next.continueWatching[0]).toMatchObject({
+      itemId: 13,
+      subtitle: "S1E3 · Third",
+      posterPath: "/ep3.jpg",
+    });
+  });
+
   it("keeps previously saved progress on the next episode", () => {
     const media: HomeProgressMedia = {
       ...showMedia,

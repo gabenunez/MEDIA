@@ -340,7 +340,8 @@ class NativePlayerManager(
                         Player.STATE_ENDED -> {
                             playbackEnded = true
                             saveProgress(exoPlayer.duration, ended = true)
-                            emitJs("window.__mediaNativePlayer?.onEnded?.()")
+                            val endedPayload = JSONObject().put("playbackEpoch", playbackEpoch)
+                            emitJs("window.__mediaNativePlayer?.onEnded?.($endedPayload)")
                             stop()
                         }
 

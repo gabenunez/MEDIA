@@ -9,6 +9,7 @@ const EPISODE_PATTERNS = [
 ];
 
 const SEASON_FOLDER_PATTERN = /[Ss]eason[\s._-]*(\d{1,2})/i;
+const RELEASE_TAG_PATTERN = /\b(?:2160p|1080p|720p|480p|4k|uhd|bluray|blu-ray|bdrip|brrip|webrip|web-dl|webdl|hdtv|dvdrip|x264|x265|h264|h265|hevc|avc|aac(?:\d+(?:\.\d+)?)?|ac3|eac3|dts(?:-hd)?|truehd|atmos|ddp?\d*(?:\.\d+)?|remux|amzn|dsnp|hmax|atvp|pcok|pmtp)\b/i;
 
 function cleanShowName(name: string): string {
   return name
@@ -16,6 +17,15 @@ function cleanShowName(name: string): string {
     .replace(/[._\-+]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function episodeTitleAfterMarker(base: string, markerEnd: number): string | undefined {
+  const remainder = base.slice(markerEnd).replace(/^[\s._-]+/, "");
+  if (!remainder) return undefined;
+  const releaseAt = remainder.search(RELEASE_TAG_PATTERN);
+  const titlePart = releaseAt >= 0 ? remainder.slice(0, releaseAt) : remainder;
+  const title = cleanShowName(titlePart).replace(/^[-:]+|[-:]+$/g, "").trim();
+  return title || undefined;
 }
 
 function parseShowIdentity(name: string): Pick<ParsedEpisode, "showName" | "showYear"> {
@@ -43,7 +53,8 @@ export function parseEpisodeFromPath(
 
   let season: number | undefined;
   let episode: number | undefined;
-  let episodeTitle = "";
+  let episodeTitle: string | undefined;
+  let showPart = "";
 
   for (const part of parts) {
     const seasonMatch = part.match(SEASON_FOLDER_PATTERN);
@@ -55,8 +66,12 @@ export function parseEpisodeFromPath(
 
   for (const pattern of EPISODE_PATTERNS) {
     const match = filename.match(pattern);
-    if (match) {
-      episodeTitle = filename.slice(0, match.index).replace(/[\s._-]+$/, "");
+    if (match && match.index !== undefined) {
+      showPart = filename.slice(0, match.index).replace(/[\s._-]+$/, "");
+      episodeTitle = episodeTitleAfterMarker(
+        filename.replace(/\.[^.]+$/, ""),
+        match.index + match[0].length,
+      );
       if (match.length >= 3 && match[1] && match[2]) {
         season = season ?? parseInt(match[1], 10);
         episode = parseInt(match[2], 10);
@@ -69,7 +84,7 @@ export function parseEpisodeFromPath(
 
   if (episode === undefined) return null;
 
-  const fromFilename = parseShowIdentity(episodeTitle);
+  const fromFilename = parseShowIdentity(showPart);
   const show = parts.length >= 2 ? parseShowIdentity(parts[0]) : fromFilename;
   if (show.showYear == null && fromFilename.showYear != null &&
       show.showName.toLowerCase() === fromFilename.showName.toLowerCase()) {
@@ -82,6 +97,7 @@ export function parseEpisodeFromPath(
     ...show,
     season: season ?? 1,
     episode,
+    ...(episodeTitle ? { episodeTitle } : {}),
     rawFilename: filename,
     filePath,
   };
@@ -90,7 +106,7 @@ export function parseEpisodeFromPath(
 /** Parse season/episode from a torrent-style filename (no library folders). */
 export function parseEpisodeFilename(
   filename: string,
-): { showName: string; season: number; episode: number } | null {
+): { showName: string; season: number; episode: number; episodeTitle?: string } | null {
   const base = filename.replace(/\.[^.]+$/, "");
   for (const pattern of EPISODE_PATTERNS) {
     const match = base.match(pattern);
@@ -109,11 +125,16 @@ export function parseEpisodeFilename(
 
     const showName = cleanShowName(base.slice(0, match.index));
     if (!showName) continue;
+    const episodeTitle = episodeTitleAfterMarker(
+      base,
+      match.index + match[0].length,
+    );
 
     return {
       showName,
       season: season && !Number.isNaN(season) ? season : 1,
       episode,
+      ...(episodeTitle ? { episodeTitle } : {}),
     };
   }
   return null;

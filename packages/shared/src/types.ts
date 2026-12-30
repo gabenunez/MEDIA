@@ -76,6 +76,8 @@ export interface ParsedEpisode {
   showYear?: number;
   season: number;
   episode: number;
+  /** Release title after the episode tag when the filename provides one. */
+  episodeTitle?: string;
   rawFilename: string;
   filePath: string;
 }

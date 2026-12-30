@@ -6,6 +6,7 @@ import {
   updateApiCache,
 } from "./api-cache";
 import {
+  orderedSeriesEpisodes,
   type PlaybackMediaDetail,
   type TvEpisodeSummary,
 } from "./playback-utils";
@@ -55,17 +56,22 @@ function nextPlayableEpisode(
   media: HomeProgressMedia,
   currentFileId: number,
 ): { episode: EpisodeWithProgress; seasonNumber: number; positionMs: number; durationMs: number } | null {
-  const ordered = [...(media.seasons ?? [])]
-    .sort((left, right) => left.seasonNumber - right.seasonNumber)
-    .flatMap((season) =>
-      [...season.episodes]
-        .sort((left, right) => left.episodeNumber - right.episodeNumber)
-        .map((episode) => ({ episode: episode as EpisodeWithProgress, seasonNumber: season.seasonNumber })),
-    );
-  const currentIndex = ordered.findIndex((entry) => entry.episode.id === currentFileId);
-  if (currentIndex < 0) return null;
+  const ordered = orderedSeriesEpisodes(media.seasons ?? [])
+    .map((entry) => ({
+      ...entry,
+      episode: entry.episode as EpisodeWithProgress,
+    }));
+  const current = ordered.find((entry) => entry.episode.id === currentFileId);
+  if (!current) return null;
 
-  for (const entry of ordered.slice(currentIndex + 1)) {
+  for (const entry of ordered) {
+    if (
+      entry.seasonNumber < current.seasonNumber ||
+      (entry.seasonNumber === current.seasonNumber &&
+        entry.episode.episodeNumber <= current.episode.episodeNumber)
+    ) {
+      continue;
+    }
     const progress = entry.episode.watchProgress;
     const durationMs = progress?.durationMs ?? entry.episode.durationMs ?? 1;
     const positionMs = progress?.positionMs ?? 0;

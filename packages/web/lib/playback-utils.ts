@@ -1677,49 +1677,46 @@ export function nextEpisodePromptRemaining(options: {
   };
 }
 
-/** Next episode in season order (same season, then following seasons). */
+export interface SeriesEpisodeEntry {
+  episode: TvEpisodeSummary;
+  seasonNumber: number;
+}
+
+function compareEpisodePosition(left: SeriesEpisodeEntry, right: SeriesEpisodeEntry): number {
+  return left.seasonNumber - right.seasonNumber ||
+    left.episode.episodeNumber - right.episode.episodeNumber;
+}
+
+/** Canonical series order shared by playback, previews, and optimistic Home progress. */
+export function orderedSeriesEpisodes(
+  seasons: readonly TvSeasonSummary[],
+): SeriesEpisodeEntry[] {
+  return seasons
+    .flatMap((season) =>
+      (season.episodes ?? []).map((episode) => ({
+        episode,
+        seasonNumber: season.seasonNumber,
+      })),
+    )
+    .sort((left, right) =>
+      compareEpisodePosition(left, right) || left.episode.id - right.episode.id,
+    );
+}
+
+/**
+ * Next logical episode in season order. Duplicate rows with the same episode
+ * number are treated as the same episode so a database artifact can never be
+ * scheduled as the following episode.
+ */
 export function findNextEpisode(
   media: PlaybackMediaDetail,
   currentEpisodeId: number,
 ): NextEpisodeInfo | null {
-  const seasons = [...(media.seasons ?? [])].sort(
-    (a, b) => a.seasonNumber - b.seasonNumber,
-  );
-
-  for (let seasonIndex = 0; seasonIndex < seasons.length; seasonIndex++) {
-    const season = seasons[seasonIndex];
-    const episodes = [...season.episodes].sort(
-      (a, b) => a.episodeNumber - b.episodeNumber,
-    );
-
-    for (let episodeIndex = 0; episodeIndex < episodes.length; episodeIndex++) {
-      if (episodes[episodeIndex].id !== currentEpisodeId) continue;
-
-      if (episodeIndex + 1 < episodes.length) {
-        return {
-          episode: episodes[episodeIndex + 1],
-          seasonNumber: season.seasonNumber,
-        };
-      }
-
-      for (let nextSeasonIndex = seasonIndex + 1; nextSeasonIndex < seasons.length; nextSeasonIndex++) {
-        const nextSeason = seasons[nextSeasonIndex];
-        const nextEpisodes = [...nextSeason.episodes].sort(
-          (a, b) => a.episodeNumber - b.episodeNumber,
-        );
-        if (nextEpisodes.length > 0) {
-          return {
-            episode: nextEpisodes[0],
-            seasonNumber: nextSeason.seasonNumber,
-          };
-        }
-      }
-
-      return null;
-    }
-  }
-
-  return null;
+  const ordered = orderedSeriesEpisodes(media.seasons ?? []);
+  const current = ordered.find((entry) => entry.episode.id === currentEpisodeId);
+  if (!current) return null;
+  const next = ordered.find((entry) => compareEpisodePosition(entry, current) > 0);
+  return next ? { episode: next.episode, seasonNumber: next.seasonNumber } : null;
 }
 
 export function formatEpisodeLabel(
@@ -1835,16 +1832,14 @@ export function resolveNextEpisodeTarget(
     // to the next section); start at the top of the episode list instead.
   }
 
-  const orderedSeasons = seasons
-    .map((season, index) => ({ season, index }))
-    .sort((a, b) => a.season.seasonNumber - b.season.seasonNumber);
-
-  for (const { season, index } of orderedSeasons) {
-    const episodes = [...season.episodes].sort(
-      (a, b) => a.episodeNumber - b.episodeNumber,
+  for (const entry of orderedSeriesEpisodes(
+    seasons.map((season) => ({ seasonNumber: season.seasonNumber, episodes: season.episodes })),
+  )) {
+    const seasonIndex = seasons.findIndex(
+      (season) => season.seasonNumber === entry.seasonNumber,
     );
-    if (episodes[0]) {
-      return { seasonIndex: index, episodeId: episodes[0].id };
+    if (seasonIndex >= 0) {
+      return { seasonIndex, episodeId: entry.episode.id };
     }
   }
 
