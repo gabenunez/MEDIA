@@ -16,6 +16,8 @@ describe("TvPoster pending downloads", () => {
       season: 2,
       episode: 4,
       libraryId: 2,
+      posterPath: "/api/images/w500_office.jpg",
+      backdropPath: "/api/images/w1280_office.jpg",
       fileName: "The.Office.S02E04.mkv",
       size: 2 * 1024 ** 3,
       state: "downloading",
@@ -29,6 +31,7 @@ describe("TvPoster pending downloads", () => {
     expect(html).toContain("data-tv-pending-download=\"download-1\"");
     expect(html).toContain("The Office");
     expect(html).toContain("S02E04 · Downloading");
+    expect(html).toContain("/api/images/w500_office.jpg");
     expect(html).toContain("tv-pending-download-progress");
     expect(html).not.toContain("data-tv-item");
     expect(html).not.toContain("href=");
