@@ -98,7 +98,7 @@ async function main() {
   });
   const scanner = new ScannerService(db, configManager, metadata, subtitles, themes, fanart,
     () => thumbnailBackfill.refreshLibraryQueue());
-  const pendingDownloads = new PendingDownloadsService(configManager);
+  const pendingDownloads = new PendingDownloadsService(configManager, { metadata });
   const aliases = new AliasService(configManager, scanner, async () => {
     const rows = await db.query.libraries.findMany();
     return rows.map((library) => ({

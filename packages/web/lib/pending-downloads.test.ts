@@ -90,6 +90,8 @@ describe("pending download presentation", () => {
       season: 2,
       episode: 4,
       libraryId: 7,
+      posterPath: "/api/images/w500_office.jpg",
+      backdropPath: "/api/images/w1280_office.jpg",
       state: "unpacking",
     });
 
@@ -98,8 +100,8 @@ describe("pending download presentation", () => {
       libraryId: 7,
       title: "The Office",
       type: "tv",
-      posterPath: null,
-      backdropPath: null,
+      posterPath: "/api/images/w500_office.jpg",
+      backdropPath: "/api/images/w1280_office.jpg",
       pendingDownload: episode,
     });
     expect(tile.id).toBeLessThan(0);
