@@ -127,7 +127,13 @@ describe("SubtitleSearchDialog TV fallback", () => {
       expect(container.textContent).toContain("Unverified");
       expect(container.textContent).toContain("Frame rate differs");
 
+      const scroller = container.querySelector<HTMLElement>(".tv-subtitle-search-results")!;
+      expect(scroller.hasAttribute("data-tv-scroll-viewport")).toBe(true);
+      expect(scroller.hasAttribute("data-tv-whole-list")).toBe(false);
+      const resultList = scroller.querySelector<HTMLElement>("[data-tv-whole-list]")!;
       const resultButtons = container.querySelectorAll<HTMLButtonElement>(".tv-subtitle-search-result");
+      expect(resultList.children).toHaveLength(2);
+      expect([...resultList.children]).toEqual([...resultButtons]);
       expect(resultButtons).toHaveLength(2);
       await vi.waitFor(() => {
         expect(mocks.focusTvItem).toHaveBeenCalledWith(resultButtons[0]);

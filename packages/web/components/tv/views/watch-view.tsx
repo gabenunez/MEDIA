@@ -68,6 +68,7 @@ import {
   subtitleTrackDetail,
   subtitleTrackTitle,
   WATCH_CONTROLS_IDLE_MS,
+  type SubtitleTrack,
 } from "@/lib/watch-helpers";
 import {
   audioTrackCode,
@@ -1303,11 +1304,14 @@ export function TvWatchView() {
   );
 
   const selectSubtitleOnNative = useCallback(
-    (subtitleId: number | null) => {
-      const nextTrack = subtitles.find((track) => track.id === subtitleId) ?? null;
+    (subtitleId: number | null, knownTrack?: SubtitleTrack) => {
+      const availableTracks = knownTrack && !subtitles.some((track) => track.id === knownTrack.id)
+        ? [...subtitles, knownTrack]
+        : subtitles;
+      const nextTrack = availableTracks.find((track) => track.id === subtitleId) ?? null;
       const nextBitmapRoute = resolveBitmapSubtitleRoute(
         subtitleId,
-        subtitles,
+        availableTracks,
         nativeEmbeddedSubtitleAllowed,
       );
       if (
@@ -4094,7 +4098,7 @@ export function TvWatchView() {
         opensubtitlesConfigured={opensubtitlesConfigured}
         wyzieConfigured={wyzieConfigured}
         onDownloaded={(track) => {
-          selectSubtitleOnNative(track.id);
+          selectSubtitleOnNative(track.id, track);
           void refreshSubtitles(track);
         }}
       />

@@ -51,6 +51,7 @@ export function useSubtitleTracks(
   const timelineOffsetRef = useRef(timelineOffsetSeconds);
   const displayModeRef = useRef(displayMode);
   const syncGenerationRef = useRef(0);
+  const refreshGenerationRef = useRef(0);
   const objectUrlRef = useRef<string | null>(null);
   subtitlesRef.current = subtitles;
   activeSubtitleRef.current = activeSubtitle;
@@ -60,12 +61,23 @@ export function useSubtitleTracks(
   const refreshSubtitles = useCallback(
     async (ensureTrack?: SubtitleTrack) => {
       if (!fileId || Number.isNaN(fileId)) return;
+      const generation = ++refreshGenerationRef.current;
+      if (ensureTrack) {
+        // A newly downloaded track must be selectable before the refresh round
+        // trip finishes. Persist it so an older in-flight list cannot turn it off.
+        setSubtitles((current) => current.some((track) => track.id === ensureTrack.id)
+          ? current
+          : [...current, ensureTrack]);
+        setActiveSubtitle(ensureTrack.id);
+        writeStoredSubtitleSelection(fileId, type, ensureTrack.id);
+      }
       try {
         setSubtitleListError(null);
         const data = await api.listSubtitles(
           fileId,
           type === "movie" ? "movie" : "episode",
         );
+        if (generation !== refreshGenerationRef.current) return;
         const tracks =
           ensureTrack && !data.tracks.some((track) => track.id === ensureTrack.id)
             ? [...data.tracks, ensureTrack]
@@ -73,7 +85,7 @@ export function useSubtitleTracks(
         setSubtitles(tracks);
         setActiveSubtitle((current) => {
           const stored = readStoredSubtitleSelection(fileId, type);
-          const keepId = current ?? stored ?? ensureTrack?.id ?? null;
+          const keepId = ensureTrack?.id ?? current ?? stored ?? null;
           if (keepId && tracks.some((track) => track.id === keepId)) {
             return keepId;
           }
@@ -92,6 +104,7 @@ export function useSubtitleTracks(
           void prefetchSubtitleVtt(storedId);
         }
       } catch (err) {
+        if (generation !== refreshGenerationRef.current) return;
         console.warn("Failed to load subtitles", err);
         setSubtitleListError(
           err instanceof Error ? err.message : "Couldn't load subtitle tracks.",
@@ -210,6 +223,7 @@ export function useSubtitleTracks(
   );
 
   useEffect(() => {
+    refreshGenerationRef.current += 1;
     clearSubtitleVttCache();
     setSubtitles([]);
     setActiveVtt(null);

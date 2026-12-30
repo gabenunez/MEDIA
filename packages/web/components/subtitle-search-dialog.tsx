@@ -273,8 +273,15 @@ export function SubtitleSearchDialog({
 
   if (tv) {
     return (
-      <TvWatchSideSheet className="tv-subtitle-search-sheet">
-        <aside data-tv-watch-menu="" className="flex h-full min-h-0 flex-col">
+      <TvWatchSideSheet className="tv-subtitle-search-sheet" onDismiss={onClose}>
+        <aside
+          data-tv-watch-menu=""
+          data-tv-focus-trap=""
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search subtitles"
+          className="flex h-full min-h-0 flex-col"
+        >
           <div
             data-tv-row=""
             data-tv-watch-menu-header=""
@@ -341,11 +348,7 @@ export function SubtitleSearchDialog({
 
               <div
                 ref={resultsScrollRef}
-                data-tv-row=""
-                data-tv-content-row=""
-                data-tv-vertical=""
                 data-tv-scroll-viewport=""
-                data-tv-whole-list=""
                 className="tv-subtitle-search-results min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3"
               >
                 {loading ? (
@@ -362,28 +365,36 @@ export function SubtitleSearchDialog({
                     >
                       {resultsHeading}
                     </h4>
-                    {results.map((result, index) => {
-                      const key = subtitleResultKey(result);
-                      return (
-                        <TvFocusButton
-                          key={`${key}:${index}`}
-                          ref={index === 0 ? firstResultRef : undefined}
-                          variant="card"
-                          disabled={downloadingId === key}
-                          onClick={() => handleDownload(result)}
-                          className="tv-subtitle-search-result mb-1.5 flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <SubtitleResultDetails result={result} tv />
-                          </div>
-                          {downloadingId === key ? (
-                            <Loader2 className="mt-1 h-5 w-5 shrink-0 animate-spin text-primary" />
-                          ) : (
-                            <Download className="mt-1 h-5 w-5 shrink-0 text-primary" />
-                          )}
-                        </TvFocusButton>
-                      );
-                    })}
+                    <div
+                      data-tv-row=""
+                      data-tv-content-row=""
+                      data-tv-vertical=""
+                      data-tv-whole-list=""
+                      className="flex flex-col"
+                    >
+                      {results.map((result, index) => {
+                        const key = subtitleResultKey(result);
+                        return (
+                          <TvFocusButton
+                            key={`${key}:${index}`}
+                            ref={index === 0 ? firstResultRef : undefined}
+                            variant="card"
+                            disabled={downloadingId === key}
+                            onClick={() => handleDownload(result)}
+                            className="tv-subtitle-search-result mb-1.5 flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <SubtitleResultDetails result={result} tv />
+                            </div>
+                            {downloadingId === key ? (
+                              <Loader2 className="mt-1 h-5 w-5 shrink-0 animate-spin text-primary" />
+                            ) : (
+                              <Download className="mt-1 h-5 w-5 shrink-0 text-primary" />
+                            )}
+                          </TvFocusButton>
+                        );
+                      })}
+                    </div>
                   </section>
                 ) : (
                   <p className="px-3 py-8 text-center text-sm text-muted-foreground">
