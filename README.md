@@ -37,7 +37,7 @@ MEDIA! is a free, self-hosted media server for the movies and TV you already own
 - **Profiles:** Owner, Adult, and Kids profiles with PINs, signed profile selection, ratings, hidden titles, and avatars.
 - **Artwork:** 4K posters that fill their cards, backdrops, episode stills, timeline previews, and generated placeholders for missing images.
 - **Setup and updates:** Guided onboarding, optional API keys tested before saving, Docker and native installs, staged updates, and rollback.
-- **Monitoring:** Active playback sessions, adaptive encoding and job progress, scans, downloads, and background marker jobs.
+- **Monitoring:** Active playback sessions, adaptive encoding and job progress, serialized background scans, downloads, and marker jobs.
 
 ## Install
 

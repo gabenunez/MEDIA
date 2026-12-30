@@ -2,6 +2,24 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.14 - 2026-12-30
+
+> **Beta release.** Large download batches now import without blocking the API or triggering a false restart.
+
+### Import stability
+
+- Replaced synchronous download, pending-download, and library-tree walks with asynchronous filesystem I/O so thousands of episodes cannot freeze the Node event loop.
+- Download auto-import now schedules its next sweep only after the previous sweep settles. Already-linked files are detected with one lightweight link check instead of repeatedly statting the source and every incomplete-download marker.
+- Newly aliased files are queued directly for import. They no longer schedule a full library rescan after every batch, and library scans run one at a time.
+- Library rescans skip ffprobe for unchanged files, so repeat scans or duplicate watcher events no longer reprocess the whole library.
+- Embedded text subtitle extraction is deferred until a subtitle list or track is requested instead of running FFmpeg for every newly discovered episode.
+- Interrupted scan jobs are marked failed during startup instead of remaining as misleading running jobs.
+- The slot health monitor now tolerates a longer transient event-loop pause before restarting the API, while runtime failover remains bounded.
+
+No Android TV app update is required. Android TV app **1.5.63** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.14`.
+
 ## 1.1.8-beta.13 - 2026-12-30
 
 > **Beta release.** Profile PIN boundaries and public gateway request handling are hardened, and the production dependency audit is clean.
