@@ -19,6 +19,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
+import androidx.media3.common.text.CueGroup
 import androidx.media3.effect.Presentation
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
@@ -62,6 +63,7 @@ class NativePlayerManager(
     private var lastPlaybackProgressAtMs = 0L
     private val bufferRefillProgress = BufferRefillProgress()
     private var stallRecoveryAttempts = 0
+    private var bitmapCueDiagLogged = false
     private var stallRecoveryPending = false
     private var playbackFailureReported = false
     private var hasReachedReady = false
@@ -217,6 +219,7 @@ class NativePlayerManager(
         playerView.setKeepContentOnPlayerReset(false)
         playerView.player = exoPlayer
         playbackEpoch += 1
+        bitmapCueDiagLogged = false
         playerView.useController = false
         playerView.subtitleView?.visibility = View.GONE
         ensureOverlaySubtitleView()
@@ -378,6 +381,25 @@ class NativePlayerManager(
                     applyStoredSubtitleStyles()
                     paintOverlayCues()
                     emitState()
+                }
+
+                override fun onCues(cueGroup: CueGroup) {
+                    if (player !== exoPlayer || bitmapCueDiagLogged) return
+                    val activePayload = currentPayload ?: payload
+                    if (activePayload.embeddedSubtitleIndex < 0) return
+                    val bitmapCues = cueGroup.cues.count { it.bitmap != null }
+                    if (bitmapCues <= 0) return
+                    bitmapCueDiagLogged = true
+                    val subtitleView = playerView.subtitleView
+                    PlaybackDiag.event(
+                        "BITMAP_CUES",
+                        "total" to cueGroup.cues.size,
+                        "bitmap" to bitmapCues,
+                        "view" to (subtitleView != null),
+                        "visible" to (subtitleView?.visibility == View.VISIBLE),
+                        "w" to (subtitleView?.width ?: 0),
+                        "h" to (subtitleView?.height ?: 0),
+                    )
                 }
 
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -811,6 +833,12 @@ class NativePlayerManager(
         overlaySubtitleView?.setCues(emptyList())
         val visible = applyRequestedEmbeddedSubtitle(exoPlayer, updated)
         playerView.subtitleView?.visibility = if (visible) View.VISIBLE else View.GONE
+        PlaybackDiag.event(
+            "EMBEDDED_SUBTITLE_RESULT",
+            "index" to normalized,
+            "visible" to visible,
+            "tracks" to embeddedSubtitleTracksSummary(exoPlayer),
+        )
         return visible
     }
 
@@ -1187,9 +1215,22 @@ class NativePlayerManager(
                     .buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                     .build()
+            PlaybackDiag.event(
+                "EMBEDDED_SUBTITLE_MISSING",
+                "index" to payload.embeddedSubtitleIndex,
+                "tracks" to embeddedSubtitleTracksSummary(exoPlayer),
+            )
             return false
         }
-        if (choice.group.isTrackSelected(choice.trackIndex)) return true
+        if (choice.group.isTrackSelected(choice.trackIndex)) {
+            PlaybackDiag.event(
+                "EMBEDDED_SUBTITLE_READY",
+                "index" to payload.embeddedSubtitleIndex,
+                "trackIndex" to choice.trackIndex,
+                "mime" to choice.group.getTrackFormat(choice.trackIndex).sampleMimeType,
+            )
+            return true
+        }
         exoPlayer.trackSelectionParameters =
             exoPlayer.trackSelectionParameters
                 .buildUpon()
@@ -1198,7 +1239,38 @@ class NativePlayerManager(
                     TrackSelectionOverride(choice.group.mediaTrackGroup, choice.trackIndex),
                 )
                 .build()
+        PlaybackDiag.event(
+            "EMBEDDED_SUBTITLE_OVERRIDE",
+            "index" to payload.embeddedSubtitleIndex,
+            "trackIndex" to choice.trackIndex,
+            "mime" to choice.group.getTrackFormat(choice.trackIndex).sampleMimeType,
+        )
         return true
+    }
+
+    private fun embeddedSubtitleTracksSummary(exoPlayer: ExoPlayer): String {
+        var textGroups = 0
+        var bitmapTracks = 0
+        var supportedBitmapTracks = 0
+        var selectedTextTracks = 0
+        val formats = StringBuilder()
+        for (group in exoPlayer.currentTracks.groups) {
+            if (group.type != C.TRACK_TYPE_TEXT) continue
+            textGroups += 1
+            for (trackIndex in 0 until group.length) {
+                val format = group.getTrackFormat(trackIndex)
+                if (formats.isNotEmpty()) formats.append(",")
+                formats.append(format.sampleMimeType ?: "null")
+                formats.append(":")
+                formats.append(format.codecs ?: "null")
+                if (NativeEmbeddedSubtitleSelection.isBitmapFormat(format)) {
+                    bitmapTracks += 1
+                    if (group.isTrackSupported(trackIndex)) supportedBitmapTracks += 1
+                }
+                if (group.isTrackSelected(trackIndex)) selectedTextTracks += 1
+            }
+        }
+        return "textGroups=$textGroups bitmapTracks=$bitmapTracks supportedBitmapTracks=$supportedBitmapTracks selectedTextTracks=$selectedTextTracks formats=$formats"
     }
 
     private fun selectedAudioTrackIndex(exoPlayer: ExoPlayer): Int {
