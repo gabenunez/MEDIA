@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe("walkMediaTree", () => {
-  it("visits each episode once when a series folder links back to itself", () => {
+  it("visits each episode once when a series folder links back to itself", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "media-walk-"));
     roots.push(root);
     const show = path.join(root, "Show Name");
@@ -22,9 +22,9 @@ describe("walkMediaTree", () => {
     fs.symlinkSync(show, path.join(show, "loop"), "dir");
 
     const found: string[] = [];
-    walkMediaTree(
+    await walkMediaTree(
       root,
-      (fullPath) => found.push(fullPath),
+      (fullPath) => { found.push(fullPath); },
       (name) => name.startsWith("."),
     );
 

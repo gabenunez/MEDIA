@@ -182,7 +182,7 @@ describe("AliasService automatic download promotion", () => {
     return file;
   }
 
-  it("links settled files, schedules one scan, and leaves active files as pending", async () => {
+  it("links settled files, queues only the new imports, and leaves active files as pending", async () => {
     const now = Date.now() + 60_000;
     const settledTime = new Date(now - DOWNLOAD_STABLE_MS - 5_000);
     const activeTime = new Date(now - 2_000);
@@ -200,7 +200,8 @@ describe("AliasService automatic download promotion", () => {
     fs.utimesSync(active, activeTime, activeTime);
 
     const scheduleScan = vi.fn();
-    const scanner = { scheduleScan } as unknown as ScannerService;
+    const scheduleFileImports = vi.fn();
+    const scanner = { scheduleScan, scheduleFileImports } as unknown as ScannerService;
     const configManager = {
       get: () => ({ downloads_dir: downloads }),
     } as unknown as ConfigManager;
@@ -217,10 +218,10 @@ describe("AliasService automatic download promotion", () => {
       scannedLibraries: [2],
       incomplete: 2,
     });
-    expect(scheduleScan).toHaveBeenCalledTimes(1);
-    expect(scheduleScan).toHaveBeenCalledWith(2);
-
     const alias = path.join(tvLibrary, "The Office", "Season 02", path.basename(episode));
+    expect(scheduleScan).not.toHaveBeenCalled();
+    expect(scheduleFileImports).toHaveBeenCalledTimes(1);
+    expect(scheduleFileImports).toHaveBeenCalledWith(2, [alias]);
     expect(fs.realpathSync(alias)).toBe(fs.realpathSync(episode));
     expect(fs.existsSync(path.join(movieLibrary, "Dune (2021)", path.basename(movieWithMarker)))).toBe(false);
     expect(fs.existsSync(path.join(movieLibrary, "Arrival (2016)", path.basename(active)))).toBe(false);
@@ -233,6 +234,7 @@ describe("AliasService automatic download promotion", () => {
       alreadyAliased: 1,
       incomplete: 2,
     });
-    expect(scheduleScan).toHaveBeenCalledTimes(1);
+    expect(scheduleScan).not.toHaveBeenCalled();
+    expect(scheduleFileImports).toHaveBeenCalledTimes(1);
   });
 });

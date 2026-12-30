@@ -85,6 +85,17 @@ describe("Catalog changes when videos are replaced or removed", () => {
     db.insert(favorites).values({ mediaItemId: 1 }).run();
   }
 
+  it("skips ffprobe for unchanged files during a rescan", async () => {
+    writeMovie("Dune (2021).mkv", "original");
+
+    await scanner.scanLibrary(1);
+    expect(probeFile).toHaveBeenCalledTimes(1);
+
+    vi.mocked(probeFile).mockClear();
+    await scanner.scanLibrary(1);
+    expect(probeFile).not.toHaveBeenCalled();
+  });
+
   it("leaves legacy items in place on the first scan, then promotes an in-place replacement", async () => {
     const original = "Dune (2021).mkv";
     seedMovies(writeMovie(original, "original"), 8);
@@ -252,12 +263,14 @@ describe("Catalog changes when videos are replaced or removed", () => {
     fs.unlinkSync(first);
     watcher.emit("unlink", first);
     await vi.advanceTimersByTimeAsync(12_000);
+    await scanner.waitForPendingWork();
     expect(await db.query.tvSeasons.findMany()).toMatchObject([{ seasonNumber: 2 }]);
     expect((await listRecentlyAdded(db)).items[0]?.title).toBe("Example Show");
 
     fs.unlinkSync(last);
     watcher.emit("unlink", last);
     await vi.advanceTimersByTimeAsync(12_000);
+    await scanner.waitForPendingWork();
     expect(await db.query.tvSeasons.findMany()).toEqual([]);
     expect((await listRecentlyAdded(db)).items).toEqual([]);
   });
@@ -272,6 +285,7 @@ describe("Catalog changes when videos are replaced or removed", () => {
     const replacement = writeMovie("Dune.2021.2160p.mkv", "higher quality");
     watcher.emit("add", replacement);
     await vi.advanceTimersByTimeAsync(12_000);
+    await scanner.waitForPendingWork();
     expect(await db.query.movieFiles.findMany({ where: eq(movieFiles.mediaItemId, 1) }))
       .toMatchObject([{ id: 7, filePath: replacement }]);
     expect(await db.query.favorites.findFirst()).toMatchObject({ mediaItemId: 1 });

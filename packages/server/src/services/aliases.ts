@@ -10,7 +10,7 @@ import type { ConfigManager } from "../config.js";
 import type { ScannerService } from "./scanner.js";
 import { isPathUnderRoot, validateLibraryPath } from "../utils/paths.js";
 import {
-  isCompletedDownload,
+  isCompletedDownloadAsync,
   isJunkDownloadName,
   isUnderIncompleteDir,
 } from "./download-files.js";
@@ -120,7 +120,7 @@ function fileIdKey(stat: fs.Stats): string {
   return `${stat.dev}:${stat.ino}`;
 }
 
-function walkVideoFiles(root: string, options?: { followSymlinks?: boolean }): string[] {
+async function walkVideoFiles(root: string, options?: { followSymlinks?: boolean }): Promise<string[]> {
   const results: string[] = [];
   const stack = [root];
 
@@ -129,7 +129,7 @@ function walkVideoFiles(root: string, options?: { followSymlinks?: boolean }): s
     if (!dir) continue;
     let entries: fs.Dirent[];
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      entries = await fs.promises.readdir(dir, { withFileTypes: true });
     } catch {
       continue;
     }
@@ -157,22 +157,21 @@ function walkVideoFiles(root: string, options?: { followSymlinks?: boolean }): s
   return results;
 }
 
-function collectLibraryLinks(libraries: AliasLibrary[]): {
+async function collectLibraryLinks(libraries: AliasLibrary[]): Promise<{
   inodes: Set<string>;
   realPaths: Set<string>;
-} {
+}> {
   const inodes = new Set<string>();
   const realPaths = new Set<string>();
 
   for (const library of libraries) {
-    if (!fs.existsSync(library.path)) continue;
     const stack = [library.path];
     while (stack.length > 0) {
       const dir = stack.pop();
       if (!dir) continue;
       let entries: fs.Dirent[];
       try {
-        entries = fs.readdirSync(dir, { withFileTypes: true });
+        entries = await fs.promises.readdir(dir, { withFileTypes: true });
       } catch {
         continue;
       }
@@ -186,12 +185,12 @@ function collectLibraryLinks(libraries: AliasLibrary[]): {
         }
         if (!isVideoFile(entry.name)) continue;
         try {
-          const linkStat = fs.lstatSync(full);
-          const targetStat = fs.statSync(full);
+          const linkStat = await fs.promises.lstat(full);
+          const targetStat = await fs.promises.stat(full);
           inodes.add(fileIdKey(targetStat));
-          realPaths.add(fs.realpathSync(full));
+          realPaths.add(await fs.promises.realpath(full));
           if (linkStat.isSymbolicLink()) {
-            const raw = fs.readlinkSync(full);
+            const raw = await fs.promises.readlink(full);
             const resolved = path.resolve(path.dirname(full), raw);
             realPaths.add(resolved);
           }
@@ -221,8 +220,8 @@ export class AliasService {
       throw new Error("Add a movie or TV library before creating aliases.");
     }
 
-    const downloads = walkVideoFiles(resolved);
-    const links = collectLibraryLinks(libraries);
+    const downloads = await walkVideoFiles(resolved);
+    const links = await collectLibraryLinks(libraries);
     const candidates: AliasCandidate[] = [];
     let alreadyAliased = 0;
     let skipped = 0;
@@ -241,7 +240,7 @@ export class AliasService {
 
       let stat: fs.Stats;
       try {
-        stat = fs.statSync(sourcePath);
+        stat = await fs.promises.stat(sourcePath);
       } catch {
         skipped += 1;
         continue;
@@ -249,12 +248,18 @@ export class AliasService {
 
       // Skip anything still downloading so we never alias a file the client is
       // about to rename or move — that is what creates duplicate episodes.
-      if (!isCompletedDownload(sourcePath, stat)) {
+      if (!await isCompletedDownloadAsync(sourcePath, stat)) {
         incomplete += 1;
         continue;
       }
 
-      const realPath = fs.realpathSync(sourcePath);
+      let realPath: string;
+      try {
+        realPath = await fs.promises.realpath(sourcePath);
+      } catch {
+        skipped += 1;
+        continue;
+      }
       if (links.inodes.has(fileIdKey(stat)) || links.realPaths.has(realPath)) {
         alreadyAliased += 1;
         continue;
@@ -291,6 +296,7 @@ export class AliasService {
     const libraries = await this.listLibraries();
     const failed: Array<{ sourcePath: string; error: string }> = [];
     const scannedLibraries = new Set<number>();
+    const createdByLibrary = new Map<number, string[]>();
     let created = 0;
 
     const uniqueSources = [...new Set(sourcePaths.map((p) => path.resolve(p)))];
@@ -300,7 +306,7 @@ export class AliasService {
         if (!isPathUnderRoot(downloadPath, sourcePath)) {
           throw new Error("File is outside the download folder");
         }
-        const stat = fs.lstatSync(sourcePath);
+        const stat = await fs.promises.lstat(sourcePath);
         if (!stat.isFile() || stat.isSymbolicLink()) {
           throw new Error("Not a regular media file");
         }
@@ -310,7 +316,7 @@ export class AliasService {
         if (isUnderIncompleteDir(sourcePath, downloadPath)) {
           throw new Error("File is still downloading");
         }
-        if (!isCompletedDownload(sourcePath, stat)) {
+        if (!await isCompletedDownloadAsync(sourcePath, stat)) {
           throw new Error("Download has not finished yet");
         }
 
@@ -324,10 +330,17 @@ export class AliasService {
           throw new Error("Alias path is outside the library");
         }
 
-        fs.mkdirSync(path.dirname(suggestion.aliasPath), { recursive: true });
-        if (fs.existsSync(suggestion.aliasPath)) {
-          const existingReal = fs.realpathSync(suggestion.aliasPath);
-          if (existingReal === fs.realpathSync(sourcePath)) {
+        await fs.promises.mkdir(path.dirname(suggestion.aliasPath), { recursive: true });
+        let destinationExists = true;
+        try {
+          await fs.promises.lstat(suggestion.aliasPath);
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code === "ENOENT") destinationExists = false;
+          else throw err;
+        }
+        if (destinationExists) {
+          const existingReal = await fs.promises.realpath(suggestion.aliasPath);
+          if (existingReal === await fs.promises.realpath(sourcePath)) {
             scannedLibraries.add(suggestion.libraryId);
             continue;
           }
@@ -336,8 +349,11 @@ export class AliasService {
 
         const destDir = path.dirname(suggestion.aliasPath);
         const target = path.relative(destDir, sourcePath) || sourcePath;
-        fs.symlinkSync(target, suggestion.aliasPath);
+        await fs.promises.symlink(target, suggestion.aliasPath);
         scannedLibraries.add(suggestion.libraryId);
+        const paths = createdByLibrary.get(suggestion.libraryId) ?? [];
+        paths.push(suggestion.aliasPath);
+        createdByLibrary.set(suggestion.libraryId, paths);
         created += 1;
       } catch (err) {
         failed.push({
@@ -347,8 +363,8 @@ export class AliasService {
       }
     }
 
-    for (const libraryId of scannedLibraries) {
-      this.scanner.scheduleScan(libraryId);
+    for (const [libraryId, paths] of createdByLibrary) {
+      this.scanner.scheduleFileImports(libraryId, paths);
     }
 
     return {
@@ -384,12 +400,13 @@ export class AliasService {
     const libraries = await this.listLibraries();
     if (libraries.length === 0) return empty;
 
-    const downloads = walkVideoFiles(resolved);
+    const downloads = await walkVideoFiles(resolved);
     if (downloads.length === 0) return empty;
 
     const scannedLibraries = new Set<number>();
+    const createdByLibrary = new Map<number, string[]>();
     const failed: Array<{ sourcePath: string; error: string }> = [];
-    let links: ReturnType<typeof collectLibraryLinks> | null = null;
+    let links: Awaited<ReturnType<typeof collectLibraryLinks>> | null = null;
     let created = 0;
     let alreadyAliased = 0;
     let incomplete = 0;
@@ -401,43 +418,48 @@ export class AliasService {
         continue;
       }
 
-      let stat: fs.Stats;
-      try {
-        stat = fs.statSync(sourcePath);
-      } catch {
-        continue;
-      }
-      if (!isCompletedDownload(sourcePath, stat, now)) {
-        incomplete += 1;
-        continue;
-      }
-
       const suggestion = suggestedAliasPath(sourcePath, libraries);
       if (!suggestion) continue;
 
-      // The automatic path is deterministic. Checking it first keeps the
-      // steady-state sweep cheap even for large libraries with thousands of
-      // already-linked files.
+      // The automatic path is deterministic. Check its already-created link
+      // before touching the source file so a steady-state sweep over thousands
+      // of downloads only performs one lightweight lstat per file.
       let destination: fs.Stats | null = null;
       try {
-        destination = fs.lstatSync(suggestion.aliasPath);
+        destination = await fs.promises.lstat(suggestion.aliasPath);
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== "ENOENT") continue;
       }
       if (destination) {
-        try {
-          const target = fs.statSync(suggestion.aliasPath);
-          if (fileIdKey(target) === fileIdKey(stat)) alreadyAliased += 1;
-        } catch {
-          // A dangling or unreadable link is left alone instead of overwritten.
+        if (destination.isSymbolicLink()) {
+          try {
+            const linked = path.resolve(
+              path.dirname(suggestion.aliasPath),
+              await fs.promises.readlink(suggestion.aliasPath),
+            );
+            if (linked === path.resolve(sourcePath)) alreadyAliased += 1;
+          } catch {
+            // A dangling or unreadable link is left alone instead of overwritten.
+          }
         }
         continue;
       }
 
-      if (!links) links = collectLibraryLinks(libraries);
+      let stat: fs.Stats;
+      try {
+        stat = await fs.promises.stat(sourcePath);
+      } catch {
+        continue;
+      }
+      if (!await isCompletedDownloadAsync(sourcePath, stat, now)) {
+        incomplete += 1;
+        continue;
+      }
+
+      if (!links) links = await collectLibraryLinks(libraries);
       let realPath: string;
       try {
-        realPath = fs.realpathSync(sourcePath);
+        realPath = await fs.promises.realpath(sourcePath);
       } catch {
         continue;
       }
@@ -450,17 +472,20 @@ export class AliasService {
       if (!library || !isPathUnderRoot(library.path, suggestion.aliasPath)) continue;
 
       try {
-        fs.mkdirSync(path.dirname(suggestion.aliasPath), { recursive: true });
+        await fs.promises.mkdir(path.dirname(suggestion.aliasPath), { recursive: true });
         const target = path.relative(path.dirname(suggestion.aliasPath), sourcePath) || sourcePath;
-        fs.symlinkSync(target, suggestion.aliasPath);
+        await fs.promises.symlink(target, suggestion.aliasPath);
         scannedLibraries.add(suggestion.libraryId);
+        const paths = createdByLibrary.get(suggestion.libraryId) ?? [];
+        paths.push(suggestion.aliasPath);
+        createdByLibrary.set(suggestion.libraryId, paths);
         created += 1;
       } catch (err) {
         // A concurrent manual create can win the race. Treat EEXIST as done
         // when it points at the same file instead of reporting a failure.
         if ((err as NodeJS.ErrnoException).code === "EEXIST") {
           try {
-            if (fileIdKey(fs.statSync(suggestion.aliasPath)) === fileIdKey(stat)) {
+            if (fileIdKey(await fs.promises.stat(suggestion.aliasPath)) === fileIdKey(stat)) {
               alreadyAliased += 1;
               continue;
             }
@@ -475,8 +500,8 @@ export class AliasService {
       }
     }
 
-    for (const libraryId of scannedLibraries) {
-      this.scanner.scheduleScan(libraryId);
+    for (const [libraryId, paths] of createdByLibrary) {
+      this.scanner.scheduleFileImports(libraryId, paths);
     }
 
     return {

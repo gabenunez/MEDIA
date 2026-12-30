@@ -91,6 +91,30 @@ export function isUnderUnpackDir(sourcePath: string, downloadRoot: string): bool
   return isUnderDirNames(sourcePath, downloadRoot, UNPACK_DIR_NAMES);
 }
 
+/** Async counterpart used by background sweeps so large download trees do not block the event loop. */
+export async function isCompletedDownloadAsync(
+  sourcePath: string,
+  stat: fs.Stats,
+  now: number = Date.now(),
+): Promise<boolean> {
+  if (!stat.isFile() || stat.size === 0) return false;
+
+  const markers = await Promise.all(
+    [...INCOMPLETE_EXT].map(async (marker) => {
+      try {
+        await fs.promises.access(`${sourcePath}${marker}`);
+        return true;
+      } catch {
+        return false;
+      }
+    }),
+  );
+  if (markers.some(Boolean)) return false;
+
+  const lastTouched = Math.max(stat.mtimeMs, stat.ctimeMs);
+  return now - lastTouched >= DOWNLOAD_STABLE_MS;
+}
+
 /**
  * A download is only ready to alias once it is a real, complete file:
  *  - a regular file (not a dangling/symlinked placeholder),

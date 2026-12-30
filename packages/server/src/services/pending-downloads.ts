@@ -23,7 +23,7 @@ import {
   stripIncompleteExtensions,
 } from "./download-files.js";
 
-const DEFAULT_CACHE_TTL_MS = 2_000;
+const DEFAULT_CACHE_TTL_MS = 5_000;
 const STATE_ORDER: Record<PendingDownloadState, number> = {
   downloading: 0,
   unpacking: 1,
@@ -60,7 +60,7 @@ export function assignPendingDownloadLibraries(
   }));
 }
 
-function walkDownloadFiles(root: string): DownloadFile[] {
+async function walkDownloadFiles(root: string): Promise<DownloadFile[]> {
   const results: DownloadFile[] = [];
   const stack = [root];
 
@@ -70,7 +70,7 @@ function walkDownloadFiles(root: string): DownloadFile[] {
 
     let entries: fs.Dirent[];
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      entries = await fs.promises.readdir(dir, { withFileTypes: true });
     } catch {
       continue;
     }
@@ -102,7 +102,7 @@ function walkDownloadFiles(root: string): DownloadFile[] {
 
       let stat: fs.Stats;
       try {
-        stat = fs.statSync(full);
+        stat = await fs.promises.stat(full);
       } catch {
         continue;
       }
@@ -283,6 +283,7 @@ export class PendingDownloadsService {
   private observed = new Map<string, { size: number; mtimeMs: number; seenAt: number }>();
   private matches = new Map<string, PendingMatchState>();
   private lookups = new Map<string, Promise<PendingDownloadMatch | null>>();
+  private inFlightList: Promise<PendingDownload[]> | null = null;
 
   constructor(
     private readonly configManager: ConfigManager,
@@ -305,24 +306,32 @@ export class PendingDownloadsService {
     ) {
       return this.cache.items;
     }
+    if (this.inFlightList) return this.inFlightList;
 
+    const task = this.refresh(root, now).finally(() => {
+      if (this.inFlightList === task) this.inFlightList = null;
+    });
+    this.inFlightList = task;
+    return task;
+  }
+
+  private async refresh(root: string | null, now: number): Promise<PendingDownload[]> {
     let items: PendingDownload[] = [];
     if (root) {
       try {
-        if (fs.statSync(root).isDirectory()) {
+        if ((await fs.promises.stat(root)).isDirectory()) {
           items = await this.scan(root, now);
         }
       } catch {
         items = [];
       }
     }
-
     this.cache = { root, checkedAt: now, items };
     return items;
   }
 
   private async scan(root: string, now: number): Promise<PendingDownload[]> {
-    const files = walkDownloadFiles(root);
+    const files = await walkDownloadFiles(root);
     const grouped = new Map<string, DownloadFile[]>();
 
     for (const file of files) {
