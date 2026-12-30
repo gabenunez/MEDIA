@@ -221,6 +221,17 @@ export async function checkFfmpegAvailable(): Promise<boolean> {
   }
 }
 
+export const FFPROBE_TIMEOUT_MS = 30_000;
+
+export function probeProcessOptions(signal?: AbortSignal) {
+  return {
+    timeout: FFPROBE_TIMEOUT_MS,
+    killSignal: "SIGKILL" as const,
+    maxBuffer: 8 * 1024 * 1024,
+    ...(signal ? { signal } : {}),
+  };
+}
+
 export async function probeFile(
   filePath: string,
   { includeChapters = false, signal }: { includeChapters?: boolean; signal?: AbortSignal } = {},
@@ -235,7 +246,7 @@ export async function probeFile(
       "-show_streams",
       ...(includeChapters ? ["-show_chapters"] : []),
       filePath,
-    ], signal ? { signal, timeout: 30_000, killSignal: "SIGKILL" } : {});
+    ], probeProcessOptions(signal));
 
     const data = JSON.parse(stdout) as {
       format?: { duration?: string; bit_rate?: string };

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { eq, and, or, isNull, isNotNull, inArray, notExists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, notExists, or, sql } from "drizzle-orm";
 import chokidar, { type FSWatcher } from "chokidar";
 import PQueue from "p-queue";
 import {
@@ -54,6 +54,14 @@ const ARTWORK_SYNC_BATCH_SIZE = 16;
 const CATALOG_REVALIDATE_DELAY_MS = 1500;
 // A new quality version can arrive just after the old filename is removed.
 const WATCH_REMOVAL_DELAY_MS = 10_000;
+export const SCAN_JOB_HISTORY_LIMIT = 300;
+
+class ScanInterruptedException extends Error {
+  constructor() {
+    super("Scan stopped because this MEDIA! slot is no longer active.");
+    this.name = "ScanInterruptedException";
+  }
+}
 
 type LibraryRoot = { path: string; device: number; inode: number };
 type ScanOptions = { reconcileEmpty?: boolean };
@@ -76,6 +84,38 @@ function stageProgress(start: number, end: number, checked: number, total: numbe
 
 function countLabel(count: number, singular: string, plural = `${singular}s`) {
   return `${count} ${count === 1 ? singular : plural}`;
+}
+
+/** Keep recent scan history without blocking the event loop on a large cleanup. */
+export async function pruneScanJobs(
+  db: DatabaseInstance,
+  keep: number = SCAN_JOB_HISTORY_LIMIT,
+  batchSize = 500,
+): Promise<number> {
+  const limit = Math.max(1, Math.trunc(keep));
+  const batch = Math.max(1, Math.trunc(batchSize));
+  let removed = 0;
+  for (;;) {
+    const cutoff = db
+      .select({ id: scanJobs.id })
+      .from(scanJobs)
+      .orderBy(desc(scanJobs.id))
+      .limit(1)
+      .offset(limit - 1)
+      .get();
+    if (!cutoff) return removed;
+    const ids = db
+      .select({ id: scanJobs.id })
+      .from(scanJobs)
+      .where(and(ne(scanJobs.status, "running"), lt(scanJobs.id, cutoff.id)))
+      .orderBy(asc(scanJobs.id))
+      .limit(batch)
+      .all()
+      .map((row) => row.id);
+    if (ids.length === 0) return removed;
+    removed += db.delete(scanJobs).where(inArray(scanJobs.id, ids)).run().changes;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
 }
 
 function readLibraryRoot(libraryPath: string): LibraryRoot | null {
@@ -165,6 +205,7 @@ export class ScannerService {
   private ingestQueue = new PQueue({ concurrency: LIBRARY_INGEST_CONCURRENCY });
   private ingestingPaths = new Map<string, Promise<void>>();
   private scanQueue = new PQueue({ concurrency: 1 });
+  private revalidationQueue = new PQueue({ concurrency: 4 });
   private queuedScans = new Set<number>();
   private pendingRemovalTasks = new Set<Promise<void>>();
   private pendingMediaIds = new Set<number>();
@@ -199,6 +240,8 @@ export class ScannerService {
         completedAt: new Date(),
       })
       .where(eq(scanJobs.status, "running"));
+    const prunedJobs = await pruneScanJobs(this.db);
+    if (prunedJobs > 0) console.log(`Pruned ${countLabel(prunedJobs, "old scan job")}`);
     // Merge duplicate show rows first so season/episode dedupe can then
     // consolidate across what used to be separate show entries.
     const removedShows = await this.dedupeTvShows();
@@ -269,10 +312,14 @@ export class ScannerService {
       try {
         await this.scanLibrary(libraryId, options);
       } catch (err) {
-        console.error(
-          `Background scan failed for library ${libraryId}:`,
-          err instanceof Error ? err.message : err,
-        );
+        if (err instanceof ScanInterruptedException) {
+          console.log(err.message);
+        } else {
+          console.error(
+            `Background scan failed for library ${libraryId}:`,
+            err instanceof Error ? err.message : err,
+          );
+        }
       }
     });
   }
@@ -307,6 +354,7 @@ export class ScannerService {
 
     const task = this.ingestQueue
       .add(async () => {
+        if (this.backgroundPaused) return;
         try {
           await work();
         } catch (err) {
@@ -376,15 +424,20 @@ export class ScannerService {
     this.pendingRemovals.set(libraryId, { paths, timer });
   }
 
-  /** Coalesce per-episode page rebuilds into one catalog refresh. */
-  private scheduleCatalogRevalidate(mediaItemId: number): void {
-    if (mediaItemId > 0) this.pendingMediaIds.add(mediaItemId);
-    if (this.revalidateTimer) return;
+  private armCatalogRevalidate(): void {
+    if (this.revalidateTimer) clearTimeout(this.revalidateTimer);
     this.revalidateTimer = setTimeout(() => {
       this.revalidateTimer = null;
       void this.flushCatalogRevalidate();
     }, CATALOG_REVALIDATE_DELAY_MS);
     this.revalidateTimer.unref?.();
+  }
+
+  /** Coalesce bursts, and wait until an active scan finishes before rebuilding pages. */
+  private scheduleCatalogRevalidate(mediaItemId: number): void {
+    if (mediaItemId > 0) this.pendingMediaIds.add(mediaItemId);
+    if (this.scanningLibraries.size > 0 || this.backgroundPaused) return;
+    this.armCatalogRevalidate();
   }
 
   private async flushCatalogRevalidate(revalidateEvenIfEmpty = false, refreshArtworkPages = false): Promise<void> {
@@ -395,7 +448,7 @@ export class ScannerService {
     const ids = [...this.pendingMediaIds];
     this.pendingMediaIds.clear();
     for (const id of ids) {
-      void revalidateMediaPage(id, { alsoHome: false });
+      void this.revalidationQueue.add(() => revalidateMediaPage(id, { alsoHome: false }));
     }
     if (ids.length > 0 || revalidateEvenIfEmpty) await revalidateCatalog({ refreshArtworkPages });
   }
@@ -503,15 +556,38 @@ export class ScannerService {
     this.ingestQueue.clear();
     this.queuedScans.clear();
     this.scanQueue.clear();
+    this.revalidationQueue.clear();
   }
 
   async scanLibrary(libraryId: number, options: ScanOptions = {}): Promise<void> {
-    if (this.scanningLibraries.has(libraryId)) return;
+    if (this.backgroundPaused || this.scanningLibraries.has(libraryId)) return;
     this.scanningLibraries.add(libraryId);
     try {
       await this.runLibraryScan(libraryId, options);
     } finally {
       this.scanningLibraries.delete(libraryId);
+      if (!this.backgroundPaused && this.scanningLibraries.size === 0 &&
+          this.pendingMediaIds.size > 0) {
+        this.armCatalogRevalidate();
+      }
+    }
+  }
+
+  private assertBackgroundActive(): void {
+    if (this.backgroundPaused) throw new ScanInterruptedException();
+  }
+
+  private async runOptionalStep(
+    label: string,
+    work: () => void | Promise<void>,
+  ): Promise<void> {
+    try {
+      await work();
+    } catch (err) {
+      console.warn(
+        `Skipping ${label}:`,
+        err instanceof Error ? err.message : err,
+      );
     }
   }
 
@@ -544,6 +620,7 @@ export class ScannerService {
 
     const root = readLibraryRoot(lib.path);
     try {
+      this.assertBackgroundActive();
       if (!root) throw new Error(`Library path is unavailable: ${lib.path}`);
       const discoveredFiles = await this.collectVideoFiles(lib.path);
       const files = lib.type === "movies"
@@ -561,10 +638,15 @@ export class ScannerService {
       }
       const pathsSeen = new Set(files);
       report({ phase: "reconcile", progress: 5, message: "Comparing files with the library…" });
-      const checkDatesAfterImport = pathsSeen.size > 0 && isSameLibraryRoot(root) &&
-        await this.reconcileDatedTitles(lib, pathsSeen);
+      let checkDatesAfterImport = false;
+      if (pathsSeen.size > 0 && isSameLibraryRoot(root)) {
+        await this.runOptionalStep(`dated-title repair for ${lib.name}`, async () => {
+          checkDatesAfterImport = await this.reconcileDatedTitles(lib, pathsSeen);
+        });
+      }
 
       let processed = 0;
+      let failedFiles = 0;
       const reportFiles = () => report({
         phase: "import",
         progress: stageProgress(5, 70, processed, files.length),
@@ -572,39 +654,58 @@ export class ScannerService {
       });
       if (files.length) reportFiles();
       for (const filePath of files) {
-        await this.enqueueIngest(filePath, async () => { await this.processFile(lib, filePath); });
+        this.assertBackgroundActive();
+        await this.enqueueIngest(filePath, async () => {
+          try {
+            await this.processFile(lib, filePath);
+          } catch (err) {
+            failedFiles++;
+            throw err;
+          }
+        });
         processed++;
         reportFiles();
       }
+      this.assertBackgroundActive();
 
       report({ phase: "reconcile", progress: 70, message: "Reconciling files and cleaning up the library…" });
       // Import can rediscover an episode dropped by an older dedupe and give
       // us the second source year needed to identify a previously merged row.
       if (checkDatesAfterImport && isSameLibraryRoot(root)) {
-        await this.reconcileDatedTitles(lib, pathsSeen);
+        await this.runOptionalStep(`dated-title second pass for ${lib.name}`, async () => {
+          await this.reconcileDatedTitles(lib, pathsSeen);
+        });
       }
 
       if (lib.type === "tv") {
-        const merged = await this.dedupeTvShows(libraryId);
-        if (merged > 0) {
-          console.log(`Merged ${merged} duplicate TV show(s) in ${lib.name}`);
-        }
-        const removedSeasons = await dedupeDuplicateSeasons(this.db, libraryId);
-        if (removedSeasons > 0) {
-          console.log(`Merged ${removedSeasons} duplicate TV season(s) in ${lib.name}`);
-        }
-        const repairedEpisodes = reconcileStoredTvEpisodeMetadata(this.db, libraryId);
-        if (repairedEpisodes > 0) {
-          console.log(
-            `Aligned metadata for ${repairedEpisodes} TV episode(s) in ${lib.name}`,
-          );
-        }
-        const removedEpisodes = await dedupeDuplicateEpisodes(this.db, libraryId);
-        if (removedEpisodes > 0) {
-          console.log(
-            `Removed ${removedEpisodes} duplicate TV episode(s) in ${lib.name}`,
-          );
-        }
+        await this.runOptionalStep(`TV show dedupe for ${lib.name}`, async () => {
+          const merged = await this.dedupeTvShows(libraryId);
+          if (merged > 0) {
+            console.log(`Merged ${merged} duplicate TV show(s) in ${lib.name}`);
+          }
+        });
+        await this.runOptionalStep(`TV season dedupe for ${lib.name}`, async () => {
+          const removedSeasons = await dedupeDuplicateSeasons(this.db, libraryId);
+          if (removedSeasons > 0) {
+            console.log(`Merged ${removedSeasons} duplicate TV season(s) in ${lib.name}`);
+          }
+        });
+        await this.runOptionalStep(`TV episode metadata alignment for ${lib.name}`, () => {
+          const repairedEpisodes = reconcileStoredTvEpisodeMetadata(this.db, libraryId);
+          if (repairedEpisodes > 0) {
+            console.log(
+              `Aligned metadata for ${repairedEpisodes} TV episode(s) in ${lib.name}`,
+            );
+          }
+        });
+        await this.runOptionalStep(`TV episode dedupe for ${lib.name}`, async () => {
+          const removedEpisodes = await dedupeDuplicateEpisodes(this.db, libraryId);
+          if (removedEpisodes > 0) {
+            console.log(
+              `Removed ${removedEpisodes} duplicate TV episode(s) in ${lib.name}`,
+            );
+          }
+        });
       }
 
       // An unmounted volume can expose an empty directory during a startup
@@ -614,13 +715,16 @@ export class ScannerService {
           () => isSameLibraryRoot(root), true);
       }
 
-      const removedSubtitles = await this.subtitles.pruneOrphanedSubtitles();
-      if (removedSubtitles > 0) {
-        console.log(
-          `Removed ${removedSubtitles} orphaned subtitle(s) after scanning ${lib.name}`,
-        );
-      }
+      await this.runOptionalStep(`subtitle cleanup for ${lib.name}`, async () => {
+        const removedSubtitles = await this.subtitles.pruneOrphanedSubtitles();
+        if (removedSubtitles > 0) {
+          console.log(
+            `Removed ${removedSubtitles} orphaned subtitle(s) after scanning ${lib.name}`,
+          );
+        }
+      });
 
+      this.assertBackgroundActive();
       if (this.metadata.isConfigured()) {
         report({ phase: "metadata", progress: 75, message: "Checking TMDB matches…" });
         await this.refreshMetadata(libraryId, ({ total, updated, skipped }) => report({
@@ -631,6 +735,7 @@ export class ScannerService {
         }));
       }
 
+      this.assertBackgroundActive();
       let artworkChanged = false;
       let artworkSummary = "Fanart skipped: no API key configured.";
       if (this.fanart.configured) {
@@ -646,34 +751,51 @@ export class ScannerService {
         .where(eq(libraries.id, libraryId));
       await this.flushCatalogRevalidate(true, artworkChanged);
 
+      const skippedSummary = failedFiles > 0
+        ? ` ${countLabel(failedFiles, "file")} skipped.`
+        : "";
       await this.db
         .update(scanJobs)
         .set({
           status: "completed",
           progress: 100,
-          message: `Scan complete: ${countLabel(files.length, "file")} checked. ${artworkSummary}`,
+          message: `Scan complete: ${countLabel(files.length, "file")} checked.${skippedSummary} ${artworkSummary}`,
           completedAt: new Date(),
         })
         .where(eq(scanJobs.id, job.id));
+      await pruneScanJobs(this.db);
     } catch (err) {
       finished = true;
-      await this.db
-        .update(scanJobs)
-        .set({
-          status: "failed",
-          progress: stage.progress,
-          message: root
-            ? `Scan failed while ${scanPhaseDescriptions[stage.phase]}.`
-            : "Scan failed: the library folder is unavailable.",
-          completedAt: new Date(),
-        })
-        .where(eq(scanJobs.id, job.id));
+      const interrupted = err instanceof ScanInterruptedException;
+      try {
+        await this.db
+          .update(scanJobs)
+          .set({
+            status: "failed",
+            progress: stage.progress,
+            message: interrupted
+              ? err.message
+              : root
+                ? `Scan failed while ${scanPhaseDescriptions[stage.phase]}.`
+                : "Scan failed: the library folder is unavailable.",
+            completedAt: new Date(),
+          })
+          .where(eq(scanJobs.id, job.id));
+        await pruneScanJobs(this.db);
+      } catch (markErr) {
+        console.error(
+          `Could not record scan failure for library ${lib.name}:`,
+          markErr instanceof Error ? markErr.message : markErr,
+        );
+      }
       throw err;
     } finally {
       finished = true;
       this.activeScans.delete(libraryId);
     }
-    await this.themes.syncThemesForLibrary(libraryId);
+    await this.runOptionalStep(`theme refresh for ${lib.name}`, async () => {
+      await this.themes.syncThemesForLibrary(libraryId);
+    });
   }
 
   getActiveScans(): ActiveLibraryScan[] {
@@ -711,8 +833,21 @@ export class ScannerService {
     });
     reportArtwork();
     for (let start = 0; start < items.length; start += ARTWORK_SYNC_BATCH_SIZE) {
+      this.assertBackgroundActive();
       await Promise.all(items.slice(start, start + ARTWORK_SYNC_BATCH_SIZE).map(async (item) => {
-        const result = await this.fanart.syncArtwork(item);
+        let result;
+        try {
+          result = await this.fanart.syncArtwork(item);
+        } catch (err) {
+          console.warn(
+            `Artwork refresh failed for ${item.type} ${item.tmdbId}:`,
+            err instanceof Error ? err.message : err,
+          );
+          outcomes.failed++;
+          checked++;
+          reportArtwork();
+          return;
+        }
         changed ||= result.changed;
         if (result.searched) searches++;
         if (result.logo === "saved") logos++;
@@ -762,10 +897,19 @@ export class ScannerService {
     onProgress?.({ total: items.length, updated, skipped });
 
     for (const item of items) {
-      const success =
-        item.type === "movie"
-          ? await this.refreshMovieItem(item)
-          : await this.refreshTvItem(item);
+      this.assertBackgroundActive();
+      let success = false;
+      try {
+        success =
+          item.type === "movie"
+            ? await this.refreshMovieItem(item)
+            : await this.refreshTvItem(item);
+      } catch (err) {
+        console.warn(
+          `Metadata refresh failed for ${item.type} ${item.id}:`,
+          err instanceof Error ? err.message : err,
+        );
+      }
       if (success) updated++;
       else skipped++;
       onProgress?.({ total: items.length, updated, skipped });
@@ -1933,20 +2077,32 @@ export class ScannerService {
 
     let removedFile = false;
     for (const filePath of paths) {
+      this.assertBackgroundActive();
       const missing = async () =>
         !this.ingestingPaths.has(filePath) && canReconcile() && await isMissingFile(filePath);
       if (!(await missing())) continue;
-      const mediaItemId = await this.removeFile(libraryId, filePath, missing);
-      if (mediaItemId == null) continue;
-      removedFile = true;
-      this.scheduleCatalogRevalidate(mediaItemId);
+      try {
+        const mediaItemId = await this.removeFile(libraryId, filePath, missing);
+        if (mediaItemId == null) continue;
+        removedFile = true;
+        this.scheduleCatalogRevalidate(mediaItemId);
+      } catch (err) {
+        console.warn(
+          `Could not reconcile removed file ${filePath}:`,
+          err instanceof Error ? err.message : err,
+        );
+      }
     }
 
     if (!removedFile && !sweepEmpty) return;
     // Ingest may create a title before its file is attached. Only prune after
     // the queue settles, and recheck ownership atomically in the DELETEs.
     await this.ingestQueue.onIdle();
-    if (canReconcile()) this.removeEmptyTitles(libraryId);
+    if (canReconcile()) {
+      await this.runOptionalStep(`empty-title cleanup for library ${libraryId}`, () => {
+        this.removeEmptyTitles(libraryId);
+      });
+    }
   }
 
   private removeEmptyTitles(libraryId: number): void {

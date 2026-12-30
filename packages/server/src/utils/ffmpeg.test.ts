@@ -10,7 +10,9 @@ import {
   normalizeAudioTracks,
   normalizeEmbeddedChapters,
   parseFfmpegPlaylist,
+  FFPROBE_TIMEOUT_MS,
   prepareHlsResume,
+  probeProcessOptions,
   pruneOldHlsSegments,
   pruneStaleTranscodeCache,
   shouldCompletePlaybackCloseStop,
@@ -20,6 +22,25 @@ import {
   startHlsTranscodeWithFallback,
   type HlsSession,
 } from "./ffmpeg.js";
+
+describe("ffprobe scan bounds", () => {
+  it("always applies a hard timeout and kill signal, even without an AbortSignal", () => {
+    expect(probeProcessOptions()).toEqual({
+      timeout: FFPROBE_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+      maxBuffer: 8 * 1024 * 1024,
+    });
+  });
+
+  it("keeps an optional caller signal alongside the timeout", () => {
+    const controller = new AbortController();
+    expect(probeProcessOptions(controller.signal)).toMatchObject({
+      timeout: FFPROBE_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+      signal: controller.signal,
+    });
+  });
+});
 
 describe("active transcode stop policy", () => {
   const now = 1_800_000_000_000;
