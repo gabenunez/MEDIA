@@ -9,9 +9,7 @@ export default function DocsOpenGraphImage() {
     eyebrow: "Docs & FAQ",
     titleLines: ["Setup without", "the guesswork."],
     accentLine: 1,
-    description:
-      "Practical answers for remote access, HTTPS, transcoding, library naming, backups, updates, Plex migration, and optional services.",
-    chips: ["Remote access", "Playback", "Backups", "Privacy"],
+    description: "Straight answers for remote access, playback, backups, updates, and migration.",
     visual: "docs",
   });
 }

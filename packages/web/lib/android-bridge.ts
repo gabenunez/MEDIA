@@ -55,6 +55,11 @@ export interface NativePlaybackState {
   playbackEpoch?: number;
 }
 
+export interface NativePlaybackEndedState {
+  /** Native player generation that reached the end. */
+  playbackEpoch?: number;
+}
+
 export type NativeVideoDisplayMode = "fit" | "fill" | "stretch";
 
 type AndroidBridge = NonNullable<Window["MediaAndroid"]>;
@@ -62,7 +67,7 @@ type AndroidBridge = NonNullable<Window["MediaAndroid"]>;
 interface NativePlayerBridge {
   onState?: (state: NativePlaybackState) => void;
   onError?: () => void;
-  onEnded?: () => void;
+  onEnded?: (state?: NativePlaybackEndedState) => void;
 }
 
 function getAndroidBridge(): AndroidBridge | undefined {
@@ -270,12 +275,12 @@ export function nativeSubtitleStylesAvailable(): boolean {
 export function registerNativePlayerHandlers(handlers: {
   onState?: (state: NativePlaybackState) => void;
   onError?: () => void;
-  onEnded?: () => void;
+  onEnded?: (state?: NativePlaybackEndedState) => void;
 }): () => void {
   const bridge: NativePlayerBridge = {
     onState: (state: NativePlaybackState) => handlers.onState?.(state),
     onError: () => handlers.onError?.(),
-    onEnded: () => handlers.onEnded?.(),
+    onEnded: (state) => handlers.onEnded?.(state),
   };
 
   window.__mediaNativePlayer = bridge;

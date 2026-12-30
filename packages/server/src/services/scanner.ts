@@ -39,6 +39,12 @@ import type { FanartArtworkService } from "./fanart-artwork.js";
 import { walkMediaTree } from "./library-walk.js";
 import { revalidateCatalog, revalidateMediaPage } from "./page-revalidate.js";
 import { probeFile } from "../utils/ffmpeg.js";
+import {
+  chooseTmdbEpisodeMetadata,
+  episodeTitlesAgree,
+  episodeTitleFromFilePath,
+  reconcileStoredTvEpisodeMetadata,
+} from "./episode-metadata.js";
 
 /** One or two files at a time. A full series must not spawn an ffprobe per episode. */
 const LIBRARY_INGEST_CONCURRENCY = 2;
@@ -186,6 +192,13 @@ export class ScannerService {
     const removedSeasons = await dedupeDuplicateSeasons(this.db);
     if (removedSeasons > 0) {
       console.log(`Merged ${removedSeasons} duplicate TV season(s)`);
+    }
+
+    // Repair shifted metadata while every stored row is still available as a
+    // title/artwork donor, before duplicate-episode cleanup can remove rows.
+    const repairedEpisodes = reconcileStoredTvEpisodeMetadata(this.db);
+    if (repairedEpisodes > 0) {
+      console.log(`Aligned metadata for ${repairedEpisodes} TV episode(s)`);
     }
 
     const removedEpisodes = await dedupeDuplicateEpisodes(this.db);
@@ -520,6 +533,12 @@ export class ScannerService {
         const removedSeasons = await dedupeDuplicateSeasons(this.db, libraryId);
         if (removedSeasons > 0) {
           console.log(`Merged ${removedSeasons} duplicate TV season(s) in ${lib.name}`);
+        }
+        const repairedEpisodes = reconcileStoredTvEpisodeMetadata(this.db, libraryId);
+        if (repairedEpisodes > 0) {
+          console.log(
+            `Aligned metadata for ${repairedEpisodes} TV episode(s) in ${lib.name}`,
+          );
         }
         const removedEpisodes = await dedupeDuplicateEpisodes(this.db, libraryId);
         if (removedEpisodes > 0) {
@@ -1030,22 +1049,45 @@ export class ScannerService {
       const episodes = episodesBySeasonId.get(season.id) ?? [];
 
       for (const ep of episodes) {
-        const epMeta = seasonMeta?.episodes?.find(
-          (e) => e.episode_number === ep.episodeNumber,
+        if (!seasonMeta) continue;
+        const filenameTitle = episodeTitleFromFilePath(ep.filePath);
+        const epMeta = chooseTmdbEpisodeMetadata(
+          seasonMeta.episodes ?? [],
+          ep.episodeNumber,
+          filenameTitle,
         );
-        if (!epMeta) continue;
+        if (!epMeta) {
+          // A numbered TMDB entry that contradicts the release title is not
+          // safe to keep. Fall back to the actual filename title and clear the
+          // mismatched artwork instead of showing the wrong episode.
+          if (
+            filenameTitle &&
+            !episodeTitlesAgree(ep.title, filenameTitle)
+          ) {
+            await this.db
+              .update(tvEpisodes)
+              .set({ title: filenameTitle, overview: null, stillPath: null })
+              .where(eq(tvEpisodes.id, ep.id));
+          }
+          continue;
+        }
 
-        const stillPath = epMeta.still_path
+        const title = epMeta.name?.trim() || filenameTitle || ep.title;
+        const existingAligned =
+          episodeTitlesAgree(ep.title, title) ||
+          (Boolean(filenameTitle) && episodeTitlesAgree(ep.title, filenameTitle));
+        const cachedStill = epMeta.still_path
           ? await this.metadata.cachePoster(epMeta.still_path)
-          : ep.stillPath;
+          : null;
+        const stillPath = cachedStill ?? (existingAligned ? ep.stillPath : null);
 
         await this.db
           .update(tvEpisodes)
           .set({
-            title: epMeta.name ?? ep.title,
-            overview: epMeta.overview ?? ep.overview,
+            title,
+            overview: epMeta.overview ?? (existingAligned ? ep.overview : null),
             stillPath,
-            airDate: epMeta.air_date ?? ep.airDate,
+            airDate: epMeta.air_date ?? (existingAligned ? ep.airDate : null),
           })
           .where(eq(tvEpisodes.id, ep.id));
       }
@@ -1612,7 +1654,7 @@ export class ScannerService {
         filePath,
         ...stats,
         ...videoMetadata(probe),
-        ...await this.getEpisodeMetadata(mediaItem.tmdbId, parsed.season, parsed.episode),
+        ...await this.getEpisodeMetadata(mediaItem.tmdbId, parsed.season, parsed.episode, filePath),
       })
       .returning();
 
@@ -1623,12 +1665,23 @@ export class ScannerService {
     return mediaItem.id;
   }
 
-  private async getEpisodeMetadata(tmdbId: number | null, season: number, episode: number) {
-    const metadata = tmdbId
-      ? (await this.metadata.getTvSeason(tmdbId, season))?.episodes?.find((e) => e.episode_number === episode)
-      : undefined;
+  private async getEpisodeMetadata(
+    tmdbId: number | null,
+    season: number,
+    episode: number,
+    filePath: string,
+  ) {
+    const filenameTitle = episodeTitleFromFilePath(filePath);
+    const seasonMeta = tmdbId
+      ? await this.metadata.getTvSeason(tmdbId, season)
+      : null;
+    const metadata = chooseTmdbEpisodeMetadata(
+      seasonMeta?.episodes ?? [],
+      episode,
+      filenameTitle,
+    );
     return {
-      title: metadata?.name ?? `Episode ${episode}`,
+      title: metadata?.name?.trim() || filenameTitle || `Episode ${episode}`,
       overview: metadata?.overview ?? null,
       stillPath: metadata?.still_path ? await this.metadata.cachePoster(metadata.still_path) : null,
       airDate: metadata?.air_date ?? null,
@@ -1696,7 +1749,7 @@ export class ScannerService {
           const season = await this.ensureTvSeason(show.id, file.season, show.tmdbId);
           this.db.update(tvEpisodes).set({
             seasonId: season.id,
-            ...await this.getEpisodeMetadata(show.tmdbId, file.season, file.episode),
+            ...await this.getEpisodeMetadata(show.tmdbId, file.season, file.episode, file.filePath),
           }).where(and(eq(tvEpisodes.id, file.id), eq(tvEpisodes.seasonId, file.seasonId))).run();
           destinationId = show.id;
         } else {

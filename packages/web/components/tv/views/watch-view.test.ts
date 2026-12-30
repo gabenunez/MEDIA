@@ -551,6 +551,66 @@ it.each([
   },
 );
 
+it("ignores a late ended event from the outgoing native player after advancing", async () => {
+  const { mount, dispose, report, advance } = nativeWatchHarness(undefined, {
+    type: "episode",
+    durationMs: 600_000,
+  });
+  const replace = vi.mocked(useRouter().replace);
+  const getStreamInfo = vi.mocked(api.getStreamInfo);
+  const streamInfo = await getStreamInfo(42, "movie");
+  getStreamInfo.mockImplementation(async (id, type) => ({
+    ...streamInfo,
+    id,
+    type,
+    durationMs: 600_000,
+    audioCodec: "aac",
+    transcodingEnabled: false,
+    watchProgress: null,
+  }));
+  const showMedia = {
+    id: 37,
+    title: "Test show",
+    seasons: [{
+      seasonNumber: 1,
+      episodes: [
+        { id: 42, episodeNumber: 1, title: "One" },
+        { id: 43, episodeNumber: 2, title: "Two" },
+        { id: 44, episodeNumber: 3, title: "Three" },
+      ],
+    }],
+  };
+  vi.spyOn(api, "getMedia").mockResolvedValue(showMedia);
+  vi.spyOn(api, "saveProgress").mockResolvedValue({ success: true });
+  vi.spyOn(api, "stopStream").mockResolvedValue({ success: true });
+  replace.mockImplementation((href) => window.history.replaceState(null, "", href));
+  window.history.replaceState(null, "", "/watch/episode/42/?media=37");
+  try {
+    await mount();
+    await report(100, false, 600, { playbackEpoch: 1 });
+    await act(async () => {
+      window.__mediaNativePlayer?.onEnded?.({ playbackEpoch: 1 });
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(replace).toHaveBeenCalledWith("/watch/episode/43/?media=37&start=0");
+
+    await report(10, false, 600, { playbackEpoch: 2 });
+    await act(async () => {
+      window.__mediaNativePlayer?.onEnded?.({ playbackEpoch: 1 });
+    });
+    await act(async () => { await Promise.resolve(); });
+    await advance(500);
+    expect(replace).not.toHaveBeenCalledWith("/watch/episode/44/?media=37&start=0");
+    expect(replace).toHaveBeenCalledTimes(1);
+  } finally {
+    replace.mockReset();
+    await dispose();
+  }
+});
+
 it("stacks remote skips and clears stale buffer data when committing a scrub", async () => {
   const { container, press, report, advance, chrome, badge, seekTo, setWebOverlayAlpha, raiseWebOverlay, mount, dispose } =
     nativeWatchHarness();

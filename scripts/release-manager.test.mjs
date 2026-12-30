@@ -642,8 +642,9 @@ describe("release manager blue/green flow", () => {
       MEDIA_PORT: String(publicPort),
       MEDIA_SLOT_PORT_BASE: String(publicPort + 100),
       MEDIA_DRAIN_TIMEOUT_SECONDS: "1",
-      MEDIA_FAILOVER_TIMEOUT_SECONDS: "3",
-      MEDIA_FAILOVER_COOLDOWN_SECONDS: "1",
+      MEDIA_FAILOVER_TIMEOUT_SECONDS: "5",
+      MEDIA_FAILOVER_COOLDOWN_SECONDS: "5",
+      MEDIA_SLOT_RESTART_DELAY_MS: "30000",
     };
     const runtime = spawn(
       process.execPath,

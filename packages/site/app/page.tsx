@@ -1,7 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Github } from "lucide-react";
+import { AgentInstallButton } from "@/components/agent-install-button";
 import { JsonLd } from "@/components/json-ld";
+import { AGENT_GUIDE_PATH, AGENT_INSTALL_PROMPT } from "@/lib/agent-guide";
 import { getLatestReleases, formatReleaseDate } from "@/lib/github";
 import { IS_BETA } from "@/lib/content";
 import { softwareApplicationSchema } from "@/lib/structured-data";
@@ -39,6 +41,10 @@ export default async function HomePage() {
               <Link className="button button-secondary" href="/why/">
                 Why MEDIA!
               </Link>
+            </div>
+            <div className="hero-agent-install" aria-label="Agent-assisted install">
+              <AgentInstallButton text={AGENT_INSTALL_PROMPT} label="Have my agent install for me" />
+              <a href={AGENT_GUIDE_PATH}>agents.md</a>
             </div>
             {IS_BETA ? (
               <p className="beta-note">

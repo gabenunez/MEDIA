@@ -8,6 +8,7 @@ import { detectClientCapabilities } from "@/lib/client-capabilities";
 import { routes } from "@/lib/routes";
 import {
   buildPlaybackTitle,
+  findEpisode,
   findNextEpisode,
   formatEpisodeLabel,
   nextEpisodePromptRemaining,
@@ -22,11 +23,31 @@ import { preloadNextEpisodeArtwork } from "@/lib/prefetch-artwork";
 export interface NextEpisodeCountdownState extends NextEpisodeInfo {
   /** Null for a manual Play now card that protects a later scene. */
   secondsLeft: number | null;
+  /** Identity captured when the preview was built; prevents cross-episode reuse. */
+  sourceEpisodeId: number;
+  sourceMediaId: number | null;
 }
 
 function displaySecondsLeft(remaining: number): number {
   if (remaining <= 0) return 0;
   return Math.max(1, Math.ceil(remaining));
+}
+
+function sameCountdownPreview(
+  current: NextEpisodeCountdownState,
+  next: NextEpisodeInfo,
+  secondsLeft: number | null,
+  sourceEpisodeId: number,
+  sourceMediaId: number | null,
+): boolean {
+  return current.episode.id === next.episode.id &&
+    current.seasonNumber === next.seasonNumber &&
+    current.episode.episodeNumber === next.episode.episodeNumber &&
+    current.episode.title === next.episode.title &&
+    current.episode.stillPath === next.episode.stillPath &&
+    current.secondsLeft === secondsLeft &&
+    current.sourceEpisodeId === sourceEpisodeId &&
+    current.sourceMediaId === sourceMediaId;
 }
 
 export function useNextEpisodeCountdown(options: {
@@ -42,30 +63,67 @@ export function useNextEpisodeCountdown(options: {
   onFinished?: () => void;
 }) {
   const { type, fileId, mediaId, media, enabled = true, creditsStartSeconds = null, tvCreditsMarker = null, onNavigate, onFinished } = options;
-  const [countdown, setCountdown] = useState<NextEpisodeCountdownState | null>(null);
+  const parsedMediaId = mediaId && Number.isFinite(parseInt(mediaId, 10))
+    ? parseInt(mediaId, 10)
+    : null;
+  const mediaBelongsToCurrentItem = useCallback((detail: PlaybackMediaDetail | null): detail is PlaybackMediaDetail => {
+    if (!detail || type !== "episode" || parsedMediaId == null || !Number.isFinite(fileId) || fileId <= 0) {
+      return false;
+    }
+    if (detail.id != null && detail.id !== parsedMediaId) return false;
+    return findEpisode(detail, fileId) !== null;
+  }, [fileId, parsedMediaId, type]);
+
+  const [rawCountdown, setCountdown] = useState<NextEpisodeCountdownState | null>(null);
   const onFinishedRef = useRef(onFinished);
   const dismissedRef = useRef(false);
   const navigatingRef = useRef(false);
   const mediaRef = useRef(media);
-  const countdownRef = useRef(countdown);
   const creditsStartRef = useRef(creditsStartSeconds);
   const tvCreditsRef = useRef(tvCreditsMarker);
   const tvCountdownStartRef = useRef<number | null>(null);
   onFinishedRef.current = onFinished;
   mediaRef.current = media;
-  countdownRef.current = countdown;
   creditsStartRef.current = creditsStartSeconds;
   tvCreditsRef.current = tvCreditsMarker;
+
+  const countdown = rawCountdown &&
+    rawCountdown.sourceEpisodeId === fileId &&
+    rawCountdown.sourceMediaId === parsedMediaId &&
+    mediaBelongsToCurrentItem(media)
+    ? rawCountdown
+    : null;
+  const countdownRef = useRef(countdown);
+  countdownRef.current = countdown;
 
   const clearCountdown = useCallback(() => {
     setCountdown(null);
   }, []);
 
-  const playNextEpisodeNow = useCallback(
+  const resolveNext = useCallback((): NextEpisodeInfo | null => {
+    if (type !== "episode" || parsedMediaId == null) return null;
+    const detail = mediaRef.current;
+    if (!mediaBelongsToCurrentItem(detail)) return null;
+    return findNextEpisode(detail, fileId);
+  }, [fileId, mediaBelongsToCurrentItem, parsedMediaId, type]);
+
+  const advanceToNextEpisode = useCallback(
     (next: NextEpisodeInfo) => {
       if (navigatingRef.current) return;
-      if (!mediaId) {
+      if (parsedMediaId == null) {
         onFinishedRef.current?.();
+        return;
+      }
+
+      // Never navigate to a snapshot that no longer matches the current
+      // episode's canonical successor. This prevents stale timers or playback
+      // events from skipping an episode.
+      const canonical = resolveNext();
+      if (
+        !canonical ||
+        canonical.episode.id !== next.episode.id ||
+        canonical.seasonNumber !== next.seasonNumber
+      ) {
         return;
       }
 
@@ -74,14 +132,19 @@ export function useNextEpisodeCountdown(options: {
       if (detail) {
         rememberWatchPlaybackTitle(
           "episode",
-          next.episode.id,
-          buildPlaybackTitle("episode", detail, next.episode.id),
+          canonical.episode.id,
+          buildPlaybackTitle("episode", detail, canonical.episode.id),
         );
       }
       clearCountdown();
-      onNavigate(routes.watch("episode", next.episode.id, parseInt(mediaId, 10), { startSeconds: 0 }));
+      onNavigate(routes.watch(
+        "episode",
+        canonical.episode.id,
+        parsedMediaId,
+        { startSeconds: 0 },
+      ));
     },
-    [clearCountdown, mediaId, onNavigate],
+    [clearCountdown, onNavigate, parsedMediaId, resolveNext],
   );
 
   const warmNextEpisodeStream = useCallback((next: NextEpisodeInfo) => {
@@ -111,40 +174,62 @@ export function useNextEpisodeCountdown(options: {
       .catch(() => {});
   }, []);
 
-  const resolveNext = useCallback((): NextEpisodeInfo | null => {
-    if (type !== "episode" || !mediaId) return null;
-    const detail = mediaRef.current;
-    if (!detail) return null;
-    return findNextEpisode(detail, fileId);
-  }, [type, mediaId, fileId]);
-
   const showOrUpdateCountdown = useCallback(
     (next: NextEpisodeInfo, remaining: number | null) => {
+      const canonical = resolveNext();
+      if (
+        !canonical ||
+        canonical.episode.id !== next.episode.id ||
+        canonical.seasonNumber !== next.seasonNumber
+      ) {
+        setCountdown(null);
+        return;
+      }
+
       const secondsLeft = remaining === null ? null : displaySecondsLeft(remaining);
       const detail = mediaRef.current;
       setCountdown((current) => {
         if (
           current &&
-          current.episode.id === next.episode.id &&
-          current.secondsLeft === secondsLeft
+          sameCountdownPreview(
+            current,
+            canonical,
+            secondsLeft,
+            fileId,
+            parsedMediaId,
+          )
         ) {
           return current;
         }
-        if (!current || current.episode.id !== next.episode.id) {
-          preloadNextEpisodeArtwork(next, detail);
-          warmNextEpisodeStream(next);
+        if (
+          !current ||
+          current.sourceEpisodeId !== fileId ||
+          current.sourceMediaId !== parsedMediaId ||
+          current.episode.id !== canonical.episode.id ||
+          current.seasonNumber !== canonical.seasonNumber ||
+          current.episode.stillPath !== canonical.episode.stillPath
+        ) {
+          if (!current || current.episode.id !== canonical.episode.id) {
+            warmNextEpisodeStream(canonical);
+          }
+          preloadNextEpisodeArtwork(canonical, detail);
         }
-        return { ...next, secondsLeft };
+        return {
+          ...canonical,
+          secondsLeft,
+          sourceEpisodeId: fileId,
+          sourceMediaId: parsedMediaId,
+        };
       });
     },
-    [warmNextEpisodeStream],
+    [fileId, parsedMediaId, resolveNext, warmNextEpisodeStream],
   );
 
   /** Drive the card from the playhead — appears in the last N seconds. */
   const syncPlaybackProgress = useCallback(
     (absoluteSeconds: number, durationSeconds: number) => {
       if (!enabled || navigatingRef.current || dismissedRef.current) return;
-      if (type !== "episode" || !mediaId) return;
+      if (type !== "episode" || parsedMediaId == null) return;
 
       const tvCredits = tvCreditsPromptAt(tvCreditsRef.current, absoluteSeconds, durationSeconds);
       if (tvCredits === "countdown") {
@@ -157,6 +242,7 @@ export function useNextEpisodeCountdown(options: {
       if (tvCredits === "preview") {
         const next = resolveNext();
         if (next) showOrUpdateCountdown(next, null);
+        else if (countdownRef.current) clearCountdown();
         return;
       }
       const prompt = nextEpisodePromptRemaining({
@@ -166,7 +252,7 @@ export function useNextEpisodeCountdown(options: {
       });
       if (prompt.autoAdvance) {
         const next = resolveNext();
-        if (next) playNextEpisodeNow(next);
+        if (next) advanceToNextEpisode(next);
         return;
       }
       const { remaining } = prompt;
@@ -178,7 +264,10 @@ export function useNextEpisodeCountdown(options: {
       }
 
       const next = resolveNext();
-      if (!next) return;
+      if (!next) {
+        if (countdownRef.current) clearCountdown();
+        return;
+      }
 
       // End of file is handled by notifyPlaybackEnded to avoid double navigate.
       if (remaining <= 0.05) return;
@@ -188,22 +277,22 @@ export function useNextEpisodeCountdown(options: {
     [
       enabled,
       type,
-      mediaId,
+      parsedMediaId,
       resolveNext,
       showOrUpdateCountdown,
       clearCountdown,
-      playNextEpisodeNow,
+      advanceToNextEpisode,
     ],
   );
 
   /**
-   * Episode ended. Play next unless the user cancelled the prompt, or leave
-   * watch when there is no next episode.
+   * Episode ended. Play the current episode's canonical successor unless the
+   * user cancelled the prompt, or leave watch when there is no next episode.
    */
   const notifyPlaybackEnded = useCallback(() => {
     if (!enabled || navigatingRef.current) return;
 
-    if (type !== "episode" || !mediaId) {
+    if (type !== "episode" || parsedMediaId == null) {
       onFinishedRef.current?.();
       return;
     }
@@ -213,14 +302,14 @@ export function useNextEpisodeCountdown(options: {
       return;
     }
 
-    const next = resolveNext() ?? countdownRef.current;
+    const next = resolveNext();
     if (!next) {
       onFinishedRef.current?.();
       return;
     }
 
-    playNextEpisodeNow(next);
-  }, [enabled, type, mediaId, resolveNext, playNextEpisodeNow]);
+    advanceToNextEpisode(next);
+  }, [advanceToNextEpisode, enabled, parsedMediaId, resolveNext, type]);
 
   const cancelCountdown = useCallback(() => {
     dismissedRef.current = true;
@@ -232,14 +321,14 @@ export function useNextEpisodeCountdown(options: {
     navigatingRef.current = false;
     tvCountdownStartRef.current = null;
     clearCountdown();
-  }, [enabled, fileId, clearCountdown]);
+  }, [enabled, type, fileId, mediaId, clearCountdown]);
 
   useEffect(() => {
-    if (!enabled || type !== "episode" || !media) return;
+    if (!enabled || type !== "episode" || !mediaBelongsToCurrentItem(media)) return;
     const next = findNextEpisode(media, fileId);
     if (!next) return;
     preloadNextEpisodeArtwork(next, media);
-  }, [enabled, type, media, fileId]);
+  }, [enabled, type, media, fileId, mediaBelongsToCurrentItem]);
 
   return {
     countdown,
@@ -252,8 +341,8 @@ export function useNextEpisodeCountdown(options: {
     startNextEpisodeCountdown: notifyPlaybackEnded,
     cancelCountdown,
     playNextEpisodeNow: () => {
-      const next = countdownRef.current ?? resolveNext();
-      if (next) playNextEpisodeNow(next);
+      const next = resolveNext();
+      if (next) advanceToNextEpisode(next);
     },
   };
 }
