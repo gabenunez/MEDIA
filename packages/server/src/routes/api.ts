@@ -432,6 +432,7 @@ export async function apiRoutes(
 
       return {
         ...item,
+        profileId: profile.id,
         watchedAt: profileWatchedAt?.toISOString() ?? null,
         files,
         subtitles: subs,
@@ -450,6 +451,7 @@ export async function apiRoutes(
 
     return {
       ...item,
+      profileId: profile.id,
       watchedAt: profileWatchedAt?.toISOString() ?? null,
       seasons: seasonsWithEpisodes,
       isFavorite: favorite,
@@ -577,6 +579,7 @@ export async function apiRoutes(
     const spotlightLogoSize = logo?.inlineSize ?? null;
 
     return {
+      profileId: profile.id,
       continueWatching: continueItems,
       recentlyAdded: recent,
       favorites: favoritesList,

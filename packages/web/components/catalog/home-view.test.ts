@@ -26,9 +26,13 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch: vi.fn() }) }))
 vi.mock("@/components/auth-gate", () => ({
   useAuth: () => ({ loading: false, required: false, authenticated: true }),
 }));
-vi.mock("@/lib/use-live-home-data", () => ({
-  useLiveHomeData: (data: HomeData) => ({ data, loaded: true, isScanning: live.isScanning }),
-}));
+vi.mock("@/lib/use-live-home-data", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/use-live-home-data")>();
+  return {
+    ...actual,
+    useLiveHomeData: (data: HomeData) => ({ data, loaded: true, isScanning: live.isScanning }),
+  };
+});
 vi.mock("@/components/navbar", () => ({ LibraryIcon: () => null }));
 vi.mock("@/components/scan-status-provider", () => ({
   useOptionalScanStatus: () => scanState,

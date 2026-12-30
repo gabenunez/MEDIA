@@ -174,6 +174,39 @@ describe("user profiles", () => {
     });
   });
 
+  it("marks profile-scoped Home and media payloads with the active profile", async () => {
+    configureMainProfile();
+    db.insert(profiles).values({
+      id: 2,
+      name: "Maya",
+      avatarColor: "rose",
+      isChild: true,
+      movieRatingLimit: "G",
+      tvRatingLimit: "TV-Y",
+      hideUnrated: true,
+    }).run();
+
+    const ownerHome = await app.inject({
+      method: "GET",
+      url: "/api/home",
+      headers: { cookie: profileCookieHeader(1) },
+    });
+    const childHome = await app.inject({
+      method: "GET",
+      url: "/api/home",
+      headers: { cookie: profileCookieHeader(2) },
+    });
+    const childMedia = await app.inject({
+      method: "GET",
+      url: "/api/media/1",
+      headers: { cookie: profileCookieHeader(2) },
+    });
+
+    expect(ownerHome.json().profileId).toBe(1);
+    expect(childHome.json().profileId).toBe(2);
+    expect(childMedia.json().profileId).toBe(2);
+  });
+
   it("protects the owner and limits other adults to managing kids profiles", async () => {
     configureMainProfile();
     db.insert(profiles).values([

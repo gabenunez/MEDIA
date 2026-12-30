@@ -373,6 +373,8 @@ export interface HomePlayTarget {
 }
 
 export interface HomeData {
+  /** Profile that produced this payload; absent on older servers and cached data. */
+  profileId?: number;
   continueWatching: ContinueWatchingItem[];
   recentlyAdded: MediaItem[];
   favorites: MediaItem[];

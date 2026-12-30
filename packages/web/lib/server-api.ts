@@ -9,6 +9,7 @@ import {
   mediaPageCacheTag,
 } from "@media-app/shared";
 import { catalogCacheLife, mediaCacheLife } from "@/lib/catalog-cache";
+import { profileCookieHeader } from "@/lib/profile-cookie";
 
 export type PaginatedPageData<T> = {
   items: T[];
@@ -53,27 +54,38 @@ async function internalApiFetch(path: string, init?: RequestInit): Promise<Respo
   return fetch(`${internalApiBase()}${path}`, { ...init, headers });
 }
 
-async function readJson<T>(path: string): Promise<T> {
-  const res = await internalApiFetch(path);
+async function readJson<T>(path: string, profileCookie?: string): Promise<T> {
+  const cookie = profileCookieHeader(profileCookie);
+  const res = await internalApiFetch(path, cookie
+    ? { headers: { cookie } }
+    : undefined);
   if (!res.ok) throw new UpstreamStatus(res.status);
   return (await res.json()) as T;
 }
 
 /** Failures throw so a down API is not stored for the cache lifetime. */
-async function cachedCatalog<T>(path: string, options?: { includesProgress?: boolean }): Promise<T> {
+async function cachedCatalog<T>(
+  path: string,
+  profileCookie: string | undefined,
+  options?: { includesProgress?: boolean },
+): Promise<T> {
   "use cache";
   cacheLife(catalogCacheLife);
   cacheTag(HOME_CATALOG_CACHE_TAG);
   if (options?.includesProgress) cacheTag(WATCH_PROGRESS_CACHE_TAG);
-  return readJson<T>(path);
+  return readJson<T>(path, profileCookie);
 }
 
-async function cachedMedia<T>(mediaId: number, path: string): Promise<T> {
+async function cachedMedia<T>(
+  mediaId: number,
+  path: string,
+  profileCookie: string | undefined,
+): Promise<T> {
   "use cache";
   cacheLife(mediaCacheLife);
   cacheTag(mediaPageCacheTag(mediaId));
   cacheTag(MEDIA_ARTWORK_CACHE_TAG);
-  return readJson<T>(path);
+  return readJson<T>(path, profileCookie);
 }
 
 async function settled<T>(
@@ -86,7 +98,10 @@ async function settled<T>(
   }
 }
 
-export async function fetchMediaDetail(mediaId: number): Promise<{
+export async function fetchMediaDetail(
+  mediaId: number,
+  profileCookie?: string,
+): Promise<{
   media: Record<string, unknown> | null;
   unauthorized: boolean;
 }> {
@@ -98,6 +113,7 @@ export async function fetchMediaDetail(mediaId: number): Promise<{
     const media = await cachedMedia<Record<string, unknown>>(
       mediaId,
       `/api/media/${mediaId}`,
+      profileCookie,
     );
     return { media, unauthorized: false };
   } catch (error) {
@@ -111,6 +127,10 @@ export async function fetchMediaDetail(mediaId: number): Promise<{
   }
 }
 
-export function fetchHome() {
-  return settled(cachedCatalog<HomeData>("/api/home", { includesProgress: true }));
+export function fetchHome(profileCookie?: string) {
+  return settled(cachedCatalog<HomeData>(
+    "/api/home",
+    profileCookie,
+    { includesProgress: true },
+  ));
 }

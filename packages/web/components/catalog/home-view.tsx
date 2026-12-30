@@ -18,7 +18,7 @@ import { focusFirstHomeVideoItem, focusPrimaryContentItem } from "@/lib/tv-focus
 import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { LibraryIcon } from "@/components/navbar";
 import { preloadPosterList } from "@/lib/prefetch-artwork";
-import { useLiveHomeData } from "@/lib/use-live-home-data";
+import { usableHomeSeed, useLiveHomeData } from "@/lib/use-live-home-data";
 import { useTvMode } from "@/lib/tv-mode";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { selectTvHomeSpotlight } from "@/lib/tv-home-spotlight";
@@ -81,10 +81,10 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const scanStatus = useOptionalScanStatus();
   const pendingDownloads = scanStatus?.pendingDownloads ?? [];
   const unlocked = !authLoading && (!required || authenticated);
-  const usableInitialData =
-    !profileContext || !profileContext.currentProfile || profileContext.currentProfile.id === 1
-      ? initialData
-      : null;
+  const usableInitialData = usableHomeSeed(
+    initialData,
+    profileContext?.currentProfile?.id,
+  );
   const { data, loaded, status, isScanning, refreshAfterLibraryChange } = useLiveHomeData(usableInitialData);
   const [showBrowseRow, setShowBrowseRow] = useState(false);
   const [welcomeSeen, setWelcomeSeen] = useState(() => !isTv && readSessionFlag(welcomeSeenKey));

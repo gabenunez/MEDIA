@@ -18,7 +18,8 @@ describe("media page build", () => {
 
   it("streams the cached media payload from RSC on request", () => {
     const page = readFileSync(path.join(webRoot, "app/media/[id]/page.tsx"), "utf8");
-    expect(page).toContain("fetchMediaDetail");
+    expect(page).toContain("requestProfileCookie");
+    expect(page).toContain("fetchMediaDetail(mediaId, profileCookie)");
     expect(page).toContain("initialMedia");
   });
 });
