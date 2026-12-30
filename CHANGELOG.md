@@ -2,6 +2,30 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.10 - 2026-12-29
+
+> **Beta release.** Pending downloads now show matched artwork, and Android TV focus styling is cleaner on Skip theme and the first Browse card.
+
+### Pending download artwork
+
+- Pending movie and episode cards now match through TMDB before rendering, so Home, Recently Added, and library download cards use real poster and backdrop artwork instead of generated placeholders.
+- Episode batches from the same show share one metadata lookup. MEDIA! waits briefly for the initial match, retries misses in the background, and keeps generated fallback artwork visible until a match succeeds.
+- Without a TMDB key, parsed pending downloads still appear immediately with generated artwork.
+
+### Android TV focus
+
+- Focused Skip theme now keeps the lime accent fill instead of falling back to the generic gray TV focus paint.
+- The first card in the horizontal Browse shelf no longer clips its rounded focus edge. A responsive focus inset keeps the card aligned to the page gutter across 4K, 1080p, 720p, and 540p layouts.
+- Added regression coverage for the Skip theme color stack and the Browse focus inset.
+
+### Repository workflow
+
+- Agent guidance now keeps pull requests open unless the user explicitly requests a stable release. Cutting a beta does not authorize merging into `main`.
+
+No Android TV app update is required. Android TV app **1.5.63** loads the updated web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.10`.
+
 ## 1.1.8-beta.9 - 2026-12-29
 
 > **Beta release.** Poster artwork now fills every rounded card completely, including posters whose aspect ratio differs from the 2:3 frame.
