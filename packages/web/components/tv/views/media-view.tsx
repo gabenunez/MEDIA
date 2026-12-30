@@ -104,7 +104,7 @@ export function EpisodeSpriteArtwork({
 
   if (!frame) {
     return (
-      <div className="relative h-full w-full">
+      <div className="relative h-full w-full" data-tv-artwork="">
         <MediaArtPlaceholder variant="landscape" seed={episodeId} mediaType="tv" />
         <span className="absolute inset-0 z-[3] flex items-center justify-center font-mono text-base font-bold text-white/80 drop-shadow">
           {String(episodeNumber).padStart(2, "0")}
@@ -166,6 +166,7 @@ function EpisodeStillArtwork({
       src={src}
       alt=""
       fill
+      data-tv-artwork=""
       // Only eagerly load the handful above the fold; lazy-load
       // the rest so navigating to a long season doesn't decode
       // every still at once (slow on TV WebViews).

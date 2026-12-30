@@ -30,6 +30,7 @@ export function MediaArtPlaceholder({
   return (
     <div
       className={cn("media-art-placeholder", `media-art-placeholder-${variant}`, className)}
+      data-tv-artwork=""
       data-art-palette={palette}
       data-art-pattern={pattern}
       aria-hidden="true"
