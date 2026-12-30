@@ -33,7 +33,7 @@ MEDIA! is a free, self-hosted media server for the movies and TV you already own
 
 - **Playback:** Direct play, HLS remuxing, hardware transcoding, original 4K buffering, audio tracks, styled and bitmap subtitles, subtitle search, intro and credits skipping, and next-episode prompts.
 - **Casting and downloads:** Chromecast, AirPlay, Android TV casting, and direct downloads.
-- **Libraries:** Movies, TV, custom Decks, favorites, live download cards with matched artwork, and Plex watch-history import.
+- **Libraries:** Movies, TV, custom Decks, favorites, series-grouped live download cards with matched artwork, and Plex watch-history import.
 - **Profiles:** Owner, Adult, and Kids profiles with PINs, signed profile selection, ratings, hidden titles, and avatars.
 - **Artwork:** 4K posters that fill their cards, backdrops, episode stills, timeline previews, and generated placeholders for missing images.
 - **Setup and updates:** Guided onboarding, optional API keys tested before saving, Docker and native installs, staged updates, and rollback.

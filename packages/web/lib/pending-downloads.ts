@@ -68,18 +68,37 @@ function pendingTileId(id: string): number {
  * visually distinct from persisted media rows and never resolve to a detail
  * route; the tile is rendered without a link until the real media row exists.
  */
-export function pendingDownloadTile(item: PendingDownload): MediaItem {
+export function pendingDownloadTile(
+  item: PendingDownload,
+  group?: PendingDownloadGroup,
+): MediaItem {
+  const representative = group?.items.find((entry) => entry.posterPath || entry.backdropPath) ?? item;
+  const grouped = group && group.items.length > 1 ? group : null;
   return {
-    id: pendingTileId(item.id),
-    libraryId: item.libraryId ?? 0,
-    title: item.title,
-    year: item.year ?? null,
-    posterPath: item.posterPath ?? null,
-    backdropPath: item.backdropPath ?? null,
-    type: item.kind === "episode" ? "tv" : "movie",
+    id: pendingTileId(group?.key ?? representative.id),
+    libraryId: representative.libraryId ?? 0,
+    title: group?.title ?? representative.title,
+    year: representative.year ?? null,
+    posterPath: representative.posterPath ?? null,
+    backdropPath: representative.backdropPath ?? null,
+    type: representative.kind === "episode" ? "tv" : "movie",
     contentRating: null,
-    pendingDownload: item,
+    pendingDownload: representative,
+    ...(grouped
+      ? {
+          pendingDownloadDisplay: {
+            id: grouped.key,
+            stateLabel: grouped.stateLabel,
+            detail: `${grouped.items.length} episodes · ${grouped.stateLabel}`,
+          },
+        }
+      : {}),
   };
+}
+
+/** One temporary catalog tile per movie or TV series, never per episode. */
+export function pendingDownloadTiles(items: PendingDownload[]): MediaItem[] {
+  return groupPendingDownloads(items).map((group) => pendingDownloadTile(group.items[0], group));
 }
 
 function stateLabelFor(items: PendingDownload[]): string {
@@ -102,7 +121,7 @@ export function groupPendingDownloads(items: PendingDownload[]): PendingDownload
   }
 
   return [...groups.entries()].map(([key, groupItems]) => {
-    const first = groupItems[0];
+    const first = groupItems.find((item) => item.posterPath || item.backdropPath) ?? groupItems[0];
     const label = first.kind === "episode"
       ? groupItems.length === 1
         ? pendingDownloadLabel(first)
@@ -124,12 +143,11 @@ export function groupPendingDownloads(items: PendingDownload[]): PendingDownload
 export function summarizePendingDownloads(items: PendingDownload[]): PendingDownloadsSummary {
   const groups = groupPendingDownloads(items);
   const visibleGroups = groups.slice(0, 2);
-  const visibleCount = visibleGroups.reduce((total, group) => total + group.items.length, 0);
   return {
     count: items.length,
     statusLabel: stateLabelFor(items),
     primaryLabel: visibleGroups.map((group) => group.label).join(" · ") || "Download queued",
-    extraCount: Math.max(0, items.length - visibleCount),
+    extraCount: Math.max(0, groups.length - visibleGroups.length),
     totalSizeLabel: formatBytes(items.reduce((total, item) => total + item.size, 0)),
   };
 }

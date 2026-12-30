@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { HomeData } from "@/lib/api";
+import type { PendingDownload } from "@media-app/shared";
 import { selectTvHomeSpotlight } from "@/lib/tv-home-spotlight";
 import { TvHomeSpotlight } from "@/components/tv/tv-home-spotlight";
 import { HomeView, shouldShowProfileSetup, shouldShowWelcome } from "./home-view";
@@ -13,6 +14,7 @@ import { HomeView, shouldShowProfileSetup, shouldShowWelcome } from "./home-view
 const mode = vi.hoisted(() => ({ tv: true }));
 const live = vi.hoisted(() => ({ isScanning: false }));
 const profileState = vi.hoisted(() => ({ profiles: [] as Array<Record<string, unknown>> }));
+const scanState = vi.hoisted(() => ({ pendingDownloads: [] as PendingDownload[] }));
 vi.mock("@/lib/tv-mode", () => ({ useTvMode: () => mode.tv }));
 vi.mock("@/components/profile-provider", () => ({
   useOptionalProfiles: () => ({
@@ -28,6 +30,10 @@ vi.mock("@/lib/use-live-home-data", () => ({
   useLiveHomeData: (data: HomeData) => ({ data, loaded: true, isScanning: live.isScanning }),
 }));
 vi.mock("@/components/navbar", () => ({ LibraryIcon: () => null }));
+vi.mock("@/components/scan-status-provider", () => ({
+  useOptionalScanStatus: () => scanState,
+  useScanStatus: () => scanState,
+}));
 
 const home = {
   continueWatching: [
@@ -78,6 +84,35 @@ describe("TV Home shelf order", () => {
     const { cardLayouts, firstCaption } = renderHome(home);
     expect(cardLayouts).toEqual(["landscape", "landscape", "row", "poster", "row", "poster"]);
     expect(firstCaption).toBe("S2E5 · 6 min left");
+  });
+
+  it("condenses multiple pending episodes into one series card", () => {
+    scanState.pendingDownloads = [1, 2].map((episode): PendingDownload => ({
+      id: `office-${episode}`,
+      kind: "episode",
+      title: "The Office",
+      season: 2,
+      episode,
+      libraryId: 2,
+      posterPath: "/api/images/w500_office.jpg",
+      fileName: `The.Office.S02E0${episode}.mkv`,
+      size: 1024 ** 3,
+      state: "downloading",
+      lastActivityAt: "2026-01-01T00:00:00.000Z",
+    }));
+    try {
+      const container = document.createElement("div");
+      container.innerHTML = renderToStaticMarkup(createElement(HomeView, { initialData: home }));
+      const cards = container.querySelectorAll(
+        ".tv-home-downloading-shelf [data-tv-pending-download]",
+      );
+      expect(cards).toHaveLength(1);
+      expect(cards[0].getAttribute("data-tv-pending-download")).toBe("episode:the office");
+      expect(cards[0].textContent).toContain("The Office");
+      expect(cards[0].textContent).toContain("2 episodes · Downloading");
+    } finally {
+      scanState.pendingDownloads = [];
+    }
   });
 
   it("keeps the title readable on TV when the Home response has no inline logo", () => {

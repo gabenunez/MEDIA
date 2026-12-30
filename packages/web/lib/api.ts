@@ -111,6 +111,12 @@ export interface MediaItem {
   watchedAt?: string | null;
   /** Present only on temporary catalog tiles for an in-progress download. */
   pendingDownload?: PendingDownload;
+  /** Grouped presentation for multiple pending episodes of one series. */
+  pendingDownloadDisplay?: {
+    id: string;
+    stateLabel: string;
+    detail: string;
+  };
 }
 
 export interface MetadataSearchCandidate {
