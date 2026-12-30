@@ -2,6 +2,23 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.13 - 2026-12-30
+
+> **Beta release.** Profile PIN boundaries and public gateway request handling are hardened, and the production dependency audit is clean.
+
+### Security
+
+- Profile selection cookies are now signed with HMAC-SHA256 using a random `profile_secret` stored with `0600` permissions in the data directory. Editing a numeric cookie can no longer enter a PIN-protected profile.
+- Legacy numeric profile cookies remain accepted only for profiles without a PIN. After updating, PIN-protected profiles require choosing the profile once more to receive a signed selection cookie.
+- When profiles are configured but no valid profile is selected, MEDIA! now falls back to the most restrictive configured profile instead of the owner. Clearing cookies cannot bypass profile restrictions.
+- Kids profiles can no longer call the library-wide subtitle download or delete endpoints. Subtitle listing and read access remain available for media the profile can view.
+- The public gateway now enforces a bounded timeout for receiving complete request headers while keeping long-lived media and HLS responses free of request timeouts.
+- Upgraded the transitive `minimatch` dependency to `11.0.25`. `pnpm audit --prod` reports no known vulnerabilities.
+
+No Android TV app update is required. Android TV app **1.5.63** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.13`.
+
 ## 1.1.8-beta.12 - 2026-12-30
 
 > **Beta release.** Less background polling and smoother subtitle rendering on web and TV.

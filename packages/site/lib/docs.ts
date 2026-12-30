@@ -25,7 +25,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Access",
     question: "Does MEDIA! support separate user accounts?",
     answer:
-      "MEDIA! supports household profiles rather than separate sign-in accounts. Each profile keeps its own watch progress, favorites, watched history, and hidden titles. The Owner controls adult permissions, adults can update their own name and picture and manage Kids profiles, and Kids profiles can filter by movie and TV ratings or hide unrated titles. Profiles can use optional PINs and custom cropped pictures, which are stored in your data directory and survive restarts and updates. The profile chooser stays focused on profile cards, and PIN prompts keep keyboard and remote navigation inside the dialog. Switching profiles clears the previous account's cached catalog and playback state immediately, and Android TV app 1.5.63 carries the active profile into native playback requests. Owners and adults can open Profiles from the Settings header or the profile menu. Server access still uses one optional shared password, and per-person libraries are not supported.",
+      "MEDIA! supports household profiles rather than separate sign-in accounts. Each profile keeps its own watch progress, favorites, watched history, and hidden titles. The Owner controls adult permissions, adults can update their own name and picture and manage Kids profiles, and Kids profiles can filter by movie and TV ratings or hide unrated titles. Profiles can use optional PINs and custom cropped pictures, which are stored in your data directory and survive restarts and updates. The profile chooser stays focused on profile cards, and PIN prompts keep keyboard and remote navigation inside the dialog. Switching profiles clears the previous account's cached catalog and playback state immediately, and Android TV app 1.5.63 carries the active profile into native playback requests. Owners and adults can open Profiles from the Settings header or the profile menu. Server access still uses one optional shared password, and per-person libraries are not supported. Profile selection is signed so editing a browser cookie cannot enter a PIN-protected profile, and an unselected client uses the most restrictive configured profile.",
   },
   {
     id: "transcoding",
@@ -116,7 +116,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Maintenance",
     question: "What should I back up?",
     answer:
-      "Back up both your config directory, which contains config.yaml and the authentication secret, and your data directory, which contains the catalog database, watch progress, uploaded profile pictures, artwork cache, and other generated state. Your media files remain in your own folders and are mounted read-only in the Docker example.",
+      "Back up both your config directory, which contains config.yaml, and your data directory, which contains the catalog database, watch progress, uploaded profile pictures, authentication and profile-selection secrets, artwork cache, and other generated state. Your media files remain in your own folders and are mounted read-only in the Docker example.",
   },
   {
     id: "updates",
