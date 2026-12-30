@@ -345,7 +345,7 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.8-beta.14", label: "Background-safe scans for large imports", color: colors.lime },
+    { version: "v1.1.8-beta.15", label: "Grouped TV downloads + profile-safe rendering", color: colors.lime },
     { version: "v1.1.7", label: "TV playback + subtitle search", color: colors.cyanSoft },
     { version: "v1.1.6", label: "Deeper 4K buffer on Android TV", color: colors.cyan }
   ];

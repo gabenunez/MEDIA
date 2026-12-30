@@ -2,6 +2,30 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.15 - 2026-12-30
+
+> **Beta release.** Large TV downloads stay grouped together, activity messages name the work accurately, and cached pages no longer flash another profile.
+
+### Library organization
+
+- Multi-episode filenames such as `S01E04E05`, `S01E04-E05`, and `1x04x05` now classify as TV episodes and group under their series.
+- Existing download aliases mistakenly added to Movies are removed during the next scan. Regular files and unrelated symlinks remain untouched.
+
+### Downloads and activity
+
+- Pending episodes from the same TV series now share one download card with the combined episode count in Home, Recently Added, library grids, Browse counts, and download settings.
+- Scan activity now distinguishes `Scanning library`, `Fetching metadata`, `Fetching artwork`, and `Refreshing catalog` across web and TV.
+- Release promotion now retires orphaned inactive slot supervisors even when their status and lock files are missing, preventing older slots from triggering scans or changing the active catalog.
+
+### Profile rendering
+
+- Server-rendered Home and media payloads now forward the selected profile cookie and cache data per profile.
+- The client rejects cached server data produced for a different profile, removing the brief kids-profile flash when opening the owner account.
+
+No Android TV app update is required. Android TV app **1.5.63** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.15`.
+
 ## 1.1.8-beta.14 - 2026-12-30
 
 > **Beta release.** Large download batches now import without blocking the API or triggering a false restart.
