@@ -226,6 +226,7 @@ describe("TV library settings", () => {
       libraryId: 2,
       libraryName: "TV Shows",
       status: "running",
+      phase: "import",
       progress: 45,
       message: "Checking video files · 3 of 7",
     }];
@@ -241,6 +242,32 @@ describe("TV library settings", () => {
       expect(tvShows.getAttribute("aria-disabled")).toBe("true");
       expect(tvShows.hasAttribute("disabled")).toBe(false);
       expect(tvShows.textContent).not.toContain("●");
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("labels metadata work as metadata instead of a library scan", async () => {
+    mocks.state.activeScans = [{
+      libraryId: 2,
+      libraryName: "TV Shows",
+      status: "running",
+      phase: "metadata",
+      progress: 83.6,
+      message: "Checking TMDB matches · 2 of 4 titles",
+    }];
+    const { container, cleanup } = await renderSettings();
+    try {
+      const scanAll = container.querySelector<HTMLButtonElement>("[data-tv-scan-all]")!;
+      const tvShows = container.querySelector<HTMLButtonElement>('[data-tv-library-id="2"]')!;
+      expect(container.querySelector(".tv-settings-scan-title")?.textContent)
+        .toBe("Fetching metadata for TV Shows");
+      expect(container.querySelector(".tv-settings-scan-detail")?.textContent)
+        .toContain("Checking TMDB matches · 2 of 4 titles");
+      expect(scanAll.textContent).toContain("Metadata");
+      expect(tvShows.textContent).toContain("Fetching metadata");
+      expect(tvShows.textContent).toContain("Checking TMDB matches · 2 of 4 titles");
+      expect(container.textContent).not.toContain("Scanning TV Shows");
     } finally {
       await cleanup();
     }

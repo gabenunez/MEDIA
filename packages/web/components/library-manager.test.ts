@@ -35,13 +35,13 @@ it("shows progress and results under the corresponding library", () => {
   container.innerHTML = renderToStaticMarkup(createElement(LibraryManager, { libraries, onChange: vi.fn() }));
   const statuses = [...container.querySelectorAll("[role=status]")].map((node) => node.textContent);
   expect(statuses).toEqual([
-    "Checking Fanart artwork · 2 of 5 titles · 2 searches · 1 logo savedScanning · 90%",
-    "Checking video files · 3 of 13Scanning · 20%",
+    "Checking Fanart artwork · 2 of 5 titles · 2 searches · 1 logo savedFetching artwork · 90%",
+    "Checking video files · 3 of 13Scanning library · 20%",
   ]);
   expect(container.textContent).toContain("TV Shows / 1 item");
   expect(container.textContent).not.toContain("TV Shows / 1 items");
-  expect(container.querySelector('[aria-label="Scanning Movies"]')?.hasAttribute("disabled")).toBe(true);
-  expect(container.querySelector('[aria-label="Scanning TV Shows"]')?.hasAttribute("disabled")).toBe(true);
+  expect(container.querySelector('[aria-label="Fetching artwork for Movies"]')?.hasAttribute("disabled")).toBe(true);
+  expect(container.querySelector('[aria-label="Scanning library for TV Shows"]')?.hasAttribute("disabled")).toBe(true);
   expect(container.querySelector('[aria-label="Scan Archive"]')?.hasAttribute("disabled")).toBe(false);
   expect(container.textContent).toContain("Scan complete: 3 files checked.");
 });

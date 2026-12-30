@@ -22,6 +22,13 @@ import { TvPageHeader, TvPageShell, tvPageMeta } from "@/components/tv/tv-page-h
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAndroidTvAccountAction } from "@/lib/android-bridge";
 import { routes } from "@/lib/routes";
+import {
+  scanActivityShortLabel,
+  scanDetailLabel,
+  scanPercent,
+  scanStatusLabel,
+  scanSubjectActivity,
+} from "@/lib/scan-activity";
 import { focusTvItem } from "@/lib/tv-focus";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { countLabel, titleCountLabel } from "@/lib/pluralize";
@@ -227,9 +234,10 @@ export function TvSettingsView() {
   const scanBusy = scanCount > 0 || scanningAll;
   const scanAllDisabled = !hasReadableLibrary || scanBusy;
   const scanAllLabel = scanCount > 0
-    ? scans.length === 1
-      ? `Scanning ${scans[0].libraryName}`
-      : `Scanning ${scans.length} libraries`
+    ? scanSubjectActivity(
+        scans[0].phase,
+        scans.length === 1 ? scans[0].libraryName : `${scans.length} libraries`,
+      )
     : scanningAll
       ? singleStartingLibrary
         ? `Starting ${singleStartingLibrary.name} scan`
@@ -241,7 +249,9 @@ export function TvSettingsView() {
           : "Scan all libraries";
   const scanAllDetail = scanCount > 0
     ? scans.length === 1
-      ? `${scans[0].message ?? "Scanning library"} · ${scans[0].progress}%`
+      ? scans[0].message
+        ? `${scans[0].message} · ${scanPercent(scans[0].progress)}%`
+        : scanStatusLabel(scans[0])
       : `${averageProgress}% overall · ${countLabel(scans.length, "scan")} in progress`
     : scanningAll
       ? singleStartingLibrary
@@ -254,7 +264,7 @@ export function TvSettingsView() {
           : `Check ${libraries.length} libraries for new movies and TV files`;
   const scanAllProgress = scanCount > 0 ? averageProgress : null;
   const scanAllCta = scanCount > 0
-    ? "Scanning"
+    ? scanActivityShortLabel(scans[0].phase)
     : scanningAll
       ? "Starting"
       : libraries.length === 1
@@ -349,6 +359,12 @@ export function TvSettingsView() {
             >
               {libraries.map((library) => {
                 const scan = scans.find((entry) => entry.libraryId === library.id);
+                const scanSubject = scan
+                  ? scanSubjectActivity(scan.phase, library.name)
+                  : null;
+                const scanShort = scan
+                  ? scanActivityShortLabel(scan.phase)
+                  : null;
                 const unavailable = !library.pathExists;
                 const isStarting = !unavailable && (bulkStarting || Boolean(starting[library.id]));
                 const isScanning = Boolean(scan) || isStarting;
@@ -360,7 +376,7 @@ export function TvSettingsView() {
                 const statusText = unavailable
                   ? "Folder unavailable — update it from a browser"
                   : scan
-                    ? `${scan.message ?? "Scanning library"} · ${progress ?? 0}%`
+                    ? scanDetailLabel(scan)
                     : isStarting
                       ? "Starting scan…"
                       : error
@@ -375,7 +391,7 @@ export function TvSettingsView() {
                     : "tv-library-card-status";
                 const meta = `${libraryTypeLabel(library)} · ${titleCountLabel(library.itemCount ?? 0)}`;
                 const ariaLabel = isScanning
-                  ? `${scan ? "Scanning" : "Starting scan for"} ${library.name}. ${statusText}`
+                  ? `${scanSubject ?? `Starting scan for ${library.name}`}. ${statusText}`
                   : unavailable
                     ? `${library.name} library folder is unavailable`
                     : `Scan ${library.name}. ${meta}. ${statusText}`;
@@ -412,7 +428,7 @@ export function TvSettingsView() {
                         ) : (
                           <RefreshCw />
                         )}
-                        {isScanning ? (scan ? "Scanning" : "Starting") : "Scan"}
+                        {isScanning ? (scan ? scanShort : "Starting") : "Scan"}
                       </span>
                     </span>
                     <span className={statusClass}>{statusText}</span>

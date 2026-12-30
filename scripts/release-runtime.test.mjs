@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  slotSupervisorPidsFromProcesses,
   gatewayRouteForState,
   nextSlotHealthState,
   resolveSlotRestartDelayMs,
@@ -40,6 +41,22 @@ describe("readConfigFields", () => {
       dataDir: "./state",
       transcodeCacheDir: "./data/custom-cache",
     });
+  });
+});
+
+describe("orphaned slot cleanup", () => {
+  it("finds a slot supervisor even after its status and lock files disappear", () => {
+    const root = "/opt/media";
+    const entries = [
+      { pid: 101, command: `node ${root}/scripts/slot-supervisor.mjs --root ${root} --slot green --api-port 8116` },
+      { pid: 102, command: `node ${root}/scripts/slot-supervisor.mjs --root ${root} --slot blue --api-port 8106` },
+      { pid: 103, command: `node /opt/other/scripts/slot-supervisor.mjs --root /opt/other --slot green` },
+      { pid: 104, command: "node server.js --slot green" },
+    ];
+
+    expect(slotSupervisorPidsFromProcesses("green", root, entries)).toEqual([101]);
+    expect(slotSupervisorPidsFromProcesses("blue", root, entries)).toEqual([102]);
+    expect(slotSupervisorPidsFromProcesses("green", "/opt/other", entries)).toEqual([103]);
   });
 });
 

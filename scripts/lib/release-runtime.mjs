@@ -221,6 +221,59 @@ export function isSlotSupervisorProcess(pid, slot = "") {
   return slot ? new RegExp(`--slot\\s+${slot}(?:\\s|$)`).test(command) : true;
 }
 
+function processListCommands() {
+  if (fs.existsSync("/proc")) {
+    const entries = [];
+    for (const name of fs.readdirSync("/proc")) {
+      if (!/^\d+$/.test(name)) continue;
+      try {
+        const command = fs
+          .readFileSync(`/proc/${name}/cmdline`, "utf8")
+          .replace(/\0/g, " ")
+          .trim();
+        if (command) entries.push({ pid: Number(name), command });
+      } catch {
+        // The process exited or is not readable by this service user.
+      }
+    }
+    return entries;
+  }
+
+  const result = spawnSync("ps", ["-eo", "pid=,args="], { encoding: "utf8" });
+  if (result.status !== 0 || !result.stdout) return [];
+  return result.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const match = line.match(/^(\d+)\s+(.+)$/);
+      return match ? { pid: Number(match[1]), command: match[2] } : null;
+    })
+    .filter(Boolean);
+}
+
+export function slotSupervisorPidsFromProcesses(slot, root, entries) {
+  if (!slot) return [];
+  const expectedRoot = root ? path.resolve(root) : "";
+  const slotPattern = new RegExp(`--slot\\s+${slot}(?:\\s|$)`);
+  const pids = [];
+  for (const entry of entries) {
+    if (entry.pid === process.pid || !slotPattern.test(entry.command)) continue;
+    if (!/slot-supervisor\.mjs/.test(entry.command)) continue;
+    if (expectedRoot) {
+      const rootMatch = entry.command.match(/--root\s+(.+?)(?=\s+--|$)/);
+      if (!rootMatch || path.resolve(rootMatch[1].trim()) !== expectedRoot) continue;
+    }
+    pids.push(entry.pid);
+  }
+  return [...new Set(pids)];
+}
+
+/** Find orphaned slot supervisors even when their status and lock files vanished. */
+export function findSlotSupervisorPids(slot, root = "") {
+  return slotSupervisorPidsFromProcesses(slot, root, processListCommands());
+}
+
 export function socketJsonRequest(socketPath, method, requestPath, timeoutMs = 2500) {
   return new Promise((resolve, reject) => {
     const req = http.request(

@@ -7,6 +7,7 @@ import {
   SLOT_NAMES,
   atomicWriteJson,
   ensureDir,
+  findSlotSupervisorPids,
   getGatewayStatus,
   getLiveSlotStatus,
   getSlotStatus,
@@ -304,10 +305,18 @@ async function waitForSlotReady(slot, entry, timeoutMs = 20_000) {
 
 async function stopSlot(slot) {
   const status = getSlotStatus(ROOT, slot);
-  const statusPid = Number(status?.pid || 0);
-  const pid = isSlotSupervisorProcess(statusPid, slot)
-    ? statusPid
-    : readSlotLockPid(ROOT, slot);
+  const supervisorPids = new Set(
+    [
+      Number(status?.pid || 0),
+      readSlotLockPid(ROOT, slot),
+      ...findSlotSupervisorPids(slot, ROOT),
+    ].filter(
+      (pid) =>
+        Number.isInteger(pid) &&
+        pid > 0 &&
+        isSlotSupervisorProcess(pid, slot),
+    ),
+  );
   const childPids = [status?.apiPid, status?.webPid]
     .map((value) => Number(value))
     .filter(
@@ -319,19 +328,22 @@ async function stopSlot(slot) {
           /packages\/server\/dist\/index\.js|standalone\/packages\/web\/server\.js/,
         ),
     );
-  if (pidAlive(pid)) {
-    try {
-      process.kill(pid, "SIGTERM");
-    } catch {
-      // already gone
-    }
-    for (let i = 0; i < 40; i++) {
-      if (!pidAlive(pid)) break;
-      await sleep(250);
-    }
-    if (pidAlive(pid)) {
+  if (supervisorPids.size > 0) {
+    for (const supervisorPid of supervisorPids) {
       try {
-        process.kill(pid, "SIGKILL");
+        process.kill(supervisorPid, "SIGTERM");
+      } catch {
+        // already gone
+      }
+    }
+    const deadline = Date.now() + 20_000;
+    while (Date.now() < deadline && [...supervisorPids].some((pid) => pidAlive(pid))) {
+      await sleep(200);
+    }
+    for (const supervisorPid of supervisorPids) {
+      if (!pidAlive(supervisorPid)) continue;
+      try {
+        process.kill(supervisorPid, "SIGKILL");
       } catch {
         // already gone
       }
