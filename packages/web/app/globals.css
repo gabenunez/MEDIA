@@ -752,6 +752,15 @@
     scroll-snap-align: start;
   }
 
+  /* The first/last Browse card grows slightly when focused. Keep that growth
+     inside the scroll clip while leaving the card aligned to the page gutter. */
+  .tv-ui .tv-home-browse-shelf .tv-scroll-row {
+    --tv-scroll-focus-inset: clamp(0.45rem, 0.7vw, 0.9rem);
+    margin-inline: calc(var(--tv-page-gutter) - var(--tv-scroll-focus-inset));
+    padding-inline: var(--tv-scroll-focus-inset);
+    scroll-padding-inline: var(--tv-scroll-focus-inset);
+  }
+
   :is(.tv-ui, .catalog-ui) .tv-page {
     padding-inline: var(--tv-page-gutter);
     padding-block: 1.5rem 2.25rem;

@@ -82,6 +82,19 @@ describe("TV living-room catalog scale", () => {
     expect(image).not.toMatch(/width:\s*89%/);
   });
 
+  it("keeps focused Browse cards inside the Home shelf scroll clip", () => {
+    const browseRow = extractCssBlock(css, ".tv-ui .tv-home-browse-shelf .tv-scroll-row {");
+    expect(browseRow).toMatch(/--tv-scroll-focus-inset:\s*clamp\(0\.45rem, 0\.7vw, 0\.9rem\)/);
+    expect(browseRow).toMatch(
+      /margin-inline:\s*calc\(var\(--tv-page-gutter\) - var\(--tv-scroll-focus-inset\)\)/,
+    );
+    expect(browseRow).toMatch(/padding-inline:\s*var\(--tv-scroll-focus-inset\)/);
+    expect(browseRow).toMatch(/scroll-padding-inline:\s*var\(--tv-scroll-focus-inset\)/);
+    expect(css.indexOf(".tv-ui .tv-home-browse-shelf .tv-scroll-row {")).toBeGreaterThan(
+      css.indexOf(":is(.tv-ui, .catalog-ui) .tv-row-section .tv-scroll-row {"),
+    );
+  });
+
   it("fits at least 10 posters in a 1080p TV row", () => {
     expect(tvRowPosterCount(1920)).toBeGreaterThanOrEqual(
       TV_LIVING_ROOM_LAYOUT.minRowPostersAt1080,
