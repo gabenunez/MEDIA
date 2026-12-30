@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.8-beta.11 — 2026-12-30
+
+> **Beta release.** Optional prerelease build.
+
+### Changes
+
+- **Release** — Require explicit approval to merge into main
+- Updates `AGENTS.md` so agents must not merge pull requests into `main` unless the user explicitly asks for a stable release. Cutting or publishing a beta is explicitly excluded as authorization to merge.
+
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
 ## 1.1.8-beta.10 - 2026-12-29
