@@ -13,6 +13,7 @@
 
 - `main` is protected. Never commit or push directly to `main`; create a working branch and open a pull request into `main`.
 - The protection applies to admins, and force pushes and branch deletion are blocked. Do not bypass or weaken it.
+- Never merge a pull request into `main` unless the user explicitly asks you to create a stable release. Cutting or publishing a beta does not authorize a merge into `main`. Leave other changes on their working branches or in open pull requests for the user to merge.
 - `beta` is the prerelease branch. Beta release commits and tags may be pushed directly to `beta` using the release workflow below.
 
 # Screenshots
