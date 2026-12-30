@@ -2,6 +2,26 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.8 - 2026-12-29
+
+> **Beta release.** Bitmap subtitles now render on Android TV, and posters fill their full card area on web and TV.
+
+### Android TV bitmap subtitles
+
+- Android TV app **1.5.63** (version code 79) fixes embedded PGS, VobSub, and DVB bitmap subtitle selection under Media3 1.6. Media3 wraps parsed tracks as `application/x-media3-cues` and keeps the original codec in `Format.codecs`, so the native selector now reads both places.
+- Selecting a bitmap track now applies the native Media3 override and displays the subtitle during playback, including files with many embedded PGS tracks.
+- Native playback diagnostics now record bitmap track discovery, selection results, and first bitmap cue delivery.
+
+### Poster artwork
+
+- Poster artwork rests at full frame size on web and TV, so rounded poster cards are completely covered without an inset border.
+- Focused artwork still animates and now zooms to 104% inside the clipped frame, keeping the poster, caption, and neighboring cards fixed.
+- Applies to poster images, episode stills, episode sprite art, and generated placeholders.
+
+Install Android TV app **1.5.63** for the bitmap subtitle fix. The poster fix is included in the web interface loaded by existing TV app versions.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.8`.
+
 ## 1.1.8-beta.7 - 2026-12-29
 
 > **Beta release.** The next-episode preview and auto-play now stay on the same correct episode.
