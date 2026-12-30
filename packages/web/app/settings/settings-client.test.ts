@@ -2,7 +2,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type AppSettings } from "@/lib/api";
-import { SettingsClient } from "./settings-client";
+import { SettingsClient, settingsPollDelayMs } from "./settings-client";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -33,10 +33,12 @@ vi.mock("@/components/alias-manager", () => ({
   AliasManager: () => "ALIAS_MANAGER_COMPONENT",
 }));
 vi.mock("@/components/playback-activity-settings", () => ({
-  PlaybackActivitySettings: () => "PLAYBACK_ACTIVITY_COMPONENT",
+  PlaybackActivitySettings: ({ active = true }: { active?: boolean }) =>
+    `PLAYBACK_ACTIVITY_COMPONENT:${active}`,
 }));
 vi.mock("@/components/background-jobs-settings", () => ({
-  BackgroundJobsSettings: () => "BACKGROUND_JOBS_COMPONENT",
+  BackgroundJobsSettings: ({ active = true }: { active?: boolean }) =>
+    `BACKGROUND_JOBS_COMPONENT:${active}`,
 }));
 vi.mock("@/components/settings-profile-entry", () => ({
   SettingsProfileEntry: () => "PROFILE_ENTRY_COMPONENT",
@@ -133,6 +135,9 @@ describe("SettingsClient Studio", () => {
       ]);
       expect(panels.map((panel) => panel.hidden)).toEqual([false, true, true, true]);
 
+      expect(container.textContent).toContain("PLAYBACK_ACTIVITY_COMPONENT:false");
+      expect(container.textContent).toContain("BACKGROUND_JOBS_COMPONENT:false");
+
       for (const marker of [
         "LIBRARY_MANAGER_COMPONENT",
         "DECK_MANAGER_COMPONENT",
@@ -160,6 +165,31 @@ describe("SettingsClient Studio", () => {
       expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim())
         .toBe("Playback");
       expect(window.location.pathname).toBe("/settings/playback/");
+      expect(container.textContent).toContain("PLAYBACK_ACTIVITY_COMPONENT:true");
+      expect(container.textContent).toContain("BACKGROUND_JOBS_COMPONENT:true");
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+
+
+  it("polls libraries quickly and backs off on other Studio tabs", () => {
+    expect(settingsPollDelayMs("libraries")).toBe(5_000);
+    expect(settingsPollDelayMs("playback")).toBe(30_000);
+    expect(settingsPollDelayMs("connections")).toBe(30_000);
+    expect(settingsPollDelayMs("system")).toBe(30_000);
+  });
+
+  it("defers Plex detection until the Connections tab opens", async () => {
+    const { container, root } = await renderSettings();
+    try {
+      expect(api.previewPlexImport).not.toHaveBeenCalled();
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>("#settings-tab-connections")!.click();
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      });
+      expect(api.previewPlexImport).toHaveBeenCalledOnce();
     } finally {
       await act(async () => root.unmount());
       container.remove();

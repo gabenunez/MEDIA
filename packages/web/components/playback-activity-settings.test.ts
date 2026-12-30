@@ -167,15 +167,15 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-async function renderPlaybackActivity() {
+async function renderPlaybackActivity(active = true) {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
   await act(async () => {
-    root.render(createElement(PlaybackActivitySettings));
+    root.render(createElement(PlaybackActivitySettings, { active }));
     await Promise.resolve();
   });
-  await vi.waitFor(() => expect(container.textContent).toContain("Owner Movie"));
+  if (active) await vi.waitFor(() => expect(container.textContent).toContain("Owner Movie"));
   return { container, root };
 }
 
@@ -191,6 +191,22 @@ describe("playbackActivityPollDelayMs", () => {
 });
 
 describe("PlaybackActivitySettings", () => {
+
+  it("does not poll while its hidden settings tab is inactive", async () => {
+    const { container, root } = await renderPlaybackActivity(false);
+    try {
+      expect(mocks.getPlaybackActivity).not.toHaveBeenCalled();
+      await act(async () => {
+        root.render(createElement(PlaybackActivitySettings, { active: true }));
+        await Promise.resolve();
+      });
+      await vi.waitFor(() => expect(mocks.getPlaybackActivity).toHaveBeenCalledOnce());
+      expect(container.textContent).toContain("Owner Movie");
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
   it("combines watch progress with profile and explicit transcoding status", async () => {
     const { container, root } = await renderPlaybackActivity();
     try {

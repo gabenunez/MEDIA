@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { PlaybackMarker } from "@media-app/shared";
 import { api, type StreamInfo } from "@/lib/api";
+import { startVisibilityAwarePolling } from "@/lib/visibility-poll";
 
 const MARKER_POLL_MS = 4_000;
 
@@ -39,10 +40,10 @@ export function usePlaybackMarkers(
   useEffect(() => {
     if (!streamInfo || streamInfo.id !== fileId || state.analyzed) return;
     let cancelled = false;
-    const load = () => {
-      void api.getPlaybackMarkers(fileId, type)
-        .then((next) => {
-          if (cancelled) return;
+    const stop = startVisibilityAwarePolling({
+      poll: async () => {
+        const next = await api.getPlaybackMarkers(fileId, type);
+        if (!cancelled) {
           setState((current) => ({
             fileId,
             // Stream metadata can expose embedded chapter markers before the
@@ -53,16 +54,14 @@ export function usePlaybackMarkers(
               : current.markers,
             analyzed: next.analyzed,
           }));
-        })
-        .catch(() => {
-          // Keep polling through transient server or network failures.
-        });
-    };
-    load();
-    const timer = window.setInterval(load, MARKER_POLL_MS);
+        }
+        return next.analyzed;
+      },
+      nextDelayMs: (analyzed, failed) => !failed && analyzed ? null : MARKER_POLL_MS,
+    });
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      stop();
     };
   }, [fileId, state.analyzed, streamInfo, type]);
 
