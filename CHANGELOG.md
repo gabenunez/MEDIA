@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.7 - 2026-12-29
+
+> **Beta release.** The next-episode preview and auto-play now stay on the same correct episode.
+
+### Next episode and metadata
+
+- Release filenames now take priority for episode titles. TMDB metadata is matched by title instead of copying episode N into file N, which fixes seasons where inserted specials shifted the whole season.
+- Existing offset titles, overviews, and stills are repaired during startup and library scans using the stored title and artwork pairs. Media detail responses apply the same alignment immediately.
+- The preview, auto-play, Home progress, and manual Play next action now share one canonical series order. Duplicate rows for the same episode number can no longer become the next episode.
+- The watch page loads fresh media details, clears the previous preview as soon as the episode changes, and rejects stale playback-ended events from the outgoing stream.
+- The native Android TV player now includes its playback epoch in ended events for future TV builds. The server and web fixes work with Android TV app **1.5.62**.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.7`.
+
 ## 1.1.8-beta.6 - 2026-12-29
 
 > **Beta release.** Refreshes Home faster without flashing stale content.
