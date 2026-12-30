@@ -149,7 +149,7 @@ export async function streamRoutes(
   markerDetector?: PlaybackMarkerDetector,
   hasWatchParty?: (type: "movie" | "episode", fileId: number) => boolean,
 ) {
-  const profiles = new ProfileService(db);
+  const profiles = new ProfileService(db, config.data_dir);
   async function canAccessRequestFile(
     request: FastifyRequest,
     fileId: number,
@@ -1151,8 +1151,9 @@ export async function subtitleRoutes(
   db: DatabaseInstance,
   subtitleService: SubtitleService,
   auth?: AuthService,
+  dataDir?: string,
 ) {
-  const profiles = new ProfileService(db);
+  const profiles = new ProfileService(db, dataDir);
   app.get<{
     Params: { id: string };
     Querystring: { offset?: string; sync?: string; castToken?: string };

@@ -36,7 +36,7 @@ export async function castRoutes(
   config: AppConfig,
   auth: AuthService,
 ) {
-  const profiles = new ProfileService(db);
+  const profiles = new ProfileService(db, config.data_dir);
 
   function requireSessionToken(request: Parameters<typeof auth.getSessionToken>[0]) {
     return auth.getSessionToken(request);

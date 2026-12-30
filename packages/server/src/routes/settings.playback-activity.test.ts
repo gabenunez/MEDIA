@@ -113,7 +113,7 @@ describe("playback activity settings route", () => {
       updatedAt,
     }).run();
 
-    const response = await app.inject("/api/settings/playback-activity");
+    const response = await app.inject({ url: "/api/settings/playback-activity", headers: { cookie: "media_profile=1" } });
 
     expect(response.statusCode).toBe(200);
     expect(response.headers["cache-control"]).toBe("private, no-store");
@@ -194,7 +194,7 @@ describe("playback activity settings route", () => {
       nowMs: now - PLAYBACK_PRESENCE_TTL_MS - 1_000,
     });
 
-    const response = await app.inject("/api/settings/playback-activity");
+    const response = await app.inject({ url: "/api/settings/playback-activity", headers: { cookie: "media_profile=1" } });
 
     expect(response.statusCode).toBe(200);
     expect(response.json().watchStatus.items).toEqual([
@@ -251,7 +251,7 @@ describe("playback activity settings route", () => {
       state: "paused",
     });
 
-    const response = await app.inject("/api/settings/playback-activity");
+    const response = await app.inject({ url: "/api/settings/playback-activity", headers: { cookie: "media_profile=1" } });
 
     expect(response.statusCode).toBe(200);
     expect(response.json().watchStatus.items).toEqual([
@@ -279,13 +279,13 @@ describe("playback activity settings route", () => {
       state: "paused",
     });
 
-    const open = await app.inject("/api/settings/playback-activity");
+    const open = await app.inject({ url: "/api/settings/playback-activity", headers: { cookie: "media_profile=1" } });
     expect(open.json().watchStatus.items).toEqual([
       expect.objectContaining({ title: "Owner Movie", playbackState: "paused" }),
     ]);
 
     playbackPresenceTracker.close("closed-session", 1);
-    const closed = await app.inject("/api/settings/playback-activity");
+    const closed = await app.inject({ url: "/api/settings/playback-activity", headers: { cookie: "media_profile=1" } });
     expect(closed.json().watchStatus.items).toEqual([]);
   });
 
@@ -356,7 +356,7 @@ describe("playback activity settings route", () => {
     });
     transcodeSessionTracker.markActive("movie-10-720p-0");
 
-    const owner = await app.inject("/api/settings/playback-activity");
+    const owner = await app.inject({ url: "/api/settings/playback-activity", headers: { cookie: "media_profile=1" } });
     expect(owner.statusCode).toBe(200);
     const ownerBody = owner.json();
     expect(ownerBody.watchStatus.profilesIncluded).toBe(true);

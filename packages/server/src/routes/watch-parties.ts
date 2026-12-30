@@ -75,10 +75,10 @@ function pruneGuests(party: Party, now: number): void {
   }
 }
 
-export async function watchPartyRoutes(app: FastifyInstance, db: DatabaseInstance) {
+export async function watchPartyRoutes(app: FastifyInstance, db: DatabaseInstance, dataDir?: string) {
   // Rooms are deliberately temporary and scoped to the serving API process.
   const rooms = new Map<string, Party>();
-  const profiles = new ProfileService(db);
+  const profiles = new ProfileService(db, dataDir);
   const expired = (party: Party, now = performance.now()) =>
     now - party.updatedAt >= HOST_EXPIRY_MS || now - party.createdAt >= MAX_PARTY_AGE_MS;
 

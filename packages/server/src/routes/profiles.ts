@@ -152,7 +152,7 @@ export async function profileRoutes(
   db: DatabaseInstance,
   config: AppConfig,
 ) {
-  const profileService = new ProfileService(db);
+  const profileService = new ProfileService(db, config.data_dir);
   const avatarService = new ProfileAvatarService(config.data_dir);
   const pinAttempts = new LoginRateLimiter(Date.now, 5, 15 * 60 * 1000);
 
@@ -221,7 +221,7 @@ export async function profileRoutes(
     return {
       profiles: list,
       currentProfileId: current?.id ?? null,
-      selected: Boolean(current && profileService.isSelected(request)),
+      selected: profileService.isSelected(request, current),
     };
   });
 
@@ -304,7 +304,7 @@ export async function profileRoutes(
         })
         .returning();
 
-      if (firstSetup || !profileService.isSelected(request)) {
+      if (firstSetup || !profileService.isSelected(request, actor)) {
         reply.header("Set-Cookie", profileService.cookieFor(created.id, request.protocol === "https"));
       }
       void revalidateCatalog();

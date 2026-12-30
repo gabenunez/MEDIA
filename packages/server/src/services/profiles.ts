@@ -1,3 +1,6 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import {
   and,
   desc,
@@ -31,6 +34,13 @@ import {
 } from "../db/schema.js";
 export const DEFAULT_PROFILE_ID = 1;
 const PROFILE_COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
+const PROFILE_SECRET_FILENAME = "profile_secret";
+const PROFILE_SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+interface ParsedProfileCookie {
+  id: number;
+  signed: boolean;
+}
 
 export type ProfileRecord = typeof profiles.$inferSelect;
 
@@ -76,24 +86,121 @@ export interface ProfileDetail extends ProfileSummary {
   exclusions: ProfileExclusionView[];
 }
 
-function readProfileCookie(request: FastifyRequest): number | null {
+function readProfileSecret(secretPath: string): Buffer | null {
+  try {
+    const existing = fs.readFileSync(secretPath, "utf-8").trim();
+    if (!/^[a-f0-9]{64}$/i.test(existing)) return null;
+    try {
+      fs.chmodSync(secretPath, 0o600);
+    } catch {
+      // Best effort on filesystems without POSIX modes.
+    }
+    return Buffer.from(existing, "hex");
+  } catch {
+    return null;
+  }
+}
+
+function loadOrCreateProfileSecret(dataDir?: string): Buffer | null {
+  if (!dataDir) return null;
+  const secretPath = path.join(dataDir, PROFILE_SECRET_FILENAME);
+  const existing = readProfileSecret(secretPath);
+  if (existing) return existing;
+
+  fs.mkdirSync(dataDir, { recursive: true });
+  const secret = crypto.randomBytes(32);
+  const temporary = path.join(
+    dataDir,
+    `${PROFILE_SECRET_FILENAME}.${crypto.randomBytes(8).toString("hex")}.tmp`,
+  );
+  fs.writeFileSync(temporary, secret.toString("hex"), { mode: 0o600, flag: "wx" });
+  try {
+    fs.renameSync(temporary, secretPath);
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
+  try {
+    fs.chmodSync(secretPath, 0o600);
+  } catch {
+    // Best effort on filesystems without POSIX modes.
+  }
+  return secret;
+}
+
+function profileSignature(profileId: number, secret: Buffer): string {
+  return crypto
+    .createHmac("sha256", secret)
+    .update(`media-profile:v1\0${profileId}`)
+    .digest("base64url");
+}
+
+export function profileCookieValue(profileId: number, secret: Buffer): string {
+  return `${profileId}.${profileSignature(profileId, secret)}`;
+}
+
+function readProfileCookie(
+  request: FastifyRequest,
+  secret: Buffer | null,
+): ParsedProfileCookie | null {
   const header = request.headers.cookie;
   if (!header) return null;
   for (const part of header.split(";")) {
     const [rawName, ...rest] = part.trim().split("=");
     if (rawName !== PROFILE_COOKIE) continue;
+    let value: string;
     try {
-      const parsed = Number.parseInt(decodeURIComponent(rest.join("=")), 10);
-      return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+      value = decodeURIComponent(rest.join("="));
     } catch {
       return null;
     }
+    if (/^[1-9]\d{0,9}$/.test(value)) {
+      const id = Number.parseInt(value, 10);
+      return Number.isSafeInteger(id) && id > 0 ? { id, signed: false } : null;
+    }
+    const match = /^([1-9]\d{0,9})\.([A-Za-z0-9_-]{43})$/.exec(value);
+    if (!match || !secret) return null;
+    const id = Number.parseInt(match[1]!, 10);
+    const signature = match[2]!;
+    if (!Number.isSafeInteger(id) || id <= 0 || !PROFILE_SIGNATURE_PATTERN.test(signature)) {
+      return null;
+    }
+    const expected = profileSignature(id, secret);
+    const actualBuffer = Buffer.from(signature);
+    const expectedBuffer = Buffer.from(expected);
+    if (
+      actualBuffer.length !== expectedBuffer.length ||
+      !crypto.timingSafeEqual(actualBuffer, expectedBuffer)
+    ) {
+      return null;
+    }
+    return { id, signed: true };
   }
   return null;
 }
 
-export function profileCookie(profileId: number, secure = false): string {
-  return `${PROFILE_COOKIE}=${profileId}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${PROFILE_COOKIE_MAX_AGE_SECONDS}${secure ? "; Secure" : ""}`;
+export function profileCookie(
+  profileId: number,
+  secure = false,
+  secret: Buffer | null = null,
+): string {
+  const value = secret ? profileCookieValue(profileId, secret) : String(profileId);
+  return `${PROFILE_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${PROFILE_COOKIE_MAX_AGE_SECONDS}${secure ? "; Secure" : ""}`;
+}
+
+function leastPrivilegedProfile(configured: ProfileRecord[]): ProfileRecord | null {
+  if (configured.length === 0) return null;
+  return [...configured].sort((left, right) => {
+    if (left.isChild !== right.isChild) return left.isChild ? -1 : 1;
+    if (left.isChild && right.isChild) {
+      if (left.hideUnrated !== right.hideUnrated) return left.hideUnrated ? -1 : 1;
+      const movie = movieRatingRank(left.movieRatingLimit) - movieRatingRank(right.movieRatingLimit);
+      if (movie !== 0) return movie;
+      const tv = tvRatingRank(left.tvRatingLimit) - tvRatingRank(right.tvRatingLimit);
+      if (tv !== 0) return tv;
+    }
+    const owner = (profile: ProfileRecord) => profile.id === DEFAULT_PROFILE_ID ? 1 : 0;
+    return owner(left) - owner(right) || left.id - right.id;
+  })[0] ?? null;
 }
 
 export function profileRatingSql(profile: ProfileRecord): SQL | undefined {
@@ -231,14 +338,24 @@ export function toPublicProfile(profile: ProfileRecord): PublicProfile {
 }
 
 export class ProfileService {
-  constructor(private readonly db: DatabaseInstance) {}
+  private readonly signingSecret: Buffer | null;
 
-  isSelected(request: FastifyRequest): boolean {
-    return readProfileCookie(request) !== null;
+  constructor(private readonly db: DatabaseInstance, dataDir?: string) {
+    this.signingSecret = loadOrCreateProfileSecret(dataDir);
+  }
+
+  isSelected(
+    request: FastifyRequest,
+    profile?: Pick<ProfileRecord, "id" | "pinHash"> | null,
+  ): boolean {
+    const cookie = readProfileCookie(request, this.signingSecret);
+    if (!cookie) return false;
+    if (cookie.signed) return !profile || profile.id === cookie.id;
+    return Boolean(profile && profile.id === cookie.id && !profile.pinHash);
   }
 
   cookieFor(profileId: number, secure = false): string {
-    return profileCookie(profileId, secure);
+    return profileCookie(profileId, secure, this.signingSecret);
   }
 
   async get(profileId: number): Promise<ProfileRecord | null> {
@@ -250,15 +367,21 @@ export class ProfileService {
   }
 
   async current(request: FastifyRequest): Promise<ProfileRecord> {
-    const requested = readProfileCookie(request);
-    const requestedProfile = requested !== null ? await this.get(requested) : null;
-    if (requestedProfile?.isConfigured) return requestedProfile;
+    const cookie = readProfileCookie(request, this.signingSecret);
+    const requestedProfile = cookie ? await this.get(cookie.id) : null;
+    if (
+      requestedProfile?.isConfigured &&
+      (cookie?.signed || !requestedProfile.pinHash)
+    ) {
+      return requestedProfile;
+    }
 
-    const configured = await this.db.query.profiles.findFirst({
+    const configured = await this.db.query.profiles.findMany({
       where: eq(profiles.isConfigured, true),
       orderBy: [profiles.id],
     });
-    if (configured) return configured;
+    const fallbackConfigured = leastPrivilegedProfile(configured);
+    if (fallbackConfigured) return fallbackConfigured;
     if (requestedProfile) return requestedProfile;
 
     const fallback = await this.get(DEFAULT_PROFILE_ID);

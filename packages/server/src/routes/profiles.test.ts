@@ -21,6 +21,7 @@ import type { ScannerService } from "../services/scanner.js";
 import type { ThemeService } from "../services/themes.js";
 import { hashPassword } from "../services/auth.js";
 import { playbackPresenceTracker } from "../services/playback-presence.js";
+import { ProfileService } from "../services/profiles.js";
 import { apiRoutes } from "./api.js";
 
 vi.mock("../services/page-revalidate.js", () => ({
@@ -104,6 +105,10 @@ describe("user profiles", () => {
     db.update(profiles).set({ isConfigured: true }).where(eq(profiles.id, 1)).run();
   }
 
+  function profileCookieHeader(profileId: number): string {
+    return new ProfileService(db, dir).cookieFor(profileId).split(";")[0]!;
+  }
+
   it("seeds a hidden fallback profile and migrates existing library data to it", async () => {
     const main = await db.query.profiles.findFirst({ where: eq(profiles.id, 1) });
     expect(main).toMatchObject({ name: "Main", isChild: false, isConfigured: false });
@@ -176,9 +181,11 @@ describe("user profiles", () => {
       { id: 3, name: "Kennedy", avatarColor: "violet", isChild: true },
     ]).run();
 
+    const ownerHeaders = { cookie: "media_profile=1" };
     const ownerRename = await app.inject({
       method: "PATCH",
       url: "/api/profiles/1",
+      headers: ownerHeaders,
       payload: { name: "Gabe" },
     });
     expect(ownerRename.statusCode).toBe(200);
@@ -186,6 +193,7 @@ describe("user profiles", () => {
     const ownerToChild = await app.inject({
       method: "PATCH",
       url: "/api/profiles/1",
+      headers: ownerHeaders,
       payload: { isChild: true },
     });
     expect(ownerToChild.statusCode).toBe(400);
@@ -194,6 +202,7 @@ describe("user profiles", () => {
     const ownerEditsAdult = await app.inject({
       method: "PATCH",
       url: "/api/profiles/2",
+      headers: ownerHeaders,
       payload: { name: "Bella Rose" },
     });
     expect(ownerEditsAdult.statusCode).toBe(200);
@@ -338,10 +347,12 @@ describe("user profiles", () => {
       avatarColor: "rose",
       isChild: false,
     }).run();
+    const ownerHeaders = { cookie: profileCookieHeader(1) };
 
     const missingPin = await app.inject({
       method: "PATCH",
       url: "/api/profiles/2",
+      headers: ownerHeaders,
       payload: { name: "Bella Rose" },
     });
     expect(missingPin.statusCode).toBe(403);
@@ -350,6 +361,7 @@ describe("user profiles", () => {
     const wrongPin = await app.inject({
       method: "PATCH",
       url: "/api/profiles/2",
+      headers: ownerHeaders,
       payload: { name: "Bella Rose", verifyPin: "0000" },
     });
     expect(wrongPin.statusCode).toBe(401);
@@ -358,6 +370,7 @@ describe("user profiles", () => {
     const saved = await app.inject({
       method: "PATCH",
       url: "/api/profiles/2",
+      headers: ownerHeaders,
       payload: { name: "Bella Rose", verifyPin: "1234" },
     });
     expect(saved.statusCode).toBe(200);
@@ -366,6 +379,7 @@ describe("user profiles", () => {
     const createWithoutPin = await app.inject({
       method: "POST",
       url: "/api/profiles",
+      headers: ownerHeaders,
       payload: { name: "Theo", isChild: true },
     });
     expect(createWithoutPin.statusCode).toBe(403);
@@ -374,6 +388,7 @@ describe("user profiles", () => {
     const created = await app.inject({
       method: "POST",
       url: "/api/profiles",
+      headers: ownerHeaders,
       payload: { name: "Theo", isChild: true, verifyPin: "1234" },
     });
     expect(created.statusCode).toBe(200);
@@ -631,6 +646,7 @@ describe("user profiles", () => {
     const hidden = await app.inject({
       method: "PUT",
       url: "/api/profiles/2/exclusions",
+      headers: { cookie: "media_profile=1" },
       payload: { mediaItemId: 2 },
     });
     expect(hidden.statusCode).toBe(200);
@@ -649,6 +665,78 @@ describe("user profiles", () => {
     expect(afterHide.json().results.map((item: { title: string }) => item.title)).toEqual([
       "G Movie",
     ]);
+  });
+
+  it("requires a signed cookie to enter a PIN-protected profile and defaults safely", async () => {
+    configureMainProfile();
+    db.update(profiles)
+      .set({ pinHash: hashPassword("1234") })
+      .where(eq(profiles.id, 1))
+      .run();
+    db.insert(profiles).values({
+      id: 2,
+      name: "Maya",
+      avatarColor: "amber",
+      isChild: true,
+      movieRatingLimit: "G",
+      tvRatingLimit: "TV-Y",
+      hideUnrated: true,
+    }).run();
+
+    const unsignedOwner = await app.inject({
+      method: "GET",
+      url: "/api/search?q=Movie",
+      headers: { cookie: "media_profile=1" },
+    });
+    expect(unsignedOwner.json().results.map((item: { title: string }) => item.title)).toEqual([
+      "G Movie",
+    ]);
+
+    const tampered = await app.inject({
+      method: "GET",
+      url: "/api/search?q=Movie",
+      headers: { cookie: `media_profile=1.${"A".repeat(43)}` },
+    });
+    expect(tampered.json().results.map((item: { title: string }) => item.title)).toEqual([
+      "G Movie",
+    ]);
+
+    const beforeChoice = await app.inject({ method: "GET", url: "/api/profiles" });
+    expect(beforeChoice.json()).toMatchObject({
+      currentProfileId: 2,
+      selected: false,
+    });
+
+    const switched = await app.inject({
+      method: "POST",
+      url: "/api/profiles/1/switch",
+      payload: { pin: "1234" },
+    });
+    expect(switched.statusCode).toBe(200);
+    const signedCookie = String(switched.headers["set-cookie"]).split(";")[0]!;
+    expect(signedCookie).toMatch(/^media_profile=1\.[A-Za-z0-9_-]{43}$/);
+
+    const ownerSearch = await app.inject({
+      method: "GET",
+      url: "/api/search?q=Movie",
+      headers: { cookie: signedCookie },
+    });
+    expect(ownerSearch.json().results.map((item: { title: string }) => item.title)).toEqual([
+      "G Movie",
+      "PG Movie",
+      "R Movie",
+      "Unrated Movie",
+    ]);
+
+    const selected = await app.inject({
+      method: "GET",
+      url: "/api/profiles",
+      headers: { cookie: signedCookie },
+    });
+    expect(selected.json()).toMatchObject({ currentProfileId: 1, selected: true });
+    if (process.platform !== "win32") {
+      expect(fs.statSync(path.join(dir, "profile_secret")).mode & 0o777).toBe(0o600);
+    }
   });
 
   it("shows unrated titles when the child profile turns off hide-unrated", async () => {
@@ -761,9 +849,11 @@ describe("user profiles", () => {
       hideUnrated: true,
     }).run();
 
+    const ownerHeaders = { cookie: "media_profile=1" };
     const saveMain = await app.inject({
       method: "POST",
       url: "/api/watch-progress",
+      headers: ownerHeaders,
       payload: { itemType: "movie", itemId: 10, positionMs: 5_000, durationMs: 60_000 },
     });
     expect(saveMain.statusCode).toBe(200);
@@ -775,7 +865,7 @@ describe("user profiles", () => {
     });
     expect(saveChild.statusCode).toBe(200);
 
-    const mainMedia = await app.inject({ method: "GET", url: "/api/media/1" });
+    const mainMedia = await app.inject({ method: "GET", url: "/api/media/1", headers: ownerHeaders });
     const childMedia = await app.inject({
       method: "GET",
       url: "/api/media/1",
@@ -795,6 +885,7 @@ describe("user profiles", () => {
     await app.inject({
       method: "POST",
       url: "/api/favorites",
+      headers: ownerHeaders,
       payload: { mediaItemId: 2 },
     });
     const childFavorites = await app.inject({
@@ -810,7 +901,7 @@ describe("user profiles", () => {
       headers: { cookie: "media_profile=2" },
       payload: { mediaItemId: 1 },
     });
-    const mainFavorites = await app.inject({ method: "GET", url: "/api/favorites" });
+    const mainFavorites = await app.inject({ method: "GET", url: "/api/favorites", headers: ownerHeaders });
     const childFavoritesAfter = await app.inject({
       method: "GET",
       url: "/api/favorites",
@@ -835,9 +926,11 @@ describe("user profiles", () => {
       hideUnrated: true,
     }).run();
 
+    const ownerHeaders = { cookie: "media_profile=1" };
     const ownerPaused = await app.inject({
       method: "PUT",
       url: "/api/playback-presence/owner-session-123",
+      headers: ownerHeaders,
       payload: { itemType: "movie", itemId: 10, state: "paused" },
     });
     expect(ownerPaused.statusCode).toBe(200);
@@ -860,6 +953,7 @@ describe("user profiles", () => {
     const wrongProfileUpdate = await app.inject({
       method: "PUT",
       url: "/api/playback-presence/child-session-456",
+      headers: ownerHeaders,
       payload: { itemType: "movie", itemId: 10, state: "paused" },
     });
     expect(wrongProfileUpdate.statusCode).toBe(409);
@@ -867,6 +961,7 @@ describe("user profiles", () => {
     const wrongProfileClose = await app.inject({
       method: "DELETE",
       url: "/api/playback-presence/child-session-456",
+      headers: ownerHeaders,
     });
     expect(wrongProfileClose.statusCode).toBe(200);
     expect(wrongProfileClose.json()).toEqual({ success: true, closed: false });

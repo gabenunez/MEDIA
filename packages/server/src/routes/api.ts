@@ -106,7 +106,7 @@ export async function apiRoutes(
   fanart: FanartArtworkService,
   pendingDownloads?: PendingDownloadsService,
 ) {
-  const profiles = new ProfileService(db);
+  const profiles = new ProfileService(db, config.data_dir);
   await profileRoutes(app, db, config);
 
   const logoFor = async (item: { id: number; type: "movie" | "tv"; tmdbId: number | null }) => {

@@ -42,6 +42,7 @@
     ],
     "overrides": {
       "light-my-request": "6.6.0",
+      "minimatch": "11.0.25",
       "esbuild": ">=0.25.12",
       "content-disposition": "2.0.1"
     }

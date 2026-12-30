@@ -126,7 +126,7 @@ export async function subtitleSearchRoutes(
 ) {
   const openSubtitles = new OpenSubtitlesService(configManager);
   const wyzie = new WyzieService(configManager);
-  const profiles = new ProfileService(db);
+  const profiles = new ProfileService(db, configManager.get().data_dir);
   const downloadGrants = new SubtitleDownloadGrantStore();
 
   async function canAccessFile(

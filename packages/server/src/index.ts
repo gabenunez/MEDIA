@@ -43,6 +43,7 @@ import {
 import { getHardwareAcceleration } from "./utils/hardware-acceleration.js";
 import { ProfileService } from "./services/profiles.js";
 import { isSlotActive } from "./services/runtime-activity.js";
+import { isChildBlockedApiPath } from "./utils/api-authorization.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -66,7 +67,7 @@ async function main() {
   const themes = new ThemeService(db, configManager, metadata);
   const fanart = new FanartArtworkService(config, metadata);
   const auth = new AuthService(configManager, db);
-  const profiles = new ProfileService(db);
+  const profiles = new ProfileService(db, config.data_dir);
 
   const app = Fastify({
     trustProxy: TRUSTED_PROXIES,
@@ -177,20 +178,6 @@ async function main() {
     }
   });
 
-  const isChildBlockedApiPath = (pathname: string, method: string): boolean => {
-    if (pathname === "/api/updates/apply" || pathname === "/api/updates/progress") return true;
-    if (pathname === "/api/background-jobs") return true;
-    if (pathname.startsWith("/api/settings")) return true;
-    if (pathname.startsWith("/api/metadata/")) return true;
-    if (/^\/api\/profiles\/\d+\/switch$/.test(pathname)) return false;
-    if (/^\/api\/profiles(?:\/\d+)?(?:\/|$)/.test(pathname) && method !== "GET") return true;
-    if (/^\/api\/profiles\/\d+\/exclusions/.test(pathname)) return true;
-    if (/^\/api\/media\/\d+\/match$/.test(pathname) && method === "POST") return true;
-    if (/^\/api\/libraries(?:\/|$)/.test(pathname) && method !== "GET") return true;
-    if (/^\/api\/decks(?:\/|$)/.test(pathname) && method !== "GET") return true;
-    return false;
-  };
-
   app.addHook("onRequest", async (request, reply) => {
     if (request.method === "OPTIONS") return;
     const pathname = request.url.split("?")[0] ?? request.url;
@@ -211,7 +198,7 @@ async function main() {
   });
 
   await authRoutes(app, auth, configManager);
-  const hasWatchParty = await watchPartyRoutes(app, db);
+  const hasWatchParty = await watchPartyRoutes(app, db, config.data_dir);
   await apiRoutes(app, db, config, scanner, metadata, themes, fanart, pendingDownloads);
   await settingsRoutes(app, db, configManager, scanner, metadata, themes, aliases);
   await updateRoutes(app, configManager);
@@ -219,7 +206,7 @@ async function main() {
   await castRoutes(app, db, config, auth);
   await streamRoutes(app, db, config, thumbnailBackfill, fanart, auth, markerDetector, hasWatchParty);
   await subtitleSearchRoutes(app, db, configManager, subtitles);
-  await subtitleRoutes(app, db, subtitles, auth);
+  await subtitleRoutes(app, db, subtitles, auth, config.data_dir);
 
   const apiOnly = process.env.MEDIA_API_ONLY === "1";
   const webOut = getWebOutPath();
