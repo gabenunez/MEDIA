@@ -37,6 +37,39 @@ class NativeEmbeddedSubtitleSelectionTest {
     }
 
     @Test
+    fun mapsMedia3WrappedBitmapCodecsByOriginalCodec() {
+        val wrapped = arrayOf(
+            Format.Builder()
+                .setSampleMimeType(MimeTypes.APPLICATION_MEDIA3_CUES)
+                .setCodecs(MimeTypes.TEXT_SSA)
+                .build(),
+            Format.Builder()
+                .setSampleMimeType(MimeTypes.APPLICATION_MEDIA3_CUES)
+                .setCodecs(MimeTypes.APPLICATION_PGS)
+                .build(),
+            Format.Builder()
+                .setSampleMimeType(MimeTypes.APPLICATION_MEDIA3_CUES)
+                .setCodecs(MimeTypes.APPLICATION_VOBSUB)
+                .build(),
+            Format.Builder()
+                .setSampleMimeType(MimeTypes.APPLICATION_MEDIA3_CUES)
+                .setCodecs(MimeTypes.APPLICATION_DVBSUBS)
+                .build(),
+        )
+        val wrappedGroup = Tracks.Group(
+            TrackGroup(*wrapped),
+            false,
+            IntArray(wrapped.size) { C.FORMAT_HANDLED },
+            BooleanArray(wrapped.size),
+        )
+
+        assertEquals(1, NativeEmbeddedSubtitleSelection.find(listOf(wrappedGroup), 0)?.trackIndex)
+        assertEquals(2, NativeEmbeddedSubtitleSelection.find(listOf(wrappedGroup), 1)?.trackIndex)
+        assertEquals(3, NativeEmbeddedSubtitleSelection.find(listOf(wrappedGroup), 2)?.trackIndex)
+        assertNull(NativeEmbeddedSubtitleSelection.find(listOf(wrappedGroup), 3))
+    }
+
+    @Test
     fun refusesUnsupportedOrMissingBitmapTracks() {
         val supported = Tracks.Group(
             TrackGroup(formats[1], formats[2], formats[3]),
