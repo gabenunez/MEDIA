@@ -752,6 +752,15 @@
     scroll-snap-align: start;
   }
 
+  /* The first/last Browse card grows slightly when focused. Keep that growth
+     inside the scroll clip while leaving the card aligned to the page gutter. */
+  .tv-ui .tv-home-browse-shelf .tv-scroll-row {
+    --tv-scroll-focus-inset: clamp(0.45rem, 0.7vw, 0.9rem);
+    margin-inline: calc(var(--tv-page-gutter) - var(--tv-scroll-focus-inset));
+    padding-inline: var(--tv-scroll-focus-inset);
+    scroll-padding-inline: var(--tv-scroll-focus-inset);
+  }
+
   :is(.tv-ui, .catalog-ui) .tv-page {
     padding-inline: var(--tv-page-gutter);
     padding-block: 1.5rem 2.25rem;
@@ -1321,7 +1330,7 @@
 
   /* Shared control surfaces; TV choice markers are separate from focus. */
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-nav,
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button,
+  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button:not(.watch-skip-button),
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-chip,
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-card {
     border-style: solid;
@@ -1337,7 +1346,7 @@
     background-color: transparent;
   }
 
-  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button {
+  :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button:not(.watch-skip-button) {
     background-color: hsl(var(--muted) / 0.65);
     color: hsl(var(--foreground));
   }
@@ -5108,17 +5117,17 @@
     background-color: var(--tv-control-focus-bg);
   }
 
-  .tv-ui [data-tv-item]:not(:where(.tv-poster-link, .tv-media-episode, [data-tv-watch-scrub], input, textarea)) {
+  .tv-ui [data-tv-item]:not(:where(.tv-poster-link, .tv-media-episode, [data-tv-watch-scrub], .watch-skip-button, input, textarea)) {
     scale: var(--tv-control-rest-scale);
     transition: var(--tv-control-transition);
   }
 
-  .tv-ui [data-tv-item][data-tv-focused]:not(:where(.tv-poster-link, .tv-media-episode, [data-tv-watch-scrub], input, textarea)) {
+  .tv-ui [data-tv-item][data-tv-focused]:not(:where(.tv-poster-link, .tv-media-episode, [data-tv-watch-scrub], .watch-skip-button, input, textarea)) {
     /* Set the final size immediately so the D-pad reveal uses that size. */
     scale: 1;
   }
 
-  .tv-ui [data-tv-item][data-tv-focused]:is(.tv-focus-nav, .tv-focus-button, .tv-focus-chip, .tv-focus-card, .tv-episode-action):not(:where(.tv-media-episode, [data-tv-watch-scrub])) {
+  .tv-ui [data-tv-item][data-tv-focused]:is(.tv-focus-nav, .tv-focus-button, .tv-focus-chip, .tv-focus-card, .tv-episode-action):not(:where(.tv-media-episode, [data-tv-watch-scrub], .watch-skip-button)) {
     background-color: var(--tv-control-focus-bg);
     color: var(--tv-control-focus-text);
   }

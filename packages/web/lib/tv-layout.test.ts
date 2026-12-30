@@ -82,6 +82,19 @@ describe("TV living-room catalog scale", () => {
     expect(image).not.toMatch(/width:\s*89%/);
   });
 
+  it("keeps focused Browse cards inside the Home shelf scroll clip", () => {
+    const browseRow = extractCssBlock(css, ".tv-ui .tv-home-browse-shelf .tv-scroll-row {");
+    expect(browseRow).toMatch(/--tv-scroll-focus-inset:\s*clamp\(0\.45rem, 0\.7vw, 0\.9rem\)/);
+    expect(browseRow).toMatch(
+      /margin-inline:\s*calc\(var\(--tv-page-gutter\) - var\(--tv-scroll-focus-inset\)\)/,
+    );
+    expect(browseRow).toMatch(/padding-inline:\s*var\(--tv-scroll-focus-inset\)/);
+    expect(browseRow).toMatch(/scroll-padding-inline:\s*var\(--tv-scroll-focus-inset\)/);
+    expect(css.indexOf(".tv-ui .tv-home-browse-shelf .tv-scroll-row {")).toBeGreaterThan(
+      css.indexOf(":is(.tv-ui, .catalog-ui) .tv-row-section .tv-scroll-row {"),
+    );
+  });
+
   it("fits at least 10 posters in a 1080p TV row", () => {
     expect(tvRowPosterCount(1920)).toBeGreaterThanOrEqual(
       TV_LIVING_ROOM_LAYOUT.minRowPostersAt1080,
@@ -272,6 +285,8 @@ describe("web skip intro active prompt", () => {
       css,
       ".watch-skip-prompt--tv .watch-skip-button[data-tv-focused],",
     );
+    expect(focused).toMatch(/background:\s*hsl\(var\(--watch-skip-accent-hsl\)\)/);
+    expect(focused).toMatch(/color:\s*hsl\(var\(--watch-skip-accent-ink-hsl\)\)/);
     expect(focused).toMatch(/0 0 0 0\.16em #051413/);
     expect(focused).toMatch(/0 0 0 0\.34em hsl\(var\(--watch-skip-accent-hsl\)\)/);
     expect(focused).toMatch(/0 0 1\.8em hsl\(var\(--watch-skip-accent-hsl\) \/ 0\.36\)/);
@@ -282,6 +297,21 @@ describe("web skip intro active prompt", () => {
     );
     expect(reset).toMatch(/box-shadow:\s*none !important/);
     expect(css).not.toContain(".tv-ui [data-tv-item]:is(:focus, [data-tv-focused]) {");
+  });
+
+  it("keeps the TV Skip theme surface out of generic TV focus paint rules", () => {
+    expect(css).toContain(
+      ":is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button:not(.watch-skip-button) {",
+    );
+    expect(css).toContain(
+      ".tv-ui [data-tv-item][data-tv-focused]:is(.tv-focus-nav, .tv-focus-button, .tv-focus-chip, .tv-focus-card, .tv-episode-action):not(:where(.tv-media-episode, [data-tv-watch-scrub], .watch-skip-button)) {",
+    );
+    expect(css).toContain(
+      ".tv-ui [data-tv-item]:not(:where(.tv-poster-link, .tv-media-episode, [data-tv-watch-scrub], .watch-skip-button, input, textarea)) {",
+    );
+    expect(css).toContain(
+      ".tv-ui [data-tv-item][data-tv-focused]:not(:where(.tv-poster-link, .tv-media-episode, [data-tv-watch-scrub], .watch-skip-button, input, textarea)) {",
+    );
   });
 
   it("shows the destination time on web while leaving the TV rest state intact", () => {
