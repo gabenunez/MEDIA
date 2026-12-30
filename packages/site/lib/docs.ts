@@ -88,14 +88,14 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "Can I see the progress of background analysis?",
     answer:
-      "Yes. Open Settings → Playback → Background jobs to see live progress for IntroDB lookups, queued movie credits, episode credits, season intros, and timeline preview sprites. IntroDB runs as the first pass across the library with up to five lookups in parallel, then unresolved titles move into sequential local analysis. Each job shows completed and total counts, the title currently being processed and its stage, and whether work is waiting for playback to finish. Completed work is stored in the catalog database, so regular installs and Docker volumes resume only unfinished or changed files after a restart or upgrade. Background analysis resumes automatically once streaming stops.",
+      "Yes. Open Settings → Playback → Background jobs to see live progress for IntroDB lookups, queued movie credits, episode credits, season intros, and timeline preview sprites. IntroDB runs as the first pass across the library with up to five lookups in parallel, then unresolved titles move into sequential local analysis. Each job shows completed and total counts, the title currently being processed and its stage, and whether work is waiting for playback to finish. Completed work is stored in the catalog database, so regular installs and Docker volumes resume only unfinished or changed files after a restart or upgrade. Background analysis resumes automatically once streaming stops. The progress dashboard refreshes only while visible and backs off when jobs are idle.",
   },
   {
     id: "playback-sessions",
     category: "Playback",
     question: "Can I see what is currently being watched or transcoding?",
     answer:
-      "Open Settings → Playback → Playback sessions to see playback open across profiles together with live HLS encoding. Browser and Android TV watch pages report whether they are Playing or Paused while open, so a paused title stays visible on its device. Each row shows its profile when profiles are configured, watch percentage, time left, last heartbeat, and whether it is Transcoding, Remuxing · not transcoding, or Not transcoding. Active encodes also show quality, audio selection, burned subtitles, CPU or hardware encoder, progress, elapsed time, and fallback details, with Stop controls for one session or all active sessions. Only Owner and Adult profiles can open this view.",
+      "Open Settings → Playback → Playback sessions to see playback open across profiles together with live HLS encoding. Browser and Android TV watch pages report whether they are Playing or Paused while open, so a paused title stays visible on its device. Each row shows its profile when profiles are configured, watch percentage, time left, last heartbeat, and whether it is Transcoding, Remuxing · not transcoding, or Not transcoding. Active encodes also show quality, audio selection, burned subtitles, CPU or hardware encoder, progress, elapsed time, and fallback details, with Stop controls for one session or all active sessions. Only Owner and Adult profiles can open this view. The dashboard refreshes faster while playback or encoding is active and pauses while the browser is hidden.",
   },
   {
     id: "naming",

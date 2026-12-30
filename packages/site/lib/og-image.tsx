@@ -345,7 +345,7 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.8-beta.10", label: "Matched download art and cleaner TV focus", color: colors.lime },
+    { version: "v1.1.8-beta.12", label: "Less background polling and smoother subtitles", color: colors.lime },
     { version: "v1.1.7", label: "TV playback + subtitle search", color: colors.cyanSoft },
     { version: "v1.1.6", label: "Deeper 4K buffer on Android TV", color: colors.cyan }
   ];

@@ -1,15 +1,31 @@
 # Changelog
 
-## 1.1.8-beta.11 — 2026-12-30
-
-> **Beta release.** Optional prerelease build.
-
-### Changes
-
-- **Release** — Require explicit approval to merge into main
-- Updates `AGENTS.md` so agents must not merge pull requests into `main` unless the user explicitly asks for a stable release. Cutting or publishing a beta is explicitly excluded as authorization to merge.
-
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
+
+## 1.1.8-beta.12 - 2026-12-30
+
+> **Beta release.** Less background polling and smoother subtitle rendering on web and TV.
+
+### Performance
+
+- Settings Studio no longer polls hidden Playback or Background Jobs panels. Top-level settings refresh every 5 seconds only on Libraries, back off to 30 seconds on other tabs, and pause while the browser is hidden.
+- Background jobs poll every 2.5 seconds while running, 5 seconds while waiting, and 15 seconds when idle. Playback sessions keep their active and idle cadence.
+- Added a shared visibility-aware poller that prevents overlapping requests, resumes immediately when the page returns, and stops loops that have completed.
+- Playback marker polling and Android TV cast availability now pause in hidden tabs and avoid overlapping requests.
+- The web subtitle overlay no longer rerenders React every 100 ms when the active cue set has not changed, and it stops its 100 ms poll while hidden.
+- The site release fallback test now derives the expected version from `CHANGELOG.md`, preventing future release bumps from breaking CI.
+
+No Android TV app update is required. Android TV app **1.5.63** loads the updated web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.12`.
+
+## 1.1.8-beta.11 - 2026-12-30
+
+> **Beta release.** Repository workflow guidance now keeps merges into `main` behind explicit stable-release approval.
+
+### Repository workflow
+
+- Updated `AGENTS.md` so agents do not merge pull requests into `main` unless the user explicitly requests a stable release. Cutting or publishing a beta does not authorize a `main` merge.
 
 ## 1.1.8-beta.10 - 2026-12-29
 

@@ -101,7 +101,7 @@ Completed IntroDB checks and local marker results are stored per file in the cat
 
 ## Background job progress
 
-Open **Settings → Playback → Background jobs** to see live progress for background media work. IntroDB lookups run as the first pass for every title with up to five HTTP lookups in parallel, then unresolved movie credits, episode credits, and season intros enter the sequential local queue. The dashboard polls the server every few seconds and shows:
+Open **Settings → Playback → Background jobs** to see live progress for background media work. IntroDB lookups run as the first pass for every title with up to five HTTP lookups in parallel, then unresolved movie credits, episode credits, and season intros enter the sequential local queue. The dashboard refreshes every few seconds while visible and running, backs off when idle, and pauses in hidden tabs. It shows:
 
 - IntroDB lookup progress across movies and episodes, followed by movie credits, episode credits, and season intro counts for the remaining local work.
 - Progress survives restarts and upgrades on both regular installs and Docker volumes, so completed work is not thrown away by application updates.
@@ -113,7 +113,7 @@ Background work pauses while a stream is active and resumes automatically after 
 
 ## Playback activity dashboard
 
-Open **Settings → Playback → Playback sessions** to see open playback across profiles together with live HLS activity. The dashboard polls the server every three seconds and shows:
+Open **Settings → Playback → Playback sessions** to see open playback across profiles together with live HLS activity. The dashboard refreshes every three seconds while playback or encoding is active, backs off when idle, and pauses in hidden tabs. It shows:
 
 - Browser and Android TV watch pages that are open across configured profiles, including paused playback, newest heartbeat first, with an explicit Playing or Paused label and the profile badge when profiles exist. Open titles appear even before their first saved progress row.
 - Watch percentage, time left, next-episode state, poster artwork, and last heartbeat for each title. Titles without saved progress start at 0%.
