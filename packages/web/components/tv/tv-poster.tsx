@@ -107,6 +107,7 @@ export const TvPoster = memo(function TvPoster({
           src={imageUrl}
           alt=""
           fill
+          data-tv-artwork=""
           priority={priority}
           loading={loading}
           quality={TV_LIST_IMAGE_QUALITY}

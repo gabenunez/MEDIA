@@ -26,7 +26,7 @@ it("keeps column alignment when focus scaling changes neighboring bounds", () =>
     box(0, 152, 200, 140), box(210, 152, 200, 140), box(420, 152, 200, 140),
     box(0, 304, 200, 140), box(210, 304, 200, 140),
   ];
-  // Focused cards render at scale(1); resting neighbors render around scale(.96).
+  // Focus styles can change rendered bounds inside the fixed grid slots.
   items[0].getBoundingClientRect = () => new DOMRect(0, 0, 200, 140);
   items[1].getBoundingClientRect = () => new DOMRect(214, 2.8, 192, 134.4);
   items[2].getBoundingClientRect = () => new DOMRect(424, 2.8, 192, 134.4);
