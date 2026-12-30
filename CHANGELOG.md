@@ -2,9 +2,23 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.9 - 2026-12-29
+
+> **Beta release.** Poster artwork now fills every rounded card completely, including posters whose aspect ratio differs from the 2:3 frame.
+
+### Poster artwork
+
+- Switched every poster image to `object-cover`, so web and TV catalog cards, home shelves, and Continue Watching fill the full rounded frame without muted pillarbox or letterbox bars.
+- Removed the unused `artworkFit` and `fillArtwork` branches. Focus zoom still expands the artwork inside the clipped frame without moving the card or its caption.
+- Added a regression test that rejects `object-contain` and the old fit branches returning to poster cards.
+
+No Android TV app update is required. Android TV app **1.5.63** loads the updated web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.9`.
+
 ## 1.1.8-beta.8 - 2026-12-29
 
-> **Beta release.** Bitmap subtitles now render on Android TV, and posters fill their full card area on web and TV.
+> **Beta release.** Bitmap subtitles now render on Android TV, and the inset border around poster frames is removed.
 
 ### Android TV bitmap subtitles
 
@@ -14,11 +28,11 @@
 
 ### Poster artwork
 
-- Poster artwork rests at full frame size on web and TV, so rounded poster cards are completely covered without an inset border.
-- Focused artwork still animates and now zooms to 104% inside the clipped frame, keeping the poster, caption, and neighboring cards fixed.
+- The poster frame now rests at full size on web and TV instead of shrinking to expose an inset border.
+- Focused artwork zooms to 104% inside the clipped frame, keeping the poster, caption, and neighboring cards fixed.
 - Applies to poster images, episode stills, episode sprite art, and generated placeholders.
 
-Install Android TV app **1.5.63** for the bitmap subtitle fix. The poster fix is included in the web interface loaded by existing TV app versions.
+Install Android TV app **1.5.63** for the bitmap subtitle fix. The remaining full-card poster fit is fixed in v1.1.8-beta.9.
 
 Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.8`.
 
