@@ -347,7 +347,7 @@ describe("web desktop max-width container", () => {
     expect(row).not.toMatch(/mask-image:/);
   });
 
-  it("fills rounded poster frames without an inset border and keeps the default artwork uncropped", () => {
+  it("fills rounded poster frames completely at rest and during focus zoom", () => {
     const poster = readFileSync(path.join(webRoot, "components/tv/tv-poster.tsx"), "utf8");
     const continuePoster = readFileSync(path.join(webRoot, "components/catalog/continue-poster.tsx"), "utf8");
     const continueView = readFileSync(path.join(webRoot, "components/catalog/continue-view.tsx"), "utf8");
@@ -361,10 +361,12 @@ describe("web desktop max-width container", () => {
     expect(poster).not.toContain("rounded-[11px]");
     expect(poster).not.toContain("rounded-[7px]");
     expect(poster).not.toContain("poster-shadow");
-    expect(poster).toContain('artworkFit = "contain"');
-    expect(poster).toContain('artworkFit === "cover" ? "object-cover" : "object-contain"');
-    expect(continuePoster).toContain('artworkFit={fillArtwork ? "cover" : "contain"}');
-    expect(continueView).toContain("fillArtwork");
+    expect(poster).toContain('className="object-cover"');
+    expect(poster).not.toContain("object-contain");
+    expect(poster).not.toContain("artworkFit");
+    expect(continuePoster).not.toContain("artworkFit");
+    expect(continuePoster).not.toContain("fillArtwork");
+    expect(continueView).not.toContain("fillArtwork");
     expect(css.match(/--tv-art-rest-scale:\s*1;/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(css.match(/--tv-art-focus-scale:\s*1\.04;/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(css).toMatch(/\[data-tv-item\][^{]*:is\(\.tv-poster-art, \.tv-episode-still\) > \[data-tv-artwork\]\s*\{[^}]*scale:\s*var\(--tv-art-rest-scale\);/);

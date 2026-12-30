@@ -31,8 +31,6 @@ interface TvPosterProps {
   priority?: boolean;
   /** Catalog grids use larger posters; the home spotlight shelf uses wide artwork. */
   layout?: "row" | "grid" | "landscape";
-  /** Continue Watching cards use cover so landscape stills fill the portrait grid. */
-  artworkFit?: "contain" | "cover";
   homeShelf?: boolean;
   onOpen?: (mediaId: number) => void;
 }
@@ -45,7 +43,6 @@ export const TvPoster = memo(function TvPoster({
   subtitle,
   priority = false,
   layout = "row",
-  artworkFit = "contain",
   homeShelf = false,
   onOpen,
 }: TvPosterProps) {
@@ -124,7 +121,7 @@ export const TvPoster = memo(function TvPoster({
               ? "(min-width: 1920px) 11rem, 9rem"
               : "(min-width: 3200px) and (min-height: 1600px) 11rem, (min-width: 1920px) 7.5rem, 7rem"
           }
-          className={artworkFit === "cover" ? "object-cover" : "object-contain"}
+          className="object-cover"
           onError={() => setFailedImageUrl(imageUrl ?? null)}
         />
       ) : (
