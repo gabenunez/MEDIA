@@ -351,9 +351,12 @@ describe("web desktop max-width container", () => {
     const poster = readFileSync(path.join(webRoot, "components/tv/tv-poster.tsx"), "utf8");
     const continuePoster = readFileSync(path.join(webRoot, "components/catalog/continue-poster.tsx"), "utf8");
     const continueView = readFileSync(path.join(webRoot, "components/catalog/continue-view.tsx"), "utf8");
+    const mediaView = readFileSync(path.join(webRoot, "components/tv/views/media-view.tsx"), "utf8");
+    const placeholder = readFileSync(path.join(webRoot, "components/media-art-placeholder.tsx"), "utf8");
     expect(poster).toContain("useHighResolutionArtwork()");
     expect(poster).not.toContain("onTvHome && (hasAndroidUhdDisplay()");
     expect(poster).toContain("tv-poster-art relative overflow-hidden bg-muted");
+    expect(poster).toContain('data-tv-artwork=""');
     expect(poster).not.toContain("inset-[1px]");
     expect(poster).not.toContain("rounded-[11px]");
     expect(poster).not.toContain("rounded-[7px]");
@@ -362,10 +365,14 @@ describe("web desktop max-width container", () => {
     expect(poster).toContain('artworkFit === "cover" ? "object-cover" : "object-contain"');
     expect(continuePoster).toContain('artworkFit={fillArtwork ? "cover" : "contain"}');
     expect(continueView).toContain("fillArtwork");
-    expect(css.match(/--tv-art-rest-scale:\s*0\.96;/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
-    expect(css).toContain("scale: var(--tv-art-rest-scale);");
-    expect(css).toMatch(/\[data-tv-focused\][^{]*:is\(\.tv-poster-art, \.tv-episode-still\)\s*\{[^}]*scale:\s*1;/);
-    expect(css).not.toContain("--tv-art-rest-scale: 0.935");
+    expect(css.match(/--tv-art-rest-scale:\s*1;/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(css.match(/--tv-art-focus-scale:\s*1\.04;/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(css).toMatch(/\[data-tv-item\][^{]*:is\(\.tv-poster-art, \.tv-episode-still\) > \[data-tv-artwork\]\s*\{[^}]*scale:\s*var\(--tv-art-rest-scale\);/);
+    expect(css).toMatch(/\[data-tv-focused\][^{]*:is\(\.tv-poster-art, \.tv-episode-still\) > \[data-tv-artwork\]\s*\{[^}]*scale:\s*var\(--tv-art-focus-scale\);/);
+    expect(css).toMatch(/\.catalog-ui \[data-tv-item\]:is\(:hover, :focus-visible\) :is\(\.tv-poster-art, \.tv-episode-still\) > \[data-tv-artwork\]\s*\{[^}]*scale:\s*var\(--tv-art-focus-scale\);/);
+    expect(mediaView.match(/data-tv-artwork=""/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(placeholder).toContain('data-tv-artwork=""');
+    expect(css).not.toMatch(/--tv-art-rest-scale:\s*0\.9/);
   });
 
   it("keeps TV catalog geometry full-width", () => {
