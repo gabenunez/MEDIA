@@ -13,8 +13,8 @@ export function BrandLogo({
     <Image
       src="/media-logo.svg"
       alt={alt}
-      width={860}
-      height={232}
+      width={744}
+      height={170}
       priority={priority}
       unoptimized
       className={className}

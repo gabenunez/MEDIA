@@ -71,7 +71,7 @@ function loadWordmark() {
 function Brand({ wordmark }: { wordmark: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-      <img src={wordmark} alt="MEDIA!" width={192} height={52} style={{ marginLeft: -13 }} />
+      <img src={wordmark} alt="MEDIA!" width={175} height={40} />
       {IS_BETA ? (
         <div
           style={{

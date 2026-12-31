@@ -79,7 +79,7 @@ body:has(.pairing-page) .site-footer { display: none; }
   align-items: center;
   min-height: 44px;
 }
-.brand-logo { width: auto; height: 40px; }
+.brand-logo { width: auto; height: 30px; }
 .brand-lockup { display: inline-flex; align-items: center; gap: 10px; }
 .beta-badge {
   display: inline-flex;
@@ -528,7 +528,7 @@ body:has(.pairing-page) .site-footer { display: none; }
 
 @media (max-width: 560px) {
   .container { width: calc(100% - 36px); }
-  .brand-logo { height: 38px; }
+  .brand-logo { height: 28px; }
   .principles-grid, .docs-guide-grid { grid-template-columns: 1fr; }
   .footer-links { grid-template-columns: repeat(2, minmax(110px, 1fr)); }
   .site-footer-bottom { align-items: flex-start; flex-direction: column; justify-content: center; padding-block: 14px; }
