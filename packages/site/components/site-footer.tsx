@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { Github } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { AGENT_GUIDE_PATH } from "@/lib/agent-guide";
 import { GITHUB_BLOB, GITHUB_ISSUES, GITHUB_REPO, IS_BETA } from "@/lib/content";
@@ -14,6 +14,9 @@ export function SiteFooter() {
             Your movies and shows, on the server you already run.
             {IS_BETA ? " Currently in open beta." : null}
           </p>
+          <a className="footer-github" href={GITHUB_REPO}>
+            <Github aria-hidden="true" /> GitHub
+          </a>
         </div>
         <nav className="footer-links" aria-label="Footer navigation">
           <div>
@@ -27,7 +30,6 @@ export function SiteFooter() {
           </div>
           <div>
             <p className="footer-heading">Project</p>
-            <a href={GITHUB_REPO}>GitHub <ArrowUpRight aria-hidden="true" /></a>
             <a href={GITHUB_ISSUES}>Issues</a>
             <a href={`${GITHUB_BLOB}/CONTRIBUTING.md`}>Contributing</a>
             <a href={`${GITHUB_BLOB}/SECURITY.md`}>Security</a>
