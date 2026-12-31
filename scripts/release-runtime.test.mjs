@@ -3,6 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  acquireLockDir,
+  readLockPid,
+  readSlotLockPid,
+  releaseLockDir,
   slotSupervisorPidsFromProcesses,
   gatewayRouteForState,
   nextSlotHealthState,
@@ -57,6 +61,55 @@ describe("orphaned slot cleanup", () => {
     expect(slotSupervisorPidsFromProcesses("green", root, entries)).toEqual([101]);
     expect(slotSupervisorPidsFromProcesses("blue", root, entries)).toEqual([102]);
     expect(slotSupervisorPidsFromProcesses("green", "/opt/other", entries)).toEqual([103]);
+  });
+});
+
+describe("release lock ownership", () => {
+  it("replaces stale and partial lock directories atomically", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-lock-"));
+    dirs.push(dir);
+    const lockDir = path.join(dir, "blue.lock");
+
+    fs.mkdirSync(lockDir);
+    expect(acquireLockDir(lockDir, { isOwnerAlive: () => false })).toEqual({
+      acquired: true,
+      ownerPid: process.pid,
+    });
+    expect(readLockPid(lockDir)).toBe(process.pid);
+    expect(releaseLockDir(lockDir)).toBe(true);
+    expect(fs.existsSync(lockDir)).toBe(false);
+
+    fs.mkdirSync(lockDir);
+    fs.writeFileSync(path.join(lockDir, "pid"), "999999\n");
+    expect(acquireLockDir(lockDir, { isOwnerAlive: () => false }).acquired).toBe(true);
+    expect(readLockPid(lockDir)).toBe(process.pid);
+    expect(releaseLockDir(lockDir)).toBe(true);
+  });
+
+  it("does not displace a live owner and only releases its own lock", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-lock-live-"));
+    dirs.push(dir);
+    const lockDir = path.join(dir, "green.lock");
+    fs.mkdirSync(lockDir);
+    fs.writeFileSync(path.join(lockDir, "pid"), "4242\n");
+
+    expect(acquireLockDir(lockDir, { isOwnerAlive: () => true })).toEqual({
+      acquired: false,
+      ownerPid: 4242,
+    });
+    expect(readLockPid(lockDir)).toBe(4242);
+    expect(releaseLockDir(lockDir, process.pid)).toBe(false);
+    expect(fs.existsSync(lockDir)).toBe(true);
+  });
+
+  it("treats missing or malformed slot lock pid files as stale", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-slot-lock-"));
+    dirs.push(dir);
+    const lockDir = path.join(dir, "data/.deploy/slots/blue.lock");
+    fs.mkdirSync(lockDir, { recursive: true });
+    expect(readSlotLockPid(dir, "blue")).toBe(0);
+    fs.writeFileSync(path.join(lockDir, "pid"), "not-a-pid\n");
+    expect(readSlotLockPid(dir, "blue")).toBe(0);
   });
 });
 

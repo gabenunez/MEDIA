@@ -27,6 +27,10 @@ while [[ "$stopping" -eq 0 ]]; do
   code=$?
   child_pid=""
   [[ "$stopping" -eq 1 ]] && break
+  if [[ "$code" -eq 0 ]]; then
+    echo "MEDIA! runtime exited cleanly; another supervisor may be active" >&2
+    break
+  fi
   echo "MEDIA! runtime exited (code $code); restarting in 1s" >&2
   sleep 1
 done
