@@ -220,6 +220,50 @@ describe("SubtitleSearchDialog TV fallback", () => {
     }
   });
 
+  it("focuses and reveals results without waiting for animation frames", async () => {
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    mocks.searchSubtitles.mockResolvedValue({
+      results: weakResults,
+      context: {
+        title: "Dance Moms: A New Era",
+        type: "episode",
+        seasonNumber: 1,
+        episodeNumber: 7,
+      },
+    });
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(SubtitleSearchDialog, {
+          open: true,
+          onClose: vi.fn(),
+          fileId: 4589,
+          type: "episode",
+          opensubtitlesConfigured: true,
+          wyzieConfigured: true,
+          onDownloaded: vi.fn(),
+          tv: true,
+        }));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      await vi.waitFor(() => {
+        expect(container.querySelectorAll(".tv-subtitle-search-result")).toHaveLength(2);
+      });
+      const resultButtons = container.querySelectorAll<HTMLButtonElement>(
+        ".tv-subtitle-search-result",
+      );
+      expect(mocks.focusTvItem).toHaveBeenCalledWith(resultButtons[0]);
+      expect(container.querySelector<HTMLElement>(".tv-subtitle-search-results")?.scrollTop).toBe(0);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
   it("uses the profile language for subtitle search by default", async () => {
     mocks.searchSubtitles.mockResolvedValue({ results: weakResults });
     const container = document.createElement("div");

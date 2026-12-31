@@ -2874,13 +2874,6 @@ export function TvWatchView() {
   }, [audioMenuOpen, subtitleMenuOpen, subtitleAppearanceOpen, qualityMenuOpen]);
 
   useEffect(() => {
-    if (!subtitleSearchOpen) return;
-    requestAnimationFrame(() => {
-      focusFirstWatchMenuItem();
-    });
-  }, [subtitleSearchOpen]);
-
-  useEffect(() => {
     if (!error) return;
     requestAnimationFrame(() => {
       const first = document.querySelector<HTMLElement>("[data-tv-watch-error] [data-tv-item]");

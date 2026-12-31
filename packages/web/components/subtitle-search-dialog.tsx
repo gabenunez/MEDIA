@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { ChevronDown, Download, Languages, Loader2, Search, X } from "lucide-react";
 import {
   api,
@@ -320,32 +320,30 @@ export function SubtitleSearchDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, onlineSearchConfigured, profileLanguage]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !tv) return;
 
-    requestAnimationFrame(() => {
-      if (languagePickerOpen) {
-        const selected = languagePickerRef.current?.querySelector<HTMLElement>(
-          "[data-tv-item][data-tv-selected]",
-        ) ?? languagePickerRef.current?.querySelector<HTMLElement>("[data-tv-item]");
-        if (selected) {
-          focusTvItem(selected);
-          return;
-        }
-      }
-      if (loading && languageButtonRef.current) {
-        focusTvItem(languageButtonRef.current);
+    if (languagePickerOpen) {
+      const selected = languagePickerRef.current?.querySelector<HTMLElement>(
+        "[data-tv-item][data-tv-selected]",
+      ) ?? languagePickerRef.current?.querySelector<HTMLElement>("[data-tv-item]");
+      if (selected) {
+        focusTvItem(selected);
         return;
       }
-      if (results.length > 0 && firstResultRef.current) {
-        if (resultsScrollRef.current) resultsScrollRef.current.scrollTop = 0;
-        focusTvItem(firstResultRef.current);
-        return;
-      }
-      if (!focusFirstWatchMenuItem()) {
-        if (closeButtonRef.current) focusTvItem(closeButtonRef.current);
-      }
-    });
+    }
+    if (loading && languageButtonRef.current) {
+      focusTvItem(languageButtonRef.current);
+      return;
+    }
+    if (results.length > 0 && firstResultRef.current) {
+      if (resultsScrollRef.current) resultsScrollRef.current.scrollTop = 0;
+      focusTvItem(firstResultRef.current);
+      return;
+    }
+    if (!focusFirstWatchMenuItem()) {
+      if (closeButtonRef.current) focusTvItem(closeButtonRef.current);
+    }
   }, [open, tv, onlineSearchConfigured, results, loading, languagePickerOpen]);
 
   const handleDownload = async (result: SubtitleSearchResult) => {
