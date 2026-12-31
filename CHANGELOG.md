@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.21 - 2026-12-31
+
+> **Beta release.** Android TV subtitle search now keeps every result card visible with consistent spacing, including on 720p screens.
+
+### TV subtitle search
+
+- Subtitle result lists no longer use whole-row edge hiding. Cards that cross the drawer edge stay rendered instead of leaving blank gaps or a single visible card.
+- Result cards now use a fixed 6px gap with no rest-state shrink, so changing focus no longer changes the spacing between cards.
+- Short Android TV viewports up to 400px tall use the compact search layout with reduced header, control, and result padding. Two complete result cards stay visible at 720p while scrolling.
+- Added regression coverage for list visibility, gap and scale rules, and the compact short-screen layout.
+
+No Android TV app update is required. Android TV app **1.5.64** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.21`.
+
 ## 1.1.8-beta.20 - 2026-12-31
 
 > **Beta release.** Android TV now uses its UHD buffer path for cropped scope 4K, HLS startup no longer races with delayed stop requests, and server logs stay compact.
