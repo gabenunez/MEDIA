@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { IS_BETA } from "@/lib/content";
 
@@ -17,9 +16,7 @@ export function SiteHeader() {
           <Link href="/plex/">Switch from Plex</Link>
           <Link href="/changelog/">Changelog</Link>
         </nav>
-        <Link className="button button-primary nav-install" href="/install/">
-          Install <ArrowRight aria-hidden="true" />
-        </Link>
+        <Link className="nav-install" href="/install/">Install</Link>
       </div>
     </header>
   );
