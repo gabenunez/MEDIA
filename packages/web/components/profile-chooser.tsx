@@ -12,7 +12,9 @@ import {
 import { useProfiles } from "@/components/profile-provider";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { TvSpatialNav } from "@/components/tv/tv-spatial-nav";
+import { TvProfileSignupDialog } from "@/components/tv-profile-signup";
 import { focusTvItem } from "@/lib/tv-focus";
+import { invalidateApiCache } from "@/lib/api-cache";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { useTvMode } from "@/lib/tv-mode";
 import { routes } from "@/lib/routes";
@@ -28,7 +30,7 @@ export function ProfileChooser({
 }) {
   const router = useRouter();
   const isTv = useTvMode();
-  const { profiles, currentProfile, selected, switchProfile } = useProfiles();
+  const { profiles, currentProfile, selected, switchProfile, upsertProfile } = useProfiles();
   const containerRef = useRef<HTMLDivElement>(null);
   const pinInputRef = useRef<HTMLInputElement>(null);
   const [pinProfile, setPinProfile] = useState<UserProfile | null>(null);
@@ -36,8 +38,12 @@ export function ProfileChooser({
   const [pinError, setPinError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [addProfileOpen, setAddProfileOpen] = useState(false);
 
   const canManage = Boolean(currentProfile && !currentProfile.isChild);
+  const firstProfile = profiles.length === 0;
+  const canAddProfile = canManage || (isTv && firstProfile);
+  const modalOpen = Boolean(pinProfile || addProfileOpen);
 
   useEffect(() => {
     if (!isTv) return;
@@ -70,7 +76,7 @@ export function ProfileChooser({
       await api.getHome().catch(() => undefined);
       setPinProfile(null);
       setPin("");
-      if (mode === "page" || (selected && profile.id === currentProfile?.id)) {
+      if (isTv || mode === "page" || (selected && profile.id === currentProfile?.id)) {
         router.replace(routes.home());
       }
     } catch (err) {
@@ -96,9 +102,10 @@ export function ProfileChooser({
   }
 
   function handleAddProfile() {
-    if (!canManage) return;
+    if (!canAddProfile) return;
     if (isTv) {
-      setNotice("Manage profiles from MEDIA! in a web browser.");
+      setNotice(null);
+      setAddProfileOpen(true);
       return;
     }
     if (profiles.length > 1 && !selected) {
@@ -106,6 +113,13 @@ export function ProfileChooser({
       return;
     }
     router.push(routes.profiles());
+  }
+
+  function handleProfileCreated(profile: UserProfile, pinValue?: string) {
+    upsertProfile(profile);
+    invalidateApiCache();
+    setAddProfileOpen(false);
+    void enterProfile(profile, pinValue);
   }
 
   const chooser = (
@@ -125,8 +139,8 @@ export function ProfileChooser({
       <div className="relative mx-auto flex min-h-full w-full max-w-6xl flex-col px-5 py-6 sm:px-8 lg:px-10">
         <header
           className="flex items-center justify-between gap-4"
-          inert={pinProfile ? true : undefined}
-          aria-hidden={pinProfile ? true : undefined}
+          inert={modalOpen ? true : undefined}
+          aria-hidden={modalOpen ? true : undefined}
         >
           <div className="flex items-center gap-2.5">
             <span className="inline-flex h-9 items-center text-2xl font-black tracking-[-0.08em]">
@@ -153,8 +167,8 @@ export function ProfileChooser({
 
         <main
           className={cn("flex flex-1 flex-col items-center justify-center", isTv ? "py-2" : "py-8")}
-          inert={pinProfile ? true : undefined}
-          aria-hidden={pinProfile ? true : undefined}
+          inert={modalOpen ? true : undefined}
+          aria-hidden={modalOpen ? true : undefined}
         >
           <p className={cn("font-extrabold uppercase tracking-[0.2em] text-primary", isTv ? "text-[9px]" : "text-[11px]")}>
             {isTv ? "MEDIA!" : "Profiles"}
@@ -214,7 +228,7 @@ export function ProfileChooser({
               );
             })}
 
-            {canManage ? (
+            {canAddProfile ? (
               <button
                 type="button"
                 data-tv-item={isTv ? "" : undefined}
@@ -230,9 +244,15 @@ export function ProfileChooser({
                 <span className={cn("grid place-items-center rounded-2xl bg-muted/75 text-muted-foreground shadow-[inset_0_0_0_1px_rgba(210,239,234,0.1)]", isTv ? "h-10 w-10" : "h-14 w-14")}>
                   <Plus className={isTv ? "h-5 w-5" : "h-6 w-6"} aria-hidden="true" />
                 </span>
-                <span className={cn("font-semibold text-foreground/85", isTv ? "mt-2 text-xs" : "mt-3 text-sm")}>Add profile</span>
+                <span className={cn("font-semibold text-foreground/85", isTv ? "mt-2 text-xs" : "mt-3 text-sm")}>
+                  {isTv && firstProfile ? "Create profile" : "Add profile"}
+                </span>
                 <span className={cn("text-muted-foreground", isTv ? "mt-0.5 text-[9px]" : "mt-1 text-[10px]")}>
-                  {isTv ? "Set up on web" : "Family member or guest"}
+                  {isTv
+                    ? firstProfile
+                      ? "Become the Owner"
+                      : "New household profile"
+                    : "Family member or guest"}
                 </span>
               </button>
             ) : null}
@@ -330,6 +350,15 @@ export function ProfileChooser({
             </div>
           </form>
         </div>
+      ) : null}
+
+      {addProfileOpen ? (
+        <TvProfileSignupDialog
+          profiles={profiles}
+          actor={currentProfile}
+          onCancel={() => setAddProfileOpen(false)}
+          onCreated={handleProfileCreated}
+        />
       ) : null}
     </div>
   );
