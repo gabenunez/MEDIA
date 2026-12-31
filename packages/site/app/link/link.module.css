@@ -37,13 +37,9 @@
 }
 
 .brand {
-  color: var(--text);
-  font-size: 1.55rem;
-  font-weight: 900;
-  letter-spacing: -0.055em;
+  width: auto;
+  height: 38px;
 }
-
-.brand span { color: var(--lime); }
 
 .secureBadge {
   display: inline-flex;

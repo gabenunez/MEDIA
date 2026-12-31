@@ -71,11 +71,8 @@ h1 { text-wrap: balance; }
   flex: none;
   align-items: center;
   min-height: 44px;
-  font-size: 1.4rem;
-  font-weight: 900;
-  letter-spacing: -0.055em;
 }
-.brand span { color: var(--lime); }
+.brand-logo { width: auto; height: 44px; }
 .brand-lockup { display: inline-flex; align-items: center; gap: 10px; }
 .beta-badge {
   display: inline-flex;
@@ -654,7 +651,7 @@ h1 { text-wrap: balance; }
   .site-header-inner { min-height: auto; align-items: flex-start; flex-direction: column; gap: 2px; padding: 8px 0 4px; }
   .site-nav { gap: 4px 14px; justify-content: flex-start; }
   .site-nav a { min-height: 36px; font-size: 0.8rem; }
-  .brand { font-size: 1.24rem; }
+  .brand-logo { height: 38px; }
   .principles-grid, .docs-guide-grid { grid-template-columns: 1fr; }
   .footer-links { grid-template-columns: repeat(2, minmax(110px, 1fr)); }
   .site-footer-bottom { align-items: flex-start; flex-direction: column; justify-content: center; padding-block: 14px; }

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { BrandLogo } from "@/components/brand-logo";
 import {
   MAX_PAIR_HOST_CHARS,
   MAX_PAIR_PASSWORD_CHARS,
@@ -181,7 +182,7 @@ export function PairPageClient() {
       <div className={styles.glow} aria-hidden="true" />
       <section className={styles.card} aria-labelledby="pair-heading">
         <div className={styles.brandRow}>
-          <span className={styles.brand}>MEDIA<span>!</span></span>
+          <BrandLogo alt="MEDIA!" className={styles.brand} priority />
           <span className={styles.secureBadge}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3m-9 0h8a2 2 0 0 1 2 2v7H6v-7a2 2 0 0 1 2-2Z" /></svg>
             Encrypted pairing
