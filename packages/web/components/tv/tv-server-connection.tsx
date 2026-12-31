@@ -21,6 +21,7 @@ import {
   nextServerRetryDelayMs,
   reportServerUnreachable,
   SERVER_RECONNECTED_EVENT,
+  shouldShowServerOutage,
   shouldReloadAfterReconnect,
   subscribeServerConnection,
   type ServerConnectionSnapshot,
@@ -177,7 +178,7 @@ function nextConnectionOverlayItem(
 export function TvServerUnreachableOverlay() {
   const isTv = useTvMode();
   const { snapshot, checking, retryNow } = useServerConnectionState();
-  const visible = isTv && snapshot.status === "unreachable";
+  const visible = isTv && shouldShowServerOutage(snapshot);
   const retryRef = useRef<HTMLButtonElement>(null);
   const [openAccountMenu, setOpenAccountMenu] = useState<(() => void) | undefined>();
 
