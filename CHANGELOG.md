@@ -2,6 +2,33 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.16 - 2026-12-30
+
+> **Beta release.** TV subtitle search and 4K playback are more reliable, and every profile can now choose its own default language.
+
+### Playback
+
+- Android TV now keeps 4K retries on the direct source stream instead of requesting an HLS transcode.
+- 4K transcoding is offered only when the active hardware encoder passes a real 4K encode probe. A failed 4K hardware encode no longer falls back to CPU encoding.
+- Native TV audio switches now stay selected when playback rebuilds after a retry, quality change, or subtitle burn-in.
+- Downloading a subtitle from TV search now selects it immediately, and the subtitle list refreshes without racing back to the previous track.
+
+### Profiles and languages
+
+- Each profile now has a default language selector during onboarding and in profile settings. Existing profiles default to English.
+- MEDIA! uses the profile language to choose the best available audio track on web and Android TV, while keeping direct-compatible audio on TV.
+- Subtitle search uses the profile language for its initial request. Both the server and client restrict returned results to the selected language.
+- The subtitle search language field is now a readable language picker. Android TV uses a D-pad friendly grid with language names, and selecting a language reruns the search immediately.
+
+### Reliability
+
+- TV subtitle search results remain visible and focusable even when the whole result list is taller than the drawer.
+- Library scanning is hardened against stalls and crashes, and pending episode cards use deterministic ordering.
+
+No Android TV app update is required. Android TV app **1.5.63** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.16`.
+
 ## 1.1.8-beta.15 - 2026-12-30
 
 > **Beta release.** Large TV downloads stay grouped together, activity messages name the work accurately, and cached pages no longer flash another profile.
