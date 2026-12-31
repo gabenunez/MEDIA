@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
+import { normalizeLanguageCode } from "@media-app/shared";
 import type { DatabaseInstance } from "../db/index.js";
 import type { ConfigManager } from "../config.js";
 import type { SubtitleService } from "../services/subtitles.js";
@@ -195,11 +196,20 @@ export async function subtitleSearchRoutes(
       return reply.status(404).send({ error: "File not found" });
     }
     const currentProfile = await profiles.current(request);
-    const languages = (
+    const rawLanguages = (
       request.query.languages?.trim() ||
       currentProfile.defaultLanguage ||
       "en"
     ).slice(0, 80);
+    const selectedLanguages = new Set(
+      rawLanguages
+        .split(",")
+        .map((language) => normalizeLanguageCode(language))
+        .filter((language): language is NonNullable<typeof language> => language !== null),
+    );
+    const languages = selectedLanguages.size > 0
+      ? [...selectedLanguages].join(",")
+      : rawLanguages;
 
     const osConfigured = openSubtitles.isConfigured();
     const wyzieConfigured = wyzie.isConfigured();
@@ -332,7 +342,11 @@ export async function subtitleSearchRoutes(
 
     const profile = await profiles.current(request);
     const videoProbe = merged.length ? await probeFile(context.filePath).catch(() => null) : null;
-    const results = rankSubtitleSearchResults(merged, {
+    const matchingLanguage = merged.filter((result) => {
+      const code = normalizeLanguageCode(result.language);
+      return code !== null && selectedLanguages.has(code);
+    });
+    const results = rankSubtitleSearchResults(matchingLanguage, {
       filePath: context.filePath,
       fps: videoProbe?.fps,
     }).map((result) => {
