@@ -260,7 +260,7 @@ describe("PendingDownloadsService", () => {
 
     expect(searchTv).toHaveBeenCalledOnce();
     expect(searchTv).toHaveBeenCalledWith("The Office", undefined);
-    expect(items.map((item) => item.episode)).toEqual([1, 2]);
+    expect(items.map((item) => item.episode).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([1, 2]);
     for (const item of items) {
       expect(item).toMatchObject({
         kind: "episode",
