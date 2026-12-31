@@ -2,6 +2,22 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.10-beta.4 - 2026-12-31
+
+> **Beta release.** Android TV now supports quick profile sign-up, and PIN unlocks go straight to Home.
+
+### TV profiles
+
+- **Add profile** on Android TV now opens a D-pad friendly form instead of directing viewers to the web app. The form covers name, color, Owner, Adult, or Kids permissions, optional profile PINs, and current-profile PIN confirmation when required.
+- The TV Profiles page can create the first Owner profile. Owner profiles can create Adult or Kids profiles, and non-owner adults can create Kids profiles.
+- Creating a profile selects it automatically and opens Home. Successful PIN unlocks now always route to Home, including when the TV opened from a non-Home URL.
+- The compact dialog keeps every control visible without scrolling at 720p and 1080p.
+- Added regression coverage for TV PIN routing, first Owner sign-up, Adult and Kids sign-up, validation, and current-profile PIN confirmation.
+
+No Android TV app update is required. Android TV app **1.5.66** loads the updated web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.10-beta.4`.
+
 ## 1.1.10-beta.3 - 2026-12-31
 
 > **Beta release.** Server updates are now limited to the server Owner, and the encrypted TV pairing page fits cleanly on phones.
