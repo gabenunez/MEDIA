@@ -3,7 +3,8 @@
   display: grid;
   place-items: center;
   min-height: 100vh;
-  padding: clamp(24px, 5vw, 64px) 20px clamp(48px, 7vw, 88px);
+  min-height: 100dvh;
+  padding: clamp(16px, 4vw, 32px) 20px;
   overflow: hidden;
 }
 
@@ -317,6 +318,53 @@
   stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+@media (max-width: 420px) {
+  .card {
+    padding: 20px;
+    border-radius: 24px;
+  }
+
+  .brandRow {
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .brand { height: 32px; }
+
+  .secureBadge {
+    gap: 5px;
+    padding: 4px 8px;
+    font-size: 0.64rem;
+  }
+
+  .eyebrow { margin-bottom: 8px; }
+
+  .card h1 {
+    font-size: clamp(1.55rem, 6.9vw, 1.9rem);
+    line-height: 1.08;
+  }
+
+  .lead {
+    margin-top: 10px;
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+
+  .form {
+    gap: 14px;
+    margin-top: 14px;
+  }
+
+  .field { gap: 6px; }
+  .field input { min-height: 48px; padding: 11px 14px; }
+  .submit { min-height: 50px; }
+
+  .privacyNote {
+    margin-top: 18px;
+    padding-top: 16px;
+  }
 }
 
 @media (min-width: 900px) {
