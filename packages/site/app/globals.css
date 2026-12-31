@@ -59,7 +59,8 @@ h1 { text-wrap: balance; }
 .site-shell > main { flex: 1; }
 
 .site-header { border-bottom: 1px solid var(--line); }
-body:has(.pairing-page) .site-header { display: none; }
+body:has(.pairing-page) .site-header,
+body:has(.pairing-page) .site-footer { display: none; }
 .site-header-inner {
   display: flex;
   align-items: center;
