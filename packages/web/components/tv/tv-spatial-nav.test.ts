@@ -219,7 +219,7 @@ it("crosses the split view without losing the episode or changing seasons on foc
     input("ArrowLeft");
     input("ArrowUp");
     expect(document.activeElement).toBe(season2);
-    expect(main.scrollTop).toBe(180);
+    expect(main.scrollTop).toBe(0);
     input("ArrowDown");
     expect(document.activeElement).toBe(second);
     input("ArrowUp");

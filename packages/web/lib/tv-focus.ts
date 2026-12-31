@@ -217,7 +217,20 @@ export function revealTvContentStart(el: HTMLElement): boolean {
   return true;
 }
 
+function revealTvSeriesEpisodeHeader(el: HTMLElement) {
+  const episodes = el.closest("[data-tv-media-episodes]");
+  if (!episodes) return;
+  const split = episodes.closest<HTMLElement>("[data-tv-media-split]");
+  if (!split) return;
+  const viewport = split.closest<HTMLElement>(VIEWPORT);
+  if (!viewport?.scrollTop) return;
+  if (getComputedStyle(split).display !== "grid") return;
+  resetTvScrollPosition(viewport);
+}
+
 export function revealTvItem(el: HTMLElement) {
+  revealTvSeriesEpisodeHeader(el);
+
   const horizontal = el.closest<HTMLElement>("[data-tv-scroll-row]:not([data-tv-vertical])");
   if (horizontal) alignTvHorizontalTile(el, horizontal);
 
