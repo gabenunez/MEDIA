@@ -36,14 +36,24 @@ const features = [
   },
 ];
 
+const projectorMotes = [
+  [6, 29], [10, 41], [14, 34], [17, 49], [21, 57],
+  [80, 39], [84, 29], [87, 47], [91, 25], [95, 18],
+] as const;
+
 export default async function HomePage() {
   const { stable, beta } = await getLatestReleases();
 
   return (
     <div className={styles.home}>
       <JsonLd data={softwareApplicationSchema(stable)} />
-      <div className="container">
-        <section className={styles.hero} aria-labelledby="home-title">
+      <section className={styles.hero} aria-labelledby="home-title">
+        <div className={styles.projector} aria-hidden="true">
+          {projectorMotes.map(([x, y]) => (
+            <span key={x} className={styles.mote} style={{ left: `${x}%`, top: `${y}%` }} />
+          ))}
+        </div>
+        <div className="container">
           <h1 id="home-title">From folders{" "}<br />to <em className="title-accent">movie night.</em></h1>
           <p className={styles.lead}>
             Point MEDIA! at your movies and shows. It organizes your library so you can watch on Android TV or in a browser.
@@ -59,8 +69,10 @@ export default async function HomePage() {
             <a href={AGENT_GUIDE_PATH}>agents.md</a>
           </div>
           {IS_BETA ? <p className={styles.betaNote}>Open beta: expect frequent updates as MEDIA! works toward its first stable release.</p> : null}
-        </section>
+        </div>
+      </section>
 
+      <div className="container">
         <ol className={styles.steps} aria-label="How MEDIA! works" role="list">
           <li className={styles.step}>
             <div className={`${styles.stepArt} ${styles.folders}`} aria-hidden="true">
