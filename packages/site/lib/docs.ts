@@ -74,7 +74,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Playback",
     question: "What does the TV app do if MEDIA! is restarting or unreachable?",
     answer:
-      "It keeps a focused reconnect screen instead of exposing a broken 404 or gateway page. The native Android TV shell intercepts main-frame 404 and 5xx responses and offers Try again or Change server. The in-app TV shell also detects failed API requests and gateway outages during playback or navigation, retries automatically, reloads catalog and settings pages after recovery, and recovers watch pages in place so playback progress is not lost.",
+      "It keeps a focused reconnect screen instead of exposing a broken 404 or gateway page. The native Android TV shell intercepts main-frame 404 and 5xx responses and offers Try again or Change server. During playback, the TV stays on the video and uses its remaining buffer before showing the reconnect screen. If the server returns before the buffer drains, playback continues without an interruption. The in-app TV shell also detects failed API requests and gateway outages during navigation, retries automatically, reloads catalog and settings pages after recovery, and recovers watch pages in place so playback progress is not lost.",
   },
   {
     id: "android-tv-buffering",

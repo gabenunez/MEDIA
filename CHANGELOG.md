@@ -2,6 +2,22 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.10-beta.2 - 2026-12-31
+
+> **Beta release.** TV playback now rides through brief server or network interruptions using its existing buffer instead of immediately replacing the video with the reconnect page.
+
+### TV playback resilience
+
+- The auth gate and connection overlay now keep the TV watch view mounted while the active player still has buffered media.
+- The reconnect page and native WebView overlay wait until playback buffer drops below 0.25 seconds. If the server returns first, playback continues without showing an error page.
+- Automatic reconnect probes continue during the outage. If the buffer runs out first, the existing Try again and Server settings recovery flow appears.
+- Cleared the buffer hold on playback errors, completion, stream restarts, and watch exit so stale state cannot suppress the reconnect page.
+- Added regression coverage for buffer deferral, recovery before drain, watch-view mounting, and the auth gate.
+
+No Android TV app update is required. Android TV app **1.5.66** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.10-beta.2`.
+
 ## 1.1.10-beta.1 - 2026-12-31
 
 > **Beta release.** TV profile choosers now fit larger households, TV series keep the episode header visible when returning from related titles, and phone pairing supports manual code entry.
