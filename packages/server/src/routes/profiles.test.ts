@@ -111,7 +111,12 @@ describe("user profiles", () => {
 
   it("seeds a hidden fallback profile and migrates existing library data to it", async () => {
     const main = await db.query.profiles.findFirst({ where: eq(profiles.id, 1) });
-    expect(main).toMatchObject({ name: "Main", isChild: false, isConfigured: false });
+    expect(main).toMatchObject({
+      name: "Main",
+      defaultLanguage: "en",
+      isChild: false,
+      isConfigured: false,
+    });
   });
 
   it("hides profiles until setup and adopts the fallback profile on first creation", async () => {
@@ -141,13 +146,19 @@ describe("user profiles", () => {
     const created = await app.inject({
       method: "POST",
       url: "/api/profiles",
-      payload: { name: "Gabe", avatarColor: "amber", isChild: false },
+      payload: {
+        name: "Gabe",
+        avatarColor: "amber",
+        defaultLanguage: "pt-BR",
+        isChild: false,
+      },
     });
     expect(created.statusCode).toBe(200);
     expect(created.json().profile).toMatchObject({
       id: 1,
       name: "Gabe",
       avatarColor: "amber",
+      defaultLanguage: "pt",
       isChild: false,
     });
     expect(await db.query.profiles.findFirst({ where: eq(profiles.id, 1) })).toMatchObject({
@@ -257,6 +268,15 @@ describe("user profiles", () => {
     expect(adultEditsSelf.statusCode).toBe(200);
     expect(adultEditsSelf.json().profile.name).toBe("Bella Self");
 
+    const adultEditsSelfLanguage = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/2",
+      headers: { cookie: "media_profile=2" },
+      payload: { defaultLanguage: "es-MX" },
+    });
+    expect(adultEditsSelfLanguage.statusCode).toBe(200);
+    expect(adultEditsSelfLanguage.json().profile.defaultLanguage).toBe("es");
+
     const adultEditsSelfColor = await app.inject({
       method: "PATCH",
       url: "/api/profiles/2",
@@ -264,7 +284,16 @@ describe("user profiles", () => {
       payload: { avatarColor: "violet" },
     });
     expect(adultEditsSelfColor.statusCode).toBe(403);
-    expect(adultEditsSelfColor.json().error).toContain("name and profile picture");
+    expect(adultEditsSelfColor.json().error).toContain("name, language, and profile picture");
+
+    const invalidLanguage = await app.inject({
+      method: "PATCH",
+      url: "/api/profiles/2",
+      headers: ownerHeaders,
+      payload: { defaultLanguage: "not-a-language" },
+    });
+    expect(invalidLanguage.statusCode).toBe(400);
+    expect(invalidLanguage.json().error).toContain("Default language is invalid");
 
     const adultDemotesSelf = await app.inject({
       method: "PATCH",

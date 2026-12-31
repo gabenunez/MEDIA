@@ -220,6 +220,38 @@ describe("SubtitleSearchDialog TV fallback", () => {
     }
   });
 
+  it("uses the profile language for subtitle search by default", async () => {
+    mocks.searchSubtitles.mockResolvedValue({ results: weakResults });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(SubtitleSearchDialog, {
+          open: true,
+          onClose: vi.fn(),
+          fileId: 4588,
+          type: "episode",
+          opensubtitlesConfigured: true,
+          wyzieConfigured: true,
+          defaultLanguage: "pt-BR",
+          onDownloaded: vi.fn(),
+          tv: true,
+        }));
+        await Promise.resolve();
+      });
+      await vi.waitFor(() => {
+        expect(mocks.searchSubtitles).toHaveBeenCalledWith(4588, "episode", "pt");
+      });
+      const languageInput = container.querySelector<HTMLInputElement>(
+        'input[placeholder="Languages (en, es, fr)"]',
+      );
+      expect(languageInput?.value).toBe("pt");
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
   it("keeps newer results when an earlier search fails after the dialog reopens", async () => {
     let rejectEarlier!: (reason?: unknown) => void;
     mocks.searchSubtitles

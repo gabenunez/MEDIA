@@ -172,6 +172,21 @@ describe("subtitle search matching", () => {
     expect(body.results[0].matchScore).toBeGreaterThan(body.results[1].matchScore);
   });
 
+  it("uses the active profile language when the request omits a language", async () => {
+    db.update(profiles).set({ defaultLanguage: "es" })
+      .where(eq(profiles.id, 1)).run();
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      calls.push(String(input));
+      return openSubtitlesResponse([]);
+    }));
+
+    const response = await app.inject({ url: "/api/subtitles/search?fileId=10&type=movie" });
+    expect(response.statusCode).toBe(200);
+    expect(calls).toHaveLength(2);
+    expect(calls.every((url) => url.includes("languages=es"))).toBe(true);
+  });
+
   it("still returns downloadable results when none of them are a strong match", async () => {
     let searchCalls = 0;
     vi.stubGlobal("fetch", vi.fn(async () => {

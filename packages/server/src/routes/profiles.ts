@@ -1,9 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { and, eq, ne, sql } from "drizzle-orm";
 import {
+  DEFAULT_PROFILE_LANGUAGE,
   PROFILE_AVATAR_COLORS,
   PROFILE_AVATAR_MAX_BYTES,
   PROFILE_AVATAR_MIME_TYPES,
+  normalizeLanguageCode,
   normalizeMovieRating,
   normalizeTvRating,
   type AppConfig,
@@ -46,6 +48,7 @@ function isOwnerProfile(profile: { id: number }): boolean {
 interface ProfileBody {
   name?: unknown;
   avatarColor?: unknown;
+  defaultLanguage?: unknown;
   isChild?: unknown;
   movieRatingLimit?: unknown;
   tvRatingLimit?: unknown;
@@ -69,6 +72,13 @@ function parseBoolean(value: unknown, field: string, fallback: boolean): boolean
   if (value === undefined) return fallback;
   if (typeof value !== "boolean") throw new Error(`${field} must be a boolean`);
   return value;
+}
+
+function parseDefaultLanguage(value: unknown, fallback: string): string {
+  if (value === undefined) return fallback;
+  const normalized = typeof value === "string" ? normalizeLanguageCode(value) : null;
+  if (!normalized) throw new Error("Default language is invalid");
+  return normalized;
 }
 
 function parseMovieLimit(value: unknown, fallback: string): string {
@@ -247,6 +257,7 @@ export async function profileRoutes(
       const existingColors = new Set((await profileService.listRecords()).map((profile) => profile.avatarColor));
       const fallbackColor = PROFILE_AVATAR_COLORS.find((color) => !existingColors.has(color)) ?? "cyan";
       const avatarColor = parseAvatarColor(body.avatarColor, fallbackColor);
+      const defaultLanguage = parseDefaultLanguage(body.defaultLanguage, DEFAULT_PROFILE_LANGUAGE);
       const movieRatingLimit = parseMovieLimit(body.movieRatingLimit, isChild ? "PG" : "NC-17");
       const tvRatingLimit = parseTvLimit(body.tvRatingLimit, isChild ? "TV-PG" : "TV-MA");
       const hideUnrated = parseBoolean(body.hideUnrated, "hideUnrated", isChild);
@@ -271,6 +282,7 @@ export async function profileRoutes(
             .set({
               name,
               avatarColor,
+              defaultLanguage,
               isChild: false,
               movieRatingLimit,
               tvRatingLimit,
@@ -294,6 +306,7 @@ export async function profileRoutes(
         .values({
           name,
           avatarColor,
+          defaultLanguage,
           isChild,
           movieRatingLimit,
           tvRatingLimit,
@@ -339,6 +352,7 @@ export async function profileRoutes(
         const tvRatingLimit = parseTvLimit(body.tvRatingLimit, existing.tvRatingLimit);
         const hideUnrated = parseBoolean(body.hideUnrated, "hideUnrated", existing.hideUnrated);
         const avatarColor = parseAvatarColor(body.avatarColor, existing.avatarColor as ProfileAvatarColor);
+        const defaultLanguage = parseDefaultLanguage(body.defaultLanguage, existing.defaultLanguage);
         const pin = parsePin(body.pin);
         const removePin = parseBoolean(body.removePin, "removePin", false);
         const selfAdultLimited = !actorIsOwner && !existing.isChild && editingSelf;
@@ -358,7 +372,7 @@ export async function profileRoutes(
           pin !== undefined ||
           removePin
         )) {
-          return reply.status(403).send({ error: "Adults can only change their own name and profile picture" });
+          return reply.status(403).send({ error: "Adults can only change their own name, language, and profile picture" });
         }
         if (!existing.isChild && isChild && (await adultCount(db)) <= 1) {
           return reply.status(400).send({ error: "Keep at least one adult profile" });
@@ -370,6 +384,7 @@ export async function profileRoutes(
           .set({
             name,
             avatarColor,
+            defaultLanguage,
             isChild,
             movieRatingLimit,
             tvRatingLimit,

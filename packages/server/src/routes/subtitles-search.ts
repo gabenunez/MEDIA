@@ -187,7 +187,6 @@ export async function subtitleSearchRoutes(
     reply.header("Cache-Control", "private, no-store");
     const fileId = parsePositiveId(request.query.fileId);
     const type = parseMediaType(request.query.type ?? "movie");
-    const languages = (request.query.languages ?? "en").trim().slice(0, 80);
 
     if (!fileId || !type) {
       return reply.status(400).send({ error: "fileId and a valid type are required" });
@@ -195,6 +194,12 @@ export async function subtitleSearchRoutes(
     if (!(await canAccessFile(request, fileId, type))) {
       return reply.status(404).send({ error: "File not found" });
     }
+    const currentProfile = await profiles.current(request);
+    const languages = (
+      request.query.languages?.trim() ||
+      currentProfile.defaultLanguage ||
+      "en"
+    ).slice(0, 80);
 
     const osConfigured = openSubtitles.isConfigured();
     const wyzieConfigured = wyzie.isConfigured();

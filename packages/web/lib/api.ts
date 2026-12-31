@@ -538,6 +538,8 @@ export interface UserProfile {
   name: string;
   avatarColor: string;
   avatarPath: string | null;
+  /** Lowercase language code used for default audio and subtitle search. */
+  defaultLanguage?: string;
   isChild: boolean;
   movieRatingLimit: string;
   tvRatingLimit: string;
@@ -578,6 +580,7 @@ export interface ProfilesResponse {
 export interface ProfileCreateInput {
   name: string;
   avatarColor?: string;
+  defaultLanguage?: string;
   isChild?: boolean;
   movieRatingLimit?: string;
   tvRatingLimit?: string;

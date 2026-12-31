@@ -13,6 +13,8 @@ export const profiles = sqliteTable("profiles", {
   name: text("name").notNull(),
   avatarColor: text("avatar_color").notNull().default("cyan"),
   avatarPath: text("avatar_path"),
+  /** Lowercase ISO 639-1 code used for default audio and subtitle search. */
+  defaultLanguage: text("default_language").notNull().default("en"),
   isChild: integer("is_child", { mode: "boolean" }).notNull().default(false),
   movieRatingLimit: text("movie_rating_limit").notNull().default("NC-17"),
   tvRatingLimit: text("tv_rating_limit").notNull().default("TV-MA"),

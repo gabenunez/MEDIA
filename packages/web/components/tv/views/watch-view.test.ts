@@ -21,12 +21,18 @@ vi.mock("next/navigation", () => {
 
 const profileState = vi.hoisted(() => ({
   currentProfileId: null as number | null,
+  defaultLanguage: null as string | null,
 }));
 
 vi.mock("@/components/profile-provider", () => ({
   useOptionalProfiles: () => profileState.currentProfileId == null
     ? null
-    : { currentProfile: { id: profileState.currentProfileId } },
+    : {
+        currentProfile: {
+          id: profileState.currentProfileId,
+          defaultLanguage: profileState.defaultLanguage,
+        },
+      },
 }));
 
 vi.mock("@/lib/use-seek-thumbnails", () => ({
@@ -188,6 +194,7 @@ it("sends the active profile with native playback so kid restrictions apply", as
     expect(payload.profileId).toBe(3);
   } finally {
     profileState.currentProfileId = null;
+    profileState.defaultLanguage = null;
     await dispose();
   }
 });
@@ -1136,6 +1143,35 @@ it("removes the 4K transcode tier when the server lacks hardware 4K support", as
     expect(options).toHaveLength(4);
     expect(options.some((text) => text.includes("Transcode") && text.includes("4K"))).toBe(false);
   } finally {
+    await dispose();
+  }
+});
+
+it("uses the profile default language for the initial Android TV audio track", async () => {
+  profileState.currentProfileId = 2;
+  profileState.defaultLanguage = "eng";
+  const { mount, dispose, play, advance } = nativeWatchHarness(undefined, {
+    transcodingEnabled: true,
+    audioTracks: [
+      {
+        index: 0, streamIndex: 1, language: "por", title: "Portuguese", codec: "eac3",
+        channels: 6, channelLayout: "5.1(side)", isDefault: true, isOriginal: false,
+      },
+      {
+        index: 1, streamIndex: 2, language: "eng", title: "English", codec: "eac3",
+        channels: 6, channelLayout: "5.1(side)", isDefault: false, isOriginal: false,
+      },
+    ],
+  });
+  try {
+    await mount();
+    await advance(60);
+    const payload = JSON.parse(String(play.mock.lastCall?.[0] ?? "{}"));
+    expect(payload.isHls).toBe(false);
+    expect(payload.audioTrackIndex).toBe(1);
+  } finally {
+    profileState.currentProfileId = null;
+    profileState.defaultLanguage = null;
     await dispose();
   }
 });

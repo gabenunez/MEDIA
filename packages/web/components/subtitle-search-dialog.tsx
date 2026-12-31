@@ -15,6 +15,7 @@ import { TvWatchSideSheet } from "@/components/tv/tv-watch-settings-menu";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { focusFirstWatchMenuItem, focusTvItem } from "@/lib/tv-focus";
+import { normalizeLanguageCode } from "@/lib/language-codes";
 
 const MATCH_LABELS: Record<SubtitleMatchConfidence, string> = {
   exact: "Exact file match",
@@ -139,6 +140,7 @@ interface SubtitleSearchDialogProps {
   type: "movie" | "episode";
   opensubtitlesConfigured: boolean;
   wyzieConfigured: boolean;
+  defaultLanguage?: string | null;
   onDownloaded: (track: SubtitleTrack) => void;
   tv?: boolean;
 }
@@ -150,10 +152,12 @@ export function SubtitleSearchDialog({
   type,
   opensubtitlesConfigured,
   wyzieConfigured,
+  defaultLanguage,
   onDownloaded,
   tv = false,
 }: SubtitleSearchDialogProps) {
-  const [languages, setLanguages] = useState("en");
+  const profileLanguage = normalizeLanguageCode(defaultLanguage) ?? "en";
+  const [languages, setLanguages] = useState<string>(profileLanguage);
   const [results, setResults] = useState<SubtitleSearchResult[]>([]);
   const [contextTitle, setContextTitle] = useState("");
   const [loading, setLoading] = useState(false);
@@ -183,14 +187,14 @@ export function SubtitleSearchDialog({
     }
   }, [open]);
 
-  const runSearch = async () => {
+  const runSearch = async (requestedLanguages = languages) => {
     const generation = ++searchGenerationRef.current;
     setLoading(true);
     setTimingNotice(null);
     setError(null);
     if (resultsScrollRef.current) resultsScrollRef.current.scrollTop = 0;
     try {
-      const data = await api.searchSubtitles(fileId, type, languages);
+      const data = await api.searchSubtitles(fileId, type, requestedLanguages);
       if (generation !== searchGenerationRef.current) return;
       const nextResults = Array.isArray(data.results) ? data.results : [];
       setResults(nextResults);
@@ -214,11 +218,13 @@ export function SubtitleSearchDialog({
   };
 
   useEffect(() => {
-    if (open && onlineSearchConfigured) {
-      runSearch();
+    if (!open) return;
+    setLanguages(profileLanguage);
+    if (onlineSearchConfigured) {
+      void runSearch(profileLanguage);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, onlineSearchConfigured]);
+  }, [open, onlineSearchConfigured, profileLanguage]);
 
   useEffect(() => {
     if (!open || !tv) return;
@@ -324,7 +330,7 @@ export function SubtitleSearchDialog({
                 />
                 <TvFocusButton
                   ref={searchButtonRef}
-                  onClick={runSearch}
+                  onClick={() => void runSearch(languages)}
                   disabled={loading}
                   className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                 >
@@ -464,7 +470,7 @@ export function SubtitleSearchDialog({
                 placeholder="Languages (en, es, fr)"
                 className="max-w-xs"
               />
-              <Button onClick={runSearch} disabled={loading}>
+              <Button onClick={() => void runSearch(languages)} disabled={loading}>
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (

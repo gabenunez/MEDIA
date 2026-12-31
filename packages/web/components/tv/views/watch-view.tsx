@@ -73,6 +73,7 @@ import {
 import {
   audioTrackCode,
   audioTrackRole,
+  findPreferredLanguageAudioTrack,
   formatAudioTrackDetail,
   formatAudioTrackLanguage,
   formatAudioTrackShortLabel,
@@ -297,6 +298,7 @@ export function TvWatchView() {
   const isClient = useIsClient();
   const profileContext = useOptionalProfiles();
   const currentProfileId = profileContext?.currentProfile?.id ?? null;
+  const profileDefaultLanguage = profileContext?.currentProfile?.defaultLanguage ?? null;
   const router = useRouter();
   const { type, fileId, mediaId, routeStartSeconds, fromStart } = useWatchRouteParams();
   const currentFileIdRef = useRef(fileId);
@@ -1842,8 +1844,13 @@ export function TvWatchView() {
         setTranscodingEnabled(normalizedInfo.transcodingEnabled);
         const tracks = normalizedInfo.audioTracks ?? [];
         const preferredAudio = usesNativePlayer
-          ? preferredNativeTvDirectAudioTrack(tracks, normalizedInfo.audioStreamIndex)
-          : tracks.find((track) => track.streamIndex === normalizedInfo.audioStreamIndex) ??
+          ? preferredNativeTvDirectAudioTrack(
+              tracks,
+              normalizedInfo.audioStreamIndex,
+              profileDefaultLanguage,
+            )
+          : findPreferredLanguageAudioTrack(tracks, profileDefaultLanguage) ??
+            tracks.find((track) => track.streamIndex === normalizedInfo.audioStreamIndex) ??
             tracks.find((track) => track.isDefault) ?? tracks[0] ?? null;
         selectedAudioTrackIndexRef.current = preferredAudio?.index ?? null;
         setSelectedAudioTrackIndex(preferredAudio?.index ?? null);
@@ -1890,7 +1897,7 @@ export function TvWatchView() {
     return () => {
       cancelled = true;
     };
-  }, [fileId, type, routeStartSeconds, fromStart, usesNativePlayer]);
+  }, [fileId, type, routeStartSeconds, fromStart, usesNativePlayer, profileDefaultLanguage]);
 
   useEffect(() => {
     if (!fileId || Number.isNaN(fileId) || !mediaId) return;
@@ -4112,6 +4119,7 @@ export function TvWatchView() {
       <SubtitleSearchDialog
         tv
         open={subtitleSearchOpen}
+        defaultLanguage={profileDefaultLanguage}
         onClose={() => setSubtitleSearchOpen(false)}
         fileId={fileId}
         type={type}

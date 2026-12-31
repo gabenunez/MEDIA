@@ -1,4 +1,4 @@
-import type { MediaAudioTrack } from "@media-app/shared";
+import { normalizeLanguageCode, type MediaAudioTrack } from "@media-app/shared";
 import { languageCodeFor, languageNameFor } from "@/lib/language-codes";
 
 export function formatAudioTrackLanguage(track: MediaAudioTrack): string {
@@ -68,6 +68,30 @@ export function audioTrackRole(track: MediaAudioTrack): string | null {
   }
   if (track.isOriginal || /\boriginal\b/i.test(title)) return "Original";
   return null;
+}
+
+/** Best non-commentary track matching the profile language, if one exists. */
+export function findPreferredLanguageAudioTrack(
+  tracks: readonly MediaAudioTrack[] | null | undefined,
+  defaultLanguage?: string | null,
+): MediaAudioTrack | null {
+  const wanted = normalizeLanguageCode(defaultLanguage);
+  if (!wanted) return null;
+  const matches = (tracks ?? []).filter((track) => {
+    const role = audioTrackRole(track);
+    return (!role || role === "Original") &&
+      normalizeLanguageCode(track.language) === wanted;
+  });
+  if (matches.length === 0) return null;
+  return [...matches].sort((left, right) => {
+    const defaultDifference = Number(Boolean(right.isDefault)) - Number(Boolean(left.isDefault));
+    if (defaultDifference !== 0) return defaultDifference;
+    const originalDifference = Number(Boolean(right.isOriginal)) - Number(Boolean(left.isOriginal));
+    if (originalDifference !== 0) return originalDifference;
+    const channelDifference = (right.channels ?? 0) - (left.channels ?? 0);
+    if (channelDifference !== 0) return channelDifference;
+    return left.index - right.index;
+  })[0] ?? null;
 }
 
 export function formatAudioTrackShortLabel(track: MediaAudioTrack): string {

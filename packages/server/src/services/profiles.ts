@@ -67,6 +67,7 @@ export interface PublicProfile {
   name: string;
   avatarColor: string;
   avatarPath: string | null;
+  defaultLanguage: string;
   isChild: boolean;
   movieRatingLimit: string;
   tvRatingLimit: string;
@@ -327,6 +328,7 @@ export function toPublicProfile(profile: ProfileRecord): PublicProfile {
     name: profile.name,
     avatarColor: profile.avatarColor,
     avatarPath: profile.avatarPath ?? null,
+    defaultLanguage: profile.defaultLanguage,
     isChild: profile.isChild,
     movieRatingLimit: profile.movieRatingLimit,
     tvRatingLimit: profile.tvRatingLimit,

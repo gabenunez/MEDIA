@@ -84,6 +84,7 @@ import { PlaybackMarkerSpans } from "@/components/playback-marker-spans";
 import { PlaybackSkipPrompt } from "@/components/playback-skip-prompt";
 import {
   audioTrackRole,
+  findPreferredLanguageAudioTrack,
   formatAudioTrackDetail,
   formatAudioTrackLanguage,
 } from "@/lib/audio-tracks";
@@ -96,6 +97,7 @@ import { PlaybackPosterBackdrop } from "@/components/playback-poster-backdrop";
 import { PlaybackStartupOverlay } from "@/components/playback-startup-overlay";
 import { TvCastButton, type TvCastPayload } from "@/components/tv-cast-button";
 import { SubtitleSearchDialog } from "@/components/subtitle-search-dialog";
+import { useOptionalProfiles } from "@/components/profile-provider";
 import { DesktopSubtitleAppearancePanel } from "@/components/subtitle-style-settings";
 import { WebSubtitleCueOverlay } from "@/components/web-subtitle-cue-overlay";
 import { SubtitleSyncControls, useSubtitleSync } from "@/components/subtitle-sync-controls";
@@ -153,6 +155,8 @@ export function WatchClient() {
 
 export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) {
   const isClient = useIsClient();
+  const profileContext = useOptionalProfiles();
+  const profileDefaultLanguage = profileContext?.currentProfile?.defaultLanguage ?? null;
   const router = useRouter();
   const route = useWatchRouteParams();
   const type = guest?.snapshot.type ?? route.type;
@@ -374,7 +378,12 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
   const audioTracks = useMemo(() => streamInfo?.audioTracks ?? [], [streamInfo?.audioTracks]);
   const defaultAudioTrack = audioTracks.find((track) => track.streamIndex === streamInfo?.audioStreamIndex) ??
     audioTracks.find((track) => track.isDefault) ?? audioTracks[0] ?? null;
-  const activeAudioTrack = audioTracks.find((track) => track.index === selectedAudioTrackIndex) ?? defaultAudioTrack;
+  const preferredInitialAudioTrack = findPreferredLanguageAudioTrack(
+    audioTracks,
+    profileDefaultLanguage,
+  ) ?? defaultAudioTrack;
+  const activeAudioTrack = audioTracks.find((track) => track.index === selectedAudioTrackIndex) ??
+    preferredInitialAudioTrack;
   const hasAlternateAudio = audioTracks.length > 1;
   const canSwitchAudio = Boolean(transcodingEnabled && hasAlternateAudio);
   const activeSubtitleTrack = subtitles.find((track) => track.id === activeSubtitle) ?? null;
@@ -782,9 +791,11 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
         setSourceDurationMs(info.durationMs ?? 0);
         setTranscodingEnabled(info.transcodingEnabled);
         const tracks = info.audioTracks ?? [];
-        const preferredAudio = tracks.find(
+        const primaryAudio = tracks.find(
           (track) => track.streamIndex === info.audioStreamIndex,
         ) ?? tracks.find((track) => track.isDefault) ?? tracks[0] ?? null;
+        const preferredAudio = findPreferredLanguageAudioTrack(tracks, profileDefaultLanguage) ??
+          primaryAudio;
         setSelectedAudioTrackIndex(null);
         setPlaybackAudioTrackIndex(preferredAudio?.index ?? null);
 
@@ -826,7 +837,7 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
     return () => {
       cancelled = true;
     };
-  }, [fileId, type, routeStartSeconds, fromStart, isPartyGuest]);
+  }, [fileId, type, routeStartSeconds, fromStart, isPartyGuest, profileDefaultLanguage]);
 
   useEffect(() => {
     setVolume(loadStoredVolume());
@@ -2585,6 +2596,7 @@ export function WatchDesktopClient({ guest }: { guest?: TimedWatchParty } = {}) 
 
       <SubtitleSearchDialog
         open={subtitleSearchOpen}
+        defaultLanguage={profileDefaultLanguage}
         onClose={() => setSubtitleSearchOpen(false)}
         fileId={fileId}
         type={type === "movie" ? "movie" : "episode"}
