@@ -144,6 +144,15 @@
 
 .field input:disabled { opacity: 0.68; }
 
+.field .codeInput {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
 .error {
   min-height: 0;
   color: #ff9b9b;

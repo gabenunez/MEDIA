@@ -8,24 +8,28 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 /**
- * HTTPS QR pairing for Play releases.
+ * HTTPS pairing for Play releases.
  *
- * The TV publishes only its ephemeral public key in the QR fragment. It polls
- * projectmedia.app for an encrypted request, decrypts the server details in
- * memory, connects directly to the configured MEDIA! server, and posts an
- * encrypted result for the phone. The relay never receives plaintext.
+ * The TV publishes its invitation in the QR fragment and registers a
+ * short-lived lookup by its displayed pairing code. It polls projectmedia.app
+ * for an encrypted request, decrypts the server details in memory, connects
+ * directly to the configured MEDIA! server, and posts an encrypted result for
+ * the browser. The relay never receives the server address or password.
  */
 class PairingRelayClient(
     private val relayBaseUrl: String = OFFICIAL_RELAY_BASE,
     private val onPairingIdle: () -> Unit = {},
+    private val onPairingCodeChanged: (String, String) -> Unit = { _, _ -> },
     private val onPaired: (ConnectResult, String) -> Unit,
 ) {
     private val baseUrl = relayBaseUrl.trimEnd('/')
     private val keyMaterial = PairingRelayCrypto.generateKeyMaterial()
     private val pairingId = PairingRelayCrypto.generatePairingId()
-    val pairingCode: String = PairingRelayCrypto.generatePairingCode()
+    @Volatile var pairingCode: String = PairingRelayCrypto.generatePairingCode()
+        private set
     @Volatile private var stopped = false
     private var pollingThread: Thread? = null
+    private var manualCodeRegistered = false
 
     val pairingUrl: String
         get() = "$baseUrl/link/#v=1&id=$pairingId&key=${PairingBase64Url.encode(keyMaterial.publicKeyRaw)}&code=$pairingCode"
@@ -48,6 +52,9 @@ class PairingRelayClient(
     private fun pollLoop() {
         try {
             while (!stopped && !Thread.currentThread().isInterrupted) {
+                if (!manualCodeRegistered) {
+                    manualCodeRegistered = registerManualCode()
+                }
                 val body = fetchRequest()
                 if (body != null) {
                     val connected = handleRequest(body)
@@ -58,6 +65,61 @@ class PairingRelayClient(
             }
         } catch (_: InterruptedException) {
             // The setup screen was closed or pairing completed.
+        }
+    }
+
+    private fun registerManualCode(): Boolean {
+        val code = pairingCode
+        val body = JSONObject().apply {
+            put("v", 1)
+            put("code", code)
+            put("id", pairingId)
+            put("key", PairingBase64Url.encode(keyMaterial.publicKeyRaw))
+        }.toString().toByteArray(Charsets.UTF_8)
+        return try {
+            val connection = open("POST", "$baseUrl/api/pair/code/")
+            try {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setFixedLengthStreamingMode(body.size)
+                connection.outputStream.use { it.write(body) }
+                val status = connection.responseCode
+                if (status in 200..299) {
+                    connection.inputStream?.close()
+                    true
+                } else if (status == HttpURLConnection.HTTP_CONFLICT) {
+                    connection.errorStream?.close()
+                    var nextCode = PairingRelayCrypto.generatePairingCode()
+                    while (nextCode == code) nextCode = PairingRelayCrypto.generatePairingCode()
+                    pairingCode = nextCode
+                    onPairingCodeChanged(nextCode, pairingUrl)
+                    false
+                } else {
+                    connection.errorStream?.close()
+                    false
+                }
+            } finally {
+                connection.disconnect()
+            }
+        } catch (_: Exception) {
+            false
+        } finally {
+            body.fill(0)
+        }
+    }
+
+    private fun unregisterManualCode() {
+        try {
+            val connection = open("DELETE", "$baseUrl/api/pair/code/$pairingCode/")
+            try {
+                connection.responseCode
+                connection.inputStream?.close()
+                connection.errorStream?.close()
+            } finally {
+                connection.disconnect()
+            }
+        } catch (_: Exception) {
+            // The lookup also expires automatically after one hour.
         }
     }
 
@@ -117,14 +179,14 @@ class PairingRelayClient(
         }
 
         val confirmationCode = request.optString("confirmationCode", "")
-        if (!CONFIRMATION_CODE_PATTERN.matches(confirmationCode)) return false
+        if (!PairingRelayCrypto.isValidPairingCode(confirmationCode)) return false
 
         if (request.optString("kind", "") != "pair") return false
         if (confirmationCode != pairingCode) {
             if (!stopped) {
                 postResult(
                     phonePublicKey,
-                    PairOutcome(error = "That code does not match this TV. Reopen the current pairing page and try again."),
+                    PairOutcome(error = "That code does not match this TV. Enter the current code shown on this TV and try again."),
                 )
                 if (!stopped) onPairingIdle()
             }
@@ -156,6 +218,7 @@ class PairingRelayClient(
 
         postResult(phonePublicKey, outcome)
         if (outcome.result != null) {
+            unregisterManualCode()
             stopped = true
             onPaired(outcome.result, outcome.serverUrl!!)
             return true
@@ -271,6 +334,5 @@ class PairingRelayClient(
         private const val READ_TIMEOUT_MS = 10000
         private const val MAX_RELAY_BODY_BYTES = 8192
         private const val RESULT_POST_ATTEMPTS = 3
-        private val CONFIRMATION_CODE_PATTERN = Regex("^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$")
     }
 }

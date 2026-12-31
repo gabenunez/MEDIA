@@ -140,7 +140,7 @@ adb connect TV_IP
 adb install packages/android-tv/app/build/outputs/apk/sideload/app-sideload.apk
 ```
 
-Then open **MEDIA!** on the TV and scan the QR code or enter the server address. Sideload builds pair over LAN HTTP. Play builds use encrypted QR pairing through projectmedia.app and require an HTTPS server address.
+Then open **MEDIA!** on the TV and scan the QR code, enter the four-character code at projectmedia.app/link, or enter the server address directly. Sideload builds pair over LAN HTTP. Play builds use encrypted pairing through projectmedia.app and require an HTTPS server address.
 
 Debug APK: `pnpm android:build`. Play bundle: `pnpm android:bundle`. Configure `MEDIA_UPLOAD_STORE_FILE`, `MEDIA_UPLOAD_STORE_PASSWORD`, `MEDIA_UPLOAD_KEY_ALIAS`, and `MEDIA_UPLOAD_KEY_PASSWORD` to sign the bundle. See the [Android TV quality checklist](docs/android-tv-quality.md) for release checks.
 

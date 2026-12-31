@@ -9,13 +9,16 @@ import {
   IV_BYTES,
   MAX_ENVELOPE_CIPHERTEXT_CHARS,
   PAIR_ID_PATTERN,
+  RAW_P256_PUBLIC_KEY_BYTES,
   decodeBase64Url,
   decodeBase64UrlExact,
+  normalizePairingCode,
   type PairRequestEnvelope,
   type PairResultEnvelope,
 } from "@/lib/pairing-crypto";
 
 export const MAX_RELAY_BODY_BYTES = 8192;
+export const MANUAL_PAIRING_TTL_MS = 60 * 60 * 1000;
 const RELAY_PREFIX = "media-pairing/v1";
 
 function requestPath(id: string): string {
@@ -24,6 +27,10 @@ function requestPath(id: string): string {
 
 function resultPath(id: string): string {
   return `${RELAY_PREFIX}/${id}/result.json`;
+}
+
+function manualPairingPath(code: string): string {
+  return `${RELAY_PREFIX}/codes/${code}.json`;
 }
 
 export function isValidPairingId(value: unknown): value is string {
@@ -73,6 +80,44 @@ export function parsePairResultEnvelope(value: unknown): PairResultEnvelope | nu
   return { v: 1, iv: value.iv, ciphertext: value.ciphertext };
 }
 
+export interface ManualPairingRegistration {
+  v: 1;
+  code: string;
+  id: string;
+  key: string;
+}
+
+export interface ManualPairingRecord extends ManualPairingRegistration {
+  createdAt: number;
+}
+
+function parseManualPairingFields(value: Record<string, unknown>): ManualPairingRegistration | null {
+  if (value.v !== 1 || typeof value.code !== "string" || typeof value.id !== "string" || typeof value.key !== "string") {
+    return null;
+  }
+  const code = normalizePairingCode(value.code);
+  if (!code || code !== value.code || !isValidPairingId(value.id)) return null;
+  const publicKey = decodeBase64UrlExact(value.key, RAW_P256_PUBLIC_KEY_BYTES);
+  if (!publicKey || publicKey[0] !== 0x04) return null;
+  return { v: 1, code, id: value.id, key: value.key };
+}
+
+export function parseManualPairingRegistration(value: unknown): ManualPairingRegistration | null {
+  if (!isRecord(value) || !hasExactKeys(value, ["v", "code", "id", "key"])) return null;
+  return parseManualPairingFields(value);
+}
+
+export function parseManualPairingRecord(value: unknown): ManualPairingRecord | null {
+  if (!isRecord(value) || !hasExactKeys(value, ["v", "code", "id", "key", "createdAt"])) return null;
+  if (typeof value.createdAt !== "number" || !Number.isSafeInteger(value.createdAt) || value.createdAt <= 0) return null;
+  const registration = parseManualPairingFields(value);
+  return registration ? { ...registration, createdAt: value.createdAt } : null;
+}
+
+export function isManualPairingActive(record: ManualPairingRecord, now = Date.now()): boolean {
+  return now - record.createdAt <= MANUAL_PAIRING_TTL_MS && record.createdAt <= now + 60_000;
+}
+
 export function isAlreadyExistsError(error: unknown): boolean {
   if (error instanceof BlobPreconditionFailedError) return true;
   if (!isRecord(error)) return false;
@@ -81,7 +126,10 @@ export function isAlreadyExistsError(error: unknown): boolean {
   return typeof error.message === "string" && /already exists|allowOverwrite/i.test(error.message);
 }
 
-async function writeEnvelope(pathname: string, envelope: PairRequestEnvelope | PairResultEnvelope): Promise<"created" | "exists"> {
+async function writeEnvelope(
+  pathname: string,
+  envelope: PairRequestEnvelope | PairResultEnvelope | ManualPairingRecord,
+): Promise<"created" | "exists"> {
   try {
     const result: PutBlobResult = await put(pathname, JSON.stringify(envelope), {
       access: "private",
@@ -105,6 +153,10 @@ export function savePairRequest(id: string, envelope: PairRequestEnvelope): Prom
 
 export function savePairResult(id: string, envelope: PairResultEnvelope): Promise<"created" | "exists"> {
   return writeEnvelope(resultPath(id), envelope);
+}
+
+export function saveManualPairing(record: ManualPairingRecord): Promise<"created" | "exists"> {
+  return writeEnvelope(manualPairingPath(record.code), record);
 }
 
 async function readPrivateJson(pathname: string): Promise<unknown | null> {
@@ -136,6 +188,19 @@ export async function readPairResult(id: string): Promise<PairResultEnvelope | n
   return envelope;
 }
 
+export async function readManualPairing(codeInput: string, now = Date.now()): Promise<ManualPairingRecord | null> {
+  const code = normalizePairingCode(codeInput);
+  if (!code) return null;
+  const raw = await readPrivateJson(manualPairingPath(code));
+  if (raw === null) return null;
+  const record = parseManualPairingRecord(raw);
+  if (!record || record.code !== code || !isManualPairingActive(record, now)) {
+    await deleteManualPairing(code);
+    return null;
+  }
+  return record;
+}
+
 async function bestEffortDelete(pathname: string): Promise<void> {
   try {
     await del(pathname);
@@ -150,6 +215,11 @@ export function deletePairRequest(id: string): Promise<void> {
 
 export function deletePairResult(id: string): Promise<void> {
   return bestEffortDelete(resultPath(id));
+}
+
+export function deleteManualPairing(codeInput: string): Promise<void> {
+  const code = normalizePairingCode(codeInput);
+  return code ? bestEffortDelete(manualPairingPath(code)) : Promise.resolve();
 }
 
 /** Read a request body without buffering an unbounded upload. */

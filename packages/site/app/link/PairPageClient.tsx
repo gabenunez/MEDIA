@@ -6,10 +6,13 @@ import {
   MAX_PAIR_HOST_CHARS,
   MAX_PAIR_PASSWORD_CHARS,
   MAX_PAIR_PORT_CHARS,
+  PAIRING_CODE_LENGTH,
   createPhoneSession,
-  formatConfirmationCode,
+  formatPairingCode,
+  normalizePairingCode,
   openPairResult,
   parsePairingFragment,
+  parsePairingLookup,
   sealPairRequest,
   validateHttpsServerAddress,
   type PairingInvite,
@@ -17,7 +20,7 @@ import {
 } from "@/lib/pairing-crypto";
 import styles from "./link.module.css";
 
-type Phase = "checking" | "invalid" | "form" | "sending" | "waiting" | "success";
+type Phase = "checking" | "code" | "resolving" | "form" | "sending" | "waiting" | "success";
 
 const POLL_INTERVAL_MS = 1500;
 const WAIT_TIMEOUT_MS = 120_000;
@@ -53,6 +56,7 @@ function friendlyError(error: unknown): string {
 export function PairPageClient() {
   const [phase, setPhase] = useState<Phase>("checking");
   const [invite, setInvite] = useState<PairingInvite | null>(null);
+  const [manualCode, setManualCode] = useState("");
   const [host, setHost] = useState("");
   const [port, setPort] = useState("");
   const [password, setPassword] = useState("");
@@ -61,22 +65,69 @@ export function PairPageClient() {
 
   useEffect(() => {
     const parsed = parsePairingFragment(window.location.hash);
-    // The page is intentionally public. Without a valid QR fragment it still renders
-    // as a landing page, but pairing fields stay disabled until the secure invite loads.
     setInvite(parsed);
-    setPhase("form");
-    if (!parsed) return;
-    // Keep the bearer pairing secret out of the address bar after this page has read it.
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setPhase(parsed ? "form" : "code");
+    if (parsed) {
+      // Keep the bearer pairing secret out of the address bar after this page has read it.
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
     return () => abortRef.current?.abort();
   }, []);
 
   const fullHttpsUrl = /^https:\/\//i.test(host.trim());
   const busy = phase === "sending" || phase === "waiting";
+  const resolving = phase === "resolving";
   const confirmationCode = invite?.pairingCode ?? "";
-  const formattedConfirmationCode = formatConfirmationCode(confirmationCode);
-  const confirmationCharacters = Array.from({ length: 4 }, (_, index) => formattedConfirmationCode[index] ?? "");
+  const formattedConfirmationCode = formatPairingCode(confirmationCode);
+  const confirmationCharacters = Array.from({ length: PAIRING_CODE_LENGTH }, (_, index) => confirmationCode[index] ?? "");
   const compactCard = phase === "checking" || phase === "success";
+
+  async function handleCodeSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (resolving || busy) return;
+    const code = normalizePairingCode(manualCode);
+    if (!code) {
+      setError(`Enter the ${PAIRING_CODE_LENGTH}-character code shown on your TV.`);
+      return;
+    }
+
+    setError("");
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setPhase("resolving");
+
+    try {
+      let response: Response;
+      try {
+        response = await fetch(`/api/pair/code/${encodeURIComponent(code)}/`, {
+          method: "GET",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+      } catch (networkError) {
+        if (controller.signal.aborted) throw networkError;
+        throw new Error("Could not reach the pairing service. Check your connection and try again.");
+      }
+      if (response.status === 404) {
+        throw new Error("That code is not active. Check the code shown on your TV and try again.");
+      }
+      if (!response.ok) {
+        throw new Error("Could not look up that code. Check your connection and try again.");
+      }
+      const body = (await response.json().catch(() => null)) as unknown;
+      const resolved = parsePairingLookup(body, code);
+      if (!resolved) throw new Error("That code could not be verified. Check the code shown on your TV and try again.");
+      setManualCode(code);
+      setInvite(resolved);
+      setPhase("form");
+    } catch (lookupError) {
+      if (controller.signal.aborted || (lookupError instanceof DOMException && lookupError.name === "AbortError")) return;
+      setError(friendlyError(lookupError));
+      setPhase("code");
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -126,7 +177,7 @@ export function PairPageClient() {
       const body = (await response.json().catch(() => null)) as unknown;
       if (!response.ok) {
         const message = isRecord(body) && typeof body.error === "string" ? body.error : "";
-        throw new Error(message || "Could not send the pairing request. Scan the current QR code on your TV and try again.");
+        throw new Error(message || "Could not send the pairing request. Enter the current code shown on your TV and try again.");
       }
 
       setPhase("waiting");
@@ -155,11 +206,11 @@ export function PairPageClient() {
           typeof resultBody.iv !== "string" ||
           typeof resultBody.ciphertext !== "string"
         ) {
-          throw new Error("The TV’s response could not be verified. Scan a fresh QR code and try again.");
+          throw new Error("The TV’s response could not be verified. Use the current code shown on your TV and try again.");
         }
         const result = await openPairResult(session, resultBody as unknown as PairResultEnvelope);
         if (!result) {
-          throw new Error("The TV’s response could not be verified. Scan a fresh QR code and try again.");
+          throw new Error("The TV’s response could not be verified. Use the current code shown on your TV and try again.");
         }
         if (result.ok) {
           setPhase("success");
@@ -170,7 +221,7 @@ export function PairPageClient() {
         return;
       }
 
-      throw new Error("Timed out waiting for your TV. Make sure MEDIA! is still showing the QR code, then try again.");
+      throw new Error("Timed out waiting for your TV. Make sure MEDIA! is still showing the pairing code, then try again.");
     } catch (submitError) {
       if (controller.signal.aborted || (submitError instanceof DOMException && submitError.name === "AbortError")) return;
       setError(friendlyError(submitError));
@@ -216,16 +267,16 @@ export function PairPageClient() {
               <p className={styles.eyebrow}>Quick setup</p>
               <h1 id="pair-heading">Connect your Android TV</h1>
               <p className={styles.lead}>{invite
-                ? "Enter your MEDIA! server details once. This phone encrypts them for the TV that showed the QR code."
-                : "Scan the QR code shown by MEDIA! on your TV. The pairing page will open with the secure link and code already filled in."}</p>
+                ? "Enter your MEDIA! server details once. They are encrypted for the TV showing this code."
+                : "Enter the four-character code shown on your TV. You can scan the QR code instead."}</p>
 
-              {confirmationCode ? (
+              {invite ? (
                 <div className={styles.confirmationCard} role="status" aria-live="polite">
                   <p className={styles.confirmationLabel}>{phase === "waiting" ? "Linking your TV" : "Pairing code"}</p>
                   <p className={styles.confirmationHelp}>
                     {phase === "waiting"
-                      ? "The four-character code matched. MEDIA! on your TV is continuing automatically:"
-                      : "This fixed four-character code is shown on your TV:"}
+                      ? "The code matched. MEDIA! on your TV is continuing automatically:"
+                      : "This code is shown on your TV:"}
                   </p>
                   <div
                     className={styles.confirmationInputs}
@@ -253,97 +304,105 @@ export function PairPageClient() {
                       : "Enter your server details below. Matching this code links the TV automatically."}
                   </p>
                 </div>
-              ) : (
-                <div className={styles.confirmationCard} role="status">
-                  <p className={styles.confirmationLabel}>Pairing code</p>
-                  <p className={styles.confirmationHelp}>Your TV will show a fixed four-character code:</p>
-                  <div className={styles.confirmationInputs} role="group" aria-label="Pairing code not loaded">
-                    {confirmationCharacters.map((character, index) => (
-                      <input
-                        key={index}
-                        className={styles.confirmationInput}
-                        type="text"
-                        value={character}
-                        placeholder="-"
-                        readOnly
-                        tabIndex={-1}
-                        autoComplete="off"
-                        spellCheck={false}
-                        aria-label={`Pairing code character ${index + 1}, not loaded`}
-                      />
-                    ))}
-                  </div>
-                  <p className={styles.confirmationHelp}>Scan the TV’s QR code to fill this page and enable the fields below automatically.</p>
-                </div>
-              )}
+              ) : null}
             </div>
 
             <div className={styles.action}>
-              <form className={styles.form} onSubmit={handleSubmit} noValidate>
-                <label className={styles.field}>
-                  <span>Server address</span>
-                  <input
-                    name="host"
-                    type="url"
-                    inputMode="url"
-                    autoComplete="url"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    placeholder="https://media.example.com/media-app"
-                    maxLength={MAX_PAIR_HOST_CHARS}
-                    value={host}
-                    onChange={(event) => {
-                      const next = event.target.value;
-                      setHost(next);
-                      if (/^https:\/\//i.test(next.trim())) setPort("");
-                    }}
-                    disabled={busy || !invite}
-                    required
-                  />
-                </label>
-
-                {!fullHttpsUrl ? (
+              {invite ? (
+                <form className={styles.form} onSubmit={handleSubmit} noValidate>
                   <label className={styles.field}>
-                    <span>Port <small>optional</small></span>
+                    <span>Server address</span>
                     <input
-                      name="port"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      placeholder="443"
-                      maxLength={MAX_PAIR_PORT_CHARS}
-                      value={port}
-                      onChange={(event) => setPort(event.target.value.replace(/\D/g, ""))}
+                      name="host"
+                      type="url"
+                      inputMode="url"
+                      autoComplete="url"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      placeholder="https://media.example.com/media-app"
+                      maxLength={MAX_PAIR_HOST_CHARS}
+                      value={host}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        setHost(next);
+                        if (/^https:\/\//i.test(next.trim())) setPort("");
+                      }}
+                      disabled={busy || !invite}
+                      required
+                    />
+                  </label>
+
+                  {!fullHttpsUrl ? (
+                    <label className={styles.field}>
+                      <span>Port <small>optional</small></span>
+                      <input
+                        name="port"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        placeholder="443"
+                        maxLength={MAX_PAIR_PORT_CHARS}
+                        value={port}
+                        onChange={(event) => setPort(event.target.value.replace(/\D/g, ""))}
+                        disabled={busy || !invite}
+                      />
+                    </label>
+                  ) : null}
+
+                  <label className={styles.field}>
+                    <span>Server password <small>if required</small></span>
+                    <input
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder="Enter your MEDIA! password"
+                      maxLength={MAX_PAIR_PASSWORD_CHARS}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
                       disabled={busy || !invite}
                     />
                   </label>
-                ) : null}
 
-                <label className={styles.field}>
-                  <span>Server password <small>if required</small></span>
-                  <input
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    placeholder="Enter your MEDIA! password"
-                    maxLength={MAX_PAIR_PASSWORD_CHARS}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    disabled={busy || !invite}
-                  />
-                </label>
+                  <div className={styles.error} role="alert" aria-live="assertive">{error}</div>
 
-                <div className={styles.error} role="alert" aria-live="assertive">{error}</div>
+                  <button className={styles.submit} type="submit" disabled={busy || !invite}>
+                    {phase === "sending" ? "Encrypting…" : phase === "waiting" ? "Waiting for your TV…" : "Connect TV"}
+                    {busy ? <span className={styles.buttonSpinner} aria-hidden="true" /> : null}
+                  </button>
+                </form>
+              ) : (
+                <form className={styles.form} onSubmit={handleCodeSubmit} noValidate>
+                  <label className={styles.field}>
+                    <span>Pairing code</span>
+                    <input
+                      className={styles.codeInput}
+                      name="pairingCode"
+                      type="text"
+                      inputMode="text"
+                      autoComplete="one-time-code"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      placeholder="ABCD"
+                      maxLength={PAIRING_CODE_LENGTH}
+                      value={manualCode}
+                      onChange={(event) => setManualCode(event.target.value.toUpperCase())}
+                      disabled={resolving}
+                      required
+                    />
+                  </label>
 
-                <button className={styles.submit} type="submit" disabled={busy || !invite}>
-                  {phase === "sending" ? "Encrypting…" : phase === "waiting" ? "Waiting for your TV…" : "Connect TV"}
-                  {busy ? <span className={styles.buttonSpinner} aria-hidden="true" /> : null}
-                </button>
-              </form>
+                  <div className={styles.error} role="alert" aria-live="assertive">{error}</div>
+
+                  <button className={styles.submit} type="submit" disabled={resolving}>
+                    {resolving ? "Finding your TV…" : "Continue"}
+                    {resolving ? <span className={styles.buttonSpinner} aria-hidden="true" /> : null}
+                  </button>
+                </form>
+              )}
 
               <div className={styles.privacyNote}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.3 7 10 4.1-1.7 7-5.5 7-10V6l-7-3Zm-3 9 2 2 4-4" /></svg>
-                <p>End-to-end encrypted. projectmedia.app relays only ciphertext, cannot read your password, and deletes each message after delivery.</p>
+                <p>End-to-end encrypted. projectmedia.app cannot read your password and removes pairing data after delivery.</p>
               </div>
             </div>
           </div>

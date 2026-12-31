@@ -25,7 +25,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Access",
     question: "How do I connect an Android TV?",
     answer:
-      "Open MEDIA! on the TV and scan the QR code with your phone. The QR code opens projectmedia.app/link with a one-use pairing code. Compare the four-character code shown on the TV with the code on your phone, then enter your MEDIA! server address and optional password. Your phone encrypts those details for that TV, and projectmedia.app relays only ciphertext before deleting it after delivery. Play builds require an HTTPS server address. Sideload builds can also enter a LAN address and pair over HTTP.",
+      "Open MEDIA! on the TV and scan the QR code, or open projectmedia.app/link and enter the four-character code shown on the TV. Compare the code, then enter your MEDIA! server address and optional password. Your phone encrypts those details for that TV, and projectmedia.app relays only ciphertext before deleting it after delivery. Play builds require an HTTPS server address. Sideload builds can also enter a LAN address and pair over HTTP.",
   },
   {
     id: "accounts",
@@ -151,7 +151,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: "Privacy",
     question: "Which external services can MEDIA! contact?",
     answer:
-      "No cloud account is required, and your library database stays on your server. During playback-marker analysis, MEDIA! makes anonymous IntroDB lookups containing an IMDb ID and, for TV, a season and episode number. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, projectmedia.app for cached update checks and end-to-end encrypted Android TV QR setup, and GitHub when you follow project links. API keys remain in your local configuration. The web app only keeps public artwork in its service worker cache and leaves authenticated library, watch-progress, and profile responses on the network.",
+      "No cloud account is required, and your library database stays on your server. During playback-marker analysis, MEDIA! makes anonymous IntroDB lookups containing an IMDb ID and, for TV, a season and episode number. When you enable the related features, MEDIA! can contact TMDB for metadata and artwork, fanart.tv for artwork and themes, ThemerrDB and yt-dlp for theme music, OpenSubtitles or Wyzie for subtitle search, Chromecast services for casting, projectmedia.app for cached update checks and end-to-end encrypted Android TV setup, and GitHub when you follow project links. API keys remain in your local configuration. The web app only keeps public artwork in its service worker cache and leaves authenticated library, watch-progress, and profile responses on the network.",
   },
 ];
 

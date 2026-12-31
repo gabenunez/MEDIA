@@ -224,6 +224,14 @@ class SetupActivity : AppCompatActivity() {
                     }
                 }
             },
+            onPairingCodeChanged = { code, url ->
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        pairingCodeText.text = PairingRelayCrypto.formatPairingCode(code)
+                        QrCodeGenerator.create(url, 512)?.let { qrCodeImage.setImageBitmap(it) }
+                    }
+                }
+            },
             onPaired = { result, serverUrl ->
                 runOnUiThread {
                     completeConnection(serverUrl, result.sessionToken, fromPairing = true)
@@ -232,7 +240,7 @@ class SetupActivity : AppCompatActivity() {
         )
         pairingRelayClient = client
         pairingUrlText.setText(R.string.pairing_relay_address)
-        pairingCodeText.text = client.pairingCode
+        pairingCodeText.text = PairingRelayCrypto.formatPairingCode(client.pairingCode)
         pairingCodeText.visibility = View.VISIBLE
         QrCodeGenerator.create(client.pairingUrl, 512)?.let { qrCodeImage.setImageBitmap(it) }
         pairingStatusText.setText(R.string.pairing_code_ready)

@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
-  createConfirmationCode,
+  createPairingCode,
   createPairingId,
   createPhoneSession,
   createTelevisionPairingKeys,
   decodeBase64Url,
   encodeBase64Url,
-  formatConfirmationCode,
+  formatPairingCode,
+  normalizePairingCode,
   openPairHello,
   openPairRequest,
   openPairResult,
   pairingUrlFor,
   parsePairingFragment,
+  parsePairingLookup,
   sealPairHello,
   sealPairRequest,
   sealPairResult,
@@ -45,6 +47,15 @@ describe("pairing link and cryptography", () => {
     expect(parsePairingFragment("#v=1&id=short&key=" + encodeBase64Url(tv.publicKeyRaw))).toBeNull();
     expect(parsePairingFragment("#v=2&id=" + id + "&key=" + encodeBase64Url(tv.publicKeyRaw))).toBeNull();
     expect(parsePairingFragment("#v=1&id=" + id + "&key=" + encodeBase64Url(tv.publicKeyRaw) + "&extra=1")).toBeNull();
+  });
+
+  it("resolves a manual pairing-code lookup into the same invitation", async () => {
+    const id = createPairingId();
+    const tv = await createTelevisionPairingKeys();
+    const body = { v: 1, id, key: encodeBase64Url(tv.publicKeyRaw) };
+    expect(parsePairingLookup(body, "k7m2")).toEqual({ id, tvPublicKey: tv.publicKeyRaw, pairingCode: "K7M2" });
+    expect(parsePairingLookup({ ...body, extra: true }, "K7M2")).toBeNull();
+    expect(parsePairingLookup({ ...body, key: encodeBase64Url(new Uint8Array(65)) }, "K7M2")).toBeNull();
   });
 
   it("encrypts the request end to end and returns an encrypted result", async () => {
@@ -112,11 +123,13 @@ describe("pairing link and cryptography", () => {
 
   it("generates a uniform four-character alphanumeric pairing code for display", () => {
     for (let index = 0; index < 100; index += 1) {
-      const code = createConfirmationCode();
+      const code = createPairingCode();
       expect(code).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/);
-      expect(formatConfirmationCode(code)).toBe(code);
+      expect(formatPairingCode(code)).toBe(code);
     }
-    expect(formatConfirmationCode("K7M2")).toBe("K7M2");
+    expect(formatPairingCode("K7M2")).toBe("K7M2");
+    expect(normalizePairingCode(" k7-m2 ")).toBe("K7M2");
+    expect(normalizePairingCode("K7M")).toBeNull();
   });
 
   it("refuses to seal a malformed confirmation code", async () => {

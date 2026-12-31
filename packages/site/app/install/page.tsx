@@ -98,7 +98,7 @@ export default function InstallPage() {
           <div className="disclosure-body prose">
             <p>From the source checkout, build the sideload APK with JDK 17 and Android SDK Platform 35. Enable debugging on your TV and connect it with ADB before installing.</p>
             <CodeBlock code={tvCommands} label="Copy Android TV commands" />
-            <p>Open MEDIA! on the TV and scan the QR code with your phone, or enter your server address with the remote. Play builds use encrypted pairing through projectmedia.app/link and require an HTTPS server address. Sideload builds can pair over LAN HTTP.</p>
+            <p>Open MEDIA! on the TV and scan the QR code, enter the four-character code at projectmedia.app/link, or enter your server address with the remote. Play builds use encrypted pairing through projectmedia.app/link and require an HTTPS server address. Sideload builds can pair over LAN HTTP.</p>
             <p><a href={`${GITHUB_REPO}#android-tv-app`}>Full Android TV setup instructions</a></p>
           </div>
         </details>

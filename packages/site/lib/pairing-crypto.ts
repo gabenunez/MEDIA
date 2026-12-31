@@ -1,9 +1,10 @@
 /**
  * End-to-end pairing primitives shared by the phone page and tests.
  *
- * The pairing ID and the TV public key travel only in the QR code's URL
- * fragment. Phone and TV derive a one-use AES-GCM key with ephemeral P-256
- * ECDH; the website only ever receives ciphertext.
+ * The pairing ID and TV public key arrive in the QR code's URL fragment or
+ * through a short-lived manual-code lookup. Phone and TV derive a one-use
+ * AES-GCM key with ephemeral P-256 ECDH; the relay never receives the server
+ * address or password.
  */
 
 const BASE64URL_ALPHABET =
@@ -18,7 +19,8 @@ export const MAX_PAIR_HOST_CHARS = 2048;
 export const MAX_PAIR_PORT_CHARS = 10;
 export const MAX_PAIR_PASSWORD_CHARS = 2048;
 export const PAIRING_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export const CONFIRMATION_CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
+export const PAIRING_CODE_LENGTH = 4;
+export const PAIRING_CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 
 export interface PairingInvite {
   id: string;
@@ -81,6 +83,10 @@ export interface PairResultPayload {
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 export function encodeBase64Url(bytes: Uint8Array): string {
   let out = "";
@@ -159,11 +165,22 @@ export function parsePairingFragment(hash: string): PairingInvite | null {
   if (version !== "1" || id === null || key === null || pairingCode === null || !PAIR_ID_PATTERN.test(id)) {
     return null;
   }
-  if (!CONFIRMATION_CODE_PATTERN.test(pairingCode)) return null;
+  return buildPairingInvite(id, key, pairingCode);
+}
 
+function buildPairingInvite(id: unknown, key: unknown, pairingCodeInput: unknown): PairingInvite | null {
+  if (typeof id !== "string" || !PAIR_ID_PATTERN.test(id)) return null;
+  if (typeof pairingCodeInput !== "string") return null;
+  const pairingCode = normalizePairingCode(pairingCodeInput);
+  if (!pairingCode) return null;
   const tvPublicKey = decodeBase64UrlExact(key, RAW_P256_PUBLIC_KEY_BYTES);
   if (!tvPublicKey || tvPublicKey[0] !== 0x04) return null;
   return { id, tvPublicKey, pairingCode };
+}
+
+export function parsePairingLookup(value: unknown, pairingCode: string): PairingInvite | null {
+  if (!isRecord(value) || Object.keys(value).length !== 3 || value.v !== 1) return null;
+  return buildPairingInvite(value.id, value.key, pairingCode);
 }
 
 function rawPublicKeyToJwk(raw: Uint8Array): JsonWebKey | null {
@@ -273,7 +290,7 @@ export async function sealPairHello(
   session: PhonePairingSession,
   confirmationCode: string,
 ): Promise<PairRequestEnvelope> {
-  if (!CONFIRMATION_CODE_PATTERN.test(confirmationCode)) {
+  if (!PAIRING_CODE_PATTERN.test(confirmationCode)) {
     throw new Error("Invalid confirmation code");
   }
   return sealPayload(session, { kind: "hello", confirmationCode } satisfies PairHelloPayload);
@@ -284,7 +301,7 @@ export async function sealPairRequest(
   payload: PairRequestPayload,
 ): Promise<PairRequestEnvelope> {
   if (payload.kind !== "pair") throw new Error("Invalid pairing request");
-  if (!CONFIRMATION_CODE_PATTERN.test(payload.confirmationCode)) {
+  if (!PAIRING_CODE_PATTERN.test(payload.confirmationCode)) {
     throw new Error("Invalid confirmation code");
   }
   return sealPayload(session, {
@@ -362,7 +379,7 @@ export async function openPairHello(
     !opened ||
     opened.parsed.kind !== "hello" ||
     typeof opened.parsed.confirmationCode !== "string" ||
-    !CONFIRMATION_CODE_PATTERN.test(opened.parsed.confirmationCode)
+    !PAIRING_CODE_PATTERN.test(opened.parsed.confirmationCode)
   ) {
     return null;
   }
@@ -386,7 +403,7 @@ export async function openPairRequest(
     typeof opened.parsed.port !== "string" ||
     typeof opened.parsed.password !== "string" ||
     typeof opened.parsed.confirmationCode !== "string" ||
-    !CONFIRMATION_CODE_PATTERN.test(opened.parsed.confirmationCode)
+    !PAIRING_CODE_PATTERN.test(opened.parsed.confirmationCode)
   ) {
     return null;
   }
@@ -419,17 +436,22 @@ export async function sealPairResult(
 }
 
 /** Uniform four-character code using unambiguous uppercase letters and digits. */
-export function createConfirmationCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(4));
+export function createPairingCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(PAIRING_CODE_LENGTH));
   return Array.from(bytes, (byte) => PAIRING_CODE_ALPHABET[byte & 31]).join("");
 }
 
-export function formatConfirmationCode(code: string): string {
-  return CONFIRMATION_CODE_PATTERN.test(code) ? code : "";
+export function normalizePairingCode(value: string): string | null {
+  const normalized = value.toUpperCase().replace(/[\s-]+/g, "");
+  return PAIRING_CODE_PATTERN.test(normalized) ? normalized : null;
+}
+
+export function formatPairingCode(code: string): string {
+  return normalizePairingCode(code) ?? "";
 }
 
 export function pairingUrlFor(origin: string, id: string, publicKeyRaw: Uint8Array, pairingCode: string): string {
-  if (!CONFIRMATION_CODE_PATTERN.test(pairingCode)) throw new Error("Invalid pairing code");
+  if (!PAIRING_CODE_PATTERN.test(pairingCode)) throw new Error("Invalid pairing code");
   return `${origin.replace(/\/$/, "")}/link/#v=1&id=${encodeURIComponent(id)}&key=${encodeURIComponent(encodeBase64Url(publicKeyRaw))}&code=${encodeURIComponent(pairingCode)}`;
 }
 

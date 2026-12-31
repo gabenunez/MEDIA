@@ -13,7 +13,7 @@ const externalServices = [
   ["fanart.tv", "Artwork and theme lookups requested after you configure a fanart.tv key."],
   ["ThemerrDB and yt-dlp", "Theme-music lookups and downloads used for title pages."],
   ["OpenSubtitles and Wyzie", "Subtitle searches and downloads when you configure a key and request subtitles."],
-  ["projectmedia.app", "Cached release metadata when your MEDIA! server checks for updates. The official website also relays end-to-end encrypted QR setup messages for the Play edition of the Android TV app; it cannot read the server address or password."],
+  ["projectmedia.app", "Cached release metadata when your MEDIA! server checks for updates. The official website also relays end-to-end encrypted setup messages for the Play edition of the Android TV app; it cannot read the server address or password."],
   ["GitHub", "Requests made when you follow project links. The MEDIA! website reads public release data from GitHub to build its cached update feed."],
   ["Chromecast / Google Cast", "Device discovery and playback requests when you choose to cast to a Chromecast."],
 ];
@@ -79,7 +79,7 @@ export default function PrivacyPage() {
         <p>
           When you connect the Android TV app, it stores the server address and, when used, a remembered session token on the TV so you can return without signing in again. The Play edition includes its privacy notice during setup and in Server settings. The TV app contains no advertising or analytics SDKs and does not send your library, search terms, playback activity, or credentials to any MEDIA! service.
 
-          QR setup is end-to-end encrypted. The TV shows a one-use pairing code, and your phone encrypts the server address and optional password for that TV before sending them to projectmedia.app. The official site temporarily stores only opaque ciphertext in a private Vercel Blob store; it has no key to decrypt the message. The TV retrieves and decrypts the details in memory, connects directly to your server over HTTPS, and sends an encrypted success or error response for the phone. Each encrypted message is deleted when delivered, with a one-day automatic expiry as a fallback. The pairing ID and the TV’s public key travel only in the QR code’s URL fragment and are not sent to the website. The plaintext password is sent only to the MEDIA! server you configured, over HTTPS.
+          Encrypted setup uses a short-lived pairing code. Scanning the QR code keeps the pairing ID and the TV’s public key in the URL fragment so they are not sent to the website. Entering the four-character code manually looks up the TV’s temporary pairing invitation, which publishes only the pairing ID and public key for up to one hour and is deleted after pairing. In both cases, your phone encrypts the server address and optional password for that TV before sending them to projectmedia.app. The official site temporarily stores only opaque ciphertext in a private Vercel Blob store; it has no key to decrypt the message. The TV retrieves and decrypts the details in memory, connects directly to your server over HTTPS, and sends an encrypted success or error response for the phone. Each encrypted message is deleted when delivered, with a one-day automatic expiry as a fallback. The plaintext password is sent only to the MEDIA! server you configured, over HTTPS.
         </p>
         <p>
           Signing out of the TV app or clearing its data in Android settings removes the saved login from that TV. It does not delete records stored on your MEDIA! server. The server operator controls those records and determines how long they are kept; contact that operator about access, retention, or deletion.
@@ -95,7 +95,7 @@ export default function PrivacyPage() {
       <section className="prose privacy-section" aria-labelledby="website-title">
         <h2 id="website-title">This marketing website</h2>
         <p>
-          This site is hosted on Vercel. It uses Vercel Web Analytics to understand aggregate traffic such as page views and referring sites. Vercel describes Web Analytics as a privacy-friendly, cookieless product; see the <a href="https://vercel.com/legal/privacy-policy">Vercel Privacy Policy</a> for its current processing details. MEDIA! does not add advertising trackers or cross-site profiles to this site, and website analytics are separate from your self-hosted library. The encrypted pairing relay stores only the ciphertext envelopes described above in private storage; its API responses are marked no-store.
+          This site is hosted on Vercel. It uses Vercel Web Analytics to understand aggregate traffic such as page views and referring sites. Vercel describes Web Analytics as a privacy-friendly, cookieless product; see the <a href="https://vercel.com/legal/privacy-policy">Vercel Privacy Policy</a> for its current processing details. MEDIA! does not add advertising trackers or cross-site profiles to this site, and website analytics are separate from your self-hosted library. The pairing relay stores the temporary code lookup and ciphertext envelopes described above in private storage; its API responses are marked no-store.
         </p>
       </section>
 
