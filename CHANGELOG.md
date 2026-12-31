@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.17 - 2026-12-31
+
+> **Beta release.** Server restarts now recover cleanly even when a previous slot left an incomplete lock behind.
+
+### Reliability
+
+- Startup now replaces stale or incomplete slot lock files atomically and keeps only one active slot supervisor.
+- Duplicate service loops exit cleanly when another runtime supervisor already owns the process lock.
+- Added regression coverage for concurrent slot starts, empty lock recovery, and duplicate service-loop startup.
+
+No Android TV app update is required. Android TV app **1.5.63** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.17`.
+
 ## 1.1.8-beta.16 - 2026-12-30
 
 > **Beta release.** TV subtitle search and 4K playback are more reliable, and every profile can now choose its own default language.
