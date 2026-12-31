@@ -1,6 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Github } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Folder, Github, Play } from "lucide-react";
 import { AgentInstallButton } from "@/components/agent-install-button";
 import { JsonLd } from "@/components/json-ld";
 import { AGENT_GUIDE_PATH, AGENT_INSTALL_PROMPT } from "@/lib/agent-guide";
@@ -25,45 +24,58 @@ export default async function HomePage() {
     <>
       <JsonLd data={softwareApplicationSchema(stable)} />
       <section className="hero">
-        <div className="container hero-inner">
-          <div className="hero-copy">
-            <p className="eyebrow">
-              {IS_BETA ? "Open beta" : "Free and open source"} · No account required
-            </p>
-            <h1>Your movies <span>and TV.</span></h1>
-            <p className="hero-lead">
-              MEDIA! is a self-hosted media server with a couch-first Android TV experience and a polished web app. Completely free, with no subscription or paywall.
-            </p>
-            <div className="hero-actions">
-              <Link className="button button-primary" href="/install/">
-                Install MEDIA! <ArrowRight aria-hidden="true" />
-              </Link>
-              <Link className="button button-secondary" href="/why/">
-                Why MEDIA!
-              </Link>
+        <div className="container">
+          <div className="hero-inner">
+            <div>
+              <p className="eyebrow">A free, self-hosted media server</p>
+              <h1>Turn your folders <span>into movie night.</span></h1>
             </div>
-            <div className="hero-agent-install" aria-label="Agent-assisted install">
-              <AgentInstallButton text={AGENT_INSTALL_PROMPT} label="Have my agent install for me" />
-              <a href={AGENT_GUIDE_PATH}>agents.md</a>
-            </div>
-            {IS_BETA ? (
-              <p className="beta-note">
-                <strong>Open beta:</strong> expect frequent updates and rough edges while MEDIA! works toward its first stable release.
+            <div>
+              <p className="hero-lead">
+                Add the folders you already have. MEDIA! builds your library for Android TV and the web. No account required.
               </p>
-            ) : null}
+              <div className="hero-actions">
+                <Link className="button button-primary" href="/install/">
+                  Install MEDIA! <ArrowRight aria-hidden="true" />
+                </Link>
+                <Link className="text-link" href="/docs/">See setup</Link>
+              </div>
+              <div className="hero-agent-install" aria-label="Agent-assisted install">
+                <AgentInstallButton text={AGENT_INSTALL_PROMPT} label="Have my agent install for me" />
+                <a href={AGENT_GUIDE_PATH}>agents.md</a>
+              </div>
+            </div>
           </div>
 
-          <figure className="hero-preview">
-            <Image
-              src="/screenshots/tv-home.png"
-              alt="The MEDIA! Android TV home screen, with a featured show and a Continue Watching row"
-              width={1920}
-              height={1080}
-              sizes="(max-width: 800px) 100vw, (max-width: 1264px) 58vw, 720px"
-              preload
-            />
-            <figcaption>MEDIA! on Android TV</figcaption>
-          </figure>
+          <ol className="hero-steps" aria-label="How MEDIA! works" role="list">
+            <li>
+              <div className="hero-step-heading"><span aria-hidden="true">01</span><h2>Add your folders</h2></div>
+              <div className="hero-step-art hero-folders" aria-hidden="true">
+                <span><Folder /> Movies</span>
+                <span><Folder /> TV Shows</span>
+              </div>
+            </li>
+            <li>
+              <div className="hero-step-heading"><span aria-hidden="true">02</span><h2>Get a library</h2></div>
+              <div className="hero-step-art hero-posters" aria-hidden="true">
+                <span className="hero-artwork hero-artwork-copper" />
+                <span className="hero-artwork" />
+                <span className="hero-artwork hero-artwork-forest" />
+              </div>
+            </li>
+            <li>
+              <div className="hero-step-heading"><span aria-hidden="true">03</span><h2>Press play</h2></div>
+              <div className="hero-step-art hero-artwork hero-player" aria-hidden="true">
+                <span className="hero-player-icon"><Play /></span>
+                <span className="hero-player-track"><span /></span>
+              </div>
+            </li>
+          </ol>
+          {IS_BETA ? (
+            <p className="beta-note">
+              <strong>Open beta:</strong> expect frequent updates and rough edges while MEDIA! works toward its first stable release.
+            </p>
+          ) : null}
         </div>
       </section>
 
