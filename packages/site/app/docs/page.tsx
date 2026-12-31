@@ -1,7 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, BookOpen, Captions, KeyRound, LifeBuoy, Server, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Captions, KeyRound, LifeBuoy, Server, ShieldCheck, Tv } from "lucide-react";
 import { JsonLd } from "@/components/json-ld";
+import { OnThisPage } from "@/components/on-this-page";
+import { OpenLinkedDetails } from "@/components/open-linked-details";
+import { PageIntro } from "@/components/page-intro";
 import { GITHUB_BLOB, GITHUB_ISSUES } from "@/lib/content";
 import { FAQ_ITEMS } from "@/lib/docs";
 import { faqPageSchema } from "@/lib/structured-data";
@@ -24,7 +27,7 @@ const guides = [
     href: `${GITHUB_BLOB}/docs/playback.md`,
     icon: Captions,
     title: "Playback",
-    body: "Dynamic codec detection, audio tracks, styled and bitmap subtitles, and live session telemetry.",
+    body: "Audio tracks, subtitles, and how MEDIA! plays your files.",
   },
   {
     href: "/plex/",
@@ -44,26 +47,37 @@ const guides = [
     title: "Reverse proxy",
     body: "Serve MEDIA! under HTTPS with Apache or nginx, including subpaths and Chromecast.",
   },
+  {
+    href: "/link/",
+    icon: Tv,
+    title: "Connect an Android TV",
+    body: "Enter the pairing code shown on your TV.",
+  },
 ];
+
+const faqSections = [
+  { id: "faq-access", label: "Access" },
+  { id: "faq-playback", label: "Playback" },
+  { id: "faq-libraries", label: "Libraries" },
+  { id: "faq-maintenance", label: "Maintenance" },
+  { id: "faq-privacy", label: "Privacy" },
+] as const;
 
 export default function DocsPage() {
   return (
-    <div className="container guide guide-narrow">
+    <div className="container guide">
       <JsonLd data={faqPageSchema(FAQ_ITEMS)} />
-      <header className="page-heading">
-        <p className="eyebrow">Documentation</p>
-        <h1>Setup without the guesswork.</h1>
-        <p>
-          Straight answers about running MEDIA!, exposing it safely, playback, library organization, maintenance, and your data.
-        </p>
-      </header>
+      <OpenLinkedDetails />
+      <PageIntro
+        eyebrow="Documentation"
+        title={<>Setup without the <em className="title-accent">guesswork.</em></>}
+        description="Find out how to set up your server, connect your devices, and get more from your library."
+      >
+        <a className="text-link" href="#faq-title">Browse frequently asked questions <ArrowDown aria-hidden="true" /></a>
+      </PageIntro>
 
       <section aria-labelledby="guides-title">
-        <div className="section-heading-row">
-          <div>
-            <h2 id="guides-title">Guides</h2>
-          </div>
-        </div>
+        <div className="section-heading-row"><h2 id="guides-title">Guides</h2></div>
         <div className="docs-guide-grid">
           {guides.map(({ href, icon: Icon, title, body }) => {
             const external = href.startsWith("http");
@@ -74,7 +88,7 @@ export default function DocsPage() {
                   <strong>{title}</strong>
                   <span>{body}</span>
                 </span>
-                <ArrowUpRight aria-hidden="true" />
+                {external ? <ArrowUpRight aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}
               </>
             );
             return external ? (
@@ -87,36 +101,34 @@ export default function DocsPage() {
       </section>
 
       <section className="faq-section" aria-labelledby="faq-title">
-        <div className="section-heading-row">
-          <div>
-            <p className="eyebrow">Common questions</p>
-            <h2 id="faq-title">Documentation & FAQ</h2>
+        <div className="section-heading-row"><h2 id="faq-title">Frequently asked questions</h2></div>
+        <div className="guide-layout">
+          <OnThisPage links={faqSections} />
+          <div className="guide-layout-content">
+            {faqSections.map(({ id, label }) => (
+              <section className="faq-group" key={id} aria-labelledby={id}>
+                <h3 id={id}>{label}</h3>
+                {FAQ_ITEMS.filter((item) => item.category === label).map((item) => (
+                  <details className="disclosure" key={item.id}>
+                    <summary>{item.question}</summary>
+                    <div className="disclosure-body prose" id={item.id}>
+                      <p>{item.answer}</p>
+                      {item.id === "watch-parties" && (
+                        <Image
+                          className="faq-screenshot"
+                          src="/screenshots/web-watch-party.webp"
+                          alt="The host sees two guests connected under the invite link, and a guest sees the Join party screen."
+                          width={1600}
+                          height={842}
+                          sizes="(max-width: 680px) 92vw, 760px"
+                        />
+                      )}
+                    </div>
+                  </details>
+                ))}
+              </section>
+            ))}
           </div>
-        </div>
-        <div className="faq-list">
-          {FAQ_ITEMS.map((item) => (
-            <details className="disclosure" key={item.id} id={item.id}>
-              <summary>
-                <span className="faq-question">
-                  <span className="faq-category">{item.category}</span>
-                  {item.question}
-                </span>
-              </summary>
-              <div className="disclosure-body prose">
-                <p>{item.answer}</p>
-                {item.id === "watch-parties" && (
-                  <Image
-                    className="faq-screenshot"
-                    src="/screenshots/web-watch-party.webp"
-                    alt="The host sees two guests connected under the invite link, and a guest sees the Join party screen."
-                    width={1600}
-                    height={842}
-                    sizes="(max-width: 800px) 92vw, 760px"
-                  />
-                )}
-              </div>
-            </details>
-          ))}
         </div>
       </section>
 

@@ -1,4 +1,7 @@
 import { CodeBlock } from "@/components/code-block";
+import { OpenLinkedDetails } from "@/components/open-linked-details";
+import { PageIntro } from "@/components/page-intro";
+import { ArrowDown } from "lucide-react";
 import { DOCKER_IMAGE, GITHUB_RELEASES, GITHUB_REPO, IS_BETA } from "@/lib/content";
 
 const compose = `services:
@@ -36,10 +39,16 @@ export const metadata = {
 export default function InstallPage() {
   return (
     <div className="container guide">
-      <header className="page-heading">
-        <h1>Install MEDIA!</h1>
-        <p>Set up the server on the computer that can access your media folders.</p>
-      </header>
+      <OpenLinkedDetails />
+      <PageIntro
+        eyebrow="Server setup"
+        title={<>Install <em className="title-accent">MEDIA!</em></>}
+        description="Set up the server on the computer that can access your media folders."
+      >
+        <a className="button button-primary" href="#docker">Docker Compose <ArrowDown aria-hidden="true" /></a>
+        <a className="text-link" href="#setup-options-title">Other setup options</a>
+        <a className="text-link" href="#connect-tv">Connect an Android TV</a>
+      </PageIntro>
 
       {IS_BETA ? (
         <div className="beta-callout" role="note">
@@ -54,11 +63,11 @@ export default function InstallPage() {
         <div className="prose">
           <p className="eyebrow">Recommended</p>
           <h2 id="docker-title">Docker Compose</h2>
-          <ol>
-            <li>Save the example as <code>docker-compose.yml</code>.</li>
-            <li>Replace the two <code>/path/to/…</code> placeholders with your own folders. Remove a mount if you only have movies or TV.</li>
-            <li>Run <code>docker compose up -d</code> and open <a href="http://localhost:1818">http://localhost:1818</a>. From another device, use your server’s address.</li>
-            <li>Open MEDIA! and press <strong>Continue</strong> on the full-screen welcome. Docker installs show shared folders in onboarding, Browse, and <strong>Settings → Libraries → Media Libraries</strong>; choose one or more folders, review the optional API keys step, then press <strong>Go to your library</strong>. Follow the on-screen volume and recreate steps if you need to add another host drive.</li>
+          <ol className="numbered-steps" role="list">
+            <li><span>Save the example as <code>docker-compose.yml</code>.</span></li>
+            <li><span>Replace the <code>/path/to/…</code> placeholders with your own folders. Remove a mount if you only have movies or TV.</span></li>
+            <li><span>Run <code>docker compose up -d</code> and open <a href="http://localhost:1818">localhost:1818</a>. On another device, use your server’s address.</span></li>
+            <li><span>Open MEDIA! and press <strong>Continue</strong>. Choose your shared folders, review the optional API keys, then select <strong>Go to your library</strong>. You can add folders later in <strong>Settings → Libraries → Media Libraries</strong>. Follow the on-screen volume and recreate steps to add another host drive.</span></li>
           </ol>
           <p><a href={`${GITHUB_REPO}/blob/main/docs/docker.md`}>Docker guide and updates</a></p>
         </div>
@@ -95,7 +104,7 @@ export default function InstallPage() {
         </details>
         <details className="disclosure">
           <summary>Connect an Android TV</summary>
-          <div className="disclosure-body prose">
+          <div className="disclosure-body prose" id="connect-tv">
             <p>From the source checkout, build the sideload APK with JDK 17 and Android SDK Platform 35. Enable debugging on your TV and connect it with ADB before installing.</p>
             <CodeBlock code={tvCommands} label="Copy Android TV commands" />
             <p>Open MEDIA! on the TV and scan the QR code, enter the four-character code at projectmedia.app/link, or enter your server address with the remote. Play builds use encrypted pairing through projectmedia.app/link and require an HTTPS server address. Sideload builds can pair over LAN HTTP.</p>

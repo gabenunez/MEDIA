@@ -1,5 +1,6 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Rss } from "lucide-react";
 import { ChangelogExplorer } from "@/components/changelog-explorer";
+import { PageIntro } from "@/components/page-intro";
 import { getChangelogReleases } from "@/lib/changelog";
 import { GITHUB_RELEASES, IS_BETA, isBetaVersion } from "@/lib/content";
 
@@ -19,18 +20,16 @@ export default function ChangelogPage() {
 
   return (
     <div className="container guide guide-narrow">
-      <header className="page-heading">
-        <h1>Changelog</h1>
-        {IS_BETA ? (
-          <p>
-            MEDIA! is in open beta. Every release published so far is a beta build; the first stable release has not shipped yet.
-          </p>
-        ) : null}
-        <div className="heading-links">
-          <a className="text-link" href={GITHUB_RELEASES}>GitHub releases <ArrowUpRight aria-hidden="true" /></a>
-          <a className="text-link" href="/changelog/feed.xml">Atom feed <ArrowUpRight aria-hidden="true" /></a>
-        </div>
-      </header>
+      <PageIntro
+        eyebrow="Release history"
+        title="Changelog"
+        description={IS_BETA
+          ? "MEDIA! is in open beta. Search the changes in each prerelease."
+          : "Find out what changed in each stable and beta release."}
+      >
+        <a className="text-link" href={GITHUB_RELEASES}>GitHub releases <ArrowUpRight aria-hidden="true" /></a>
+        <a className="text-link" href="/changelog/feed.xml"><Rss aria-hidden="true" /> Atom feed</a>
+      </PageIntro>
       <ChangelogExplorer releases={releases} />
     </div>
   );

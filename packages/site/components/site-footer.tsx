@@ -11,7 +11,7 @@ export function SiteFooter() {
         <div className="footer-intro">
           <Brand />
           <p>
-            Completely free, open-source movies and TV for the server you already run.
+            Your movies and shows, on the server you already run.
             {IS_BETA ? " Currently in open beta." : null}
           </p>
         </div>
@@ -21,6 +21,7 @@ export function SiteFooter() {
             <Link href="/why/">Why MEDIA!</Link>
             <Link href="/install/">Install</Link>
             <Link href="/docs/">Documentation</Link>
+            <Link href="/plex/">Switch from Plex</Link>
             <Link href="/changelog/">Changelog</Link>
             <a href={AGENT_GUIDE_PATH}>agents.md</a>
           </div>
@@ -41,7 +42,7 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="container site-footer-bottom">
-        <span>© 2026 MEDIA! · Completely free and open source</span>
+        <span>© 2026 MEDIA! · Free and open source</span>
         <Link href="/privacy/">Your library stays yours.</Link>
       </div>
     </footer>
