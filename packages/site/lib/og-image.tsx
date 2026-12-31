@@ -345,9 +345,9 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.9", label: "Encrypted QR TV pairing", color: colors.lime },
-    { version: "v1.1.8", label: "TV playback, search, and profiles", color: colors.cyanSoft },
-    { version: "v1.1.7", label: "TV playback + subtitle search", color: colors.cyan }
+    { version: "v1.1.10-beta.1", label: "TV profile and episode polish", color: colors.lime },
+    { version: "v1.1.9", label: "Encrypted QR TV pairing", color: colors.cyanSoft },
+    { version: "v1.1.8", label: "TV playback, search, and profiles", color: colors.cyan }
   ];
   return (
     <Panel height={348}>

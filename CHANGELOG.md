@@ -2,6 +2,30 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.10-beta.1 - 2026-12-31
+
+> **Beta release.** TV profile choosers now fit larger households, TV series keep the episode header visible when returning from related titles, and phone pairing supports manual code entry.
+
+### TV profiles
+
+- Four profiles plus Add profile fit on one row across TV widths. Profile cards flex within the page gutters instead of clipping at the screen edges.
+- Additional profiles wrap into whole rows, and D-pad focus scrolls the chooser so every profile remains reachable.
+- Added regression coverage for TV profile sizing, chooser scrolling, and PIN focus trapping.
+
+### TV series
+
+- Returning focus to the episode list or season picker restores the outer TV page to the top, keeping the Episodes heading and season picker visible with the list.
+- Updated split-view navigation coverage and added a regression for the scrolled-page state.
+
+### Pairing and site
+
+- projectmedia.app/link now accepts the four-character code manually when the QR camera is unavailable, with a streamlined desktop flow and a clean headerless pairing page.
+- The marketing site now uses the official MEDIA! wordmark logo.
+
+No Android TV app update is required for the TV profile and episode fixes. Android TV app **1.5.66** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.10-beta.1`.
+
 ## 1.1.9 - 2026-12-31
 
 MEDIA! 1.1.9 restores QR setup on Google Play Android TV builds, adds encrypted pairing at projectmedia.app/link, and brings the full MEDIA! launcher icon to Android TV app 1.5.66.
