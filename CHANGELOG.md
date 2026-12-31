@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.19 - 2026-12-31
+
+> **Beta release.** Slot and runtime lock cleanup is now atomic, closing the shutdown race that could strand an incomplete lock and send the gateway to a dead port after reboot.
+
+### Reliability
+
+- Releasing a slot or runtime lock now moves the owned lock directory off the live path before deleting it, so a restarting supervisor cannot observe a directory whose pid file was already removed.
+- Lock acquisition publishes a complete lock atomically and safely replaces stale or partial lock directories.
+- Duplicate service loops exit when another runtime supervisor already owns the process lock instead of retrying during shutdown.
+- Added regression coverage for atomic lock release, concurrent slot starts, partial lock recovery, and duplicate service-loop startup.
+
+No Android TV app update is required. Android TV app **1.5.63** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.19`.
+
 ## 1.1.8-beta.18 - 2026-12-31
 
 > **Beta release.** Android TV subtitle search now shows and selects results immediately when they arrive, without needing another D-pad press.
