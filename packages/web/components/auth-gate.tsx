@@ -37,6 +37,7 @@ import { tvFocusRingClassName } from "@/components/tv/tv-focus-link";
 import { TvSpatialNav } from "@/components/tv/tv-spatial-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AppLoadingScreen } from "@/lib/route-loading";
 import { cn } from "@/lib/utils";
 
 type AuthState = {
@@ -153,13 +154,7 @@ export function useAuth() {
 }
 
 function AuthSplash() {
-  return (
-    <div
-      className="fixed inset-0 z-[200] bg-background"
-      role="status"
-      aria-label="Loading"
-    />
-  );
+  return <AppLoadingScreen />;
 }
 
 function LoginGate({

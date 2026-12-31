@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { ProfileChooser } from "@/components/profile-chooser";
 import { useProfiles } from "@/components/profile-provider";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
+import { AppLoadingScreen } from "@/lib/route-loading";
 
 function ProfileGateError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
@@ -31,7 +32,7 @@ export function ProfileGatedContent({ children }: { children: ReactNode }) {
   }, [error]);
 
   if (loading) {
-    return <div className="fixed inset-0 z-[200] bg-background" role="status" aria-label="Loading profiles" />;
+    return <AppLoadingScreen label="Loading profiles" />;
   }
   if (error) {
     return <ProfileGateError message={error} onRetry={() => void refresh()} />;
