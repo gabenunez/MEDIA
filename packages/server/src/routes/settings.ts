@@ -20,7 +20,7 @@ import {
   stopHlsSession,
 } from "../utils/ffmpeg.js";
 import { getLibraryItemCounts } from "../services/library-stats.js";
-import { ProfileService } from "../services/profiles.js";
+import { isOwnerProfile, ProfileService } from "../services/profiles.js";
 import { listWatchStatus } from "../services/watch-status.js";
 import { playbackPresenceTracker } from "../services/playback-presence.js";
 import { scanJobs } from "../db/schema.js";
@@ -95,6 +95,16 @@ export async function settingsRoutes(
     const actor = await profileService.current(request);
     if (!actor.isChild) return true;
     reply.status(403).send({ error: "Adult profile required" });
+    return false;
+  }
+
+  async function requireOwner(
+    request: Parameters<ProfileService["current"]>[0],
+    reply: { status: (code: number) => { send: (body: unknown) => unknown } },
+  ): Promise<boolean> {
+    const actor = await profileService.current(request);
+    if (isOwnerProfile(actor)) return true;
+    reply.status(403).send({ error: "Only the server owner can manage server updates" });
     return false;
   }
 
@@ -210,6 +220,7 @@ export async function settingsRoutes(
   app.put<{ Body: { include_beta_releases?: unknown } }>(
     "/api/settings/updates",
     async (request, reply) => {
+      if (!(await requireOwner(request, reply))) return;
       const includeBeta = request.body?.include_beta_releases;
       if (typeof includeBeta !== "boolean") {
         return reply.status(400).send({ error: "include_beta_releases must be a boolean" });

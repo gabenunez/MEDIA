@@ -33,6 +33,10 @@ import {
   tvSeasons,
 } from "../db/schema.js";
 export const DEFAULT_PROFILE_ID = 1;
+
+export function isOwnerProfile(profile: { id: number } | null | undefined): boolean {
+  return profile?.id === DEFAULT_PROFILE_ID;
+}
 const PROFILE_COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 const PROFILE_SECRET_FILENAME = "profile_secret";
 const PROFILE_SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;

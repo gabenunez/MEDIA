@@ -8,6 +8,8 @@ import { api, type HomeData } from "@/lib/api";
 import { HOME_CACHE_INVALIDATED_EVENT } from "@/lib/api-cache";
 import { withBasePath } from "@/lib/base-path";
 import { useUpdateStatus } from "@/components/update-status-provider";
+import { useProfiles } from "@/components/profile-provider";
+import { isServerOwner } from "@/lib/profile-owner";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +36,8 @@ function hasCatalogContent(home: HomeData | null): boolean {
 export function AppNotifications() {
   const pathname = usePathname();
   const { status, loading, openModal } = useUpdateStatus();
+  const { currentProfile } = useProfiles();
+  const isOwner = isServerOwner(currentProfile);
   const [home, setHome] = useState<HomeData | null>(null);
   const [tmdbDismissed, setTmdbDismissed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -107,7 +111,9 @@ export function AppNotifications() {
     };
   }, [open]);
 
-  const showUpdateTask = Boolean(!loading && status?.updateAvailable && !status.updateInProgress);
+  const showUpdateTask = Boolean(
+    isOwner && !loading && status?.updateAvailable && !status.updateInProgress,
+  );
   const showTmdbTask = Boolean(
     hasCatalogContent(home) &&
       home?.tmdbConfigured === false &&

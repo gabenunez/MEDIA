@@ -6,6 +6,10 @@ import { SettingsClient, settingsPollDelayMs } from "./settings-client";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
+const profileState = vi.hoisted(() => ({
+  currentProfile: { id: 1 } as { id: number },
+}));
+
 vi.mock("@/lib/use-browser-pathname", () => ({
   useBrowserPathname: () => window.location.pathname.replace(/\/+$/, "") || "/",
 }));
@@ -15,6 +19,9 @@ vi.mock("@/components/auth-gate", () => ({
     logout: vi.fn().mockResolvedValue(undefined),
     refresh: vi.fn().mockResolvedValue(undefined),
   }),
+}));
+vi.mock("@/components/profile-provider", () => ({
+  useProfiles: () => ({ currentProfile: profileState.currentProfile }),
 }));
 vi.mock("@/lib/use-document-title", () => ({ useDocumentTitle: vi.fn() }));
 vi.mock("@/components/api-keys-settings", () => ({
@@ -93,6 +100,7 @@ beforeEach(() => {
   document.body.innerHTML = "";
   window.history.replaceState(null, "", "/settings/");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  profileState.currentProfile = { id: 1 };
   vi.spyOn(api, "getSettings").mockResolvedValue(settingsFixture);
   vi.spyOn(api, "previewPlexImport").mockResolvedValue({
     detected: false,
@@ -288,6 +296,27 @@ describe("SettingsClient Studio", () => {
       expect(container.querySelector("#system-status")).toBeTruthy();
       expect(window.location.pathname).toBe("/settings/system/");
       expect(window.location.hash).toBe("#system-status");
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+
+  it("hides server update controls and jump targets from non-owner adults", async () => {
+    profileState.currentProfile = { id: 2 };
+    window.history.replaceState(null, "", "/settings/system/#updates");
+    const { container, root } = await renderSettings("system");
+    try {
+      expect(window.location.pathname).toBe("/settings/system/");
+      expect(window.location.hash).toBe("");
+      expect(container.textContent).not.toContain("UPDATE_MANAGER_COMPONENT");
+      expect(container.querySelector("#updates")).toBeNull();
+      expect(
+        [...container.querySelectorAll('select[aria-label="Jump to setting"] option')]
+          .map((option) => option.textContent),
+      ).not.toContain("Updates");
+      expect(container.textContent).toContain("Password");
+      expect(container.textContent).toContain("System status");
     } finally {
       await act(async () => root.unmount());
       container.remove();

@@ -2,12 +2,20 @@
 
 import { Loader2 } from "lucide-react";
 import { useUpdateStatus } from "@/components/update-status-provider";
+import { useProfiles } from "@/components/profile-provider";
+import { isServerOwner } from "@/lib/profile-owner";
 import { cn } from "@/lib/utils";
 
 export function UpdateAvailableButton({ tvItem = false }: { tvItem?: boolean }) {
   const { status, loading, openModal } = useUpdateStatus();
+  const { currentProfile } = useProfiles();
 
-  if (loading || !status?.updateAvailable || !status.updateInProgress) {
+  if (
+    !isServerOwner(currentProfile) ||
+    loading ||
+    !status?.updateAvailable ||
+    !status.updateInProgress
+  ) {
     return null;
   }
 

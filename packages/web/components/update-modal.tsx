@@ -10,6 +10,8 @@ import {
 import { formatReleaseDate } from "@/lib/update-utils";
 import { useUpdateStatus } from "@/components/update-status-provider";
 import { useApplyUpdate } from "@/components/use-apply-update";
+import { useProfiles } from "@/components/profile-provider";
+import { isServerOwner } from "@/lib/profile-owner";
 import { UpdateProgressPanel } from "@/components/update-progress-panel";
 import { ReleaseNotes } from "@/components/release-notes";
 import { Button } from "@/components/ui/button";
@@ -18,8 +20,9 @@ import { cn } from "@/lib/utils";
 export function UpdateModal() {
   const { status, checking, refresh, dismissUpdateError, modalOpen, closeModal } = useUpdateStatus();
   const { applying, message, error, applyUpdate } = useApplyUpdate();
+  const { currentProfile } = useProfiles();
 
-  if (!modalOpen) return null;
+  if (!isServerOwner(currentProfile) || !modalOpen) return null;
 
   const releaseDate = formatReleaseDate(status?.publishedAt ?? null);
   const progress = status?.updateProgress ?? null;
