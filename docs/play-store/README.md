@@ -6,7 +6,7 @@ These files cover the Android TV graphics and listing copy that are separate fro
 
 | Play Console field | File | Format |
 | --- | --- | --- |
-| App icon | [`packages/site/public/app-icon.png`](../../packages/site/public/app-icon.png) | 512×512, 32-bit RGBA PNG, 16.6 KB |
+| App icon | [`packages/site/public/app-icon.png`](../../packages/site/public/app-icon.png) | 512×512, 32-bit RGBA PNG, 6.8 KB |
 | Feature graphic | [`feature-graphic-1024x500.png`](feature-graphic-1024x500.png) | 1024×500, 24-bit RGB PNG without alpha, 223 KB |
 | Android TV banner | [`android-tv-banner-1280x720.png`](android-tv-banner-1280x720.png) | 1280×720, 24-bit RGB PNG without alpha, 22 KB |
 
@@ -14,7 +14,7 @@ The feature graphic combines the MEDIA! wordmark and tagline with the Home scree
 
 Suggested alt text:
 
-- **App icon:** Cyan and lime M! mark on a dark rounded square.
+- **App icon:** Official cyan and lime MEDIA! wordmark on the dark brand background.
 - **Feature graphic:** MEDIA! wordmark and the message “Stream your library on the big screen” beside the Android TV Home screen.
 - **TV banner:** MEDIA! wordmark in cyan and lime on a dark background.
 - **Home screenshot:** Android TV Home with a featured title, Resume and Details actions, and a Continue Watching row.
