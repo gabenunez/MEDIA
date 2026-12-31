@@ -35,8 +35,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <AuthProvider>
-        <ProfileProvider>
+      <ProfileProvider>
+        <AuthProvider>
           <ProfileGatedContent>
             <SubtitleStylesProvider>
               <ThemeMusicSettingsProvider>
@@ -66,8 +66,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </ThemeMusicSettingsProvider>
             </SubtitleStylesProvider>
           </ProfileGatedContent>
-        </ProfileProvider>
-      </AuthProvider>
+        </AuthProvider>
+      </ProfileProvider>
       <TvServerUnreachableOverlay />
     </>
   );

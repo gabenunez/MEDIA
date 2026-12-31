@@ -43,14 +43,47 @@ vi.mock("@/lib/tv-mode-detect", () => ({
   isTvClient: () => false,
   isTvUserAgent: () => false,
 }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
 afterEach(() => {
   fixture.snapshot.status = "online";
   fixture.snapshot.source = null;
   fixture.snapshot.playbackBuffered = false;
+  fixture.getAuthStatus.mockReset().mockResolvedValue({ required: false, authenticated: true });
 });
 
 describe("AuthProvider server outage handling", () => {
+  it("shows the route skeleton instead of an empty screen while auth resolves", async () => {
+    let resolveStatus!: (status: { required: boolean; authenticated: boolean }) => void;
+    fixture.getAuthStatus.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveStatus = resolve;
+    }));
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const child = createElement("div", { "data-auth-child": "" });
+    try {
+      await act(async () => {
+        root.render(createElement(AuthProvider, null, child));
+        await Promise.resolve();
+      });
+      expect(container.querySelector("[data-app-loading-screen]")).toBeTruthy();
+      expect(container.querySelector(".animate-pulse")).toBeTruthy();
+      expect(container.querySelector("[data-auth-child]")).toBeNull();
+
+      await act(async () => {
+        resolveStatus({ required: false, authenticated: true });
+        await Promise.resolve();
+      });
+      expect(container.querySelector("[data-app-loading-screen]")).toBeNull();
+      expect(container.querySelector("[data-auth-child]")).toBeTruthy();
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+
   it("keeps watch content mounted while playback still has buffer", async () => {
     const container = document.createElement("div");
     document.body.append(container);
