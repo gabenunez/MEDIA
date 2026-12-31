@@ -425,7 +425,9 @@ export class PendingDownloadsService {
       if (stateDiff !== 0) return stateDiff;
       const activityDiff = Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt);
       if (activityDiff !== 0) return activityDiff;
-      return a.title.localeCompare(b.title, undefined, { sensitivity: "base" });
+      const titleDiff = a.title.localeCompare(b.title, undefined, { sensitivity: "base" });
+      if (titleDiff !== 0) return titleDiff;
+      return a.fileName.localeCompare(b.fileName, undefined, { sensitivity: "base" });
     });
 
     return pending;
