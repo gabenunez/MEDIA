@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="mh-desert-sky" x2="0" y2="1"><stop stop-color="#39263e"/><stop offset=".62" stop-color="#bd523e"/><stop offset="1" stop-color="#ffb678"/></linearGradient>
+    <linearGradient id="mh-dune" x2=".8" y2="1"><stop stop-color="#da774d"/><stop offset="1" stop-color="#512632"/></linearGradient>
+    <pattern id="mh-grain" width="23" height="19" patternUnits="userSpaceOnUse"><path d="M2 1h1M17 5h1M10 9h1M21 13h1M4 16h1" stroke="#fff" stroke-opacity=".19" stroke-width=".55"/><path d="M7 3h1M2 11h1M13 15h1M19 18h1" stroke="#02091a" stroke-opacity=".25" stroke-width=".8"/></pattern>
+  </defs>
+  <rect width="480" height="270" fill="url(#mh-desert-sky)"/>
+  <circle cx="305" cy="104" r="66" fill="#ffd29a"/><path d="M240 109h131m-126 11h121m-113 12h105m-94 13h82" stroke="#f3886b" opacity=".5" stroke-width="2"/>
+  <path d="M0 176q67-44 132-38t124 29q48 16 108-13t116-13v129H0Z" fill="#9a443b"/>
+  <path d="M0 195q80 17 169-19t152 7q73 27 159 8v79H0Z" fill="url(#mh-dune)"/>
+  <path d="M0 213q73-15 170-7t191 11q66-3 119-24v77H0Z" fill="#632c39"/>
+  <path d="M0 249q94 7 175-19t157-3q73 17 148 9v34H0Z" fill="#3b2535"/>
+  <path d="m242 220 1-16 5-7 4 1 2 9-3 11 5 12h-4l-5-9-4 9h-4Z" fill="#251f30"/><circle cx="248" cy="193" r="4" fill="#251f30"/>
+  <rect width="480" height="270" fill="url(#mh-grain)" opacity=".7"/>
+</svg>
