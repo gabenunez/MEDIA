@@ -92,10 +92,15 @@
   line-height: 1.6;
 }
 
+.formLayout { display: grid; }
+
+.intro,
+.action { min-width: 0; }
+
 .form {
   display: grid;
   gap: 16px;
-  margin-top: 26px;
+  margin-top: 16px;
 }
 
 .field {
@@ -201,26 +206,50 @@
   text-transform: uppercase;
 }
 
-.confirmationCode {
-  margin: 12px 0;
+.confirmationInputs {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 16px 0 14px;
+}
+
+.confirmationInput {
+  width: clamp(44px, 12vw, 52px);
+  height: clamp(50px, 13vw, 58px);
+  min-width: 0;
+  padding: 0;
+  border: 1px solid rgb(210 239 234 / 0.16);
+  border-radius: 12px;
+  outline: none;
+  appearance: none;
+  background: #102021;
   color: var(--text);
   font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  font-size: clamp(2rem, 10vw, 2.65rem);
+  font-size: clamp(1.7rem, 8vw, 2.25rem);
   font-variant-numeric: tabular-nums;
   font-weight: 800;
-  letter-spacing: 0.12em;
   line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
   text-shadow: 0 0 28px rgb(47 255 229 / 0.22);
+  caret-color: transparent;
+  cursor: default;
+  transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.confirmationInput::placeholder {
+  color: #70817f;
+  opacity: 1;
+}
+
+.confirmationInput:hover {
+  border-color: rgb(47 255 229 / 0.32);
 }
 
 .confirmationHelp {
   color: var(--muted);
   font-size: 0.83rem;
   line-height: 1.5;
-}
-
-.confirmationCard + .form {
-  margin-top: 16px;
 }
 
 .privacyNote {
@@ -279,6 +308,73 @@
   stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+@media (min-width: 900px) {
+  .page {
+    padding-top: clamp(36px, 4vw, 56px);
+    padding-bottom: clamp(52px, 5vw, 72px);
+  }
+
+  .card {
+    width: min(100%, 1020px);
+    padding: clamp(32px, 3.5vw, 42px);
+    border-radius: 30px;
+  }
+
+  .cardCompact { width: min(100%, 520px); }
+
+  .brandRow { margin-bottom: 28px; }
+
+  .formLayout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(32px, 3.2vw, 44px);
+    align-items: stretch;
+  }
+
+  .action {
+    display: flex;
+    flex-direction: column;
+    padding-left: clamp(28px, 2.6vw, 38px);
+    border-left: 1px solid var(--line);
+  }
+
+  .card h1 {
+    font-size: clamp(2.5rem, 3.35vw, 3.05rem);
+    line-height: 1.03;
+  }
+
+  .lead {
+    max-width: 40ch;
+    font-size: 1rem;
+  }
+
+  .confirmationCard {
+    margin-top: 26px;
+    padding: 20px;
+  }
+
+  .confirmationInputs {
+    gap: 11px;
+    margin: 18px 0 16px;
+  }
+
+  .confirmationInput {
+    width: 56px;
+    height: 62px;
+    border-radius: 13px;
+    font-size: 2.3rem;
+  }
+
+  .action .form {
+    margin-top: 0;
+    gap: 15px;
+  }
+
+  .field input { min-height: 52px; }
+  .submit { min-height: 54px; }
+
+  .action .privacyNote { margin-top: auto; }
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }
