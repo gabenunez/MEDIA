@@ -85,11 +85,11 @@ export default function InstallPage() {
           <summary>Update an existing server</summary>
           <div className="disclosure-body prose">
             <p>
-              Linux and source installs update from <strong>Settings → System → Updates</strong> or by running <code>./update.sh</code>. MEDIA! stages the release beside the running server, verifies the exact release through the gateway, switches traffic without restarting the public listener, and keeps the previous release for rollback and automatic failover.
+              Linux and source installs update from <strong>Settings → System → Updates</strong> as the Owner or by running <code>./update.sh</code>. MEDIA! stages the release beside the running server, verifies the exact release through the gateway, switches traffic without restarting the public listener, and keeps the previous release for rollback and automatic failover.
             </p>
             <p>Docker Compose installs update with <code>docker compose pull &amp;&amp; docker compose up -d</code>.</p>
             <p>
-              To try a beta on Linux or from source, turn on <strong>Beta releases</strong> in <strong>Settings → System → Updates</strong>. For Docker, replace the <code>latest</code> image tag with a prerelease tag from <a href={GITHUB_RELEASES}>GitHub Releases</a> before pulling and recreating the container.
+              To try a beta on Linux or from source, the Owner can turn on <strong>Beta releases</strong> in <strong>Settings → System → Updates</strong>. For Docker, replace the <code>latest</code> image tag with a prerelease tag from <a href={GITHUB_RELEASES}>GitHub Releases</a> before pulling and recreating the container.
             </p>
           </div>
         </details>

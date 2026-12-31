@@ -2,6 +2,26 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.10-beta.3 - 2026-12-31
+
+> **Beta release.** Server updates are now limited to the server Owner, and the encrypted TV pairing page fits cleanly on phones.
+
+### Server updates
+
+- Update notifications, update checks, progress, failure dismissal, beta channel changes, and in-app upgrades now require the Owner profile.
+- Other Adult and Kids profiles receive no update notifications, modal, progress button, or Settings update controls. The server rejects update requests from those profiles with HTTP 403.
+- Switching away from the Owner profile clears update state, stops polling, and discards in-flight update responses. Update controls return when the Owner profile is selected again.
+- Added server and web regression coverage for owner authorization, profile switching, notifications, and update controls.
+
+### Phone pairing
+
+- projectmedia.app/link now centers the pairing card within Safari's visible viewport instead of extending beneath the bottom toolbar.
+- Tightened card, heading, form, and privacy-note spacing on narrow phones so the full pairing page fits a 375×548 viewport without scrolling.
+
+No Android TV app update is required. Android TV app **1.5.66** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.10-beta.3`.
+
 ## 1.1.10-beta.2 - 2026-12-31
 
 > **Beta release.** TV playback now rides through brief server or network interruptions using its existing buffer instead of immediately replacing the video with the reconnect page.
