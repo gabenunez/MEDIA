@@ -1,88 +1,246 @@
 #!/usr/bin/env node
 /**
- * Trim a pino JSON log file to only entries from the last N days.
+ * Trim a log file by age and size without replacing its inode.
  *
- * Usage: node scripts/prune-logs.mjs <logFile> [retentionDays]
+ * Usage: node scripts/prune-logs.mjs <logFile> [retentionDays] [maxBytes]
  *
- * pino lines look like {"level":30,"time":1794527486533,...}. We keep any line
- * whose `time` (epoch ms) is within the retention window, plus any line we
- * can't parse a timestamp from (so we never silently drop app output). The
- * rewrite is atomic — write a temp file, then rename over the original — so an
- * in-flight `>> media.log` append is never corrupted.
+ * Active slot and gateway logs are written through long-lived append file
+ * descriptors. Rewriting the file in place keeps those writers attached and
+ * preserves bytes appended while the prune runs.
  */
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 
-const DEFAULT_RETENTION_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const READ_BUFFER_BYTES = 1024 * 1024;
 
-export async function pruneLogFile(logFile, retentionDays = DEFAULT_RETENTION_DAYS) {
+export const DEFAULT_RETENTION_DAYS = 7;
+export const DEFAULT_MAX_BYTES = 20 * 1024 * 1024;
+
+function lineTimestamp(line) {
+  const marker = line.indexOf('"time":');
+  if (marker === -1) return null;
+  const match = line.slice(marker + 7).match(/^\s*(\d+)/);
+  return match ? Number(match[1]) : null;
+}
+
+function countNewlines(buffer) {
+  let count = 0;
+  let index = -1;
+  while ((index = buffer.indexOf(0x0a, index + 1)) !== -1) count++;
+  return count;
+}
+
+function alignToNextLineStart(fd, offset, fileSize) {
+  if (offset <= 0) return 0;
+  if (offset >= fileSize) return fileSize;
+  const buffer = Buffer.allocUnsafe(64 * 1024);
+  let position = offset;
+  while (position < fileSize) {
+    const read = fs.readSync(
+      fd,
+      buffer,
+      0,
+      Math.min(buffer.length, fileSize - position),
+      position,
+    );
+    if (read <= 0) break;
+    const newline = buffer.subarray(0, read).indexOf(0x0a);
+    if (newline !== -1) return position + newline + 1;
+    position += read;
+  }
+  return fileSize;
+}
+
+function copyRange(sourceFd, destinationFd, sourceStart, sourceEnd, destinationStart, buffer) {
+  let sourcePosition = sourceStart;
+  let destinationPosition = destinationStart;
+  let bytes = 0;
+  let newlines = 0;
+  let lastByte = 0x0a;
+  while (sourcePosition < sourceEnd) {
+    const read = fs.readSync(
+      sourceFd,
+      buffer,
+      0,
+      Math.min(buffer.length, sourceEnd - sourcePosition),
+      sourcePosition,
+    );
+    if (read <= 0) break;
+    const chunk = buffer.subarray(0, read);
+    fs.writeSync(destinationFd, chunk, 0, read, destinationPosition);
+    newlines += countNewlines(chunk);
+    lastByte = chunk[read - 1];
+    sourcePosition += read;
+    destinationPosition += read;
+    bytes += read;
+  }
+  return {
+    bytes,
+    lines: newlines + (bytes > 0 && lastByte !== 0x0a ? 1 : 0),
+    end: destinationPosition,
+  };
+}
+
+async function scanForRetentionStart(logFile, fileSize, cutoff) {
+  let offset = 0;
+  let retentionStart = 0;
+  let lineCount = 0;
+  const input = fs.createReadStream(logFile, {
+    encoding: "utf8",
+    start: 0,
+    end: fileSize - 1,
+  });
+  const reader = readline.createInterface({ input, crlfDelay: Infinity });
+  for await (const line of reader) {
+    lineCount++;
+    const consumed = Buffer.byteLength(line, "utf8") + 1;
+    const timestamp = lineTimestamp(line);
+    if (timestamp !== null && timestamp < cutoff) {
+      retentionStart = Math.min(offset + consumed, fileSize);
+    }
+    offset += consumed;
+  }
+  return { lineCount, retentionStart };
+}
+
+function replaceLogWithTemp(logFile, tmpFile, snapshotSize) {
+  const logFd = fs.openSync(logFile, "r+");
+  const tmpFd = fs.openSync(tmpFile, "r");
+  try {
+    const buffer = Buffer.allocUnsafe(READ_BUFFER_BYTES);
+    let writePosition = 0;
+    let tempPosition = 0;
+    while (true) {
+      const read = fs.readSync(tmpFd, buffer, 0, buffer.length, tempPosition);
+      if (read <= 0) break;
+      fs.writeSync(logFd, buffer, 0, read, writePosition);
+      tempPosition += read;
+      writePosition += read;
+    }
+
+    let copiedThrough = snapshotSize;
+    for (let pass = 0; pass < 8; pass++) {
+      const currentSize = fs.fstatSync(logFd).size;
+      if (currentSize <= copiedThrough) break;
+      const preserved = copyRange(
+        logFd,
+        logFd,
+        copiedThrough,
+        currentSize,
+        writePosition,
+        buffer,
+      );
+      writePosition = preserved.end;
+      copiedThrough = currentSize;
+    }
+    fs.ftruncateSync(logFd, writePosition);
+  } finally {
+    fs.closeSync(tmpFd);
+    fs.closeSync(logFd);
+  }
+}
+
+export async function pruneLogFile(
+  logFile,
+  retentionDays = DEFAULT_RETENTION_DAYS,
+  maxBytes = DEFAULT_MAX_BYTES,
+) {
   if (!logFile || !fs.existsSync(logFile)) {
     return { kept: 0, removed: 0, skipped: true };
   }
 
-  const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+  const stat = fs.statSync(logFile);
+  if (!stat.isFile() || stat.size === 0) {
+    return { kept: 0, removed: 0, skipped: false };
+  }
+
+  const safeRetentionDays = Number.isFinite(retentionDays) && retentionDays >= 0
+    ? retentionDays
+    : DEFAULT_RETENTION_DAYS;
+  const safeMaxBytes = Number.isFinite(maxBytes) && maxBytes > 0
+    ? Math.floor(maxBytes)
+    : 0;
+  const cutoff = Date.now() - safeRetentionDays * DAY_MS;
+  const snapshotSize = stat.size;
+  const { lineCount, retentionStart } = await scanForRetentionStart(
+    logFile,
+    snapshotSize,
+    cutoff,
+  );
+
+  let sizeStart = 0;
+  if (safeMaxBytes > 0 && snapshotSize > safeMaxBytes) {
+    const scanFd = fs.openSync(logFile, "r");
+    try {
+      sizeStart = alignToNextLineStart(scanFd, snapshotSize - safeMaxBytes, snapshotSize);
+    } finally {
+      fs.closeSync(scanFd);
+    }
+  }
+
+  const startOffset = Math.max(retentionStart, sizeStart);
+  if (startOffset <= 0) {
+    return { kept: lineCount, removed: 0, skipped: false };
+  }
+
   const tmpFile = path.join(
     path.dirname(logFile),
     `.${path.basename(logFile)}.prune-${process.pid}.tmp`,
   );
-
-  const input = fs.createReadStream(logFile, { encoding: "utf8" });
-  const output = fs.createWriteStream(tmpFile, { encoding: "utf8" });
-  const rl = readline.createInterface({ input, crlfDelay: Infinity });
-
-  let kept = 0;
-  let removed = 0;
-
-  for await (const line of rl) {
-    if (line === "") continue;
-    let keep = true;
-    // Fast path: only JSON-parse lines that look like they carry a time field.
-    const marker = line.indexOf('"time":');
-    if (marker !== -1) {
-      const match = line.slice(marker + 7).match(/^\s*(\d+)/);
-      if (match) {
-        keep = Number(match[1]) >= cutoff;
+  let keptLines = 0;
+  try {
+    const sourceFd = fs.openSync(logFile, "r");
+    const tempFd = fs.openSync(tmpFile, "w", stat.mode & 0o777);
+    try {
+      if (startOffset < snapshotSize) {
+        const buffer = Buffer.allocUnsafe(READ_BUFFER_BYTES);
+        keptLines = copyRange(
+          sourceFd,
+          tempFd,
+          startOffset,
+          snapshotSize,
+          0,
+          buffer,
+        ).lines;
       }
+    } finally {
+      fs.closeSync(tempFd);
+      fs.closeSync(sourceFd);
     }
-    if (keep) {
-      output.write(line + "\n");
-      kept++;
-    } else {
-      removed++;
-    }
-  }
-
-  await new Promise((resolve, reject) => {
-    output.end((err) => (err ? reject(err) : resolve()));
-  });
-
-  // Nothing to drop — avoid an unnecessary rename (and keep inode stable).
-  if (removed === 0) {
+    replaceLogWithTemp(logFile, tmpFile, snapshotSize);
+  } finally {
     fs.rmSync(tmpFile, { force: true });
-    return { kept, removed, skipped: false };
   }
 
-  fs.renameSync(tmpFile, logFile);
-  return { kept, removed, skipped: false };
+  return {
+    kept: keptLines,
+    removed: Math.max(0, lineCount - keptLines),
+    skipped: false,
+  };
 }
 
-// Run when invoked directly (not when imported by a test).
 const invokedDirectly =
   process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
 
 if (invokedDirectly) {
   const logFile = process.argv[2];
-  const retentionDays = process.argv[3] ? Number(process.argv[3]) : DEFAULT_RETENTION_DAYS;
+  const retentionDays = process.argv[3] === undefined
+    ? DEFAULT_RETENTION_DAYS
+    : Number(process.argv[3]);
+  const maxBytes = process.argv[4] === undefined
+    ? DEFAULT_MAX_BYTES
+    : Number(process.argv[4]);
   if (!logFile) {
-    console.error("Usage: node scripts/prune-logs.mjs <logFile> [retentionDays]");
+    console.error("Usage: node scripts/prune-logs.mjs <logFile> [retentionDays] [maxBytes]");
     process.exit(1);
   }
-  pruneLogFile(logFile, retentionDays)
+  pruneLogFile(logFile, retentionDays, maxBytes)
     .then(({ kept, removed, skipped }) => {
       if (skipped) return;
       if (removed > 0) {
-        console.log(`Pruned ${removed} log line(s) older than ${retentionDays}d; kept ${kept}`);
+        console.log(`Pruned ${removed} log line(s); kept ${kept}`);
       }
     })
     .catch((err) => {

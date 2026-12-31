@@ -3,9 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  beginHlsPlaylistRequest,
   buildHlsTranscodeArgs,
   buildSubtitleExtractArgs,
+  endHlsPlaylistRequest,
   generateHlsPlaylist,
+  hasInFlightHlsPlaylistRequest,
   isTranscodeComplete,
   normalizeAudioTracks,
   normalizeEmbeddedChapters,
@@ -71,6 +74,13 @@ describe("playback close stop grace", () => {
   it("does not kill a replacement session with the same id", () => {
     const replacement = { lastPlaylistAccess: scheduledAt - 1_000 } as unknown as HlsSession;
     expect(shouldCompletePlaybackCloseStop(replacement, session, scheduledAt)).toBe(false);
+  });
+
+  it("defers close-stop while a master playlist request is still starting", () => {
+    beginHlsPlaylistRequest("session-starting");
+    expect(hasInFlightHlsPlaylistRequest("session-starting")).toBe(true);
+    endHlsPlaylistRequest("session-starting");
+    expect(hasInFlightHlsPlaylistRequest("session-starting")).toBe(false);
   });
 });
 

@@ -32,7 +32,9 @@ vi.mock("../utils/hardware-acceleration.js", () => ({
 
 vi.mock("../utils/ffmpeg.js", () => ({
   annotateHlsSession: vi.fn(),
+  beginHlsPlaylistRequest: vi.fn(),
   cancelScheduledHlsSessionStop: vi.fn(),
+  endHlsPlaylistRequest: vi.fn(),
   markHlsSessionActive: vi.fn(),
   startHlsTranscodeWithFallback: vi.fn(),
   startHlsRemux: vi.fn(),
@@ -84,7 +86,9 @@ vi.mock("../services/profiles.js", () => ({
 
 import { streamRoutes } from "./stream.js";
 import {
+  beginHlsPlaylistRequest,
   cancelScheduledHlsSessionStop,
+  endHlsPlaylistRequest,
   scheduleStopTranscodeSessionsForFile,
   startHlsTranscodeWithFallback,
   touchHlsSessionPlaylist,
@@ -166,7 +170,9 @@ describe("HLS master playlist response", () => {
   });
 
   it("sends the generated playlist body and rewrites segment URIs", async () => {
+    vi.mocked(beginHlsPlaylistRequest).mockClear();
     vi.mocked(cancelScheduledHlsSessionStop).mockClear();
+    vi.mocked(endHlsPlaylistRequest).mockClear();
     vi.mocked(touchHlsSessionPlaylist).mockClear();
     const response = await app.inject({
       url: "/api/stream/10/hls/master.m3u8?type=movie&quality=remux&start=0",
@@ -175,7 +181,9 @@ describe("HLS master playlist response", () => {
     expect(response.headers["content-type"]).toContain("application/vnd.apple.mpegurl");
     expect(response.body).toContain("#EXTM3U");
     expect(response.body).toContain("segment_000.ts?type=movie&quality=remux&start=0");
+    expect(beginHlsPlaylistRequest).toHaveBeenCalledWith("movie-10-remux-0");
     expect(cancelScheduledHlsSessionStop).toHaveBeenCalledWith("movie-10-remux-0");
+    expect(endHlsPlaylistRequest).toHaveBeenCalledWith("movie-10-remux-0");
     expect(touchHlsSessionPlaylist).toHaveBeenCalledWith("movie-10-remux-0");
   });
 

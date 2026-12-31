@@ -38,12 +38,17 @@ data class PlaybackPayload(
      * Prefer the UHD mid-band buffer when coded size is UHD or still unknown.
      * Unknown defaults to the safe profile so an older web shell cannot ask
      * ExoPlayer to hold ~2 minutes of 4K before the hard byte ceiling applies.
+     *
+     * Match the shared resolution tiers' 4K slack for mod-16 crops and scope
+     * encodes (e.g. 3835x1632) instead of requiring a full 3840-pixel width.
      */
     val isUhd: Boolean
-        get() =
-            sourceHeight >= 2160 ||
-                sourceWidth >= 3840 ||
-                (sourceHeight <= 0 && sourceWidth <= 0)
+        get() {
+            if (sourceHeight <= 0 && sourceWidth <= 0) return true
+            val longSide = maxOf(sourceHeight, sourceWidth)
+            val shortSide = minOf(sourceHeight, sourceWidth)
+            return longSide >= 3800 || shortSide >= 2000
+        }
 
 
     companion object {

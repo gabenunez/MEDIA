@@ -27,7 +27,9 @@ import {
 import { and, eq } from "drizzle-orm";
 import {
   annotateHlsSession,
+  beginHlsPlaylistRequest,
   cancelScheduledHlsSessionStop,
+  endHlsPlaylistRequest,
   markHlsSessionActive,
   startHlsTranscodeWithFallback,
   startHlsRemux,
@@ -838,6 +840,16 @@ export async function streamRoutes(
         burnSubtitleId,
       );
       const outputDir = path.join(config.transcoding.cache_dir, sessionId);
+
+      beginHlsPlaylistRequest(sessionId);
+      let playlistRequestReleased = false;
+      const releasePlaylistRequest = () => {
+        if (playlistRequestReleased) return;
+        playlistRequestReleased = true;
+        endHlsPlaylistRequest(sessionId);
+      };
+      reply.raw.once("finish", releasePlaylistRequest);
+      reply.raw.once("close", releasePlaylistRequest);
 
       cancelScheduledHlsSessionStop(sessionId);
       stopTranscodeSessionsForFile(

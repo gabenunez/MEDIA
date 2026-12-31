@@ -382,6 +382,7 @@ const pendingSessionStops = new Map<
   string,
   { timer: NodeJS.Timeout; session: HlsSession }
 >();
+const playlistRequestsInFlight = new Map<string, number>();
 
 export function readStartOffset(outputDir: string): number {
   try {
@@ -1672,6 +1673,24 @@ export function cancelScheduledHlsSessionStop(sessionId: string): void {
   pendingSessionStops.delete(sessionId);
 }
 
+/** Track an in-flight master-manifest request so a late close-stop cannot kill startup. */
+export function beginHlsPlaylistRequest(sessionId: string): void {
+  playlistRequestsInFlight.set(
+    sessionId,
+    (playlistRequestsInFlight.get(sessionId) ?? 0) + 1,
+  );
+}
+
+export function endHlsPlaylistRequest(sessionId: string): void {
+  const remaining = (playlistRequestsInFlight.get(sessionId) ?? 0) - 1;
+  if (remaining > 0) playlistRequestsInFlight.set(sessionId, remaining);
+  else playlistRequestsInFlight.delete(sessionId);
+}
+
+export function hasInFlightHlsPlaylistRequest(sessionId: string): boolean {
+  return (playlistRequestsInFlight.get(sessionId) ?? 0) > 0;
+}
+
 /** A scheduled close-stop only wins when no newer playlist access reclaimed it. */
 export function shouldCompletePlaybackCloseStop(
   current: HlsSession | undefined,
@@ -1701,14 +1720,23 @@ export function scheduleStopTranscodeSessionsForFile(
     const scheduledAt = Date.now();
     const existing = pendingSessionStops.get(sessionId);
     if (existing?.session === session) clearTimeout(existing.timer);
-    const timer = setTimeout(() => {
-      pendingSessionStops.delete(sessionId);
-      const current = activeSessions.get(sessionId);
-      if (!shouldCompletePlaybackCloseStop(current, session, scheduledAt)) return;
-      stopHlsSession(sessionId, "Playback closed");
-    }, graceMs);
-    timer.unref?.();
-    pendingSessionStops.set(sessionId, { timer, session });
+    const armTimer = (delayMs: number) => {
+      const timer = setTimeout(() => {
+        pendingSessionStops.delete(sessionId);
+        // A master request that is still waiting for its first segments has not
+        // touched the playlist yet. Keep yielding until it completes or fails.
+        if (hasInFlightHlsPlaylistRequest(sessionId)) {
+          armTimer(graceMs);
+          return;
+        }
+        const current = activeSessions.get(sessionId);
+        if (!shouldCompletePlaybackCloseStop(current, session, scheduledAt)) return;
+        stopHlsSession(sessionId, "Playback closed");
+      }, delayMs);
+      timer.unref?.();
+      pendingSessionStops.set(sessionId, { timer, session });
+    };
+    armTimer(graceMs);
   }
 }
 

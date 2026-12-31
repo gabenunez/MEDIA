@@ -16,7 +16,7 @@
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
     "test": "turbo test && pnpm test:scripts",
-    "test:scripts": "vitest run scripts/public-gateway.test.mjs scripts/release-runtime.test.mjs scripts/release-manager.test.mjs",
+    "test:scripts": "vitest run scripts/public-gateway.test.mjs scripts/prune-logs.test.mjs scripts/release-runtime.test.mjs scripts/release-manager.test.mjs",
     "test:watch": "turbo test -- --watch",
     "site:dev": "pnpm --filter @media-app/site dev",
     "site:build": "pnpm --filter @media-app/site build",

@@ -681,11 +681,15 @@ function pruneLogs() {
   const script = path.join(ROOT, "scripts", "prune-logs.mjs");
   if (!fs.existsSync(script)) return;
   const configDir = resolveConfigDir();
-  const retentionDays = process.env.MEDIA_LOG_RETENTION_DAYS || "30";
+  const retentionDays = process.env.MEDIA_LOG_RETENTION_DAYS || "7";
+  const maxMb = Number.parseFloat(process.env.MEDIA_LOG_MAX_MB || "20");
+  const maxBytes = Number.isFinite(maxMb) && maxMb > 0
+    ? String(Math.floor(maxMb * 1024 * 1024))
+    : "0";
   for (const name of ["media.log", "slot-blue.log", "slot-green.log", "update.log"]) {
     const file = path.join(configDir, name);
     if (!fs.existsSync(file)) continue;
-    const child = spawn(process.execPath, [script, file, retentionDays], {
+    const child = spawn(process.execPath, [script, file, retentionDays, maxBytes], {
       cwd: ROOT,
       stdio: "ignore",
     });

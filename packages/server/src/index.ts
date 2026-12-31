@@ -44,6 +44,7 @@ import { getHardwareAcceleration } from "./utils/hardware-acceleration.js";
 import { ProfileService } from "./services/profiles.js";
 import { isSlotActive } from "./services/runtime-activity.js";
 import { isChildBlockedApiPath } from "./utils/api-authorization.js";
+import { RequestLogController } from "./utils/request-logging.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -71,6 +72,7 @@ async function main() {
 
   const app = Fastify({
     trustProxy: TRUSTED_PROXIES,
+    logController: new RequestLogController(),
     logger: {
       serializers: {
         req(request) {
