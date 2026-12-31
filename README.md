@@ -128,7 +128,7 @@ API keys are optional for playback.
 
 ## Android TV app
 
-The Android TV client is a native shell for the MEDIA! interface. ExoPlayer handles Direct Play, HLS, audio switching, subtitles, profiles, and playback progress with D-pad navigation. The current app is **1.5.65**.
+The Android TV client is a native shell for the MEDIA! interface. ExoPlayer handles Direct Play, HLS, audio switching, subtitles, profiles, and playback progress with D-pad navigation. The current app is **1.5.66**.
 
 Requirements: JDK 17+, Android SDK Platform 35, and ADB.
 
@@ -140,7 +140,7 @@ adb connect TV_IP
 adb install packages/android-tv/app/build/outputs/apk/sideload/app-sideload.apk
 ```
 
-Then open **MEDIA!** on the TV and scan the QR code or enter the server address. Sideload builds support LAN HTTP. Play builds enforce HTTPS.
+Then open **MEDIA!** on the TV and scan the QR code or enter the server address. Sideload builds pair over LAN HTTP. Play builds use encrypted QR pairing through projectmedia.app and require an HTTPS server address.
 
 Debug APK: `pnpm android:build`. Play bundle: `pnpm android:bundle`. Configure `MEDIA_UPLOAD_STORE_FILE`, `MEDIA_UPLOAD_STORE_PASSWORD`, `MEDIA_UPLOAD_KEY_ALIAS`, and `MEDIA_UPLOAD_KEY_PASSWORD` to sign the bundle. See the [Android TV quality checklist](docs/android-tv-quality.md) for release checks.
 
