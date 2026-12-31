@@ -518,7 +518,10 @@ describe("TV media detail layouts", () => {
     );
     expect(subtitleSearch).toContain("tv-subtitle-search-sheet");
     expect(subtitleSearch).toContain("tv-subtitle-search-result");
+    expect(subtitleSearch).toContain("tv-subtitle-search-list");
+    expect(subtitleSearch).not.toContain("data-tv-whole-list");
     expect(css).toMatch(/\.tv-ui \.tv-subtitle-search-sheet\s*\{[^}]*width:\s*min\(100%,\s*22rem\)/);
+    expect(css).toMatch(/\.tv-ui \[data-tv-vertical\] \[data-tv-item\]\.tv-focus-card\.tv-subtitle-search-result\s*\{[^}]*margin-block:\s*0;[^}]*scale:\s*1;/);
     expect(css).toMatch(/\.tv-ui \.tv-subtitle-search-result\s*\{[^}]*padding-block:\s*0\.5rem/);
   });
 

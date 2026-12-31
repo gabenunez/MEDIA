@@ -1475,6 +1475,11 @@
     margin-block: 0.1875rem;
   }
 
+  .tv-ui [data-tv-vertical] [data-tv-item].tv-focus-card.tv-subtitle-search-result {
+    margin-block: 0;
+    scale: 1;
+  }
+
   /* Primary CTAs keep their filled surface. */
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-button.bg-primary,
   :is(.tv-ui, .catalog-ui) [data-tv-item].tv-focus-card.bg-primary {
@@ -2487,7 +2492,7 @@
     color: hsl(var(--foreground) / 0.72);
   }
 
-  @media (max-height: 330px) {
+  @media (max-height: 400px) {
     .tv-ui .tv-subtitle-search-sheet {
       width: min(100%, 22rem);
       min-width: 0;
@@ -2507,10 +2512,11 @@
     }
 
     .tv-ui .tv-subtitle-search-result {
-      margin-bottom: 0.25rem;
       padding-block: 0.5rem;
     }
+  }
 
+  @media (max-height: 330px) {
     .tv-ui .tv-media-split {
       padding-top: max(0.4rem, 5vh);
     }

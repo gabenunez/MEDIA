@@ -130,7 +130,9 @@ describe("SubtitleSearchDialog TV fallback", () => {
       const scroller = container.querySelector<HTMLElement>(".tv-subtitle-search-results")!;
       expect(scroller.hasAttribute("data-tv-scroll-viewport")).toBe(true);
       expect(scroller.hasAttribute("data-tv-whole-list")).toBe(false);
-      const resultList = scroller.querySelector<HTMLElement>("[data-tv-whole-list]")!;
+      const resultList = scroller.querySelector<HTMLElement>(".tv-subtitle-search-list")!;
+      expect(resultList.hasAttribute("data-tv-whole-list")).toBe(false);
+      expect(resultList.className).toContain("gap-1.5");
       const resultButtons = container.querySelectorAll<HTMLButtonElement>(".tv-subtitle-search-result");
       expect(resultList.children).toHaveLength(2);
       expect([...resultList.children]).toEqual([...resultButtons]);

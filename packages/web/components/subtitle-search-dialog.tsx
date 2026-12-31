@@ -520,8 +520,7 @@ export function SubtitleSearchDialog({
                           data-tv-row=""
                           data-tv-content-row=""
                           data-tv-vertical=""
-                          data-tv-whole-list=""
-                          className="flex flex-col"
+                          className="tv-subtitle-search-list flex flex-col gap-1.5"
                         >
                           {results.map((result, index) => {
                             const key = subtitleResultKey(result);
@@ -532,7 +531,7 @@ export function SubtitleSearchDialog({
                                 variant="card"
                                 disabled={downloadingId === key}
                                 onClick={() => handleDownload(result)}
-                                className="tv-subtitle-search-result mb-1.5 flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left"
+                                className="tv-subtitle-search-result flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left"
                               >
                                 <div className="min-w-0 flex-1">
                                   <SubtitleResultDetails result={result} tv />
