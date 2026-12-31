@@ -2,6 +2,21 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.10-beta.5 - 2026-12-31
+
+> **Beta release.** Dashboard refreshes now show their loading skeletons immediately instead of an empty screen.
+
+### Dashboard loading
+
+- Auth and profile checks now display the matching page skeleton from the first paint instead of empty background overlays. Each dashboard keeps its own shape while Home, Settings, Playback sessions, Search, Watch, Media, Profiles, and catalog routes load.
+- Auth status and profile data now load in parallel instead of waiting for one request before starting the other.
+- The security gates still withhold real catalog content until authentication and profile state are resolved.
+- Added regression coverage for the startup loading screen, route-specific skeletons, and the auth and profile loading states.
+
+No Android TV app update is required. Android TV app **1.5.66** loads the updated web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.10-beta.5`.
+
 ## 1.1.10-beta.4 - 2026-12-31
 
 > **Beta release.** Android TV now supports quick profile sign-up, and PIN unlocks go straight to Home.

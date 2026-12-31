@@ -345,9 +345,9 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.10-beta.4", label: "TV profile sign-up and PIN redirect", color: colors.lime },
-    { version: "v1.1.10-beta.3", label: "Owner updates and mobile pairing polish", color: colors.cyanSoft },
-    { version: "v1.1.10-beta.2", label: "TV playback rides out brief outages", color: colors.cyan }
+    { version: "v1.1.10-beta.5", label: "Instant dashboard skeletons on refresh", color: colors.lime },
+    { version: "v1.1.10-beta.4", label: "TV profile sign-up and PIN redirect", color: colors.cyanSoft },
+    { version: "v1.1.10-beta.3", label: "Owner updates and mobile pairing polish", color: colors.cyan }
   ];
   return (
     <Panel height={348}>
