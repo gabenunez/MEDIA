@@ -128,7 +128,7 @@ API keys are optional for playback.
 
 ## Android TV app
 
-The Android TV client is a native shell for the MEDIA! interface. ExoPlayer handles Direct Play, HLS, audio switching, subtitles, profiles, and playback progress with D-pad navigation. The current app is **1.5.66**.
+The Android TV client is a native shell for the MEDIA! interface. ExoPlayer handles Direct Play, HLS, audio switching, subtitles, profiles, and playback progress with D-pad navigation. The current app is **1.5.68**.
 
 Requirements: JDK 17+, Android SDK Platform 35, and ADB.
 
