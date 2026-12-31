@@ -269,6 +269,75 @@ describe("update target resolution", () => {
 });
 
 describe("release manager blue/green flow", () => {
+  it("elects one slot supervisor when starts race over an empty stale lock", async () => {
+    const install = fs.mkdtempSync(path.join(os.tmpdir(), "media-release-stale-slot-lock-"));
+    tempRoots.push(install);
+    const home = path.join(install, "home");
+    fs.mkdirSync(home, { recursive: true });
+    await writeStubApp(install, "1.0.0", true);
+    fs.mkdirSync(path.join(install, "data"), { recursive: true });
+    fs.writeFileSync(
+      path.join(install, "config.yaml"),
+      "server:\n  port: 8096\n  host: 127.0.0.1\n\ndata_dir: ./data\n",
+    );
+
+    const publicPort = await freePort();
+    const apiPort = publicPort + 100;
+    const webPort = publicPort + 101;
+    const lockDir = path.join(install, "data/.deploy/slots/blue.lock");
+    fs.mkdirSync(lockDir, { recursive: true });
+    const env = {
+      ...process.env,
+      HOME: home,
+      MEDIA_INSTALL_DIR: install,
+      MEDIA_PORT: String(publicPort),
+      MEDIA_SLOT_PORT_BASE: String(publicPort + 100),
+    };
+    const args = [
+      path.join(install, "scripts/slot-supervisor.mjs"),
+      "--root", install,
+      "--slot", "blue",
+      "--release-dir", install,
+      "--api-port", String(apiPort),
+      "--web-port", String(webPort),
+      "--public-port", String(publicPort),
+      "--public-prefix", "",
+      "--release-id", "stale-lock-test",
+    ];
+    let output = "";
+    const spawnSupervisor = () => {
+      const child = spawn(process.execPath, args, {
+        cwd: install,
+        env,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      child.stdout.on("data", (chunk) => { output += chunk; });
+      child.stderr.on("data", (chunk) => { output += chunk; });
+      return child;
+    };
+    const supervisors = [spawnSupervisor(), spawnSupervisor()];
+
+    try {
+      const health = await waitForHealth(apiPort, 15_000, "1.0.0");
+      expect(health.slot).toBe("blue");
+      await Promise.race(supervisors.map((child) => waitForExit(child, 5_000)));
+      const exited = supervisors.filter((child) => child.exitCode !== null);
+      expect(exited).toHaveLength(1);
+      expect(exited[0].exitCode).toBe(0);
+      const active = supervisors.find((child) => child.exitCode === null);
+      expect(active).toBeTruthy();
+      expect(Number(fs.readFileSync(path.join(lockDir, "pid"), "utf8").trim())).toBe(active.pid);
+      expect(output).not.toContain("ENOENT");
+    } catch (err) {
+      throw new Error(`${err instanceof Error ? err.message : err}\n--- slot supervisors ---\n${output}`);
+    } finally {
+      for (const child of supervisors) {
+        if (child.exitCode === null) child.kill("SIGTERM");
+      }
+      await Promise.all(supervisors.map((child) => waitForExit(child)));
+    }
+  }, 20_000);
+
   it("promotes, drains, syncs, and rolls back without replacing the gateway", async () => {
     const install = fs.mkdtempSync(path.join(os.tmpdir(), "media-release-e2e-"));
     tempRoots.push(install);
@@ -875,8 +944,17 @@ describe("release manager blue/green flow", () => {
     let output = "";
     service.stdout.on("data", (chunk) => { output += chunk; });
     service.stderr.on("data", (chunk) => { output += chunk; });
+    let duplicate = null;
     try {
       await waitForHealth(publicPort, 20_000, "1.0.0");
+      duplicate = spawn(
+        "/bin/bash",
+        [path.join(install, "scripts/start-prod.sh")],
+        { cwd: install, env, stdio: "ignore" },
+      );
+      await waitForExit(duplicate, 5_000);
+      expect(duplicate.exitCode).toBe(0);
+
       const lockFile = path.join(install, "data/.deploy/runtime.lock/pid");
       const firstPid = Number(fs.readFileSync(lockFile, "utf8").trim());
       process.kill(firstPid, "SIGKILL");
@@ -899,6 +977,7 @@ describe("release manager blue/green flow", () => {
     } catch (err) {
       throw new Error(`${err instanceof Error ? err.message : err}\n--- service ---\n${output}`);
     } finally {
+      if (duplicate && duplicate.exitCode === null) duplicate.kill("SIGKILL");
       service.kill("SIGTERM");
       await waitForExit(service);
       const runtimePid = (() => {

@@ -5,6 +5,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
+  acquireLockDir,
   atomicWriteJson,
   ensureDir,
   httpStatus,
@@ -14,6 +15,7 @@ import {
   nextSlotHealthState,
   pidAlive,
   readConfigFields,
+  releaseLockDir,
   resolveConfigDir,
   resolveSlotRestartDelayMs,
   runtimePaths,
@@ -67,26 +69,13 @@ if (!fs.existsSync(path.join(RELEASE_DIR, "packages/web/.next/standalone/package
 }
 
 function acquireSlotLock() {
-  ensureDir(PATHS.slotsDir);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      fs.mkdirSync(LOCK_DIR);
-      fs.writeFileSync(path.join(LOCK_DIR, "pid"), `${process.pid}\n`);
-      return true;
-    } catch {
-      const existing = Number(fs.readFileSync(path.join(LOCK_DIR, "pid"), "utf8").trim());
-      if (
-        Number.isInteger(existing) &&
-        existing !== process.pid &&
-        isSlotSupervisorProcess(existing, SLOT)
-      ) {
-        console.log(`MEDIA! ${SLOT} slot already running (pid ${existing})`);
-        return false;
-      }
-      fs.rmSync(LOCK_DIR, { recursive: true, force: true });
-    }
+  const result = acquireLockDir(LOCK_DIR, {
+    isOwnerAlive: (pid) => isSlotSupervisorProcess(pid, SLOT),
+  });
+  if (!result.acquired && result.ownerPid && result.ownerPid !== process.pid) {
+    console.log(`MEDIA! ${SLOT} slot already running (pid ${result.ownerPid})`);
   }
-  throw new Error(`Could not acquire ${SLOT} slot lock`);
+  return result.acquired;
 }
 
 if (!acquireSlotLock()) process.exit(0);
@@ -100,12 +89,7 @@ const previousStatus = (() => {
 })();
 
 function releaseSlotLock() {
-  try {
-    const owner = Number(fs.readFileSync(path.join(LOCK_DIR, "pid"), "utf8").trim());
-    if (owner === process.pid) fs.rmSync(LOCK_DIR, { recursive: true, force: true });
-  } catch {
-    // already gone
-  }
+  releaseLockDir(LOCK_DIR, process.pid);
 }
 
 function readVersion() {

@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   SLOT_NAMES,
+  acquireLockDir,
   atomicWriteJson,
   ensureDir,
   findSlotSupervisorPids,
@@ -19,6 +20,7 @@ import {
   readActiveState,
   readConfigFields,
   readSlotLockPid,
+  releaseLockDir,
   reloadGateway,
   resolveConfigDir,
   resolveReleasePorts,
@@ -36,34 +38,17 @@ const PATHS = runtimePaths(ROOT);
 const RUNTIME_LOCK = path.join(PATHS.deployDir, "runtime.lock");
 
 function acquireRuntimeLock() {
-  ensureDir(PATHS.deployDir);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      fs.mkdirSync(RUNTIME_LOCK);
-      fs.writeFileSync(path.join(RUNTIME_LOCK, "pid"), `${process.pid}\n`);
-      return true;
-    } catch {
-      const existing = Number(fs.readFileSync(path.join(RUNTIME_LOCK, "pid"), "utf8").trim());
-      if (
-        Number.isInteger(existing) &&
-        existing !== process.pid &&
-        isProcessMatching(existing, /runtime-supervisor\.mjs/)
-      ) {
-        console.log(`MEDIA! supervisor already running (pid ${existing})`);
-        return false;
-      }
-      fs.rmSync(RUNTIME_LOCK, { recursive: true, force: true });
-    }
+  const result = acquireLockDir(RUNTIME_LOCK, {
+    isOwnerAlive: (pid) => isProcessMatching(pid, /runtime-supervisor\.mjs/),
+  });
+  if (!result.acquired && result.ownerPid && result.ownerPid !== process.pid) {
+    console.log(`MEDIA! supervisor already running (pid ${result.ownerPid})`);
   }
-  throw new Error("Could not acquire runtime supervisor lock");
+  return result.acquired;
 }
 
 function releaseRuntimeLock() {
-  try {
-    fs.rmSync(RUNTIME_LOCK, { recursive: true, force: true });
-  } catch {
-    // ignore
-  }
+  releaseLockDir(RUNTIME_LOCK, process.pid);
 }
 
 function readPackageVersion(releaseDir) {
@@ -212,6 +197,8 @@ let healthySince = 0;
 let unhealthySince = 0;
 let failoverInProgress = false;
 let lastFailoverAttemptAt = 0;
+const SLOT_START_GRACE_MS = 5_000;
+const slotStartAttempts = new Map();
 
 function scheduleGatewayRestart(delayMs = 250) {
   if (shuttingDown || gatewayRestartTimer) return;
@@ -265,8 +252,12 @@ function normalizeSlotEntry(state, slot) {
 function ensureSlotRunning(slot, entry) {
   if (shuttingDown) return;
   const live = getLiveSlotStatus(ROOT, slot);
-  if (live) return;
-  if (readSlotLockPid(ROOT, slot)) return;
+  if (live || readSlotLockPid(ROOT, slot)) {
+    slotStartAttempts.delete(slot);
+    return;
+  }
+  const attemptedAt = slotStartAttempts.get(slot) || 0;
+  if (Date.now() - attemptedAt < SLOT_START_GRACE_MS) return;
   const started = startSlotSupervisor(ROOT, {
     slot,
     releaseDir: entry.releaseDir,
@@ -276,6 +267,7 @@ function ensureSlotRunning(slot, entry) {
     publicPort: config.port,
     publicPrefix: entry.publicPrefix,
   });
+  slotStartAttempts.set(slot, Date.now());
   console.log(`MEDIA! starting ${slot} slot from ${entry.releaseDir} (pid ${started.pid})`);
 }
 
@@ -304,6 +296,7 @@ async function waitForSlotReady(slot, entry, timeoutMs = 20_000) {
 }
 
 async function stopSlot(slot) {
+  slotStartAttempts.delete(slot);
   const status = getSlotStatus(ROOT, slot);
   const supervisorPids = new Set(
     [
@@ -499,6 +492,7 @@ async function attemptFailover(state, failedSlot) {
       if (existing && existing.releaseDir !== entry.releaseDir) {
         await stopSlot(candidate.slot);
       }
+      slotStartAttempts.delete(candidate.slot);
       ensureSlotRunning(candidate.slot, entry);
       const ready = await waitForSlotReady(candidate.slot, entry, 20_000);
       if (!ready) {
