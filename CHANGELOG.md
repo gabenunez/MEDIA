@@ -2,6 +2,40 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8 - 2026-12-31
+
+MEDIA! 1.1.8 brings the full 1.1.8 beta line to stable, with Android TV app 1.5.64, native bitmap subtitles, steadier 4K playback, immediate subtitle search results, profile default languages, safer profile boundaries, and more resilient downloads, scans, and server updates.
+
+### Android TV playback
+
+- Android TV app **1.5.64** (version code 80) renders embedded PGS, VobSub, and DVB bitmap subtitles directly in Media3 without leaving Direct Play. Wrapped Media3 cue tracks keep their original codec so bitmap selection works across files with many subtitle tracks.
+- Original 4K playback stays on Direct Play after decoder or buffer errors. Cropped and scope 4K sources at least 3800 pixels on the long side use the UHD buffer and read-ahead path.
+- Compatible embedded audio is selected before playback starts, unsupported overrides are rejected without interrupting playback, and audio choices survive stream rebuilds.
+- Skip theme remains a high-contrast focused action, and the first Browse shelf card keeps its full rounded focus edge.
+
+### Subtitle search and languages
+
+- Each profile can choose a default language for audio and online subtitle search. Android TV uses a D-pad friendly language picker and reruns search immediately after a language change.
+- Subtitle results focus the first option immediately when they arrive, even on WebViews that pause animation frames until the next input. Result cards keep a consistent 6px gap, remain visible when clipped, and fit multiple complete cards on 720p TVs.
+- Ranking uses file hash, release name, source, resolution, codec, edition, release group, and frame rate. Weak matches remain selectable under **No strong match found**, provider failures retry and fall back safely, and downloaded subtitles warn when their runtime conflicts with the video.
+
+### Profiles, libraries, and playback
+
+- Profile selection cookies are signed, PIN-protected profiles cannot be entered by editing cookies, and unselected clients fall back to the most restrictive profile. Kids profiles cannot call library-wide subtitle download or delete routes.
+- Cached pages stay scoped to the active profile, and profile switches clear previous account state immediately.
+- Multi-episode files group under one series card, and pending downloads use matched artwork when TMDB is available.
+- Episode titles prioritize release filenames, season metadata stays aligned when specials are inserted, and the next-episode preview, auto-play, and manual next action share one ordered episode list.
+- Poster artwork fills rounded cards without inset bars. Home refresh, background job polling, playback activity, and subtitle overlays avoid duplicate work and pause while hidden.
+
+### Reliability and updates
+
+- Slot and runtime locks are acquired and released atomically, stale partial locks recover after restart, duplicate service loops exit, and release promotion retires orphaned inactive supervisors.
+- Large batch imports and rescans use asynchronous file I/O, unchanged files skip ffprobe, and embedded subtitle extraction is deferred until a track list is requested.
+- HLS manifest startup holds delayed stop requests so encoders are not killed before segments arrive. Successful API requests are no longer logged, and managed logs default to 7-day retention with a 20 MB cap.
+- Updates pin the exact requested release tag. Failed candidates keep the current release online, and database backups and preflight migrations remain part of the staged update flow.
+
+Update MEDIA! from **Settings → System → Updates**, or use `ghcr.io/gabenunez/media:v1.1.8` for Docker and keep your existing data and configuration mounts. Android TV app **1.5.64** is the matching TV build for bitmap subtitles, UHD buffering, audio switching, profile languages, and subtitle search.
+
 ## 1.1.8-beta.21 - 2026-12-31
 
 > **Beta release.** Android TV subtitle search now keeps every result card visible with consistent spacing, including on 720p screens.

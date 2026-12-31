@@ -345,7 +345,7 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.8-beta.21", label: "Even TV subtitle card spacing", color: colors.lime },
+    { version: "v1.1.8", label: "TV playback, search, and profiles", color: colors.lime },
     { version: "v1.1.7", label: "TV playback + subtitle search", color: colors.cyanSoft },
     { version: "v1.1.6", label: "Deeper 4K buffer on Android TV", color: colors.cyan }
   ];
