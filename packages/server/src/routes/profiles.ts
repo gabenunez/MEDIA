@@ -24,6 +24,7 @@ import { hashPassword, verifyPassword } from "../services/auth.js";
 import {
   DEFAULT_PROFILE_ID,
   ProfileService,
+  isOwnerProfile,
   profileAllowsMedia,
   toPublicProfile,
 } from "../services/profiles.js";
@@ -40,10 +41,6 @@ import {
 const PROFILE_NAME_MAX = 40;
 const PROFILE_PIN_PATTERN = /^\d{4,8}$/;
 const AVATAR_COLORS = new Set<string>(PROFILE_AVATAR_COLORS);
-
-function isOwnerProfile(profile: { id: number }): boolean {
-  return profile.id === DEFAULT_PROFILE_ID;
-}
 
 interface ProfileBody {
   name?: unknown;
