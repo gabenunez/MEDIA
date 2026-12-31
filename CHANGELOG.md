@@ -2,6 +2,30 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.20 - 2026-12-31
+
+> **Beta release.** Android TV now uses its UHD buffer path for cropped scope 4K, HLS startup no longer races with delayed stop requests, and server logs stay compact.
+
+### Android TV playback
+
+- Android TV app **1.5.64** (version code 80) classifies cropped and scope 4K sources as UHD using the same 3800-pixel long-side threshold as the server. A 3835x1632 HEVC file now gets the UHD buffer and read-ahead path instead of the HD profile.
+- HD and QHD sources continue to use the non-UHD buffer profile. Original 4K playback remains direct progressive playback.
+
+### Server playback reliability
+
+- HLS manifest requests now hold scheduled close stops while the transcode is still starting. A delayed `/api/stream/:id/stop` no longer kills the encoder before the first segments arrive, removing the transient 500 responses seen when playback restarted.
+- Added regression coverage for in-flight playlist startup and delayed close stops.
+
+### Logging
+
+- Successful API requests are no longer logged. Failed requests log once with route context; 4xx responses stay compact and 5xx responses include the error.
+- Managed log files now default to 7-day retention with a 20 MB size cap (`MEDIA_LOG_RETENTION_DAYS`, `MEDIA_LOG_MAX_MB`). Pruning rewrites active files in place so running slot and gateway writers keep appending to the trimmed file.
+- Added coverage for active append descriptors, retention, and byte-capped tail trimming.
+
+Install Android TV app **1.5.64** for the UHD buffer classification fix. The server reliability and logging changes are included in the server and web release.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.20`.
+
 ## 1.1.8-beta.19 - 2026-12-31
 
 > **Beta release.** Slot and runtime lock cleanup is now atomic, closing the shutdown race that could strand an incomplete lock and send the gateway to a dead port after reboot.
