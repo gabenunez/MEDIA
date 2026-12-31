@@ -241,7 +241,13 @@ export function acquireLockDir(lockDir, options = {}) {
 export function releaseLockDir(lockDir, pid = process.pid) {
   try {
     if (readLockPid(lockDir) !== pid) return false;
-    fs.rmSync(lockDir, { recursive: true, force: true });
+    const releasedDir = `${lockDir}.released-${pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
+    fs.renameSync(lockDir, releasedDir);
+    try {
+      fs.rmSync(releasedDir, { recursive: true, force: true });
+    } catch {
+      // The live lock path is already clear; a leftover trash directory is harmless.
+    }
     return true;
   } catch {
     return false;

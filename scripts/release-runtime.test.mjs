@@ -78,12 +78,14 @@ describe("release lock ownership", () => {
     expect(readLockPid(lockDir)).toBe(process.pid);
     expect(releaseLockDir(lockDir)).toBe(true);
     expect(fs.existsSync(lockDir)).toBe(false);
+    expect(fs.readdirSync(dir)).toEqual([]);
 
     fs.mkdirSync(lockDir);
     fs.writeFileSync(path.join(lockDir, "pid"), "999999\n");
     expect(acquireLockDir(lockDir, { isOwnerAlive: () => false }).acquired).toBe(true);
     expect(readLockPid(lockDir)).toBe(process.pid);
     expect(releaseLockDir(lockDir)).toBe(true);
+    expect(fs.readdirSync(dir)).toEqual([]);
   });
 
   it("does not displace a live owner and only releases its own lock", () => {
