@@ -228,8 +228,11 @@ describe("PendingDownloadsService", () => {
   });
 
   it("uses matched show artwork for pending TV episodes and shares one lookup", async () => {
-    write("The.Office.S02E01.HDTV.mkv.part", 25);
-    write("The.Office.S02E02.HDTV.mkv.part", 26);
+    const firstEpisode = write("The.Office.S02E01.HDTV.mkv.part", 25);
+    const secondEpisode = write("The.Office.S02E02.HDTV.mkv.part", 26);
+    const stableTime = new Date("2026-12-30T12:00:00.000Z");
+    fs.utimesSync(firstEpisode, stableTime, stableTime);
+    fs.utimesSync(secondEpisode, stableTime, stableTime);
     const searchTv = vi.fn(async () => ({
       match: {
         id: 2316,
