@@ -467,6 +467,7 @@ h1 { text-wrap: balance; }
 }
 .principle-icon {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 40px;
