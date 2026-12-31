@@ -12,7 +12,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -32,9 +31,11 @@ class SetupActivity : AppCompatActivity() {
     private lateinit var connectButton: Button
     private lateinit var qrCodeImage: ImageView
     private lateinit var pairingUrlText: TextView
+    private lateinit var pairingCodeText: TextView
     private lateinit var pairingStatusText: TextView
 
     private var pairingServer: PairingServer? = null
+    private var pairingRelayClient: PairingRelayClient? = null
     private var pairingToken: String = ""
     private val allowCleartextServer by lazy { resources.getBoolean(R.bool.allow_cleartext_server) }
 
@@ -59,6 +60,7 @@ class SetupActivity : AppCompatActivity() {
         connectButton = findViewById(R.id.connectButton)
         qrCodeImage = findViewById(R.id.qrCodeImage)
         pairingUrlText = findViewById(R.id.pairingUrlText)
+        pairingCodeText = findViewById(R.id.pairingCodeText)
         pairingStatusText = findViewById(R.id.pairingStatusText)
 
         connectButton.setOnClickListener { attemptManualConnect() }
@@ -101,16 +103,13 @@ class SetupActivity : AppCompatActivity() {
         if (allowCleartextServer) {
             startPairingServer()
         } else {
-            findViewById<View>(R.id.qrSetup).visibility = View.GONE
-            findViewById<View>(R.id.manualSetupHeading).visibility = View.GONE
             findViewById<TextView>(R.id.setupSubheading).setText(R.string.setup_https_subheading)
-            val manualSetup = findViewById<View>(R.id.manualSetup)
-            manualSetup.layoutParams = (manualSetup.layoutParams as LinearLayout.LayoutParams).apply { marginStart = 0 }
             hostInput.setHint(R.string.host_https_hint)
             findViewById<View>(R.id.privacyButton).apply {
                 visibility = View.VISIBLE
                 setOnClickListener { showPrivacyNotice(this@SetupActivity) }
             }
+            startRelayPairing()
         }
         connectButton.post { connectButton.requestFocus() }
     }
@@ -131,6 +130,7 @@ class SetupActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         stopPairingServer()
+        stopPairingRelay()
         executor.shutdownNow()
         super.onDestroy()
     }
@@ -208,6 +208,45 @@ class SetupActivity : AppCompatActivity() {
     private fun stopPairingServer() {
         pairingServer?.stop()
         pairingServer = null
+    }
+
+    private fun startRelayPairing() {
+        val client = PairingRelayClient(
+            onPairingIdle = {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        val status = if (pairingCodeText.visibility == View.VISIBLE) {
+                            R.string.pairing_code_ready
+                        } else {
+                            R.string.pairing_waiting
+                        }
+                        pairingStatusText.setText(status)
+                    }
+                }
+            },
+            onPaired = { result, serverUrl ->
+                runOnUiThread {
+                    completeConnection(serverUrl, result.sessionToken, fromPairing = true)
+                }
+            },
+        )
+        pairingRelayClient = client
+        pairingUrlText.setText(R.string.pairing_relay_address)
+        pairingCodeText.text = client.pairingCode
+        pairingCodeText.visibility = View.VISIBLE
+        QrCodeGenerator.create(client.pairingUrl, 512)?.let { qrCodeImage.setImageBitmap(it) }
+        pairingStatusText.setText(R.string.pairing_code_ready)
+
+        try {
+            client.start()
+        } catch (_: Exception) {
+            pairingStatusText.setText(R.string.pairing_unavailable)
+        }
+    }
+
+    private fun stopPairingRelay() {
+        pairingRelayClient?.stop()
+        pairingRelayClient = null
     }
 
     private fun attemptManualConnect() {
@@ -288,6 +327,7 @@ class SetupActivity : AppCompatActivity() {
         }
 
         stopPairingServer()
+        stopPairingRelay()
         startMainActivity()
     }
 
