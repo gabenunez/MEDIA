@@ -12,6 +12,23 @@ import { runMigrations, type DatabaseInstance } from "../db/index.js";
 import { libraries, mediaItems, movieFiles } from "../db/schema.js";
 
 const playlistBody = "#EXTM3U\n#EXT-X-VERSION:6\n#EXTINF:6.0,\nsegment_000.ts\n";
+const hardwareState = vi.hoisted(() => ({
+  active: "none" as "none" | "nvenc",
+  supports4K: false,
+}));
+
+vi.mock("../utils/hardware-acceleration.js", () => ({
+  getHardwareAcceleration: vi.fn(async () => ({
+    requested: "auto",
+    active: hardwareState.active,
+    encoder: hardwareState.active === "nvenc" ? "h264_nvenc" : "libx264",
+    hevcEncoder: null,
+    supports4K: hardwareState.supports4K,
+    available: hardwareState.active === "nvenc" ? ["nvenc"] : [],
+    device: null,
+    reason: hardwareState.active === "nvenc" ? null : "CPU encoding selected",
+  })),
+}));
 
 vi.mock("../utils/ffmpeg.js", () => ({
   annotateHlsSession: vi.fn(),
@@ -69,6 +86,7 @@ import { streamRoutes } from "./stream.js";
 import {
   cancelScheduledHlsSessionStop,
   scheduleStopTranscodeSessionsForFile,
+  startHlsTranscodeWithFallback,
   touchHlsSessionPlaylist,
 } from "../utils/ffmpeg.js";
 
@@ -79,6 +97,9 @@ describe("HLS master playlist response", () => {
   let dir: string;
 
   beforeEach(async () => {
+    hardwareState.active = "none";
+    hardwareState.supports4K = false;
+    vi.mocked(startHlsTranscodeWithFallback).mockClear();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-hls-playlist-"));
     const filePath = path.join(dir, "movie.mkv");
     fs.writeFileSync(filePath, "video");
@@ -99,6 +120,18 @@ describe("HLS master playlist response", () => {
       width: 1920,
       videoCodec: "h264",
       audioCodec: "aac",
+    }).run();
+    const filePath4k = path.join(dir, "movie4k.mkv");
+    fs.writeFileSync(filePath4k, "video4k");
+    db.insert(movieFiles).values({
+      id: 11,
+      mediaItemId: 1,
+      filePath: filePath4k,
+      durationMs: 60_000,
+      height: 1632,
+      width: 3835,
+      videoCodec: "hevc",
+      audioCodec: "eac3",
     }).run();
 
     const config = {
@@ -121,8 +154,8 @@ describe("HLS master playlist response", () => {
       db,
       config,
       { beginStream: () => () => {} } as unknown as ThumbnailBackfill,
-      {} as FanartArtworkService,
-      { verifyCastToken: () => false } as unknown as AuthService,
+      { playbackBackdropPath: async () => null } as unknown as FanartArtworkService,
+      { verifyCastToken: () => false, createCastToken: () => null } as unknown as AuthService,
     );
   });
 
@@ -144,6 +177,46 @@ describe("HLS master playlist response", () => {
     expect(response.body).toContain("segment_000.ts?type=movie&quality=remux&start=0");
     expect(cancelScheduledHlsSessionStop).toHaveBeenCalledWith("movie-10-remux-0");
     expect(touchHlsSessionPlaylist).toHaveBeenCalledWith("movie-10-remux-0");
+  });
+
+  it("does not offer or start a 4K transcode on a CPU-only server", async () => {
+    const info = await app.inject({ url: "/api/stream/11/info?type=movie" });
+    expect(info.statusCode).toBe(200);
+    expect(info.json()).toMatchObject({
+      transcode4KSupported: false,
+      availableQualities: ["original", "480p", "720p", "1080p"],
+    });
+
+    const master = await app.inject({
+      url: "/api/stream/11/hls/master.m3u8?type=movie&quality=2160p&start=0",
+    });
+    expect(master.statusCode).toBe(422);
+    expect(master.json()).toEqual({
+      error: "4K transcoding requires a 4K-capable hardware encoder",
+    });
+    expect(startHlsTranscodeWithFallback).not.toHaveBeenCalled();
+  });
+
+  it("offers 4K when the active hardware encoder passed the 4K probe", async () => {
+    hardwareState.active = "nvenc";
+    hardwareState.supports4K = true;
+    const info = await app.inject({ url: "/api/stream/11/info?type=movie" });
+    expect(info.statusCode).toBe(200);
+    expect(info.json()).toMatchObject({
+      transcode4KSupported: true,
+      availableQualities: ["original", "480p", "720p", "1080p", "2160p"],
+    });
+  });
+
+  it("keeps 4K disabled for hardware that cannot encode 4K", async () => {
+    hardwareState.active = "nvenc";
+    hardwareState.supports4K = false;
+    const info = await app.inject({ url: "/api/stream/11/info?type=movie" });
+    expect(info.statusCode).toBe(200);
+    expect(info.json()).toMatchObject({
+      transcode4KSupported: false,
+      availableQualities: ["original", "480p", "720p", "1080p"],
+    });
   });
 
   it("gracefully schedules active remux sessions to stop when the viewer closes playback", async () => {

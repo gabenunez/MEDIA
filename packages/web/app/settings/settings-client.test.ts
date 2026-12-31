@@ -51,6 +51,7 @@ const settingsFixture: AppSettings = {
     active: "none",
     encoder: "libx264",
     hevcEncoder: null,
+    supports4K: false,
     available: [],
     device: null,
     reason: "Using CPU encoding",

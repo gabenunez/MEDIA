@@ -250,6 +250,11 @@ export async function castRoutes(
           timeoutMs: 90_000,
           minSegments: 2,
         });
+        if (!started.session) {
+          return reply.status(500).send({
+            error: "Transcoding failed to start — try casting again in a moment",
+          });
+        }
         session = started.session;
         ready = started.ready;
       } else {

@@ -849,6 +849,9 @@ export function buildHlsTranscodeArgs(options: {
     hardwarePlan = null,
     burnSubtitle = null,
   } = options;
+  if (quality === "2160p" && !hardwarePlan) {
+    throw new Error("4K transcoding requires a 4K-capable hardware encoder");
+  }
   const preset = TRANSCODE_PRESETS[quality];
   const height = effectiveTranscodeHeight(quality, sourceHeight);
   const seekSeconds = startSeconds + (resume?.offsetSeconds ?? 0);
@@ -966,6 +969,7 @@ export async function startHlsTranscodeWithFallback(options: {
   timeoutMs?: number;
   minSegments?: number;
   allowHardware?: boolean;
+  requireHardware?: boolean;
   burnSubtitle?: BurnSubtitleInput | null;
 }, dependencies: {
   resolveHardwarePlan?: typeof resolveHardwareVideoEncoderPlan;
@@ -974,7 +978,7 @@ export async function startHlsTranscodeWithFallback(options: {
   stopSession?: typeof stopHlsSession;
   markFailed?: typeof markHardwareBackendFailed;
 } = {}): Promise<{
-  session: HlsSession;
+  session: HlsSession | null;
   ready: boolean;
   hardwareBackend: string | null;
   fallbackReason: string | null;
@@ -994,8 +998,10 @@ export async function startHlsTranscodeWithFallback(options: {
     timeoutMs = 90_000,
     minSegments = 2,
     allowHardware = true,
+    requireHardware: requestedRequireHardware,
     burnSubtitle = null,
   } = options;
+  const requireHardware = requestedRequireHardware ?? quality === "2160p";
   const height = effectiveTranscodeHeight(quality, sourceHeight);
   const preset = TRANSCODE_PRESETS[quality];
   const resolvePlan = dependencies.resolveHardwarePlan ?? resolveHardwareVideoEncoderPlan;
@@ -1003,7 +1009,7 @@ export async function startHlsTranscodeWithFallback(options: {
   const waitForReady = dependencies.waitForReady ?? waitForFirstSegment;
   const stopSession = dependencies.stopSession ?? stopHlsSession;
   const markFailed = dependencies.markFailed ?? markHardwareBackendFailed;
-  const hardwarePlan = allowHardware && !resume
+  const hardwarePlan = (allowHardware || requireHardware) && (!resume || requireHardware)
     ? await resolvePlan({
         transcoding,
         codec: "h264",
@@ -1013,8 +1019,17 @@ export async function startHlsTranscodeWithFallback(options: {
         bufferSizeKbps: Number.parseInt(preset.bufsize, 10),
         segmentDuration,
         fast: quality === "2160p",
+        require4K: quality === "2160p",
       })
     : null;
+  if (requireHardware && !hardwarePlan) {
+    return {
+      session: null,
+      ready: false,
+      hardwareBackend: null,
+      fallbackReason: "4K transcoding requires a 4K-capable hardware encoder",
+    };
+  }
 
   const start = (plan: HardwareVideoEncoderPlan | null) => startTranscode(
     sessionId,
@@ -1049,10 +1064,18 @@ export async function startHlsTranscodeWithFallback(options: {
 
   const fallbackReason = hardwareFailureDetail(outputDir, session);
   markFailed(hardwarePlan.backend, fallbackReason);
+  stopSession(sessionId);
+  if (requireHardware) {
+    return {
+      session,
+      ready: false,
+      hardwareBackend: hardwarePlan.backend,
+      fallbackReason,
+    };
+  }
   console.warn(
     `Hardware ${hardwarePlan.backend} transcode failed for ${sessionId}; retrying with CPU: ${fallbackReason}`,
   );
-  stopSession(sessionId);
   session = start(null);
   transcodeSessionTracker.annotate(sessionId, {
     encoder: "libx264",

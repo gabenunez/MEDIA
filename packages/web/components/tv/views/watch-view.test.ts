@@ -3,7 +3,8 @@ import type { MediaAudioTrack, MediaChapter, PlaybackMarker } from "@media-app/s
 import { useRouter } from "next/navigation";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { api } from "@/lib/api";
+import { api, type StreamInfo } from "@/lib/api";
+import { writeStoredItemPlaybackQuality } from "@/lib/quality-selection-storage";
 import { WATCH_SKIP_COALESCE_MS, WATCH_SKIP_FEEDBACK_MS } from "@/lib/tv-watch-player";
 import { WATCH_HOLD_SCRUB_DELAY_MS } from "@/lib/use-watch-hold-scrub";
 import { TvSpatialNav } from "../tv-spatial-nav";
@@ -59,6 +60,12 @@ function nativeWatchHarness(
     markersAnalyzed?: boolean;
     forceNativeHls?: boolean;
     subtitleContent?: string;
+    videoCodec?: string;
+    audioCodec?: string;
+    height?: number;
+    width?: number;
+    availableQualities?: StreamInfo["availableQualities"];
+    transcode4KSupported?: boolean;
   },
 ) {
   vi.useFakeTimers();
@@ -99,10 +106,13 @@ function nativeWatchHarness(
     fileName: "movie.mp4",
     isSymlink: false,
     durationMs: overrides?.durationMs ?? 600_000,
-    videoCodec: "h264",
-    audioCodec: overrides?.forceNativeHls ? "dts" : "aac",
-    availableQualities: ["original", "1080p"],
+    height: overrides?.height,
+    width: overrides?.width,
+    videoCodec: overrides?.videoCodec ?? "h264",
+    audioCodec: overrides?.audioCodec ?? (overrides?.forceNativeHls ? "dts" : "aac"),
+    availableQualities: overrides?.availableQualities ?? ["original", "1080p"],
     transcodingEnabled: overrides?.forceNativeHls || overrides?.transcodingEnabled || false,
+    transcode4KSupported: overrides?.transcode4KSupported,
     directPlayAudioSupported: true,
     originalPlaybackMode: "direct",
     nativeTvPlaybackMode: "direct",
@@ -1023,6 +1033,113 @@ it("requires transcoding for external bitmap subtitles without native decoding",
   }
 });
 
+it("plays a selected 4K quality directly instead of requesting an HLS transcode", async () => {
+  writeStoredItemPlaybackQuality("movie", 42, "2160p");
+  const { mount, dispose, play, advance } = nativeWatchHarness(undefined, {
+    videoCodec: "hevc",
+    audioCodec: "eac3",
+    height: 1632,
+    width: 3835,
+    availableQualities: ["original", "480p", "720p", "1080p", "2160p"],
+    transcode4KSupported: true,
+    transcodingEnabled: true,
+  });
+  try {
+    await mount();
+    await advance(60);
+    const payload = JSON.parse(String(play.mock.lastCall?.[0] ?? "{}"));
+    expect(payload.isHls).toBe(false);
+    expect(payload.url).toContain("/api/stream/42?type=movie");
+    expect(payload.url).not.toContain("/hls/");
+  } finally {
+    window.localStorage.removeItem("media:playback-quality:choice:movie:42");
+    await dispose();
+  }
+});
+
+it("retries original 4K directly with the selected audio after a decoder error", async () => {
+  const { mount, dispose, container, report, advance, play, setAudioTrack } = nativeWatchHarness(undefined, {
+    videoCodec: "hevc",
+    audioCodec: "eac3",
+    height: 1632,
+    width: 3835,
+    availableQualities: ["original", "480p", "720p", "1080p", "2160p"],
+    transcode4KSupported: true,
+    transcodingEnabled: true,
+    audioTracks: [
+      {
+        index: 0, streamIndex: 1, language: "por", title: "Portuguese", codec: "eac3",
+        channels: 6, channelLayout: "5.1(side)", isDefault: true, isOriginal: false,
+      },
+      {
+        index: 1, streamIndex: 2, language: "eng", title: "English", codec: "eac3",
+        channels: 6, channelLayout: "5.1(side)", isDefault: false, isOriginal: false,
+      },
+    ],
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Audio:"]')?.click();
+    });
+    await advance(60);
+    const drawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Audio"]');
+    const english = [...(drawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])]
+      .find((button) => button.textContent?.includes("English"));
+    await act(async () => { english?.click(); });
+    await advance(60);
+    expect(setAudioTrack).toHaveBeenCalledWith(1);
+
+    await act(async () => { window.__mediaNativePlayer?.onError?.(); });
+    await advance(60);
+    const retry = [...container.querySelectorAll<HTMLButtonElement>('[data-tv-watch-error] button')]
+      .find((button) => button.textContent?.includes("Try 4K"));
+    expect(retry).toBeDefined();
+    await act(async () => { retry?.click(); });
+    await advance(60);
+
+    const rebuilt = JSON.parse(String(play.mock.lastCall?.[0] ?? "{}"));
+    expect(rebuilt.isHls).toBe(false);
+    expect(rebuilt.url).toContain("/api/stream/42?type=movie");
+    expect(rebuilt.url).not.toContain("/hls/");
+    expect(rebuilt.audioTrackIndex).toBe(1);
+  } finally {
+    await dispose();
+  }
+});
+
+it("removes the 4K transcode tier when the server lacks hardware 4K support", async () => {
+  const { mount, dispose, container, report, advance } = nativeWatchHarness(undefined, {
+    videoCodec: "hevc",
+    audioCodec: "eac3",
+    height: 1632,
+    width: 3835,
+    availableQualities: ["original", "480p", "720p", "1080p", "2160p"],
+    transcode4KSupported: false,
+    transcodingEnabled: true,
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Quality:"]')?.click();
+    });
+    await advance(60);
+    const options = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        '[data-tv-watch-menu][aria-label="Quality"] .tv-watch-option',
+      ),
+    ].map((button) => button.textContent ?? "");
+    expect(options).toHaveLength(4);
+    expect(options.some((text) => text.includes("Transcode") && text.includes("4K"))).toBe(false);
+  } finally {
+    await dispose();
+  }
+});
+
 it("selects compatible AC3 before starting original direct play on Android TV", async () => {
   const { mount, dispose, play, advance } = nativeWatchHarness(undefined, {
     transcodingEnabled: true,
@@ -1117,6 +1234,58 @@ it("shows alternate audio in the drawer and switches direct native playback", as
     });
     await advance(60);
     expect(audioDrawer()?.querySelector("[data-tv-selected]")?.textContent).toContain("Spanish");
+  } finally {
+    await dispose();
+  }
+});
+
+it("keeps the selected native audio track when playback rebuilds for a subtitle burn-in", async () => {
+  const { mount, dispose, container, report, advance, play, setAudioTrack } = nativeWatchHarness(undefined, {
+    transcodingEnabled: true,
+    audioTracks: [
+      {
+        index: 0, streamIndex: 1, language: "por", title: "Portuguese", codec: "eac3",
+        channels: 6, channelLayout: "5.1(side)", isDefault: true, isOriginal: false,
+      },
+      {
+        index: 1, streamIndex: 2, language: "eng", title: "English", codec: "eac3",
+        channels: 6, channelLayout: "5.1(side)", isDefault: false, isOriginal: false,
+      },
+    ],
+    subtitles: [
+      { id: 12, language: "English", label: "External bitmap", source: "external", codec: "sup", kind: "bitmap" },
+    ],
+  });
+  try {
+    await mount();
+    await report(60);
+    await advance(60);
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Audio:"]')?.click();
+    });
+    await advance(60);
+    const audioDrawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Audio"]');
+    const english = [...(audioDrawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])]
+      .find((button) => button.textContent?.includes("English"));
+    await act(async () => { english?.click(); });
+    await advance(60);
+    expect(setAudioTrack).toHaveBeenCalledWith(1);
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label^="Subtitles:"]')?.click();
+    });
+    await advance(60);
+    const subtitleDrawer = container.querySelector<HTMLElement>('[data-tv-watch-menu][aria-label="Subtitles"]');
+    const bitmap = [...(subtitleDrawer?.querySelectorAll<HTMLButtonElement>(".tv-watch-option") ?? [])]
+      .find((button) => button.textContent?.includes("External bitmap"));
+    await act(async () => { bitmap?.click(); });
+    await advance(120);
+
+    const rebuilt = JSON.parse(String(play.mock.lastCall?.[0] ?? "{}"));
+    expect(rebuilt.isHls).toBe(true);
+    expect(new URL(rebuilt.url).searchParams.get("audio")).toBe("1");
+    expect(new URL(rebuilt.url).searchParams.get("burn")).toBe("12");
+    expect(rebuilt.audioTrackIndex).toBe(1);
   } finally {
     await dispose();
   }

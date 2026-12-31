@@ -630,6 +630,12 @@ export function SettingsClient({
                   ?? (settings.hardwareAcceleration.hevcEncoder
                     ? `H.264 and HEVC hardware encoding available (${settings.hardwareAcceleration.hevcEncoder}).`
                     : "H.264 hardware encoding available.")}
+                {settings.hardwareAcceleration.active !== "none" &&
+                  settings.hardwareAcceleration.supports4K === true &&
+                  " 4K encoders verified."}
+                {settings.hardwareAcceleration.active !== "none" &&
+                  settings.hardwareAcceleration.supports4K === false &&
+                  " 4K transcoding remains disabled."}
               </p>
             </div>
           </div>

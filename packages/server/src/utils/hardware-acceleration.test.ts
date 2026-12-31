@@ -22,6 +22,7 @@ function fakeFfmpeg(options: {
   hwaccels: string[];
   encoders: string[];
   failSmoke?: string[];
+  fail4K?: string[];
 }): HardwareCommandRunner {
   return vi.fn(async (_command, args) => {
     if (args.includes("-hwaccels")) {
@@ -32,7 +33,8 @@ function fakeFfmpeg(options: {
     }
     const encoderIndex = args.indexOf("-c:v");
     const encoder = encoderIndex >= 0 ? args[encoderIndex + 1] : "";
-    if (options.failSmoke?.includes(encoder)) {
+    const is4KProbe = args.some((arg: string) => arg.includes("3840x2160"));
+    if (options.failSmoke?.includes(encoder) || (is4KProbe && options.fail4K?.includes(encoder))) {
       throw new Error([
         `Command failed: ffmpeg ${args.join(" ")}`,
         `[${encoder} @ 0x1234] Cannot load libnvidia-encode.so.1`,
@@ -75,6 +77,8 @@ describe("FFmpeg hardware capability parsing", () => {
       "-c:v",
       "h264_nvenc",
     ]));
+    expect(buildHardwareSmokeTestArgs("nvenc", null, { width: 3840, height: 2160 }))
+      .toContain("color=c=black:s=3840x2160:r=1:d=0.2");
   });
 });
 
@@ -92,7 +96,25 @@ describe("hardware backend selection", () => {
       active: "videotoolbox",
       encoder: "h264_videotoolbox",
       hevcEncoder: "hevc_videotoolbox",
+      supports4K: true,
       reason: null,
+    });
+  });
+
+  it("marks hardware as non-4K when only the 4K encode probe fails", async () => {
+    const report = await detectHardwareAcceleration({
+      platform: "linux",
+      deviceExists: () => true,
+      run: fakeFfmpeg({
+        hwaccels: ["cuda"],
+        encoders: ["h264_nvenc"],
+        fail4K: ["h264_nvenc"],
+      }),
+    });
+    expect(report).toMatchObject({
+      active: "nvenc",
+      encoder: "h264_nvenc",
+      supports4K: false,
     });
   });
 

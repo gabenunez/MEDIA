@@ -148,6 +148,7 @@ export interface HardwareAccelerationInfo {
   active: ResolvedHardwareAccelerationBackend;
   encoder: string;
   hevcEncoder: string | null;
+  supports4K?: boolean;
   available: ResolvedHardwareAccelerationBackend[];
   device: string | null;
   reason: string | null;
@@ -488,6 +489,8 @@ export interface StreamInfo {
   fps?: number | null;
   availableQualities: StreamQuality[];
   transcodingEnabled: boolean;
+  /** False when the server has no active hardware encoder for 4K transcodes. */
+  transcode4KSupported?: boolean;
   directPlayAudioSupported: boolean;
   directPlayVideoSupported?: boolean;
   originalPlaybackMode?: "direct" | "remux" | "transcode" | "unsupported";

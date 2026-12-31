@@ -54,6 +54,7 @@ import { createStreamSessionId } from "../utils/stream-session.js";
 import { subtitleTrackDescriptor } from "../services/subtitles.js";
 import { ProfileService } from "../services/profiles.js";
 import { createReadaheadStream } from "../utils/readahead-stream.js";
+import { getHardwareAcceleration } from "../utils/hardware-acceleration.js";
 import { getCastBaseUrl, toAbsoluteUrl } from "../utils/network.js";
 import { applyCastCorsHeaders } from "../utils/http-security.js";
 import {
@@ -487,6 +488,10 @@ export async function streamRoutes(
         }),
       ]);
 
+      const hardwareAcceleration = await getHardwareAcceleration(config.transcoding);
+      const transcode4KSupported = hardwareAcceleration.supports4K;
+      const availableQualities = getAvailableQualities(metadata.height, metadata.width)
+        .filter((quality) => quality !== "2160p" || transcode4KSupported);
       const thumbDir = thumbnailCacheDir(config.transcoding.cache_dir, type, fileId);
       const thumbCached = getCachedThumbnailPaths(thumbDir, file.fileMtimeMs);
       const markersAnalyzed = playbackMarkersAnalyzed(file);
@@ -513,8 +518,9 @@ export async function streamRoutes(
         audioTracks: probe?.audioTracks ?? [],
         bitrate: metadata.bitrate ?? probe?.bitrate ?? null,
         fps: metadata.fps ?? probe?.fps ?? null,
-        availableQualities: getAvailableQualities(metadata.height, metadata.width),
+        availableQualities,
         transcodingEnabled: config.transcoding.enabled,
+        transcode4KSupported,
         directPlayAudioSupported: clientCapabilities
           ? clientSupportsAudioCodec(clientCapabilities, metadata.audioCodec)
           : isBrowserDirectPlayAudioSupported(metadata.audioCodec),
@@ -813,6 +819,14 @@ export async function streamRoutes(
           error: `${hlsQuality} is not a valid transcode quality`,
         });
       }
+      if (
+        hlsQuality === "2160p" &&
+        !(await getHardwareAcceleration(config.transcoding)).supports4K
+      ) {
+        return reply.status(422).send({
+          error: "4K transcoding requires a 4K-capable hardware encoder",
+        });
+      }
 
       const startSeconds = parseStartSeconds(request.query.start);
       const sessionId = createStreamSessionId(
@@ -912,9 +926,19 @@ export async function streamRoutes(
             transcoding: config.transcoding,
             timeoutMs: burnedSubtitle ? 180_000 : 90_000,
             minSegments,
-            allowHardware: !isResume,
+            allowHardware: !isResume || hlsQuality === "2160p",
+            requireHardware: hlsQuality === "2160p",
             burnSubtitle: burnedSubtitle?.input ?? null,
           });
+          if (!started.session) {
+            request.log.error(
+              { sessionId, reason: started.fallbackReason },
+              "4K hardware transcode unavailable",
+            );
+            return reply.status(422).send({
+              error: started.fallbackReason ?? "4K transcoding requires a 4K-capable hardware encoder",
+            });
+          }
           session = started.session;
           ready = started.ready;
         }
@@ -926,6 +950,11 @@ export async function streamRoutes(
             : "";
           stopHlsSession(sessionId);
           request.log.error({ sessionId, logTail }, "Transcoding failed to start");
+          if (hlsQuality === "2160p") {
+            return reply.status(422).send({
+              error: "4K hardware transcoding failed; CPU fallback is disabled for 4K",
+            });
+          }
           return reply.status(500).send({ error: "Transcoding failed to start" });
         }
       }
