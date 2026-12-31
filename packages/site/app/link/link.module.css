@@ -2,7 +2,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  min-height: calc(100vh - 131px);
+  min-height: 100vh;
   padding: clamp(24px, 5vw, 64px) 20px clamp(48px, 7vw, 88px);
   overflow: hidden;
 }
