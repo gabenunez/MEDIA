@@ -12,7 +12,7 @@ import { TvPoster } from "@/components/tv/tv-poster";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { routes } from "@/lib/routes";
 import { useOptionalScanStatus } from "@/components/scan-status-provider";
-import { pendingDownloadTile } from "@/lib/pending-downloads";
+import { pendingDownloadTiles } from "@/lib/pending-downloads";
 import { titleCountLabel } from "@/lib/pluralize";
 
 export function LibraryView() {
@@ -63,9 +63,7 @@ function Collection({ kind, id }: { kind: "deck" | "library"; id: number }) {
     [id, kind],
   );
   const pendingTiles = kind === "library"
-    ? pendingDownloads
-      .filter((item) => item.libraryId === id)
-      .map(pendingDownloadTile)
+    ? pendingDownloadTiles(pendingDownloads.filter((item) => item.libraryId === id))
     : [];
 
   return (

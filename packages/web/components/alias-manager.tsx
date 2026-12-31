@@ -13,8 +13,7 @@ import { SettingsSection } from "@/components/settings-shell";
 import { useScanStatus } from "@/components/scan-status-provider";
 import {
   formatBytes,
-  PENDING_DOWNLOAD_STATE_LABELS,
-  pendingDownloadLabel,
+  groupPendingDownloads,
   summarizePendingDownloads,
 } from "@/lib/pending-downloads";
 
@@ -41,6 +40,10 @@ export function AliasManager({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<string | null>(null);
   const { pendingDownloads } = useScanStatus();
+  const pendingGroups = useMemo(
+    () => groupPendingDownloads(pendingDownloads),
+    [pendingDownloads],
+  );
   const pendingSummary = summarizePendingDownloads(pendingDownloads);
   const pendingStatus = pendingDownloads.length === 0
     ? "Optional"
@@ -145,7 +148,7 @@ export function AliasManager({
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{pendingSummary.statusLabel}</p>
                 <p className="text-xs text-muted-foreground">
-                  {pendingDownloads.length} media file{pendingDownloads.length === 1 ? "" : "s"} shown as a download card and playable once complete.
+                  {pendingGroups.length} download card{pendingGroups.length === 1 ? "" : "s"} · {pendingDownloads.length} media file{pendingDownloads.length === 1 ? "" : "s"} · playable once complete.
                 </p>
               </div>
               <span className="shrink-0 text-xs font-medium text-muted-foreground">
@@ -153,20 +156,25 @@ export function AliasManager({
               </span>
             </div>
             <ul className="max-h-44 space-y-1 overflow-y-auto">
-              {pendingDownloads.map((item) => (
-                <li key={item.id} className="flex min-w-0 items-center gap-2 px-1 py-1">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm">{pendingDownloadLabel(item)}</span>
-                    <span className="block truncate font-mono text-[11px] text-muted-foreground">
-                      {item.fileName}
+              {pendingGroups.map((group) => {
+                const item = group.items[0];
+                return (
+                  <li key={group.key} className="flex min-w-0 items-center gap-2 px-1 py-1">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">{group.label}</span>
+                      {group.items.length === 1 ? (
+                        <span className="block truncate font-mono text-[11px] text-muted-foreground">
+                          {item.fileName}
+                        </span>
+                      ) : null}
                     </span>
-                  </span>
-                  <span className="shrink-0 text-right text-xs text-muted-foreground">
-                    <span className="block">{PENDING_DOWNLOAD_STATE_LABELS[item.state]}</span>
-                    <span className="block">{formatBytes(item.size)}</span>
-                  </span>
-                </li>
-              ))}
+                    <span className="shrink-0 text-right text-xs text-muted-foreground">
+                      <span className="block">{group.stateLabel}</span>
+                      <span className="block">{group.sizeLabel}</span>
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : null}

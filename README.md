@@ -9,7 +9,7 @@
   <a href="https://github.com/gabenunez/MEDIA/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabenunez/MEDIA/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
 </p>
 
-> **Stable:** [MEDIA! 1.1.7](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.7). Beta builds are on [GitHub Releases](https://github.com/gabenunez/MEDIA/releases).
+> **Stable:** [MEDIA! 1.1.8](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.8). Beta builds are on [GitHub Releases](https://github.com/gabenunez/MEDIA/releases).
 
 MEDIA! is a free, self-hosted media server for the movies and TV you already own. Stream from a browser or Android TV without a subscription or cloud account.
 
@@ -31,13 +31,13 @@ MEDIA! is a free, self-hosted media server for the movies and TV you already own
 
 ## Features
 
-- **Playback:** Direct play, HLS remuxing, hardware transcoding, original 4K buffering, audio tracks, styled and bitmap subtitles, subtitle search, intro and credits skipping, and next-episode prompts.
+- **Playback:** Direct play, HLS remuxing, hardware transcoding, original 4K buffering, profile-language audio defaults, styled and bitmap subtitles, a readable subtitle language picker, intro and credits skipping, and next-episode prompts.
 - **Casting and downloads:** Chromecast, AirPlay, Android TV casting, and direct downloads.
-- **Libraries:** Movies, TV, custom Decks, favorites, live download cards, and Plex watch-history import.
-- **Profiles:** Owner, Adult, and Kids profiles with PINs, ratings, hidden titles, and avatars.
-- **Artwork:** 4K posters, backdrops, episode stills, timeline previews, and generated placeholders for missing images.
+- **Libraries:** Movies, TV, custom Decks, favorites, series-grouped live download cards with matched artwork, and Plex watch-history import.
+- **Profiles:** Owner, Adult, and Kids profiles with PINs, signed profile selection, per-profile default languages, ratings, hidden titles, and avatars.
+- **Artwork:** 4K posters that fill their cards, backdrops, episode stills, timeline previews, and generated placeholders for missing images.
 - **Setup and updates:** Guided onboarding, optional API keys tested before saving, Docker and native installs, staged updates, and rollback.
-- **Monitoring:** Active playback sessions, encoding status, scans, downloads, and background marker jobs.
+- **Monitoring:** Active playback sessions, adaptive encoding, phase-aware scan and metadata progress, downloads, and background marker jobs.
 
 ## Install
 
@@ -128,7 +128,7 @@ API keys are optional for playback.
 
 ## Android TV app
 
-The Android TV client is a native shell for the MEDIA! interface. ExoPlayer handles Direct Play, HLS, audio switching, subtitles, profiles, and playback progress with D-pad navigation. The current app is **1.5.60**.
+The Android TV client is a native shell for the MEDIA! interface. ExoPlayer handles Direct Play, HLS, audio switching, subtitles, profiles, and playback progress with D-pad navigation. The current app is **1.5.64**.
 
 Requirements: JDK 17+, Android SDK Platform 35, and ADB.
 

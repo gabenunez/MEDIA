@@ -122,6 +122,9 @@ export interface PendingDownload {
   year?: number;
   season?: number;
   episode?: number;
+  /** Cached artwork matched from the download filename before import completes. */
+  posterPath?: string | null;
+  backdropPath?: string | null;
   /** First matching movie or TV library that will receive the finished file. */
   libraryId?: number | null;
   fileName: string;

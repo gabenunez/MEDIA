@@ -9,7 +9,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfigManager } from "../config.js";
 import { runMigrations, type DatabaseInstance } from "../db/index.js";
-import { favorites, libraries, mediaItems, movieFiles, subtitles, tvEpisodes, tvSeasons, watchProgress } from "../db/schema.js";
+import { favorites, libraries, mediaItems, movieFiles, scanJobs, subtitles, tvEpisodes, tvSeasons, watchProgress } from "../db/schema.js";
 import { probeFile } from "../utils/ffmpeg.js";
 import { searchCatalog } from "./catalog-search.js";
 import { FanartArtworkService } from "./fanart-artwork.js";
@@ -84,6 +84,30 @@ describe("Catalog changes when videos are replaced or removed", () => {
     db.insert(movieFiles).values({ id: 8, mediaItemId: 2, filePath: arrival, fileSize: 8 }).run();
     db.insert(favorites).values({ mediaItemId: 1 }).run();
   }
+
+  it("skips ffprobe for unchanged files during a rescan", async () => {
+    writeMovie("Dune (2021).mkv", "original");
+
+    await scanner.scanLibrary(1);
+    expect(probeFile).toHaveBeenCalledTimes(1);
+
+    vi.mocked(probeFile).mockClear();
+    await scanner.scanLibrary(1);
+    expect(probeFile).not.toHaveBeenCalled();
+  });
+
+  it("isolates a failed file and reports it in the completed scan summary", async () => {
+    writeMovie("Broken.Movie.2022.mkv", "bad");
+    vi.mocked(probeFile).mockRejectedValueOnce(new Error("ffprobe failed"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(scanner.scanLibrary(1)).resolves.toBeUndefined();
+
+    const [job] = db.select().from(scanJobs).all();
+    expect(job).toMatchObject({ status: "completed", progress: 100 });
+    expect(job.message).toContain("1 file skipped");
+    expect(await db.query.movieFiles.findMany()).toHaveLength(0);
+  });
 
   it("leaves legacy items in place on the first scan, then promotes an in-place replacement", async () => {
     const original = "Dune (2021).mkv";
@@ -252,12 +276,14 @@ describe("Catalog changes when videos are replaced or removed", () => {
     fs.unlinkSync(first);
     watcher.emit("unlink", first);
     await vi.advanceTimersByTimeAsync(12_000);
+    await scanner.waitForPendingWork();
     expect(await db.query.tvSeasons.findMany()).toMatchObject([{ seasonNumber: 2 }]);
     expect((await listRecentlyAdded(db)).items[0]?.title).toBe("Example Show");
 
     fs.unlinkSync(last);
     watcher.emit("unlink", last);
     await vi.advanceTimersByTimeAsync(12_000);
+    await scanner.waitForPendingWork();
     expect(await db.query.tvSeasons.findMany()).toEqual([]);
     expect((await listRecentlyAdded(db)).items).toEqual([]);
   });
@@ -272,6 +298,7 @@ describe("Catalog changes when videos are replaced or removed", () => {
     const replacement = writeMovie("Dune.2021.2160p.mkv", "higher quality");
     watcher.emit("add", replacement);
     await vi.advanceTimersByTimeAsync(12_000);
+    await scanner.waitForPendingWork();
     expect(await db.query.movieFiles.findMany({ where: eq(movieFiles.mediaItemId, 1) }))
       .toMatchObject([{ id: 7, filePath: replacement }]);
     expect(await db.query.favorites.findFirst()).toMatchObject({ mediaItemId: 1 });

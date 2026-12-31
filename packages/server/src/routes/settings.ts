@@ -87,7 +87,7 @@ export async function settingsRoutes(
   themes: ThemeService,
   sharedAliases?: AliasService,
 ) {
-  const profileService = new ProfileService(db);
+  const profileService = new ProfileService(db, configManager.get().data_dir);
   async function requireAdult(
     request: Parameters<ProfileService["current"]>[0],
     reply: { status: (code: number) => { send: (body: unknown) => unknown } },

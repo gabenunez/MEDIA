@@ -31,6 +31,7 @@ function sameJsonValue(left: unknown, right: unknown): boolean {
 function sameHomeData(previous: HomeData | null, next: HomeData): boolean {
   if (!previous) return false;
   return (
+    previous.profileId === next.profileId &&
     previous.tmdbConfigured === next.tmdbConfigured &&
     previous.tvShelfPriority === next.tvShelfPriority &&
     previous.spotlightLogoPath === next.spotlightLogoPath &&
@@ -48,6 +49,16 @@ function sameHomeData(previous: HomeData | null, next: HomeData): boolean {
     sameJsonValue(previous.libraries, next.libraries) &&
     sameJsonValue(previous.decks, next.decks)
   );
+}
+
+/** Never paint a server seed produced for a different profile. */
+export function usableHomeSeed(
+  seed: HomeData | null,
+  currentProfileId?: number | null,
+): HomeData | null {
+  if (!seed) return null;
+  if (currentProfileId == null) return seed;
+  return seed.profileId === currentProfileId ? seed : null;
 }
 
 /** First paint uses fresh cache or the server seed so returning Home stays steady. */

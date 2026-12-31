@@ -15,6 +15,7 @@ import {
   resolveOriginalPlaybackMode,
 } from "@media-app/shared";
 import { readStoredItemPlaybackQuality } from "@/lib/quality-selection-storage";
+import { findPreferredLanguageAudioTrack } from "@/lib/audio-tracks";
 
 export const PROGRESS_SAVE_MS = 10_000;
 
@@ -39,9 +40,15 @@ export function isNativeTvDirectAudioTrack(track: MediaAudioTrack): boolean {
 export function preferredNativeTvDirectAudioTrack(
   tracks: readonly MediaAudioTrack[] | null | undefined,
   preferredStreamIndex?: number | null,
+  preferredLanguage?: string | null,
 ): MediaAudioTrack | null {
   const list = tracks ?? [];
   if (list.length === 0) return null;
+  const profileMatch = findPreferredLanguageAudioTrack(
+    list.filter(isNativeTvDirectAudioTrack),
+    preferredLanguage,
+  );
+  if (profileMatch) return profileMatch;
   const primary = list.find((track) => track.streamIndex === preferredStreamIndex) ??
     list.find((track) => track.isDefault) ?? list[0];
   const normalized = normalizeCodecName(primary.codec);

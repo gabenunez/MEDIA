@@ -81,7 +81,8 @@ describe("settings filesystem route authorization", () => {
     })).statusCode).toBe(403);
     expect((await app.inject({ url: "/api/library-environment", headers: child })).statusCode).toBe(403);
 
-    expect((await app.inject({ url: `/api/browse?path=${encodeURIComponent(dir)}` })).statusCode).toBe(200);
-    expect((await app.inject({ url: "/api/library-environment" })).statusCode).toBe(200);
+    const owner = { cookie: "media_profile=1" };
+    expect((await app.inject({ url: `/api/browse?path=${encodeURIComponent(dir)}`, headers: owner })).statusCode).toBe(200);
+    expect((await app.inject({ url: "/api/library-environment", headers: owner })).statusCode).toBe(200);
   });
 });

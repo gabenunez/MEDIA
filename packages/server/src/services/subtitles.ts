@@ -197,7 +197,7 @@ export class SubtitleService {
 
     await this.discoverExternal(filePath, { movieFileId });
     if (probe) {
-      await this.discoverEmbedded(movieFileId, "movie", filePath, probe);
+      await this.discoverEmbedded(movieFileId, "movie", probe);
     }
   }
 
@@ -220,7 +220,7 @@ export class SubtitleService {
 
     await this.discoverExternal(filePath, { episodeId });
     if (probe) {
-      await this.discoverEmbedded(episodeId, "episode", filePath, probe);
+      await this.discoverEmbedded(episodeId, "episode", probe);
     }
   }
 
@@ -572,7 +572,6 @@ export class SubtitleService {
   private async discoverEmbedded(
     fileId: number,
     type: "movie" | "episode",
-    filePath: string,
     probe: ProbeResult,
   ): Promise<void> {
     for (const stream of probe.subtitleStreams) {
@@ -580,34 +579,16 @@ export class SubtitleService {
       const cachePath = path.join(this.cacheDir, location.path);
 
       try {
-        if (location.kind === "text") {
-          if (!fs.existsSync(cachePath)) {
-            const legacyPath = path.join(
-              this.cacheDir,
-              `${type}_${fileId}_sub_${stream.index}.vtt`,
-            );
-            if (fs.existsSync(legacyPath)) {
-              fs.renameSync(legacyPath, cachePath);
-            } else {
-              await this.extractTextSubtitleToCache(
-                filePath,
-                stream.index,
-                stream.codec ?? null,
-                cachePath,
-              );
-            }
-          }
-
-          const content = readSubtitleText(cachePath);
-          if (content == null || !subtitleHasContent(content)) {
-            if (fs.existsSync(cachePath)) {
-              try {
-                fs.unlinkSync(cachePath);
-              } catch {
-                // ignore cleanup errors
-              }
-            }
-            continue;
+        if (location.kind === "text" && !fs.existsSync(cachePath)) {
+          // Register embedded text tracks without spawning FFmpeg during a
+          // bulk library scan. They are extracted lazily the first time the
+          // subtitle list or track content is requested.
+          const legacyPath = path.join(
+            this.cacheDir,
+            `${type}_${fileId}_sub_${stream.index}.vtt`,
+          );
+          if (fs.existsSync(legacyPath)) {
+            fs.renameSync(legacyPath, cachePath);
           }
         }
 

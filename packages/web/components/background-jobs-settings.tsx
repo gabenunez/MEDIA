@@ -26,8 +26,11 @@ import { api } from "@/lib/api";
 import { SettingsSection } from "@/components/settings-shell";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { startVisibilityAwarePolling } from "@/lib/visibility-poll";
 
-const POLL_MS = 2_500;
+const ACTIVE_POLL_MS = 2_500;
+const WAITING_POLL_MS = 5_000;
+const IDLE_POLL_MS = 15_000;
 
 const SECTION_STATUS_LABELS: Record<BackgroundJobStatus, string> = {
   running: "Running",
@@ -61,6 +64,14 @@ function combineStatuses(statuses: BackgroundJobStatus[]): BackgroundJobStatus |
   if (statuses.includes("paused")) return "paused";
   if (statuses.includes("complete")) return "complete";
   return "empty";
+}
+
+export function backgroundJobsPollDelayMs(snapshot: BackgroundJobsSnapshot | null): number {
+  if (!snapshot) return IDLE_POLL_MS;
+  const status = combineStatuses([snapshot.playbackMarkers.status, snapshot.timelinePreviews.status]);
+  if (status === "running") return ACTIVE_POLL_MS;
+  if (status === "waiting") return WAITING_POLL_MS;
+  return IDLE_POLL_MS;
 }
 
 function jobStatusLabel(status: BackgroundJobStatus, waitingFor?: BackgroundJobWaitReason | null): string {
@@ -344,45 +355,36 @@ function TimelinePreviewProgress({
   );
 }
 
-export function BackgroundJobsSettings() {
+export function BackgroundJobsSettings({ active = true }: { active?: boolean }) {
   const [snapshot, setSnapshot] = useState<BackgroundJobsSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const latestRequest = useRef(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<BackgroundJobsSnapshot | null> => {
     const request = ++latestRequest.current;
     try {
       const next = await api.getBackgroundJobs();
-      if (request !== latestRequest.current) return;
+      if (request !== latestRequest.current) return null;
       setSnapshot(next);
       setError(null);
+      return next;
     } catch (err) {
-      if (request !== latestRequest.current) return;
+      if (request !== latestRequest.current) return null;
       setError(err instanceof Error ? err.message : "Couldn't refresh background jobs.");
+      return null;
     } finally {
       if (request === latestRequest.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const poll = async () => {
-      if (document.visibilityState !== "hidden") await refresh();
-      if (!cancelled) timer = setTimeout(poll, POLL_MS);
-    };
-    void poll();
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") void refresh();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [refresh]);
+    if (!active) return;
+    return startVisibilityAwarePolling({
+      poll: refresh,
+      nextDelayMs: (next) => backgroundJobsPollDelayMs(next),
+    });
+  }, [active, refresh]);
 
   const overallStatus = combineStatuses([
     ...(snapshot ? [snapshot.playbackMarkers.status] : []),

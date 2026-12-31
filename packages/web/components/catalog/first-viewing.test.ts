@@ -238,7 +238,11 @@ describe("first-run profile setup", () => {
       await act(async () => create?.click());
       await act(async () => { await Promise.resolve(); });
 
-      expect(mocks.createProfile).toHaveBeenCalledWith({ name: "Gabe", avatarColor: "cyan" });
+      expect(mocks.createProfile).toHaveBeenCalledWith({
+        name: "Gabe",
+        avatarColor: "cyan",
+        defaultLanguage: "en",
+      });
       expect(mocks.upsertProfile).toHaveBeenCalledWith(profile);
       expect(mocks.onContinue).toHaveBeenCalledWith(profile);
     } finally {

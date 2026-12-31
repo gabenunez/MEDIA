@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfigManager } from "../config.js";
+import type { MetadataService } from "./metadata.js";
 import { DOWNLOAD_STABLE_MS } from "./download-files.js";
 import {
   assignPendingDownloadLibraries,
@@ -160,6 +161,165 @@ describe("PendingDownloadsService", () => {
     } finally {
       fs.rmSync(other, { recursive: true, force: true });
     }
+  });
+
+  it("matches a movie before exposing its pending download and returns cached artwork", async () => {
+    write("Dune.2021.2160p.mkv.part", 64);
+    let resolveMatch!: (value: {
+      match: {
+        title: string;
+        release_date: string;
+        poster_path: string;
+        backdrop_path: string;
+      } | null;
+      confidence: number;
+    }) => void;
+    const searchMovie = vi.fn(() => new Promise<{
+      match: {
+        title: string;
+        release_date: string;
+        poster_path: string;
+        backdrop_path: string;
+      } | null;
+      confidence: number;
+    }>((resolve) => {
+      resolveMatch = resolve;
+    }));
+    const metadata = {
+      isConfigured: () => true,
+      searchMovie,
+      searchTv: vi.fn(),
+      cachePoster: vi.fn(async () => "/api/images/w500_dune.jpg"),
+      cacheBackdrop: vi.fn(async () => "/api/images/w1280_dune.jpg"),
+    } as unknown as MetadataService;
+    const service = new PendingDownloadsService(managerFor(root), {
+      cacheTtlMs: 0,
+      metadata,
+      matchWaitMs: 5,
+    });
+
+    expect(await service.list()).toEqual([]);
+    expect(searchMovie).toHaveBeenCalledWith("Dune", 2021);
+
+    resolveMatch({
+      match: {
+        title: "Dune",
+        release_date: "2021-10-22",
+        poster_path: "/dune-poster.jpg",
+        backdrop_path: "/dune-backdrop.jpg",
+      },
+      confidence: 1,
+    });
+    const items = await vi.waitFor(async () => {
+      const ready = await service.list();
+      expect(ready).toHaveLength(1);
+      return ready;
+    });
+
+    expect(items[0]).toMatchObject({
+      kind: "movie",
+      title: "Dune",
+      year: 2021,
+      posterPath: "/api/images/w500_dune.jpg",
+      backdropPath: "/api/images/w1280_dune.jpg",
+      state: "downloading",
+    });
+    expect(searchMovie).toHaveBeenCalledOnce();
+  });
+
+  it("uses matched show artwork for pending TV episodes and shares one lookup", async () => {
+    const firstEpisode = write("The.Office.S02E01.HDTV.mkv.part", 25);
+    const secondEpisode = write("The.Office.S02E02.HDTV.mkv.part", 26);
+    const stableTime = new Date("2026-12-30T12:00:00.000Z");
+    fs.utimesSync(firstEpisode, stableTime, stableTime);
+    fs.utimesSync(secondEpisode, stableTime, stableTime);
+    const searchTv = vi.fn(async () => ({
+      match: {
+        id: 2316,
+        name: "The Office",
+        first_air_date: "2005-03-24",
+        poster_path: "/office-poster.jpg",
+        backdrop_path: "/office-backdrop.jpg",
+      },
+      confidence: 1,
+    }));
+    const metadata = {
+      isConfigured: () => true,
+      searchMovie: vi.fn(),
+      searchTv,
+      cachePoster: vi.fn(async () => "/api/images/w500_office.jpg"),
+      cacheBackdrop: vi.fn(async () => "/api/images/w1280_office.jpg"),
+    } as unknown as MetadataService;
+    const service = new PendingDownloadsService(managerFor(root), {
+      cacheTtlMs: 0,
+      metadata,
+    });
+
+    const items = await service.list();
+    expect(items).toHaveLength(2);
+
+    expect(searchTv).toHaveBeenCalledOnce();
+    expect(searchTv).toHaveBeenCalledWith("The Office", undefined);
+    expect(items.map((item) => item.episode)).toEqual([1, 2]);
+    for (const item of items) {
+      expect(item).toMatchObject({
+        kind: "episode",
+        title: "The Office",
+        year: 2005,
+        season: 2,
+        posterPath: "/api/images/w500_office.jpg",
+        backdropPath: "/api/images/w1280_office.jpg",
+      });
+    }
+  });
+
+  it("shows the parsed fallback only after a failed match finishes and caches the miss", async () => {
+    write("Unknown.Movie.2024.mkv.part", 20);
+    const searchMovie = vi.fn(async () => ({ match: null, confidence: 0 }));
+    const metadata = {
+      isConfigured: () => true,
+      searchMovie,
+      searchTv: vi.fn(),
+      cachePoster: vi.fn(),
+      cacheBackdrop: vi.fn(),
+    } as unknown as MetadataService;
+    const service = new PendingDownloadsService(managerFor(root), {
+      cacheTtlMs: 0,
+      metadata,
+    });
+
+    const items = await service.list();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      title: "Unknown Movie",
+      year: 2024,
+    });
+    expect(items[0].posterPath).toBeUndefined();
+    expect(items[0].backdropPath).toBeUndefined();
+
+    await service.list();
+    expect(searchMovie).toHaveBeenCalledOnce();
+  });
+
+  it("does not delay pending downloads when TMDB is not configured", async () => {
+    write("Offline.Movie.2023.mkv.part", 20);
+    const searchMovie = vi.fn();
+    const metadata = {
+      isConfigured: () => false,
+      searchMovie,
+      searchTv: vi.fn(),
+      cachePoster: vi.fn(),
+      cacheBackdrop: vi.fn(),
+    } as unknown as MetadataService;
+    const service = new PendingDownloadsService(managerFor(root), {
+      cacheTtlMs: 0,
+      metadata,
+    });
+
+    expect(await service.list()).toEqual([
+      expect.objectContaining({ title: "Offline Movie", year: 2023 }),
+    ]);
+    expect(searchMovie).not.toHaveBeenCalled();
   });
 
   it("returns an empty list when no readable download folder is configured", async () => {

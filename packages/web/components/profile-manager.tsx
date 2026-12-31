@@ -13,9 +13,12 @@ import {
   X,
 } from "lucide-react";
 import {
+  DEFAULT_PROFILE_LANGUAGE,
   MOVIE_RATINGS,
   PROFILE_AVATAR_COLORS,
+  PROFILE_LANGUAGE_OPTIONS,
   TV_RATINGS,
+  normalizeLanguageCode,
 } from "@media-app/shared";
 import {
   api,
@@ -39,6 +42,7 @@ import { cn } from "@/lib/utils";
 interface ProfileDraft {
   name: string;
   avatarColor: string;
+  defaultLanguage: string;
   isChild: boolean;
   movieRatingLimit: string;
   tvRatingLimit: string;
@@ -51,6 +55,7 @@ function draftFromProfile(profile: ProfileDetail | UserProfile): ProfileDraft {
   return {
     name: profile.name,
     avatarColor: profile.avatarColor,
+    defaultLanguage: normalizeLanguageCode(profile.defaultLanguage) ?? DEFAULT_PROFILE_LANGUAGE,
     isChild: profile.isChild,
     movieRatingLimit: profile.movieRatingLimit,
     tvRatingLimit: profile.tvRatingLimit,
@@ -64,6 +69,7 @@ function emptyDraft(color: string): ProfileDraft {
   return {
     name: "",
     avatarColor: color,
+    defaultLanguage: DEFAULT_PROFILE_LANGUAGE,
     isChild: false,
     movieRatingLimit: "PG",
     tvRatingLimit: "TV-PG",
@@ -441,11 +447,13 @@ export function ProfileManager() {
       const payload = selfAdultLimited
         ? {
             name,
+            defaultLanguage: draft.defaultLanguage,
             ...(requiresPin && verifyPinValue ? { verifyPin: verifyPinValue } : {}),
           }
         : {
             name,
             avatarColor: draft.avatarColor,
+            defaultLanguage: draft.defaultLanguage,
             isChild: firstProfile || ownerProfile
               ? false
               : childOnlyNew || childRoleLocked
@@ -571,7 +579,7 @@ export function ProfileManager() {
                   ? "Create the owner profile to get started. You can add adult and child profiles, ratings, and hidden titles next."
                   : actorIsOwner
                     ? "Choose a profile to edit its color, PIN, and controls. The Owner is protected from other accounts."
-                    : "Choose your profile to update your name and picture, or a Kids profile to manage its controls."}
+                    : "Choose your profile to update your name, picture, and language, or a Kids profile to manage its controls."}
               </p>
             </div>
           </div>
@@ -588,7 +596,7 @@ export function ProfileManager() {
             <Lock className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
             <span>
               <span className="font-semibold text-foreground">View only:</span>{" "}
-              You can edit your own name and picture, and Kids profiles. Other Owner and Adult profiles are locked.
+              You can edit your own name, picture, and language, and Kids profiles. Other Owner and Adult profiles are locked.
             </span>
           </div>
         ) : null}
@@ -1056,7 +1064,7 @@ function ProfileEditor({
                 : ownerProfile
                   ? "Protected from other profiles"
                   : selfAdultLimited
-                    ? "Name and picture only"
+                    ? "Name, picture, and language"
                     : forceChild
                       ? "New profiles from this account are kids"
                       : childRoleLocked
@@ -1087,6 +1095,28 @@ function ProfileEditor({
             />
           )}
         </div>
+      </div>
+
+      <div className="mt-4 border-t border-border/50 pt-4">
+        <label htmlFor="profile-default-language" className="text-xs font-semibold">
+          Default language
+        </label>
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+          Picks the best available audio track and prefills subtitle searches.
+        </p>
+        <select
+          id="profile-default-language"
+          aria-label="Default language"
+          value={draft.defaultLanguage}
+          onChange={(event) => update("defaultLanguage", event.target.value)}
+          className="mt-2.5 h-11 w-full max-w-xs rounded-lg bg-background/55 px-3 text-base outline-none ring-primary/60 focus:ring-2 sm:h-10 sm:text-sm"
+        >
+          {PROFILE_LANGUAGE_OPTIONS.map((language) => (
+            <option key={language.code} value={language.code}>
+              {language.name}
+            </option>
+          ))}
+        </select>
       </div>
 
       {!selfAdultLimited ? (

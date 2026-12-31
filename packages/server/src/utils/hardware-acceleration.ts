@@ -33,6 +33,8 @@ export interface HardwareAccelerationReport {
   active: ResolvedHardwareAccelerationBackend;
   encoder: string;
   hevcEncoder: string | null;
+  /** True only when the active hardware encoder passed a real 4K encode probe. */
+  supports4K: boolean;
   available: HardwareBackend[];
   device: string | null;
   reason: string | null;
@@ -57,6 +59,8 @@ export interface HardwareEncodePlanOptions {
   segmentDuration?: number | null;
   device?: string | null;
   fast?: boolean;
+  /** Require a hardware encoder that passed the 4K capability probe. */
+  require4K?: boolean;
 }
 
 interface BackendSpec {
@@ -194,6 +198,7 @@ function backendUnavailableReason(options: {
 export function buildHardwareSmokeTestArgs(
   backend: HardwareBackend,
   device?: string | null,
+  size: { width: number; height: number } = { width: 64, height: 64 },
 ): string[] {
   const args = ["-hide_banner", "-loglevel", "error"];
   const resolvedDevice = deviceForBackend(backend, device);
@@ -209,7 +214,7 @@ export function buildHardwareSmokeTestArgs(
     "-f",
     "lavfi",
     "-i",
-    "color=c=black:s=64x64:r=1:d=0.2",
+    `color=c=black:s=${size.width}x${size.height}:r=1:d=0.2`,
   );
   const encoder = BACKEND_SPECS[backend].h264;
   if (backend === "vaapi") {
@@ -256,6 +261,7 @@ export async function detectHardwareAcceleration(
       active: "none",
       encoder: "libx264",
       hevcEncoder: null,
+      supports4K: false,
       available: [],
       device: null,
       reason: "CPU encoding selected",
@@ -280,6 +286,7 @@ export async function detectHardwareAcceleration(
       active: "none",
       encoder: "libx264",
       hevcEncoder: null,
+      supports4K: false,
       available: [],
       device: null,
       reason: `FFmpeg hardware detection failed: ${cleanFailureReason(error)}`,
@@ -326,13 +333,26 @@ export async function detectHardwareAcceleration(
   const active = requestedOrder.find((backend) => tested.get(backend)) ?? "none";
   if (active !== "none") {
     const spec = BACKEND_SPECS[active];
+    const activeDevice = deviceForBackend(active, options.device);
+    let supports4K = false;
+    try {
+      await run(
+        "ffmpeg",
+        buildHardwareSmokeTestArgs(active, activeDevice, { width: 3840, height: 2160 }),
+        { timeout: COMMAND_TIMEOUT_MS },
+      );
+      supports4K = true;
+    } catch {
+      supports4K = false;
+    }
     return {
       requested,
       active,
       encoder: spec.h264,
       hevcEncoder: encoders.has(spec.hevc) ? spec.hevc : null,
+      supports4K,
       available: orderedAvailable,
-      device: deviceForBackend(active, options.device),
+      device: activeDevice,
       reason: null,
     };
   }
@@ -342,6 +362,7 @@ export async function detectHardwareAcceleration(
     active: "none",
     encoder: "libx264",
     hevcEncoder: null,
+    supports4K: false,
     available: orderedAvailable,
     device: null,
     reason: reasons[0] ?? (requested === "auto"
@@ -562,6 +583,7 @@ export async function resolveHardwareVideoEncoderPlan(
 ): Promise<HardwareVideoEncoderPlan | null> {
   const report = await getHardwareAcceleration(options.transcoding);
   if (report.active === "none") return null;
+  if (options.require4K && !report.supports4K) return null;
   if (options.codec === "hevc" && !report.hevcEncoder) return null;
   return buildHardwareVideoEncoderPlan({
     ...options,

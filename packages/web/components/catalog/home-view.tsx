@@ -18,14 +18,14 @@ import { focusFirstHomeVideoItem, focusPrimaryContentItem } from "@/lib/tv-focus
 import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { LibraryIcon } from "@/components/navbar";
 import { preloadPosterList } from "@/lib/prefetch-artwork";
-import { useLiveHomeData } from "@/lib/use-live-home-data";
+import { usableHomeSeed, useLiveHomeData } from "@/lib/use-live-home-data";
 import { useTvMode } from "@/lib/tv-mode";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { selectTvHomeSpotlight } from "@/lib/tv-home-spotlight";
 import { withBasePath } from "@/lib/base-path";
 import type { HomeData } from "@/lib/server-api";
 import { useOptionalScanStatus } from "@/components/scan-status-provider";
-import { pendingDownloadTile } from "@/lib/pending-downloads";
+import { pendingDownloadTiles } from "@/lib/pending-downloads";
 import { countLabel, titleCountLabel } from "@/lib/pluralize";
 
 const welcomeSeenKey = `media:welcome-seen:${withBasePath("/")}`;
@@ -81,10 +81,10 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const scanStatus = useOptionalScanStatus();
   const pendingDownloads = scanStatus?.pendingDownloads ?? [];
   const unlocked = !authLoading && (!required || authenticated);
-  const usableInitialData =
-    !profileContext || !profileContext.currentProfile || profileContext.currentProfile.id === 1
-      ? initialData
-      : null;
+  const usableInitialData = usableHomeSeed(
+    initialData,
+    profileContext?.currentProfile?.id,
+  );
   const { data, loaded, status, isScanning, refreshAfterLibraryChange } = useLiveHomeData(usableInitialData);
   const [showBrowseRow, setShowBrowseRow] = useState(false);
   const [welcomeSeen, setWelcomeSeen] = useState(() => !isTv && readSessionFlag(welcomeSeenKey));
@@ -98,9 +98,9 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   const continueWatching = data?.continueWatching ?? [];
   const recentlyAdded = data?.recentlyAdded ?? [];
   const favorites = data?.favorites ?? [];
-  const pendingTiles = pendingDownloads.map(pendingDownloadTile);
+  const pendingTiles = pendingDownloadTiles(pendingDownloads);
   const pendingByLibrary = new Map<number, number>();
-  for (const item of pendingDownloads) {
+  for (const item of pendingTiles) {
     if (item.libraryId == null) continue;
     pendingByLibrary.set(item.libraryId, (pendingByLibrary.get(item.libraryId) ?? 0) + 1);
   }
@@ -383,7 +383,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
       className="tv-home-preview-shelf tv-home-downloading-shelf"
     >
       {pendingTiles.map((item, index) => (
-        <TvPoster key={`pending-${item.pendingDownload?.id ?? item.id}`} item={item} layout="landscape" priority={index < 3} homeShelf />
+        <TvPoster key={`pending-${item.id}`} item={item} layout="landscape" priority={index < 3} homeShelf />
       ))}
     </TvRow>
   ) : null;

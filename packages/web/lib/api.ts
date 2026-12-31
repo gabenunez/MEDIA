@@ -111,6 +111,12 @@ export interface MediaItem {
   watchedAt?: string | null;
   /** Present only on temporary catalog tiles for an in-progress download. */
   pendingDownload?: PendingDownload;
+  /** Grouped presentation for multiple pending episodes of one series. */
+  pendingDownloadDisplay?: {
+    id: string;
+    stateLabel: string;
+    detail: string;
+  };
 }
 
 export interface MetadataSearchCandidate {
@@ -142,6 +148,7 @@ export interface HardwareAccelerationInfo {
   active: ResolvedHardwareAccelerationBackend;
   encoder: string;
   hevcEncoder: string | null;
+  supports4K?: boolean;
   available: ResolvedHardwareAccelerationBackend[];
   device: string | null;
   reason: string | null;
@@ -367,6 +374,8 @@ export interface HomePlayTarget {
 }
 
 export interface HomeData {
+  /** Profile that produced this payload; absent on older servers and cached data. */
+  profileId?: number;
   continueWatching: ContinueWatchingItem[];
   recentlyAdded: MediaItem[];
   favorites: MediaItem[];
@@ -480,6 +489,8 @@ export interface StreamInfo {
   fps?: number | null;
   availableQualities: StreamQuality[];
   transcodingEnabled: boolean;
+  /** False when the server has no active hardware encoder for 4K transcodes. */
+  transcode4KSupported?: boolean;
   directPlayAudioSupported: boolean;
   directPlayVideoSupported?: boolean;
   originalPlaybackMode?: "direct" | "remux" | "transcode" | "unsupported";
@@ -527,6 +538,8 @@ export interface UserProfile {
   name: string;
   avatarColor: string;
   avatarPath: string | null;
+  /** Lowercase language code used for default audio and subtitle search. */
+  defaultLanguage?: string;
   isChild: boolean;
   movieRatingLimit: string;
   tvRatingLimit: string;
@@ -567,6 +580,7 @@ export interface ProfilesResponse {
 export interface ProfileCreateInput {
   name: string;
   avatarColor?: string;
+  defaultLanguage?: string;
   isChild?: boolean;
   movieRatingLimit?: string;
   tvRatingLimit?: string;

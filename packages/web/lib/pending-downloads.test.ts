@@ -6,6 +6,7 @@ import {
   pendingDownloadDetail,
   pendingDownloadLabel,
   pendingDownloadTile,
+  pendingDownloadTiles,
   summarizePendingDownloads,
   tvDownloadStatusPlacement,
 } from "./pending-downloads";
@@ -60,6 +61,19 @@ describe("pending download presentation", () => {
     });
   });
 
+  it("counts overflow by series instead of by pending episode file", () => {
+    const summary = summarizePendingDownloads([
+      download({ id: "office-1", kind: "episode", title: "The Office", episode: 1 }),
+      download({ id: "office-2", kind: "episode", title: "The Office", episode: 2 }),
+      download({ id: "severance-1", kind: "episode", title: "Severance", episode: 1 }),
+      download({ id: "severance-2", kind: "episode", title: "Severance", episode: 2 }),
+      download({ id: "office-uk-1", kind: "episode", title: "The Office UK", episode: 1 }),
+    ]);
+
+    expect(summary.extraCount).toBe(1);
+    expect(summary.primaryLabel).toBe("The Office · 2 episodes · Severance · 2 episodes");
+  });
+
   it("uses the ribbon on Home and media pages and the inline header on collections", () => {
     expect(tvDownloadStatusPlacement("/")).toBe("ribbon");
     expect(tvDownloadStatusPlacement("/media/3/")).toBe("ribbon");
@@ -82,6 +96,62 @@ describe("pending download presentation", () => {
     expect(formatBytes(512)).toBe("512 B");
   });
 
+  it("condenses multiple episodes of one series into one stable catalog tile", () => {
+    const items = [
+      download({
+        id: "e1",
+        kind: "episode",
+        title: "The Office",
+        season: 2,
+        episode: 1,
+        libraryId: 2,
+        state: "downloading",
+      }),
+      download({
+        id: "e2",
+        kind: "episode",
+        title: "The Office",
+        season: 2,
+        episode: 2,
+        libraryId: 2,
+        state: "finishing",
+        posterPath: "/api/images/w500_office.jpg",
+      }),
+    ];
+
+    const tiles = pendingDownloadTiles(items);
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]).toMatchObject({
+      libraryId: 2,
+      title: "The Office",
+      type: "tv",
+      posterPath: "/api/images/w500_office.jpg",
+      pendingDownloadDisplay: {
+        id: "episode:the office",
+        stateLabel: "In progress",
+        detail: "2 episodes · In progress",
+      },
+    });
+    expect(tiles[0].id).toBeLessThan(0);
+    expect(tiles[0].id).toBe(pendingDownloadTiles([...items].reverse())[0].id);
+  });
+
+  it("keeps movies separate while grouping each TV series", () => {
+    const tiles = pendingDownloadTiles([
+      download({ id: "m1", title: "Dune", year: 2021 }),
+      download({ id: "tv1", kind: "episode", title: "Severance", season: 2, episode: 1 }),
+      download({ id: "tv2", kind: "episode", title: "Severance", season: 2, episode: 2 }),
+      download({ id: "tv3", kind: "episode", title: "The Office", season: 2, episode: 1 }),
+    ]);
+
+    expect(tiles.map((tile) => tile.title)).toEqual(["Dune", "Severance", "The Office"]);
+    expect(tiles.map((tile) => tile.pendingDownloadDisplay?.detail)).toEqual([
+      undefined,
+      "2 episodes · Downloading",
+      undefined,
+    ]);
+  });
+
   it("builds stable non-linkable catalog tiles with download status", () => {
     const episode = download({
       id: "episode-1",
@@ -90,6 +160,8 @@ describe("pending download presentation", () => {
       season: 2,
       episode: 4,
       libraryId: 7,
+      posterPath: "/api/images/w500_office.jpg",
+      backdropPath: "/api/images/w1280_office.jpg",
       state: "unpacking",
     });
 
@@ -98,8 +170,8 @@ describe("pending download presentation", () => {
       libraryId: 7,
       title: "The Office",
       type: "tv",
-      posterPath: null,
-      backdropPath: null,
+      posterPath: "/api/images/w500_office.jpg",
+      backdropPath: "/api/images/w1280_office.jpg",
       pendingDownload: episode,
     });
     expect(tile.id).toBeLessThan(0);

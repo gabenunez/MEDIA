@@ -12,7 +12,9 @@ describe("home page", () => {
     expect(source).toContain('"use cache"');
     expect(source).toContain("cacheLife(catalogCacheLife)");
     expect(source).toContain("cacheTag(HOME_CATALOG_CACHE_TAG)");
-    expect(source).toContain("return await CachedHome()");
+    expect(source).toContain("requestProfileCookie()");
+    expect(source).toContain("return await CachedHome(profileCookie)");
+    expect(source).toContain("fetchHome(profileCookie)");
     expect(source).toContain("<HomeView initialData={data} />");
   });
 });

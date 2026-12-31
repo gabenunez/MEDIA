@@ -5,7 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { apiRequestHeaders, normalizePublicPrefix, resolveRoute } from "./public-gateway.mjs";
+import {
+  apiRequestHeaders,
+  createGateway,
+  normalizePublicPrefix,
+  resolveRoute,
+} from "./public-gateway.mjs";
 
 describe("running the gateway script", () => {
   it("starts listening when launched through a symlinked install dir", async () => {
@@ -48,6 +53,15 @@ describe("running the gateway script", () => {
 });
 
 const withPrefix = { publicPrefix: "/media-app", apiEnabled: true };
+
+describe("gateway socket policy", () => {
+  it("bounds request headers while allowing long-lived streamed responses", () => {
+    const server = createGateway({ webPort: 1, apiPort: 0 });
+    expect(server.headersTimeout).toBe(60_000);
+    expect(server.requestTimeout).toBe(0);
+    expect(server.timeout).toBe(0);
+  });
+});
 
 describe("normalizePublicPrefix", () => {
   it("normalizes slashes and empty values", () => {

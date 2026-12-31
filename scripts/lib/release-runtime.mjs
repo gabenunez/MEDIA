@@ -172,6 +172,88 @@ export function readJson(file, fallback = null) {
   }
 }
 
+function errorCode(error) {
+  return error && typeof error === "object" && "code" in error ? String(error.code) : "";
+}
+
+export function readLockPid(lockDir) {
+  const pid = Number(readJson(path.join(lockDir, "pid"), 0));
+  return Number.isInteger(pid) && pid > 0 ? pid : 0;
+}
+
+export function acquireLockDir(lockDir, options = {}) {
+  const pid = options.pid ?? process.pid;
+  const isOwnerAlive = options.isOwnerAlive ?? pidAlive;
+  const maxAttempts = options.maxAttempts ?? 5;
+  ensureDir(path.dirname(lockDir));
+
+  const nonce = `${pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
+  const stagingDir = `${lockDir}.staging-${nonce}`;
+  fs.mkdirSync(stagingDir);
+  try {
+    fs.writeFileSync(path.join(stagingDir, "pid"), `${pid}\n`, { flag: "wx" });
+  } catch (error) {
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+    throw error;
+  }
+
+  try {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        fs.renameSync(stagingDir, lockDir);
+        return { acquired: true, ownerPid: pid };
+      } catch (error) {
+        if (!["EEXIST", "ENOTEMPTY", "ENOTDIR", "EISDIR"].includes(errorCode(error))) {
+          throw error;
+        }
+      }
+
+      const existingPid = readLockPid(lockDir);
+      if (existingPid && existingPid !== pid && isOwnerAlive(existingPid)) {
+        return { acquired: false, ownerPid: existingPid };
+      }
+
+      const staleDir = `${lockDir}.stale-${nonce}-${attempt}`;
+      try {
+        fs.renameSync(lockDir, staleDir);
+      } catch (error) {
+        if (errorCode(error) === "ENOENT") continue;
+        throw error;
+      }
+
+      const stalePid = readLockPid(staleDir);
+      if (stalePid && stalePid !== pid && isOwnerAlive(stalePid)) {
+        try {
+          fs.renameSync(staleDir, lockDir);
+          return { acquired: false, ownerPid: stalePid };
+        } catch {
+          return { acquired: false, ownerPid: stalePid, displacedLockDir: staleDir };
+        }
+      }
+      fs.rmSync(staleDir, { recursive: true, force: true });
+    }
+    throw new Error(`Could not acquire lock ${lockDir}`);
+  } finally {
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+  }
+}
+
+export function releaseLockDir(lockDir, pid = process.pid) {
+  try {
+    if (readLockPid(lockDir) !== pid) return false;
+    const releasedDir = `${lockDir}.released-${pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
+    fs.renameSync(lockDir, releasedDir);
+    try {
+      fs.rmSync(releasedDir, { recursive: true, force: true });
+    } catch {
+      // The live lock path is already clear; a leftover trash directory is harmless.
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function atomicWriteJson(file, value, mode = 0o644) {
   ensureDir(path.dirname(file));
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
@@ -219,6 +301,59 @@ export function isSlotSupervisorProcess(pid, slot = "") {
   if (!command) return true;
   if (!/slot-supervisor\.mjs/.test(command)) return false;
   return slot ? new RegExp(`--slot\\s+${slot}(?:\\s|$)`).test(command) : true;
+}
+
+function processListCommands() {
+  if (fs.existsSync("/proc")) {
+    const entries = [];
+    for (const name of fs.readdirSync("/proc")) {
+      if (!/^\d+$/.test(name)) continue;
+      try {
+        const command = fs
+          .readFileSync(`/proc/${name}/cmdline`, "utf8")
+          .replace(/\0/g, " ")
+          .trim();
+        if (command) entries.push({ pid: Number(name), command });
+      } catch {
+        // The process exited or is not readable by this service user.
+      }
+    }
+    return entries;
+  }
+
+  const result = spawnSync("ps", ["-eo", "pid=,args="], { encoding: "utf8" });
+  if (result.status !== 0 || !result.stdout) return [];
+  return result.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const match = line.match(/^(\d+)\s+(.+)$/);
+      return match ? { pid: Number(match[1]), command: match[2] } : null;
+    })
+    .filter(Boolean);
+}
+
+export function slotSupervisorPidsFromProcesses(slot, root, entries) {
+  if (!slot) return [];
+  const expectedRoot = root ? path.resolve(root) : "";
+  const slotPattern = new RegExp(`--slot\\s+${slot}(?:\\s|$)`);
+  const pids = [];
+  for (const entry of entries) {
+    if (entry.pid === process.pid || !slotPattern.test(entry.command)) continue;
+    if (!/slot-supervisor\.mjs/.test(entry.command)) continue;
+    if (expectedRoot) {
+      const rootMatch = entry.command.match(/--root\s+(.+?)(?=\s+--|$)/);
+      if (!rootMatch || path.resolve(rootMatch[1].trim()) !== expectedRoot) continue;
+    }
+    pids.push(entry.pid);
+  }
+  return [...new Set(pids)];
+}
+
+/** Find orphaned slot supervisors even when their status and lock files vanished. */
+export function findSlotSupervisorPids(slot, root = "") {
+  return slotSupervisorPidsFromProcesses(slot, root, processListCommands());
 }
 
 export function socketJsonRequest(socketPath, method, requestPath, timeoutMs = 2500) {
@@ -279,8 +414,8 @@ export function gatewayRouteForState(state) {
 }
 
 export const SLOT_HEALTH_CHECK_INTERVAL_MS = 5_000;
-export const SLOT_HEALTH_TIMEOUT_MS = 4_000;
-export const SLOT_MAX_API_FAILURE_STREAK = 8;
+export const SLOT_HEALTH_TIMEOUT_MS = 5_000;
+export const SLOT_MAX_API_FAILURE_STREAK = 10;
 export const DEFAULT_SLOT_RESTART_DELAY_MS = 5_000;
 export const DEFAULT_RUNTIME_FAILOVER_TIMEOUT_SECONDS = 120;
 export const DEFAULT_RUNTIME_FAILOVER_COOLDOWN_SECONDS = 15;
@@ -394,7 +529,7 @@ export function resolveConfigDir(home = process.env.HOME || "") {
 
 export function readSlotLockPid(root, slot) {
   const lockDir = slotLockPath(root, slot);
-  const pid = Number(readJson(path.join(lockDir, "pid"), 0));
+  const pid = readLockPid(lockDir);
   return Number.isInteger(pid) && pid > 0 && isSlotSupervisorProcess(pid, slot) ? pid : 0;
 }
 

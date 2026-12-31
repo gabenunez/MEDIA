@@ -18,6 +18,7 @@ import { useMarkTvBootReadyWhen } from "@/components/tv/tv-boot-ready";
 import { useTvMode } from "@/lib/tv-mode";
 import { TvGrid } from "@/components/tv/tv-row";
 import { useOptionalScanStatus } from "@/components/scan-status-provider";
+import { pendingDownloadTiles } from "@/lib/pending-downloads";
 import { titleCountLabel } from "@/lib/pluralize";
 
 export function BrowseView() {
@@ -66,7 +67,8 @@ export function BrowseView() {
     return <BrowseLoadingSkeleton />;
   }
 
-  const recentTitleCount = recentCount + pendingDownloads.length;
+  const pendingTiles = pendingDownloadTiles(pendingDownloads);
+  const recentTitleCount = recentCount + pendingTiles.length;
   const shortcutCount =
     (continueCount > 0 ? 1 : 0) + (recentTitleCount > 0 ? 1 : 0) + 1;
   const totalEntries = shortcutCount + decks.length + libraries.length;
@@ -132,7 +134,7 @@ export function BrowseView() {
             key={`library-${lib.id}`}
             href={routes.library(lib.id)}
             title={lib.name}
-            detail={`${lib.type === "movies" ? "Movies" : "TV Shows"} · ${titleCountLabel((lib.itemCount ?? 0) + pendingDownloads.filter((item) => item.libraryId === lib.id).length)}`}
+            detail={`${lib.type === "movies" ? "Movies" : "TV Shows"} · ${titleCountLabel((lib.itemCount ?? 0) + pendingTiles.filter((item) => item.libraryId === lib.id).length)}`}
             icon={
               <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <LibraryIcon type={lib.type} />

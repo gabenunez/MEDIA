@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Clapperboard, Film, FolderOpen, KeyRound, Loader2, Play, Sparkles, Tv, Users } from "lucide-react";
-import { PROFILE_AVATAR_COLORS } from "@media-app/shared";
+import {
+  DEFAULT_PROFILE_LANGUAGE,
+  PROFILE_AVATAR_COLORS,
+  PROFILE_LANGUAGE_OPTIONS,
+  normalizeLanguageCode,
+} from "@media-app/shared";
 import { MediaIcon } from "@/components/media-icon";
 import { OnboardingApiKeysForm } from "@/components/onboarding-api-keys-form";
 import { OnboardingLibrariesForm } from "@/components/onboarding-libraries-form";
@@ -397,6 +402,7 @@ function WelcomeStage({
 interface ProfileDraftState {
   name: string;
   avatarColor: string;
+  defaultLanguage: string;
 }
 
 interface AvatarDraftState {
@@ -412,7 +418,11 @@ function readProfileDraft(key?: string): ProfileDraftState | null {
   try {
     const value = JSON.parse(window.sessionStorage.getItem(key) ?? "null") as Partial<ProfileDraftState> | null;
     if (!value || typeof value.name !== "string" || typeof value.avatarColor !== "string") return null;
-    return { name: value.name, avatarColor: value.avatarColor };
+    return {
+      name: value.name,
+      avatarColor: value.avatarColor,
+      defaultLanguage: normalizeLanguageCode(value.defaultLanguage) ?? DEFAULT_PROFILE_LANGUAGE,
+    };
   } catch {
     return null;
   }
@@ -436,6 +446,11 @@ function ProfileSetupForm({
   const [avatarColor, setAvatarColor] = useState<string>(
     savedDraft?.avatarColor ?? existingProfile?.avatarColor ?? PROFILE_AVATAR_COLORS[0],
   );
+  const [defaultLanguage, setDefaultLanguage] = useState<string>(
+    savedDraft?.defaultLanguage ??
+      normalizeLanguageCode(existingProfile?.defaultLanguage) ??
+      DEFAULT_PROFILE_LANGUAGE,
+  );
   const avatarDraftKey = draftStorageKey ? `${draftStorageKey}:avatar` : DEFAULT_AVATAR_DRAFT_KEY;
   const [avatarDraft, setAvatarDraft] = useState<AvatarDraftState>(() =>
     avatarDrafts.get(avatarDraftKey) ?? { file: null, remove: false },
@@ -451,6 +466,7 @@ function ProfileSetupForm({
     existingProfile && (
       name.trim() !== existingProfile.name ||
       avatarColor !== existingProfile.avatarColor ||
+      defaultLanguage !== (normalizeLanguageCode(existingProfile.defaultLanguage) ?? DEFAULT_PROFILE_LANGUAGE) ||
       hasAvatarChanges
     ),
   );
@@ -458,11 +474,14 @@ function ProfileSetupForm({
   useEffect(() => {
     if (!draftStorageKey || typeof window === "undefined") return;
     try {
-      window.sessionStorage.setItem(draftStorageKey, JSON.stringify({ name, avatarColor } satisfies ProfileDraftState));
+      window.sessionStorage.setItem(
+        draftStorageKey,
+        JSON.stringify({ name, avatarColor, defaultLanguage } satisfies ProfileDraftState),
+      );
     } catch {
       // Draft persistence is a convenience when storage is available.
     }
-  }, [draftStorageKey, name, avatarColor]);
+  }, [draftStorageKey, name, avatarColor, defaultLanguage]);
 
   useEffect(() => {
     if (avatarFile) avatarDrafts.set(avatarDraftKey, avatarDraft);
@@ -496,9 +515,14 @@ function ProfileSetupForm({
         profile = (await api.updateProfile(existingProfile.id, {
           name: trimmedName,
           avatarColor,
+          defaultLanguage,
         })).profile;
       } else {
-        profile = (await api.createProfile({ name: trimmedName, avatarColor })).profile;
+        profile = (await api.createProfile({
+          name: trimmedName,
+          avatarColor,
+          defaultLanguage,
+        })).profile;
       }
       if (avatarDraft.remove && existingProfile?.avatarPath) {
         profile = (await api.deleteProfileAvatar(profile.id)).profile;
@@ -600,6 +624,25 @@ function ProfileSetupForm({
             })}
           </div>
         </fieldset>
+
+        <div>
+          <label htmlFor="onboarding-profile-language" className="text-xs font-semibold">
+            Default language
+          </label>
+          <select
+            id="onboarding-profile-language"
+            value={defaultLanguage}
+            onChange={(event) => setDefaultLanguage(event.target.value)}
+            disabled={saving}
+            className="mt-2 h-11 w-full max-w-xs rounded-lg bg-background/55 px-3 text-base outline-none ring-primary/60 focus:ring-2"
+          >
+            {PROFILE_LANGUAGE_OPTIONS.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.name}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {error ? <p className="text-xs text-red-400" role="alert">{error}</p> : null}
 

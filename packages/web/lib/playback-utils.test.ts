@@ -409,6 +409,29 @@ describe("preferredNativeTvDirectAudioTrack", () => {
     expect(preferredNativeTvDirectAudioTrack([tracks[0]], 1)?.index).toBe(0);
   });
 
+  it("uses the profile language when a direct-compatible track is available", () => {
+    const tracksWithLanguages = [
+      {
+        index: 0, streamIndex: 1, language: "por", codec: "eac3", channels: 6,
+        channelLayout: "5.1(side)", isDefault: true,
+      },
+      {
+        index: 1, streamIndex: 2, language: "eng", codec: "eac3", channels: 6,
+        channelLayout: "5.1(side)", isDefault: false,
+      },
+    ];
+    expect(preferredNativeTvDirectAudioTrack(tracksWithLanguages, 1, "en")?.index).toBe(1);
+    expect(preferredNativeTvDirectAudioTrack(tracksWithLanguages, 1, "fr")?.index).toBe(0);
+  });
+
+  it("does not choose an unsupported profile-language track on Android TV", () => {
+    const tracksWithLanguages = [
+      tracks[1],
+      { ...tracks[0], index: 1, streamIndex: 2, language: "spa", codec: "truehd" },
+    ];
+    expect(preferredNativeTvDirectAudioTrack(tracksWithLanguages, 2, "es")?.index).toBe(1);
+  });
+
   it("avoids commentary and keeps the primary language when choosing a fallback", () => {
     const tracksWithLanguages = [
       tracks[0],

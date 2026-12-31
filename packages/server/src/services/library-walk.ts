@@ -5,12 +5,15 @@ import path from "node:path";
  * Walk a library tree without following a directory twice.
  * Seedbox series folders are often symlinked, and a link back to a parent
  * used to recurse until the process crashed.
+ *
+ * Uses asynchronous filesystem calls throughout so large libraries cannot
+ * monopolize the event loop that serves playback, health checks, and updates.
  */
-export function walkMediaTree(
+export async function walkMediaTree(
   root: string,
-  visitFile: (fullPath: string, entryName: string) => void,
+  visitFile: (fullPath: string, entryName: string) => void | Promise<void>,
   shouldSkipEntry: (name: string, isDirectory: boolean) => boolean,
-): void {
+): Promise<void> {
   const seen = new Set<string>();
   const stack = [root];
 
@@ -20,7 +23,7 @@ export function walkMediaTree(
 
     let realDir: string;
     try {
-      realDir = fs.realpathSync(current);
+      realDir = await fs.promises.realpath(current);
     } catch {
       continue;
     }
@@ -29,7 +32,7 @@ export function walkMediaTree(
 
     let entries: fs.Dirent[];
     try {
-      entries = fs.readdirSync(current, { withFileTypes: true });
+      entries = await fs.promises.readdir(current, { withFileTypes: true });
     } catch {
       continue;
     }
@@ -46,7 +49,7 @@ export function walkMediaTree(
 
       if (entry.isSymbolicLink()) {
         try {
-          const stat = fs.statSync(fullPath);
+          const stat = await fs.promises.stat(fullPath);
           if (stat.isDirectory()) {
             stack.push(fullPath);
             continue;
@@ -59,7 +62,7 @@ export function walkMediaTree(
         continue;
       }
 
-      visitFile(fullPath, entry.name);
+      await visitFile(fullPath, entry.name);
     }
   }
 }

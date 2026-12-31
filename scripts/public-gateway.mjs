@@ -239,9 +239,11 @@ export function createGateway({
     });
   });
 
-  // Node 18+ defaults requestTimeout to 5 minutes — that would kill movie streams.
+  // Never time out a long movie or HLS response, but keep a finite bound on
+  // receiving request headers so unauthenticated clients cannot hold sockets
+  // open indefinitely before authentication runs.
   server.requestTimeout = 0;
-  server.headersTimeout = 0;
+  server.headersTimeout = 60_000;
   server.timeout = 0;
   server.keepAliveTimeout = 65_000;
 

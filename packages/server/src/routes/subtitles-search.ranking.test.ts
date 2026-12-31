@@ -39,12 +39,13 @@ function openSubtitlesResponse(results: Array<{
   fileName: string;
   downloadCount: number;
   fps?: number;
+  language?: string;
 }>) {
   return new Response(JSON.stringify({
     data: results.map((result) => ({
       id: result.id,
       attributes: {
-        language: "en",
+        language: result.language ?? "en",
         release: result.release,
         download_count: result.downloadCount,
         hearing_impaired: false,
@@ -170,6 +171,51 @@ describe("subtitle search matching", () => {
       matchConfidence: "unverified",
     });
     expect(body.results[0].matchScore).toBeGreaterThan(body.results[1].matchScore);
+  });
+
+  it("uses the active profile language when the request omits a language", async () => {
+    db.update(profiles).set({ defaultLanguage: "es" })
+      .where(eq(profiles.id, 1)).run();
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      calls.push(String(input));
+      return openSubtitlesResponse([]);
+    }));
+
+    const response = await app.inject({ url: "/api/subtitles/search?fileId=10&type=movie" });
+    expect(response.statusCode).toBe(200);
+    expect(calls).toHaveLength(2);
+    expect(calls.every((url) => url.includes("languages=es"))).toBe(true);
+  });
+
+  it("keeps initial results in the requested profile language when a provider returns extras", async () => {
+    let searchCalls = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      searchCalls += 1;
+      if (searchCalls === 1) return openSubtitlesResponse([]);
+      return openSubtitlesResponse([
+        {
+          id: "english",
+          fileId: 301,
+          release: `${RELEASE}.en`,
+          fileName: `${RELEASE}.en.srt`,
+          downloadCount: 20,
+          language: "en",
+        },
+        {
+          id: "spanish",
+          fileId: 302,
+          release: `${RELEASE}.es`,
+          fileName: `${RELEASE}.es.srt`,
+          downloadCount: 90,
+          language: "es",
+        },
+      ]);
+    }));
+
+    const response = await app.inject({ url: "/api/subtitles/search?fileId=10&type=movie&languages=en" });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().results.map((item: { fileId: number }) => item.fileId)).toEqual([301]);
   });
 
   it("still returns downloadable results when none of them are a strong match", async () => {

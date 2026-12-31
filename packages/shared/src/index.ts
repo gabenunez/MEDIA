@@ -5,6 +5,7 @@ export * from "./profiles.js";
 export * from "./stream-quality.js";
 export * from "./hardware-acceleration.js";
 export * from "./direct-play.js";
+export * from "./languages.js";
 export * from "./frame-rate.js";
 export * from "./video-dynamic-range.js";
 export * from "./image-cache.js";

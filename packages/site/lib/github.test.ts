@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getChangelogReleases } from "./changelog";
 import { getLatestReleases } from "./github";
 
 const originalFetch = globalThis.fetch;
@@ -75,14 +76,19 @@ describe("getLatestReleases", () => {
     globalThis.fetch = vi.fn().mockRejectedValue(new Error("offline"));
 
     const releases = await getLatestReleases();
+    const changelog = getChangelogReleases();
+    const expectedStable = changelog.find((release) => !release.version.includes("-"));
+    const expectedBeta = changelog.find((release) => release.version.includes("-"));
+    expect(expectedStable).toBeDefined();
+    expect(expectedBeta).toBeDefined();
 
     expect(releases.stable).toMatchObject({
-      tag: "v1.1.7",
+      tag: `v${expectedStable!.version}`,
       isPrerelease: false,
       source: "changelog",
     });
     expect(releases.beta).toMatchObject({
-      tag: "v1.1.7-beta.16",
+      tag: `v${expectedBeta!.version}`,
       isPrerelease: true,
       source: "changelog",
     });

@@ -36,6 +36,7 @@ import {
   transcodeSessionTitle,
 } from "@/lib/transcode-dashboard";
 import { cn, formatWatchLength } from "@/lib/utils";
+import { startVisibilityAwarePolling } from "@/lib/visibility-poll";
 
 const POLL_MS = 3_000;
 const IDLE_POLL_MS = 8_000;
@@ -379,7 +380,7 @@ function SessionRow({
   );
 }
 
-export function PlaybackActivitySettings() {
+export function PlaybackActivitySettings({ active = true }: { active?: boolean }) {
   const [snapshot, setSnapshot] = useState<PlaybackActivitySnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
@@ -400,34 +401,12 @@ export function PlaybackActivitySettings() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const clearTimer = () => {
-      if (timer) clearTimeout(timer);
-      timer = null;
-    };
-    const schedule = (next: PlaybackActivitySnapshot | null) => {
-      if (cancelled || document.visibilityState === "hidden") return;
-      timer = setTimeout(poll, playbackActivityPollDelayMs(next));
-    };
-    const poll = async () => {
-      timer = null;
-      if (cancelled || document.visibilityState === "hidden") return;
-      const next = await refresh();
-      if (!cancelled) schedule(next);
-    };
-    const onVisibility = () => {
-      clearTimer();
-      if (document.visibilityState === "visible") void poll();
-    };
-    void poll();
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      cancelled = true;
-      clearTimer();
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [refresh]);
+    if (!active) return;
+    return startVisibilityAwarePolling({
+      poll: refresh,
+      nextDelayMs: (next) => playbackActivityPollDelayMs(next),
+    });
+  }, [active, refresh]);
 
   const handleStop = async (id: string) => {
     setStoppingId(id);

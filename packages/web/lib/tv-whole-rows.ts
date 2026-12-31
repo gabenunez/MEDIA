@@ -214,6 +214,9 @@ export function installTvWholeRows(root: HTMLElement) {
     layoutChanged();
   });
   mutations.observe(root, { childList: true, subtree: true });
+  // Programmatic TV focus can land while a newly inserted row is still marked
+  // awaiting room. Re-evaluate immediately so the focused row is never invisible.
+  root.addEventListener("focusin", update, true);
   root.addEventListener("scroll", schedule, { capture: true, passive: true });
   refresh();
   layoutChanged();
@@ -221,6 +224,7 @@ export function installTvWholeRows(root: HTMLElement) {
     cancelAnimationFrame(frame);
     mutations.disconnect();
     resize?.disconnect();
+    root.removeEventListener("focusin", update, true);
     root.removeEventListener("scroll", schedule, true);
     if (homeLanding) clearHomeLanding(homeLanding);
     for (const element of hidden) element.removeAttribute(HIDDEN);

@@ -3,14 +3,19 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  beginHlsPlaylistRequest,
   buildHlsTranscodeArgs,
   buildSubtitleExtractArgs,
+  endHlsPlaylistRequest,
   generateHlsPlaylist,
+  hasInFlightHlsPlaylistRequest,
   isTranscodeComplete,
   normalizeAudioTracks,
   normalizeEmbeddedChapters,
   parseFfmpegPlaylist,
+  FFPROBE_TIMEOUT_MS,
   prepareHlsResume,
+  probeProcessOptions,
   pruneOldHlsSegments,
   pruneStaleTranscodeCache,
   shouldCompletePlaybackCloseStop,
@@ -20,6 +25,25 @@ import {
   startHlsTranscodeWithFallback,
   type HlsSession,
 } from "./ffmpeg.js";
+
+describe("ffprobe scan bounds", () => {
+  it("always applies a hard timeout and kill signal, even without an AbortSignal", () => {
+    expect(probeProcessOptions()).toEqual({
+      timeout: FFPROBE_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+      maxBuffer: 8 * 1024 * 1024,
+    });
+  });
+
+  it("keeps an optional caller signal alongside the timeout", () => {
+    const controller = new AbortController();
+    expect(probeProcessOptions(controller.signal)).toMatchObject({
+      timeout: FFPROBE_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+      signal: controller.signal,
+    });
+  });
+});
 
 describe("active transcode stop policy", () => {
   const now = 1_800_000_000_000;
@@ -51,6 +75,13 @@ describe("playback close stop grace", () => {
     const replacement = { lastPlaylistAccess: scheduledAt - 1_000 } as unknown as HlsSession;
     expect(shouldCompletePlaybackCloseStop(replacement, session, scheduledAt)).toBe(false);
   });
+
+  it("defers close-stop while a master playlist request is still starting", () => {
+    beginHlsPlaylistRequest("session-starting");
+    expect(hasInFlightHlsPlaylistRequest("session-starting")).toBe(true);
+    endHlsPlaylistRequest("session-starting");
+    expect(hasInFlightHlsPlaylistRequest("session-starting")).toBe(false);
+  });
 });
 
 describe("HLS transcode command arguments", () => {
@@ -73,6 +104,11 @@ describe("HLS transcode command arguments", () => {
       "-force_key_frames", "expr:gte(t,n_forced*6)",
     ]));
     expect(args.join(" ")).not.toContain("nvenc");
+  });
+
+  it("refuses to build a CPU 4K transcode", () => {
+    expect(() => buildHlsTranscodeArgs({ ...base, quality: "2160p" }))
+      .toThrow("4K transcoding requires a 4K-capable hardware encoder");
   });
 
   it("injects a hardware encoder plan without retaining CPU encoder flags", () => {
@@ -184,6 +220,83 @@ describe("subtitle extraction and burn-in arguments", () => {
 });
 
 describe("hardware transcode startup fallback", () => {
+  it("refuses a 4K transcode when no hardware encoder is available", async () => {
+    const dir = createTempHlsDir();
+    const startTranscode = vi.fn();
+    const result = await startHlsTranscodeWithFallback({
+      sessionId: "session-4k",
+      filePath: "/media/movie.mkv",
+      outputDir: dir,
+      segmentDuration: 6,
+      quality: "2160p",
+      sourceHeight: 2160,
+      transcoding: { hardware_acceleration: "auto" },
+    }, {
+      resolveHardwarePlan: vi.fn(async () => null),
+      startTranscode,
+    });
+
+    expect(startTranscode).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      session: null,
+      ready: false,
+      hardwareBackend: null,
+      fallbackReason: "4K transcoding requires a 4K-capable hardware encoder",
+    });
+  });
+
+  it("never falls back to CPU when a 4K hardware encoder fails", async () => {
+    const dir = createTempHlsDir();
+    const plan = {
+      backend: "nvenc" as const,
+      codec: "h264" as const,
+      encoder: "h264_nvenc",
+      inputArgs: [],
+      filter: "scale=-2:2160,format=yuv420p",
+      codecArgs: ["-c:v", "h264_nvenc"],
+    };
+    const session = {
+      id: "session-4k",
+      process: { exitCode: 1 },
+      outputDir: dir,
+      playlistPath: path.join(dir, "master.m3u8"),
+      lastAccess: Date.now(),
+      lastServedSegmentIndex: -1,
+    } as unknown as HlsSession;
+    const startTranscode = vi.fn(
+      (..._args: Parameters<typeof startHlsTranscode>) => session,
+    );
+    const markFailed = vi.fn();
+    const stopSession = vi.fn();
+
+    const result = await startHlsTranscodeWithFallback({
+      sessionId: "session-4k",
+      filePath: "/media/movie.mkv",
+      outputDir: dir,
+      segmentDuration: 6,
+      quality: "2160p",
+      sourceHeight: 2160,
+      transcoding: { hardware_acceleration: "nvenc" },
+    }, {
+      resolveHardwarePlan: vi.fn(async () => plan),
+      startTranscode,
+      waitForReady: vi.fn(async () => false),
+      stopSession,
+      markFailed,
+    });
+
+    expect(startTranscode).toHaveBeenCalledOnce();
+    expect(startTranscode.mock.calls[0]?.[10]).toEqual(plan);
+    expect(startTranscode.mock.calls.some((call) => call[10] == null)).toBe(false);
+    expect(markFailed).toHaveBeenCalledWith("nvenc", expect.stringContaining("exited with code 1"));
+    expect(stopSession).toHaveBeenCalledWith("session-4k");
+    expect(result).toMatchObject({
+      ready: false,
+      hardwareBackend: "nvenc",
+      fallbackReason: expect.stringContaining("exited with code 1"),
+    });
+  });
+
   it("retries CPU immediately when a hardware encoder fails before producing segments", async () => {
     const dir = createTempHlsDir();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

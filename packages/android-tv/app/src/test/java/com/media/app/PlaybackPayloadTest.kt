@@ -44,8 +44,16 @@ class PlaybackPayloadTest {
     }
 
     @Test
+    fun treatsCroppedAndScopeUhdAsUhd() {
+        assertTrue(payload(1632, 3835).isUhd)
+        assertTrue(payload(1600, 3840).isUhd)
+        assertTrue(payload(2076, 3824).isUhd)
+    }
+
+    @Test
     fun treatsHdDimensionsAsNonUhd() {
         assertFalse(payload(1080, 1920).isUhd)
+        assertFalse(payload(1440, 2560).isUhd)
     }
 
     @Test

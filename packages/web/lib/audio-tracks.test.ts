@@ -3,6 +3,7 @@ import type { MediaAudioTrack } from "@media-app/shared";
 import {
   audioTrackCode,
   audioTrackRole,
+  findPreferredLanguageAudioTrack,
   formatAudioTrackDetail,
   formatAudioTrackLanguage,
   formatAudioTrackShortLabel,
@@ -49,6 +50,17 @@ describe("audio track labels", () => {
     expect(audioTrackRole(commentary)).toBe("Commentary");
     expect(audioTrackRole(track({ title: "English Audio Description", isOriginal: false })))
       .toBe("Audio description");
+  });
+
+  it("finds the profile language while skipping commentary and descriptive tracks", () => {
+    const tracks = [
+      track({ index: 0, language: "por", title: "Portuguese", isDefault: true, isOriginal: false }),
+      track({ index: 1, language: "eng", title: "Director's Commentary", isDefault: false, isOriginal: false }),
+      track({ index: 2, language: "eng", title: "English Audio Description", isDefault: false, isOriginal: false }),
+      track({ index: 3, language: "eng", title: "English", channels: 2, isDefault: false, isOriginal: false }),
+    ];
+    expect(findPreferredLanguageAudioTrack(tracks, "English")?.index).toBe(3);
+    expect(findPreferredLanguageAudioTrack(tracks, "xx")).toBeNull();
   });
 
   it("falls back cleanly when tags are sparse", () => {

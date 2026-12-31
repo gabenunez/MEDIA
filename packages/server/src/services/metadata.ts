@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -155,9 +156,14 @@ interface TmdbSeasonDetails {
   }>;
 }
 
+export const TMDB_REQUEST_TIMEOUT_MS = 8_000;
+export const MAX_TV_SEASON_CACHE_ENTRIES = 256;
+const MAX_CACHED_IMAGE_BYTES = 20 * 1024 * 1024;
+
 export class MetadataService {
   private queue = new PQueue({ concurrency: 4, interval: 250, intervalCap: 4 });
   private tvSeasonCache = new Map<string, Promise<TmdbSeasonDetails | null>>();
+  private imageInFlight?: Map<string, Promise<string | null>>;
   private imageCacheDir: string;
 
   constructor(private configManager: ConfigManager) {
@@ -184,7 +190,7 @@ export class MetadataService {
   private async fetchTmdb<T>(
     endpoint: string,
     params: Record<string, string> = {},
-    signal?: AbortSignal,
+    timeoutMs: number = TMDB_REQUEST_TIMEOUT_MS,
   ): Promise<T> {
     const url = new URL(`https://api.themoviedb.org/3${endpoint}`);
     url.searchParams.set("api_key", this.apiKey);
@@ -193,7 +199,9 @@ export class MetadataService {
       url.searchParams.set(k, v);
     }
 
-    const res = await fetch(url.toString(), signal ? { signal } : undefined);
+    const res = await fetch(url.toString(), {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     if (!res.ok) {
       throw new Error(`TMDB API error: ${res.status} ${res.statusText}`);
     }
@@ -286,7 +294,7 @@ export class MetadataService {
         const data = await this.fetchTmdb<{ tvdb_id?: number | null }>(
           `/tv/${tmdbId}/external_ids`,
           {},
-          AbortSignal.timeout(5000),
+          5000,
         );
         return data.tvdb_id ?? null;
       } catch {
@@ -478,7 +486,12 @@ export class MetadataService {
 
     const key = `${this.language}:${tmdbId}:${seasonNumber}`;
     const cached = this.tvSeasonCache.get(key);
-    if (cached) return cached;
+    if (cached) {
+      // Refresh recency without changing the in-flight promise.
+      this.tvSeasonCache.delete(key);
+      this.tvSeasonCache.set(key, cached);
+      return cached;
+    }
 
     const pending = (
       this.queue.add(async () => {
@@ -501,6 +514,12 @@ export class MetadataService {
       },
     );
 
+    this.tvSeasonCache.delete(key);
+    while (this.tvSeasonCache.size >= MAX_TV_SEASON_CACHE_ENTRIES) {
+      const oldest = this.tvSeasonCache.keys().next().value;
+      if (oldest === undefined) break;
+      this.tvSeasonCache.delete(oldest);
+    }
     this.tvSeasonCache.set(key, pending);
     return pending;
   }
@@ -515,29 +534,49 @@ export class MetadataService {
     const filename = `${size}${imagePath.replace(/\//g, "_")}`;
     if (path.basename(filename) !== filename) return null;
     const localPath = path.join(this.imageCacheDir, filename);
+    const publicPath = `/api/images/${filename}`;
 
-    if (fs.existsSync(localPath)) {
-      return `/api/images/${filename}`;
+    if (await fs.promises.access(localPath).then(() => true, () => false)) {
+      return publicPath;
     }
 
-    const url = `${TMDB_IMAGE_BASE}/${size}${imagePath}`;
+    const inFlight = this.imageInFlight ??= new Map<string, Promise<string | null>>();
+    const pending = inFlight.get(filename);
+    if (pending) return pending;
 
-    try {
-      const res = await fetch(url, {
-        redirect: "error",
-        signal: AbortSignal.timeout(size === "original" ? 8_000 : 12_000),
-      });
-      if (!res.ok || !res.body) return null;
+    const task = (async (): Promise<string | null> => {
+      const url = `${TMDB_IMAGE_BASE}/${size}${imagePath}`;
+      try {
+        const res = await fetch(url, {
+          redirect: "error",
+          signal: AbortSignal.timeout(size === "original" ? 8_000 : 12_000),
+        });
+        if (!res.ok || !res.body) {
+          await res.body?.cancel().catch(() => {});
+          return null;
+        }
 
-      const buffer = await readResponseBytesLimited(res, 20 * 1024 * 1024);
-      if (buffer.length === 0) return null;
-      const temporary = `${localPath}.${process.pid}.${Date.now()}.tmp`;
-      fs.writeFileSync(temporary, buffer);
-      fs.renameSync(temporary, localPath);
-      return `/api/images/${filename}`;
-    } catch {
-      return null;
-    }
+        const buffer = await readResponseBytesLimited(res, MAX_CACHED_IMAGE_BYTES);
+        if (buffer.length === 0) return null;
+        await fs.promises.mkdir(this.imageCacheDir, { recursive: true });
+        const temporary = `${localPath}.${process.pid}.${randomUUID()}.tmp`;
+        try {
+          await fs.promises.writeFile(temporary, buffer);
+          await fs.promises.rename(temporary, localPath);
+        } finally {
+          await fs.promises.rm(temporary, { force: true }).catch(() => {});
+        }
+        return `/api/images/${filename}`;
+      } catch {
+        return null;
+      }
+    })().finally(() => {
+      if (inFlight.get(filename) === task) {
+        inFlight.delete(filename);
+      }
+    });
+    inFlight.set(filename, task);
+    return task;
   }
 
   async cachePoster(imagePath?: string | null): Promise<string | null> {

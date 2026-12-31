@@ -47,6 +47,7 @@ import { ThemeMusicSettingsPanel } from "@/components/theme-music-settings-panel
 import { SettingsProfileEntry } from "@/components/settings-profile-entry";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useBrowserPathname } from "@/lib/use-browser-pathname";
+import { startVisibilityAwarePolling } from "@/lib/visibility-poll";
 import { withBasePath } from "@/lib/base-path";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -66,6 +67,13 @@ const SETTINGS_STUDIO_ICONS = {
   connections: KeyRound,
   system: SlidersHorizontal,
 } as const;
+
+const SETTINGS_LIBRARY_POLL_MS = 5_000;
+const SETTINGS_IDLE_POLL_MS = 30_000;
+
+export function settingsPollDelayMs(activeTab: SettingsStudioTabId): number {
+  return activeTab === "libraries" ? SETTINGS_LIBRARY_POLL_MS : SETTINGS_IDLE_POLL_MS;
+}
 
 export function SettingsClient({
   initialTab = "libraries",
@@ -96,36 +104,42 @@ export function SettingsClient({
   const [savingHardware, setSavingHardware] = useState(false);
   const [hardwareMessage, setHardwareMessage] = useState<string | null>(null);
   const hardwareDirty = useRef(false);
+  const plexPreviewRequested = useRef(false);
   const [activeStudioTab, setActiveStudioTab] = useState<SettingsStudioTabId>(initialTab);
   const [pendingStudioJump, setPendingStudioJump] = useState<string | null>(null);
 
-  const loadSettings = useCallback((options?: { silent?: boolean }) => {
+  const loadSettings = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
       setLoading(true);
     }
-    api
-      .getSettings()
-      .then((data) => {
-        setSettings(data);
-        setPublicPrefix(data.publicPrefix ?? "");
-        if (!hardwareDirty.current) {
-          setHardwareAcceleration(data.hardwareAcceleration?.requested ?? "auto");
-          setHardwareDevice(
-            data.hardwareAcceleration?.requested === "vaapi"
-              ? data.hardwareAcceleration?.device ?? ""
-              : "",
-          );
-        }
-      })
-      .catch(console.error)
-      .finally(() => setLoading(false));
+    try {
+      const data = await api.getSettings();
+      setSettings(data);
+      setPublicPrefix(data.publicPrefix ?? "");
+      if (!hardwareDirty.current) {
+        setHardwareAcceleration(data.hardwareAcceleration?.requested ?? "auto");
+        setHardwareDevice(
+          data.hardwareAcceleration?.requested === "vaapi"
+            ? data.hardwareAcceleration?.device ?? ""
+            : "",
+        );
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    loadSettings();
-    const interval = setInterval(() => loadSettings({ silent: true }), 5000);
-    return () => clearInterval(interval);
+    void loadSettings();
   }, [loadSettings]);
+
+  useEffect(() => startVisibilityAwarePolling({
+    poll: () => loadSettings({ silent: true }),
+    nextDelayMs: () => settingsPollDelayMs(activeStudioTab),
+    immediate: false,
+  }), [activeStudioTab, loadSettings]);
 
   useEffect(() => {
     setActiveStudioTab(initialTab);
@@ -192,8 +206,10 @@ export function SettingsClient({
   }, []);
 
   useEffect(() => {
+    if (activeStudioTab !== "connections" || plexPreviewRequested.current) return;
+    plexPreviewRequested.current = true;
     void loadPlexPreview();
-  }, [loadPlexPreview]);
+  }, [activeStudioTab, loadPlexPreview]);
 
   const handleImportPlex = async () => {
     setPlexImporting(true);
@@ -261,7 +277,7 @@ export function SettingsClient({
           : "Password removed.",
       );
       await refreshAuth();
-      loadSettings();
+      await loadSettings();
     } catch (err) {
       setPasswordMessage(err instanceof Error ? err.message : "Failed to save password");
     } finally {
@@ -306,7 +322,7 @@ export function SettingsClient({
       setCurrentPassword("");
       setPasswordMessage("Password removed.");
       await refreshAuth();
-      loadSettings();
+      await loadSettings();
     } catch (err) {
       setPasswordMessage(err instanceof Error ? err.message : "Failed to remove password");
     } finally {
@@ -494,7 +510,7 @@ export function SettingsClient({
                 ) : (
                   <LibraryManager
                     libraries={settings?.libraries ?? []}
-                    onChange={() => loadSettings()}
+                    onChange={() => void loadSettings()}
                   />
                 )}
               </CardContent>
@@ -509,7 +525,7 @@ export function SettingsClient({
                   <DeckManager
                     libraries={settings?.libraries ?? []}
                     decks={settings?.decks ?? []}
-                    onChange={() => loadSettings()}
+                    onChange={() => void loadSettings()}
                   />
                 )}
               </CardContent>
@@ -614,6 +630,12 @@ export function SettingsClient({
                   ?? (settings.hardwareAcceleration.hevcEncoder
                     ? `H.264 and HEVC hardware encoding available (${settings.hardwareAcceleration.hevcEncoder}).`
                     : "H.264 hardware encoding available.")}
+                {settings.hardwareAcceleration.active !== "none" &&
+                  settings.hardwareAcceleration.supports4K === true &&
+                  " 4K encoders verified."}
+                {settings.hardwareAcceleration.active !== "none" &&
+                  settings.hardwareAcceleration.supports4K === false &&
+                  " 4K transcoding remains disabled."}
               </p>
             </div>
           </div>
@@ -645,14 +667,14 @@ export function SettingsClient({
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={3} />
               ) : settings ? (
-                <PlaybackActivitySettings />
+                <PlaybackActivitySettings active={activeStudioTab === "playback"} />
               ) : null}
             </div>
             <div id="background-jobs" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={2} />
               ) : settings ? (
-                <BackgroundJobsSettings />
+                <BackgroundJobsSettings active={activeStudioTab === "playback"} />
               ) : null}
             </div>
         </div>
@@ -671,7 +693,7 @@ export function SettingsClient({
               {initialLoad ? (
                 <SettingsStudioLoadingCard lines={4} />
               ) : settings ? (
-                <ApiKeysSettings settings={settings} onChange={() => loadSettings()} />
+                <ApiKeysSettings settings={settings} onChange={() => void loadSettings()} />
               ) : null}
             </div>
             <div id="reverse-proxy" tabIndex={-1} className="min-w-0 settings-studio-jump-target focus:outline-none">

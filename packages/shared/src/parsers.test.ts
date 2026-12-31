@@ -83,6 +83,20 @@ describe("parseEpisodeFromPath", () => {
     });
   });
 
+  it("groups paired episodes under their show and strips the full marker", () => {
+    expect(
+      parseEpisodeFromPath(
+        "/media/tv/SpongeBob SquarePants/Season 01/SpongeBob SquarePants S01E04E05 Bubblestand - Ripped Pants.mkv",
+        libraryRoot,
+      ),
+    ).toMatchObject({
+      showName: "SpongeBob SquarePants",
+      season: 1,
+      episode: 4,
+      episodeTitle: "Bubblestand Ripped Pants",
+    });
+  });
+
   it("returns null when no episode number is found", () => {
     expect(
       parseEpisodeFromPath("/media/tv/Breaking Bad/Season 01/pilot.mkv", libraryRoot),
@@ -107,6 +121,28 @@ describe("parseEpisodeFilename", () => {
       showName: "The Office",
       season: 2,
       episode: 1,
+    });
+  });
+
+  it.each([
+    ["SpongeBob SquarePants S01E04E05 Bubblestand - Ripped Pants.mkv", 1, 4],
+    ["SpongeBob SquarePants S01E04-E05 Bubblestand - Ripped Pants.mkv", 1, 4],
+    ["SpongeBob SquarePants S01E04-05 Bubblestand - Ripped Pants.mkv", 1, 4],
+    ["SpongeBob SquarePants S01E01-E02-E03 Help Wanted.mkv", 1, 1],
+    ["SpongeBob SquarePants 1x04x05 Bubblestand - Ripped Pants.mkv", 1, 4],
+  ])("parses multi-episode filename %s", (filename, season, episode) => {
+    expect(parseEpisodeFilename(filename)).toMatchObject({
+      showName: "SpongeBob SquarePants",
+      season,
+      episode,
+    });
+  });
+
+  it("does not treat a trailing quality token as another episode", () => {
+    expect(parseEpisodeFilename("Show S01E04.1080p.mkv")).toMatchObject({
+      showName: "Show",
+      season: 1,
+      episode: 4,
     });
   });
 

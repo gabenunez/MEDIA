@@ -18,7 +18,9 @@ interface DownloadAutoImportOptions {
  */
 export class DownloadAutoImportService {
   private readonly intervalMs: number;
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private started = false;
+  private generation = 0;
   private running = false;
 
   constructor(
@@ -29,18 +31,31 @@ export class DownloadAutoImportService {
   }
 
   start(): void {
-    if (this.timer) return;
-    void this.runOnce();
-    this.timer = setInterval(() => {
-      void this.runOnce();
-    }, this.intervalMs);
-    this.timer.unref?.();
+    if (this.started) return;
+    this.started = true;
+    const generation = ++this.generation;
+    void this.loop(generation);
   }
 
   stop(): void {
-    if (!this.timer) return;
-    clearInterval(this.timer);
-    this.timer = null;
+    this.started = false;
+    this.generation += 1;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+  }
+
+  private async loop(generation: number): Promise<void> {
+    await this.runOnce();
+    if (!this.started || generation !== this.generation) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      if (this.started && generation === this.generation) {
+        void this.loop(generation);
+      }
+    }, this.intervalMs);
+    this.timer.unref?.();
   }
 
   async runOnce(): Promise<AutomaticAliasImportResult | null> {

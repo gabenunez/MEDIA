@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Download, Loader2, Search, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { ChevronDown, Download, Languages, Loader2, Search, X } from "lucide-react";
 import {
   api,
   type SubtitleMatchConfidence,
@@ -12,9 +12,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { TvFocusButton } from "@/components/tv/tv-focus-link";
 import { TvWatchSideSheet } from "@/components/tv/tv-watch-settings-menu";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { focusFirstWatchMenuItem, focusTvItem } from "@/lib/tv-focus";
+import {
+  PROFILE_LANGUAGE_OPTIONS,
+  normalizeLanguageCode,
+  type ProfileLanguageCode,
+} from "@media-app/shared";
 
 const MATCH_LABELS: Record<SubtitleMatchConfidence, string> = {
   exact: "Exact file match",
@@ -78,6 +82,79 @@ function subtitleTimingNotice(timing: SubtitleTimingAssessment): string | null {
   return null;
 }
 
+function SubtitleLanguageSelect({
+  value,
+  onChange,
+}: {
+  value: ProfileLanguageCode;
+  onChange: (next: ProfileLanguageCode) => void;
+}) {
+  return (
+    <label className="relative block min-w-0 flex-1 sm:max-w-xs">
+      <span className="sr-only">Subtitle language</span>
+      <Languages
+        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <select
+        aria-label="Subtitle language"
+        value={value}
+        onChange={(event) => onChange(event.target.value as ProfileLanguageCode)}
+        className="h-11 w-full appearance-none rounded-xl bg-background/65 pl-10 pr-9 text-base font-semibold text-foreground outline-none ring-1 ring-border/60 focus:ring-2 focus:ring-primary/60 sm:h-10 sm:text-sm"
+      >
+        {PROFILE_LANGUAGE_OPTIONS.map((language) => (
+          <option key={language.code} value={language.code}>
+            {language.name}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      />
+    </label>
+  );
+}
+
+function TvSubtitleLanguageButton({
+  value,
+  open,
+  onToggle,
+  buttonRef,
+}: {
+  value: ProfileLanguageCode;
+  open: boolean;
+  onToggle: () => void;
+  buttonRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const selected = PROFILE_LANGUAGE_OPTIONS.find((language) => language.code === value);
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      data-tv-item=""
+      aria-haspopup="listbox"
+      aria-expanded={open}
+      aria-label={`Subtitle language: ${selected?.name ?? value}`}
+      onClick={onToggle}
+      className={cn(
+        "tv-focus-chip tv-subtitle-language-trigger flex h-11 min-w-0 max-w-[15rem] flex-1 items-center gap-2 rounded-xl border-2 border-transparent px-3 text-left text-base font-semibold text-white outline-none",
+        open ? "bg-white/10" : "bg-muted/40",
+      )}
+    >
+      <Languages className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate">{selected?.name ?? value}</span>
+      <ChevronDown
+        className={cn(
+          "h-4 w-4 shrink-0 text-white/65 transition-transform",
+          open && "rotate-180",
+        )}
+        aria-hidden="true"
+      />
+    </button>
+  );
+}
+
 function SubtitleMatchBadge({ confidence }: { confidence: SubtitleMatchConfidence }) {
   return (
     <span
@@ -139,6 +216,7 @@ interface SubtitleSearchDialogProps {
   type: "movie" | "episode";
   opensubtitlesConfigured: boolean;
   wyzieConfigured: boolean;
+  defaultLanguage?: string | null;
   onDownloaded: (track: SubtitleTrack) => void;
   tv?: boolean;
 }
@@ -150,10 +228,13 @@ export function SubtitleSearchDialog({
   type,
   opensubtitlesConfigured,
   wyzieConfigured,
+  defaultLanguage,
   onDownloaded,
   tv = false,
 }: SubtitleSearchDialogProps) {
-  const [languages, setLanguages] = useState("en");
+  const profileLanguage = normalizeLanguageCode(defaultLanguage) ?? "en";
+  const [language, setLanguage] = useState<ProfileLanguageCode>(profileLanguage);
+  const [languagePickerOpen, setLanguagePickerOpen] = useState(false);
   const [results, setResults] = useState<SubtitleSearchResult[]>([]);
   const [contextTitle, setContextTitle] = useState("");
   const [loading, setLoading] = useState(false);
@@ -161,6 +242,8 @@ export function SubtitleSearchDialog({
   const [timingNotice, setTimingNotice] = useState<SubtitleTimingAssessment | null>(null);
   const [error, setError] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const languageButtonRef = useRef<HTMLButtonElement>(null);
+  const languagePickerRef = useRef<HTMLDivElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const firstResultRef = useRef<HTMLButtonElement>(null);
   const resultsScrollRef = useRef<HTMLDivElement>(null);
@@ -178,21 +261,26 @@ export function SubtitleSearchDialog({
       searchGenerationRef.current += 1;
       setLoading(false);
       setResults([]);
+      setLanguagePickerOpen(false);
       setTimingNotice(null);
       setError(null);
     }
   }, [open]);
 
-  const runSearch = async () => {
+  const runSearch = async (requestedLanguage = language) => {
     const generation = ++searchGenerationRef.current;
     setLoading(true);
     setTimingNotice(null);
     setError(null);
     if (resultsScrollRef.current) resultsScrollRef.current.scrollTop = 0;
     try {
-      const data = await api.searchSubtitles(fileId, type, languages);
+      const data = await api.searchSubtitles(fileId, type, requestedLanguage);
       if (generation !== searchGenerationRef.current) return;
-      const nextResults = Array.isArray(data.results) ? data.results : [];
+      const requestedCode = normalizeLanguageCode(requestedLanguage);
+      const nextResults = (Array.isArray(data.results) ? data.results : []).filter(
+        (result) => requestedCode === null ||
+          normalizeLanguageCode(result.language) === requestedCode,
+      );
       setResults(nextResults);
       if (data.context) {
         setContextTitle(
@@ -202,7 +290,7 @@ export function SubtitleSearchDialog({
         );
       }
       if (!nextResults.length) {
-        setError("No subtitles found. Try another language code (e.g. en, es, fr).");
+        setError("No subtitles found for that language. Try another language.");
       }
     } catch (err) {
       if (generation !== searchGenerationRef.current) return;
@@ -213,27 +301,50 @@ export function SubtitleSearchDialog({
     }
   };
 
+  const chooseLanguage = (next: ProfileLanguageCode) => {
+    setLanguage(next);
+    setLanguagePickerOpen(false);
+    setResults([]);
+    setTimingNotice(null);
+    setError(null);
+    if (onlineSearchConfigured) void runSearch(next);
+  };
+
   useEffect(() => {
-    if (open && onlineSearchConfigured) {
-      runSearch();
+    if (!open) return;
+    setLanguagePickerOpen(false);
+    setLanguage(profileLanguage);
+    if (onlineSearchConfigured) {
+      void runSearch(profileLanguage);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, onlineSearchConfigured]);
+  }, [open, onlineSearchConfigured, profileLanguage]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !tv) return;
 
-    requestAnimationFrame(() => {
-      if (results.length > 0 && firstResultRef.current) {
-        if (resultsScrollRef.current) resultsScrollRef.current.scrollTop = 0;
-        focusTvItem(firstResultRef.current);
+    if (languagePickerOpen) {
+      const selected = languagePickerRef.current?.querySelector<HTMLElement>(
+        "[data-tv-item][data-tv-selected]",
+      ) ?? languagePickerRef.current?.querySelector<HTMLElement>("[data-tv-item]");
+      if (selected) {
+        focusTvItem(selected);
         return;
       }
-      if (!focusFirstWatchMenuItem()) {
-        if (closeButtonRef.current) focusTvItem(closeButtonRef.current);
-      }
-    });
-  }, [open, tv, onlineSearchConfigured, results, loading]);
+    }
+    if (loading && languageButtonRef.current) {
+      focusTvItem(languageButtonRef.current);
+      return;
+    }
+    if (results.length > 0 && firstResultRef.current) {
+      if (resultsScrollRef.current) resultsScrollRef.current.scrollTop = 0;
+      focusTvItem(firstResultRef.current);
+      return;
+    }
+    if (!focusFirstWatchMenuItem()) {
+      if (closeButtonRef.current) focusTvItem(closeButtonRef.current);
+    }
+  }, [open, tv, onlineSearchConfigured, results, loading, languagePickerOpen]);
 
   const handleDownload = async (result: SubtitleSearchResult) => {
     const key = subtitleResultKey(result);
@@ -273,8 +384,15 @@ export function SubtitleSearchDialog({
 
   if (tv) {
     return (
-      <TvWatchSideSheet className="tv-subtitle-search-sheet">
-        <aside data-tv-watch-menu="" className="flex h-full min-h-0 flex-col">
+      <TvWatchSideSheet className="tv-subtitle-search-sheet" onDismiss={onClose}>
+        <aside
+          data-tv-watch-menu=""
+          data-tv-focus-trap=""
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search subtitles"
+          className="flex h-full min-h-0 flex-col"
+        >
           <div
             data-tv-row=""
             data-tv-watch-menu-header=""
@@ -309,15 +427,15 @@ export function SubtitleSearchDialog({
                 data-tv-content-row=""
                 className="tv-subtitle-search-controls flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3"
               >
-                <Input
-                  value={languages}
-                  onChange={(e) => setLanguages(e.target.value)}
-                  placeholder="Languages (en, es, fr)"
-                  className="max-w-xs bg-muted/40 text-base text-white"
+                <TvSubtitleLanguageButton
+                  value={language}
+                  open={languagePickerOpen}
+                  onToggle={() => setLanguagePickerOpen((current) => !current)}
+                  buttonRef={languageButtonRef}
                 />
                 <TvFocusButton
                   ref={searchButtonRef}
-                  onClick={runSearch}
+                  onClick={() => void runSearch(language)}
                   disabled={loading}
                   className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                 >
@@ -330,72 +448,117 @@ export function SubtitleSearchDialog({
                 </TvFocusButton>
               </div>
 
-              {timingMessage && (
-                <div
-                  role="alert"
-                  className="shrink-0 border-b border-amber-300/25 bg-amber-300/10 px-4 py-3 text-sm leading-snug text-amber-100"
-                >
-                  {timingMessage}
-                </div>
-              )}
-
-              <div
-                ref={resultsScrollRef}
-                data-tv-row=""
-                data-tv-content-row=""
-                data-tv-vertical=""
-                data-tv-scroll-viewport=""
-                data-tv-whole-list=""
-                className="tv-subtitle-search-results min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3"
-              >
-                {loading ? (
-                  <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-                    Searching subtitles...
-                  </p>
-                ) : results.length ? (
-                  <section aria-label="Subtitle results" aria-live="polite">
-                    <h4
-                      className={cn(
-                        "px-1 pb-1.5 text-xs font-semibold uppercase tracking-[0.08em]",
-                        hasRecommendedResults ? "text-primary" : "text-amber-200",
-                      )}
+              {languagePickerOpen ? (
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="flex shrink-0 items-center justify-between px-4 pb-2 pt-3">
+                    <p className="text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+                      Choose language
+                    </p>
+                    <span className="text-xs text-muted-foreground">
+                      {PROFILE_LANGUAGE_OPTIONS.length} languages
+                    </span>
+                  </div>
+                  <div
+                    ref={languagePickerRef}
+                    data-tv-scroll-viewport=""
+                    className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3"
+                  >
+                    <div
+                      role="listbox"
+                      aria-label="Subtitle languages"
+                      data-tv-row=""
+                      data-tv-content-row=""
+                      data-tv-grid=""
+                      data-tv-wrap-nav=""
+                      className="tv-subtitle-language-grid grid grid-cols-2 gap-2"
                     >
-                      {resultsHeading}
-                    </h4>
-                    {results.map((result, index) => {
-                      const key = subtitleResultKey(result);
-                      return (
+                      {PROFILE_LANGUAGE_OPTIONS.map((option) => (
                         <TvFocusButton
-                          key={`${key}:${index}`}
-                          ref={index === 0 ? firstResultRef : undefined}
-                          variant="card"
-                          disabled={downloadingId === key}
-                          onClick={() => handleDownload(result)}
-                          className="tv-subtitle-search-result mb-1.5 flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left"
+                          key={option.code}
+                          variant="chip"
+                          selected={option.code === language}
+                          onClick={() => chooseLanguage(option.code)}
+                          className="tv-subtitle-language-option flex h-11 w-full items-center px-3 text-left text-sm font-semibold text-white"
                         >
-                          <div className="min-w-0 flex-1">
-                            <SubtitleResultDetails result={result} tv />
-                          </div>
-                          {downloadingId === key ? (
-                            <Loader2 className="mt-1 h-5 w-5 shrink-0 animate-spin text-primary" />
-                          ) : (
-                            <Download className="mt-1 h-5 w-5 shrink-0 text-primary" />
-                          )}
+                          {option.name}
                         </TvFocusButton>
-                      );
-                    })}
-                  </section>
-                ) : (
-                  <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-                    {error ?? "No results yet"}
-                  </p>
-                )}
-              </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {timingMessage && (
+                    <div
+                      role="alert"
+                      className="shrink-0 border-b border-amber-300/25 bg-amber-300/10 px-4 py-3 text-sm leading-snug text-amber-100"
+                    >
+                      {timingMessage}
+                    </div>
+                  )}
 
-              {error && results.length > 0 && (
-                <p className="shrink-0 border-t border-white/10 px-4 py-3 text-sm text-red-400">
-                  {error}
-                </p>
+                  <div
+                    ref={resultsScrollRef}
+                    data-tv-scroll-viewport=""
+                    className="tv-subtitle-search-results min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3"
+                  >
+                    {loading ? (
+                      <p className="px-3 py-8 text-center text-sm text-muted-foreground">
+                        Searching subtitles...
+                      </p>
+                    ) : results.length ? (
+                      <section aria-label="Subtitle results" aria-live="polite">
+                        <h4
+                          className={cn(
+                            "px-1 pb-1.5 text-xs font-semibold uppercase tracking-[0.08em]",
+                            hasRecommendedResults ? "text-primary" : "text-amber-200",
+                          )}
+                        >
+                          {resultsHeading}
+                        </h4>
+                        <div
+                          data-tv-row=""
+                          data-tv-content-row=""
+                          data-tv-vertical=""
+                          className="tv-subtitle-search-list flex flex-col gap-1.5"
+                        >
+                          {results.map((result, index) => {
+                            const key = subtitleResultKey(result);
+                            return (
+                              <TvFocusButton
+                                key={`${key}:${index}`}
+                                ref={index === 0 ? firstResultRef : undefined}
+                                variant="card"
+                                disabled={downloadingId === key}
+                                onClick={() => handleDownload(result)}
+                                className="tv-subtitle-search-result flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <SubtitleResultDetails result={result} tv />
+                                </div>
+                                {downloadingId === key ? (
+                                  <Loader2 className="mt-1 h-5 w-5 shrink-0 animate-spin text-primary" />
+                                ) : (
+                                  <Download className="mt-1 h-5 w-5 shrink-0 text-primary" />
+                                )}
+                              </TvFocusButton>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    ) : (
+                      <p className="px-3 py-8 text-center text-sm text-muted-foreground">
+                        {error ?? "No results yet"}
+                      </p>
+                    )}
+                  </div>
+
+                  {error && results.length > 0 && (
+                    <p className="shrink-0 border-t border-white/10 px-4 py-3 text-sm text-red-400">
+                      {error}
+                    </p>
+                  )}
+                </>
               )}
             </>
           )}
@@ -446,14 +609,12 @@ export function SubtitleSearchDialog({
           </div>
         ) : (
           <>
-            <div className="mx-5 mb-2 flex flex-wrap gap-2 rounded-xl bg-muted/30 p-3">
-              <Input
-                value={languages}
-                onChange={(e) => setLanguages(e.target.value)}
-                placeholder="Languages (en, es, fr)"
-                className="max-w-xs"
+            <div className="mx-5 mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-muted/30 p-3">
+              <SubtitleLanguageSelect
+                value={language}
+                onChange={chooseLanguage}
               />
-              <Button onClick={runSearch} disabled={loading}>
+              <Button onClick={() => void runSearch(language)} disabled={loading}>
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (

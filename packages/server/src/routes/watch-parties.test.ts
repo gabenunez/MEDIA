@@ -11,12 +11,13 @@ import { watchPartyRoutes } from "./watch-parties.js";
 
 describe("watch party routes", () => {
   let app: ReturnType<typeof Fastify>;
+  let db: ReturnType<typeof runMigrations>["db"];
   let sqlite: ReturnType<typeof runMigrations>["sqlite"];
 
   beforeEach(async () => {
     const fixture = runMigrations(":memory:", fileURLToPath(new URL("../../drizzle", import.meta.url)));
     sqlite = fixture.sqlite;
-    const { db } = fixture;
+    db = fixture.db;
     db.insert(libraries).values([
       { id: 1, type: "movies", name: "Movies", path: "/movies" },
       { id: 2, type: "tv", name: "TV", path: "/tv" },
@@ -29,7 +30,6 @@ describe("watch party routes", () => {
     db.insert(tvSeasons).values({ id: 1, mediaItemId: 2, seasonNumber: 1 }).run();
     db.insert(tvEpisodes).values({ id: 10, seasonId: 1, episodeNumber: 1, filePath: "/tv/test.mp4" }).run();
     db.update(profiles).set({ isConfigured: true }).where(eq(profiles.id, 1)).run();
-    db.insert(profiles).values({ id: 2, name: "Kids", isConfigured: true, isChild: true, movieRatingLimit: "G" }).run();
 
     app = Fastify();
     await watchPartyRoutes(app, db);
@@ -72,6 +72,13 @@ describe("watch party routes", () => {
   it("preserves sign-in and profile restrictions and resolves an episode independently of a movie", async () => {
     const movie = await create();
     const episode = await create("episode");
+    db.insert(profiles).values({
+      id: 2,
+      name: "Kids",
+      isConfigured: true,
+      isChild: true,
+      movieRatingLimit: "G",
+    }).run();
     const headers = { cookie: `${PROFILE_COOKIE}=2` };
     const url = `/api/watch-parties/${movie.id}`;
     expect(isPublicPath(url, true)).toBe(false);

@@ -2,7 +2,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJobsSnapshot } from "@media-app/shared";
-import { BackgroundJobsSettings } from "./background-jobs-settings";
+import { BackgroundJobsSettings, backgroundJobsPollDelayMs } from "./background-jobs-settings";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -65,6 +65,18 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("backgroundJobsPollDelayMs", () => {
+  it("polls quickly while jobs run and backs off when they wait or finish", () => {
+    expect(backgroundJobsPollDelayMs(runningSnapshot)).toBe(2_500);
+    expect(backgroundJobsPollDelayMs({
+      ...completeSnapshot,
+      playbackMarkers: { ...completeSnapshot.playbackMarkers, status: "waiting", waitingFor: "playback" },
+    })).toBe(5_000);
+    expect(backgroundJobsPollDelayMs(completeSnapshot)).toBe(15_000);
+    expect(backgroundJobsPollDelayMs(null)).toBe(15_000);
+  });
+});
+
 describe("BackgroundJobsSettings", () => {
   it("shows current jobs with their progress while work is active", async () => {
     mocks.getBackgroundJobs.mockResolvedValue(runningSnapshot);
@@ -96,6 +108,29 @@ describe("BackgroundJobsSettings", () => {
       expect(container.textContent).toContain("12 of 40 frames");
       expect(container.textContent).toContain("40 of 60");
       expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(6);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+
+  it("does not poll while its hidden settings tab is inactive", async () => {
+    mocks.getBackgroundJobs.mockResolvedValue(runningSnapshot);
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(BackgroundJobsSettings, { active: false }));
+        await Promise.resolve();
+      });
+      expect(mocks.getBackgroundJobs).not.toHaveBeenCalled();
+
+      await act(async () => {
+        root.render(createElement(BackgroundJobsSettings, { active: true }));
+        await Promise.resolve();
+      });
+      await vi.waitFor(() => expect(mocks.getBackgroundJobs).toHaveBeenCalledOnce());
     } finally {
       await act(async () => root.unmount());
     }

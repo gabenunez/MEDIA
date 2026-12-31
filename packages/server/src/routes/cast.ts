@@ -36,7 +36,7 @@ export async function castRoutes(
   config: AppConfig,
   auth: AuthService,
 ) {
-  const profiles = new ProfileService(db);
+  const profiles = new ProfileService(db, config.data_dir);
 
   function requireSessionToken(request: Parameters<typeof auth.getSessionToken>[0]) {
     return auth.getSessionToken(request);
@@ -250,6 +250,11 @@ export async function castRoutes(
           timeoutMs: 90_000,
           minSegments: 2,
         });
+        if (!started.session) {
+          return reply.status(500).send({
+            error: "Transcoding failed to start — try casting again in a moment",
+          });
+        }
         session = started.session;
         ready = started.ready;
       } else {

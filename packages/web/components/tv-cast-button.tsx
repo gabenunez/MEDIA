@@ -5,6 +5,7 @@ import { Loader2, Tv } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WatchControlHint } from "@/components/watch-control-hint";
 import { api } from "@/lib/api";
+import { startVisibilityAwarePolling } from "@/lib/visibility-poll";
 
 export interface TvCastPayload {
   fileId: number;
@@ -29,27 +30,26 @@ export function TvCastButton({ disabled, className, onCast }: TvCastButtonProps)
 
   useEffect(() => {
     let cancelled = false;
-
-    const refresh = () => {
-      api
-        .getTvCastStatus()
-        .then((status) => {
-          if (cancelled) return;
-          setAvailable(status.available);
-          setLabel(status.label);
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setAvailable(false);
-          setLabel(null);
-        });
-    };
-
-    refresh();
-    const interval = window.setInterval(refresh, 15_000);
+    const stop = startVisibilityAwarePolling({
+      poll: async () => {
+        try {
+          const status = await api.getTvCastStatus();
+          if (!cancelled) {
+            setAvailable(status.available);
+            setLabel(status.label);
+          }
+        } catch {
+          if (!cancelled) {
+            setAvailable(false);
+            setLabel(null);
+          }
+        }
+      },
+      nextDelayMs: () => 15_000,
+    });
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
+      stop();
     };
   }, []);
 

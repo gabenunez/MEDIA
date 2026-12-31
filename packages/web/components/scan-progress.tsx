@@ -1,6 +1,7 @@
 "use client";
 
 import { ActivityStatusNotice } from "@/components/activity-status-notice";
+import { scanStatusLabel } from "@/lib/scan-activity";
 import { cn } from "@/lib/utils";
 import type { ActiveLibraryScan } from "@media-app/shared";
 
@@ -16,7 +17,6 @@ export function ScanProgressBanner({
   variant?: "web" | "tv" | "inline";
 }) {
   const progress = Math.min(100, Math.max(0, scan.progress));
-  const percent = Math.round(progress);
   const message = scan.message ?? "Working…";
   const title = showLibraryName ? scan.libraryName : message;
   const suffix = showLibraryName
@@ -38,7 +38,7 @@ export function ScanProgressBanner({
     <ActivityStatusNotice
       variant={variant}
       className={cn(noticeClass, className)}
-      statusLabel={`Scanning · ${percent}%`}
+      statusLabel={scanStatusLabel(scan)}
       title={title}
       titleSuffix={suffix}
       progress={progress}

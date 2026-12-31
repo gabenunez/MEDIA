@@ -7,7 +7,7 @@ import { CatalogList } from "@/components/catalog/catalog-list";
 import { TvPoster } from "@/components/tv/tv-poster";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useOptionalScanStatus } from "@/components/scan-status-provider";
-import { pendingDownloadTile } from "@/lib/pending-downloads";
+import { pendingDownloadTiles } from "@/lib/pending-downloads";
 import { titleCountLabel } from "@/lib/pluralize";
 
 export function RecentView({ initialPage }: { initialPage?: PaginatedPageData<MediaItem> | null }) {
@@ -18,7 +18,7 @@ export function RecentView({ initialPage }: { initialPage?: PaginatedPageData<Me
     <CatalogList
       title="Recently Added"
       initialPage={initialPage}
-      leadingItems={pendingDownloads.map(pendingDownloadTile)}
+      leadingItems={pendingDownloadTiles(pendingDownloads)}
       loadPage={api.getRecentlyAdded}
       describe={(total) => total ? titleCountLabel(total) : undefined}
       empty="Nothing here yet."

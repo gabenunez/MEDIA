@@ -9,6 +9,13 @@ import { playbackSubtitleAppearance } from "@/lib/subtitle-styles";
 import { shouldClearCaptionOverlayOnEmptied } from "@/lib/tv-watch-subtitles";
 import { cn } from "@/lib/utils";
 
+export function sameActiveCueSet(
+  previous: readonly WebVttCue[],
+  next: readonly WebVttCue[],
+): boolean {
+  return previous.length === next.length && previous.every((cue, index) => cue === next[index]);
+}
+
 export function WebSubtitleCueOverlay({
   videoRef,
   vtt,
@@ -74,12 +81,11 @@ export function WebSubtitleCueOverlay({
     let pollTimer: ReturnType<typeof setInterval> | null = null;
 
     const update = () => {
-      setActiveCues(
-        findActiveCues(
-          cues,
-          subtitleLookupSeconds(getPlaybackSecondsRef.current(), syncDelayRef.current),
-        ),
+      const next = findActiveCues(
+        cues,
+        subtitleLookupSeconds(getPlaybackSecondsRef.current(), syncDelayRef.current),
       );
+      setActiveCues((current) => sameActiveCueSet(current, next) ? current : next);
     };
 
     const stopPolling = () => {
@@ -111,6 +117,15 @@ export function WebSubtitleCueOverlay({
       update();
     };
 
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        stopPolling();
+        return;
+      }
+      update();
+      if (!video.paused && !video.ended) startPolling();
+    };
+
     video.addEventListener("timeupdate", update);
     video.addEventListener("seeking", update);
     video.addEventListener("seeked", update);
@@ -119,8 +134,9 @@ export function WebSubtitleCueOverlay({
     video.addEventListener("playing", onPlay);
     video.addEventListener("pause", onPause);
     video.addEventListener("ended", onPause);
+    document.addEventListener("visibilitychange", onVisibility);
     update();
-    if (!video.paused && !video.ended) startPolling();
+    if (document.visibilityState !== "hidden" && !video.paused && !video.ended) startPolling();
 
     return () => {
       stopPolling();
@@ -132,6 +148,7 @@ export function WebSubtitleCueOverlay({
       video.removeEventListener("playing", onPlay);
       video.removeEventListener("pause", onPause);
       video.removeEventListener("ended", onPause);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [videoRef, cues, playbackReady, getPlaybackSeconds, syncDelaySeconds]);
 

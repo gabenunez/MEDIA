@@ -17,6 +17,7 @@ import { LibraryForm } from "@/components/library-form";
 import { DockerLibraryGuide } from "@/components/docker-library-guide";
 import { ScanProgressBanner } from "@/components/scan-progress";
 import { useScanStatus } from "@/components/scan-status-provider";
+import { scanActivityLabel, scanActivityShortLabel } from "@/lib/scan-activity";
 import { cn } from "@/lib/utils";
 import { itemCountLabel } from "@/lib/pluralize";
 
@@ -154,6 +155,8 @@ export function LibraryManager({
         {libraries.map((lib) => {
           const scan = scans.find((item) => item.libraryId === lib.id);
           const isScanning = starting[lib.id] || Boolean(scan);
+          const scanActivity = scan ? scanActivityLabel(scan.phase) : null;
+          const scanShortActivity = scan ? scanActivityShortLabel(scan.phase) : null;
           return (
             <div
               key={lib.id}
@@ -192,7 +195,11 @@ export function LibraryManager({
                     size="sm"
                     className="h-11 sm:h-9"
                     disabled={isScanning}
-                    aria-label={isScanning ? `Scanning ${lib.name}` : `Scan ${lib.name}`}
+                    aria-label={scanActivity
+                      ? `${scanActivity} for ${lib.name}`
+                      : isScanning
+                        ? `Starting scan for ${lib.name}`
+                        : `Scan ${lib.name}`}
                     onClick={() => void handleScan(lib.id)}
                   >
                     {isScanning ? (
@@ -200,7 +207,7 @@ export function LibraryManager({
                     ) : (
                       <RefreshCw className="h-4 w-4" />
                     )}
-                    {isScanning ? "Scanning…" : "Scan"}
+                    {scanShortActivity ? `${scanShortActivity}…` : isScanning ? "Starting…" : "Scan"}
                   </Button>
                   <Button
                     variant="outline"

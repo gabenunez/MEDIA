@@ -8,7 +8,7 @@ import {
   resetHomeProgressForTests,
 } from "./home-progress";
 import type { HomeData } from "./server-api";
-import { initialHomeData, useLiveHomeData } from "./use-live-home-data";
+import { initialHomeData, usableHomeSeed, useLiveHomeData } from "./use-live-home-data";
 
 const { useScanStatus, refreshRoute } = vi.hoisted(() => ({
   useScanStatus: vi.fn(),
@@ -56,6 +56,14 @@ describe("initialHomeData", () => {
 
   it("stays empty when nothing has been fetched yet", () => {
     expect(initialHomeData(null)).toBeNull();
+  });
+
+  it("only accepts a server seed produced for the active profile", () => {
+    const kidsSeed = { ...cached, profileId: 2 };
+    expect(usableHomeSeed(kidsSeed, 1)).toBeNull();
+    expect(usableHomeSeed({ ...cached, profileId: 1 }, 1)).toMatchObject({ profileId: 1 });
+    expect(usableHomeSeed(cached, 1)).toBeNull();
+    expect(usableHomeSeed(kidsSeed, null)).toBe(kidsSeed);
   });
 });
 

@@ -148,6 +148,29 @@ describe("suggestedAliasPath", () => {
     );
   });
 
+  it("keeps paired-episode files in the TV library", () => {
+    const result = suggestedAliasPath(
+      "/downloads/SpongeBob SquarePants S01E04E05 Bubblestand - Ripped Pants.mkv",
+      libraries,
+    );
+    expect(result).toMatchObject({
+      kind: "episode",
+      title: "SpongeBob SquarePants",
+      season: 1,
+      episode: 4,
+      libraryId: 2,
+      libraryName: "TV",
+    });
+    expect(result?.aliasPath).toBe(
+      path.join(
+        "/media/TV Shows",
+        "SpongeBob SquarePants",
+        "Season 01",
+        "SpongeBob SquarePants S01E04E05 Bubblestand - Ripped Pants.mkv",
+      ),
+    );
+  });
+
   it("returns null when the matching library type is missing", () => {
     expect(
       suggestedAliasPath("/downloads/The.Office.S02E01.mkv", [libraries[0]]),
@@ -182,7 +205,45 @@ describe("AliasService automatic download promotion", () => {
     return file;
   }
 
-  it("links settled files, schedules one scan, and leaves active files as pending", async () => {
+  it("promotes paired-episode names to TV instead of Movies", async () => {
+    const now = Date.now() + 60_000;
+    const settledTime = new Date(now - DOWNLOAD_STABLE_MS - 5_000);
+    const episode = write(
+      "SpongeBob SquarePants S01E04E05 Bubblestand - Ripped Pants.mkv",
+    );
+    fs.utimesSync(episode, settledTime, settledTime);
+
+    const scheduleScan = vi.fn();
+    const scheduleFileImports = vi.fn();
+    const scanner = { scheduleScan, scheduleFileImports } as unknown as ScannerService;
+    const configManager = {
+      get: () => ({ downloads_dir: downloads }),
+    } as unknown as ConfigManager;
+    const service = new AliasService(configManager, scanner, async () => [
+      { id: 1, name: "Movies", type: "movies", path: movieLibrary },
+      { id: 2, name: "TV", type: "tv", path: tvLibrary },
+    ]);
+
+    const result = await service.importCompletedDownloads(now);
+
+    const alias = path.join(
+      tvLibrary,
+      "SpongeBob SquarePants",
+      "Season 01",
+      path.basename(episode),
+    );
+    expect(result).toMatchObject({
+      created: 1,
+      failed: [],
+      scannedLibraries: [2],
+      incomplete: 0,
+    });
+    expect(fs.realpathSync(alias)).toBe(fs.realpathSync(episode));
+    expect(fs.readdirSync(movieLibrary)).toEqual([]);
+    expect(scheduleFileImports).toHaveBeenCalledWith(2, [alias]);
+  });
+
+  it("links settled files, queues only the new imports, and leaves active files as pending", async () => {
     const now = Date.now() + 60_000;
     const settledTime = new Date(now - DOWNLOAD_STABLE_MS - 5_000);
     const activeTime = new Date(now - 2_000);
@@ -200,7 +261,8 @@ describe("AliasService automatic download promotion", () => {
     fs.utimesSync(active, activeTime, activeTime);
 
     const scheduleScan = vi.fn();
-    const scanner = { scheduleScan } as unknown as ScannerService;
+    const scheduleFileImports = vi.fn();
+    const scanner = { scheduleScan, scheduleFileImports } as unknown as ScannerService;
     const configManager = {
       get: () => ({ downloads_dir: downloads }),
     } as unknown as ConfigManager;
@@ -217,10 +279,10 @@ describe("AliasService automatic download promotion", () => {
       scannedLibraries: [2],
       incomplete: 2,
     });
-    expect(scheduleScan).toHaveBeenCalledTimes(1);
-    expect(scheduleScan).toHaveBeenCalledWith(2);
-
     const alias = path.join(tvLibrary, "The Office", "Season 02", path.basename(episode));
+    expect(scheduleScan).not.toHaveBeenCalled();
+    expect(scheduleFileImports).toHaveBeenCalledTimes(1);
+    expect(scheduleFileImports).toHaveBeenCalledWith(2, [alias]);
     expect(fs.realpathSync(alias)).toBe(fs.realpathSync(episode));
     expect(fs.existsSync(path.join(movieLibrary, "Dune (2021)", path.basename(movieWithMarker)))).toBe(false);
     expect(fs.existsSync(path.join(movieLibrary, "Arrival (2016)", path.basename(active)))).toBe(false);
@@ -233,6 +295,7 @@ describe("AliasService automatic download promotion", () => {
       alreadyAliased: 1,
       incomplete: 2,
     });
-    expect(scheduleScan).toHaveBeenCalledTimes(1);
+    expect(scheduleScan).not.toHaveBeenCalled();
+    expect(scheduleFileImports).toHaveBeenCalledTimes(1);
   });
 });

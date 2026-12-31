@@ -227,6 +227,27 @@ it.each([[420, false], [472, true], [-40, true]])(
   },
 );
 
+it("removes awaiting-room immediately when programmatic TV focus lands on a clipped item", () => {
+  const main = viewport(`<div data-tv-scroll-viewport data-tv-row data-tv-content-row data-tv-vertical data-tv-whole-list>
+    <button data-tv-item>First result</button>
+    <button data-tv-item>Second result</button>
+    <button data-tv-item>Third result</button>
+  </div>`);
+  const options = main.querySelector("[data-tv-whole-list]")!;
+  place(options, 0, 0, 500, 420);
+  place(options.children[0], 24, -40, 452, 160);
+  place(options.children[1], 24, 130, 452, 160);
+  place(options.children[2], 24, 300, 452, 160);
+
+  const stop = installTvWholeRows(main);
+  try {
+    const first = options.children[0] as HTMLElement;
+    expect(first.hasAttribute("data-tv-awaiting-room")).toBe(true);
+    first.focus();
+    expect(first.hasAttribute("data-tv-awaiting-room")).toBe(false);
+  } finally { stop(); }
+});
+
 it("uses the open menu's scroll edges rather than the page edges", () => {
   const main = viewport(`<aside data-tv-scroll-viewport><ul data-tv-whole-list><li></li><li></li><li></li></ul></aside>`);
   const menu = main.querySelector("aside")!;

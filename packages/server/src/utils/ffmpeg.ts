@@ -221,6 +221,17 @@ export async function checkFfmpegAvailable(): Promise<boolean> {
   }
 }
 
+export const FFPROBE_TIMEOUT_MS = 30_000;
+
+export function probeProcessOptions(signal?: AbortSignal) {
+  return {
+    timeout: FFPROBE_TIMEOUT_MS,
+    killSignal: "SIGKILL" as const,
+    maxBuffer: 8 * 1024 * 1024,
+    ...(signal ? { signal } : {}),
+  };
+}
+
 export async function probeFile(
   filePath: string,
   { includeChapters = false, signal }: { includeChapters?: boolean; signal?: AbortSignal } = {},
@@ -235,7 +246,7 @@ export async function probeFile(
       "-show_streams",
       ...(includeChapters ? ["-show_chapters"] : []),
       filePath,
-    ], signal ? { signal, timeout: 30_000, killSignal: "SIGKILL" } : {});
+    ], probeProcessOptions(signal));
 
     const data = JSON.parse(stdout) as {
       format?: { duration?: string; bit_rate?: string };
@@ -371,6 +382,7 @@ const pendingSessionStops = new Map<
   string,
   { timer: NodeJS.Timeout; session: HlsSession }
 >();
+const playlistRequestsInFlight = new Map<string, number>();
 
 export function readStartOffset(outputDir: string): number {
   try {
@@ -838,6 +850,9 @@ export function buildHlsTranscodeArgs(options: {
     hardwarePlan = null,
     burnSubtitle = null,
   } = options;
+  if (quality === "2160p" && !hardwarePlan) {
+    throw new Error("4K transcoding requires a 4K-capable hardware encoder");
+  }
   const preset = TRANSCODE_PRESETS[quality];
   const height = effectiveTranscodeHeight(quality, sourceHeight);
   const seekSeconds = startSeconds + (resume?.offsetSeconds ?? 0);
@@ -955,6 +970,7 @@ export async function startHlsTranscodeWithFallback(options: {
   timeoutMs?: number;
   minSegments?: number;
   allowHardware?: boolean;
+  requireHardware?: boolean;
   burnSubtitle?: BurnSubtitleInput | null;
 }, dependencies: {
   resolveHardwarePlan?: typeof resolveHardwareVideoEncoderPlan;
@@ -963,7 +979,7 @@ export async function startHlsTranscodeWithFallback(options: {
   stopSession?: typeof stopHlsSession;
   markFailed?: typeof markHardwareBackendFailed;
 } = {}): Promise<{
-  session: HlsSession;
+  session: HlsSession | null;
   ready: boolean;
   hardwareBackend: string | null;
   fallbackReason: string | null;
@@ -983,8 +999,10 @@ export async function startHlsTranscodeWithFallback(options: {
     timeoutMs = 90_000,
     minSegments = 2,
     allowHardware = true,
+    requireHardware: requestedRequireHardware,
     burnSubtitle = null,
   } = options;
+  const requireHardware = requestedRequireHardware ?? quality === "2160p";
   const height = effectiveTranscodeHeight(quality, sourceHeight);
   const preset = TRANSCODE_PRESETS[quality];
   const resolvePlan = dependencies.resolveHardwarePlan ?? resolveHardwareVideoEncoderPlan;
@@ -992,7 +1010,7 @@ export async function startHlsTranscodeWithFallback(options: {
   const waitForReady = dependencies.waitForReady ?? waitForFirstSegment;
   const stopSession = dependencies.stopSession ?? stopHlsSession;
   const markFailed = dependencies.markFailed ?? markHardwareBackendFailed;
-  const hardwarePlan = allowHardware && !resume
+  const hardwarePlan = (allowHardware || requireHardware) && (!resume || requireHardware)
     ? await resolvePlan({
         transcoding,
         codec: "h264",
@@ -1002,8 +1020,17 @@ export async function startHlsTranscodeWithFallback(options: {
         bufferSizeKbps: Number.parseInt(preset.bufsize, 10),
         segmentDuration,
         fast: quality === "2160p",
+        require4K: quality === "2160p",
       })
     : null;
+  if (requireHardware && !hardwarePlan) {
+    return {
+      session: null,
+      ready: false,
+      hardwareBackend: null,
+      fallbackReason: "4K transcoding requires a 4K-capable hardware encoder",
+    };
+  }
 
   const start = (plan: HardwareVideoEncoderPlan | null) => startTranscode(
     sessionId,
@@ -1038,10 +1065,18 @@ export async function startHlsTranscodeWithFallback(options: {
 
   const fallbackReason = hardwareFailureDetail(outputDir, session);
   markFailed(hardwarePlan.backend, fallbackReason);
+  stopSession(sessionId);
+  if (requireHardware) {
+    return {
+      session,
+      ready: false,
+      hardwareBackend: hardwarePlan.backend,
+      fallbackReason,
+    };
+  }
   console.warn(
     `Hardware ${hardwarePlan.backend} transcode failed for ${sessionId}; retrying with CPU: ${fallbackReason}`,
   );
-  stopSession(sessionId);
   session = start(null);
   transcodeSessionTracker.annotate(sessionId, {
     encoder: "libx264",
@@ -1638,6 +1673,24 @@ export function cancelScheduledHlsSessionStop(sessionId: string): void {
   pendingSessionStops.delete(sessionId);
 }
 
+/** Track an in-flight master-manifest request so a late close-stop cannot kill startup. */
+export function beginHlsPlaylistRequest(sessionId: string): void {
+  playlistRequestsInFlight.set(
+    sessionId,
+    (playlistRequestsInFlight.get(sessionId) ?? 0) + 1,
+  );
+}
+
+export function endHlsPlaylistRequest(sessionId: string): void {
+  const remaining = (playlistRequestsInFlight.get(sessionId) ?? 0) - 1;
+  if (remaining > 0) playlistRequestsInFlight.set(sessionId, remaining);
+  else playlistRequestsInFlight.delete(sessionId);
+}
+
+export function hasInFlightHlsPlaylistRequest(sessionId: string): boolean {
+  return (playlistRequestsInFlight.get(sessionId) ?? 0) > 0;
+}
+
 /** A scheduled close-stop only wins when no newer playlist access reclaimed it. */
 export function shouldCompletePlaybackCloseStop(
   current: HlsSession | undefined,
@@ -1667,14 +1720,23 @@ export function scheduleStopTranscodeSessionsForFile(
     const scheduledAt = Date.now();
     const existing = pendingSessionStops.get(sessionId);
     if (existing?.session === session) clearTimeout(existing.timer);
-    const timer = setTimeout(() => {
-      pendingSessionStops.delete(sessionId);
-      const current = activeSessions.get(sessionId);
-      if (!shouldCompletePlaybackCloseStop(current, session, scheduledAt)) return;
-      stopHlsSession(sessionId, "Playback closed");
-    }, graceMs);
-    timer.unref?.();
-    pendingSessionStops.set(sessionId, { timer, session });
+    const armTimer = (delayMs: number) => {
+      const timer = setTimeout(() => {
+        pendingSessionStops.delete(sessionId);
+        // A master request that is still waiting for its first segments has not
+        // touched the playlist yet. Keep yielding until it completes or fails.
+        if (hasInFlightHlsPlaylistRequest(sessionId)) {
+          armTimer(graceMs);
+          return;
+        }
+        const current = activeSessions.get(sessionId);
+        if (!shouldCompletePlaybackCloseStop(current, session, scheduledAt)) return;
+        stopHlsSession(sessionId, "Playback closed");
+      }, delayMs);
+      timer.unref?.();
+      pendingSessionStops.set(sessionId, { timer, session });
+    };
+    armTimer(graceMs);
   }
 }
 

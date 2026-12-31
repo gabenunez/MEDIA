@@ -127,7 +127,15 @@ describe("SubtitleSearchDialog TV fallback", () => {
       expect(container.textContent).toContain("Unverified");
       expect(container.textContent).toContain("Frame rate differs");
 
+      const scroller = container.querySelector<HTMLElement>(".tv-subtitle-search-results")!;
+      expect(scroller.hasAttribute("data-tv-scroll-viewport")).toBe(true);
+      expect(scroller.hasAttribute("data-tv-whole-list")).toBe(false);
+      const resultList = scroller.querySelector<HTMLElement>(".tv-subtitle-search-list")!;
+      expect(resultList.hasAttribute("data-tv-whole-list")).toBe(false);
+      expect(resultList.className).toContain("gap-1.5");
       const resultButtons = container.querySelectorAll<HTMLButtonElement>(".tv-subtitle-search-result");
+      expect(resultList.children).toHaveLength(2);
+      expect([...resultList.children]).toEqual([...resultButtons]);
       expect(resultButtons).toHaveLength(2);
       await vi.waitFor(() => {
         expect(mocks.focusTvItem).toHaveBeenCalledWith(resultButtons[0]);
@@ -209,6 +217,214 @@ describe("SubtitleSearchDialog TV fallback", () => {
       expect([...resultButtons()].every((button) => !button.disabled)).toBe(true);
       expect(scroller.scrollTop).toBe(0);
       expect(mocks.searchSubtitles).toHaveBeenCalledTimes(2);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("focuses and reveals results without waiting for animation frames", async () => {
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    mocks.searchSubtitles.mockResolvedValue({
+      results: weakResults,
+      context: {
+        title: "Dance Moms: A New Era",
+        type: "episode",
+        seasonNumber: 1,
+        episodeNumber: 7,
+      },
+    });
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(SubtitleSearchDialog, {
+          open: true,
+          onClose: vi.fn(),
+          fileId: 4589,
+          type: "episode",
+          opensubtitlesConfigured: true,
+          wyzieConfigured: true,
+          onDownloaded: vi.fn(),
+          tv: true,
+        }));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      await vi.waitFor(() => {
+        expect(container.querySelectorAll(".tv-subtitle-search-result")).toHaveLength(2);
+      });
+      const resultButtons = container.querySelectorAll<HTMLButtonElement>(
+        ".tv-subtitle-search-result",
+      );
+      expect(mocks.focusTvItem).toHaveBeenCalledWith(resultButtons[0]);
+      expect(container.querySelector<HTMLElement>(".tv-subtitle-search-results")?.scrollTop).toBe(0);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("uses the profile language for subtitle search by default", async () => {
+    mocks.searchSubtitles.mockResolvedValue({ results: weakResults });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(SubtitleSearchDialog, {
+          open: true,
+          onClose: vi.fn(),
+          fileId: 4588,
+          type: "episode",
+          opensubtitlesConfigured: true,
+          wyzieConfigured: true,
+          defaultLanguage: "pt-BR",
+          onDownloaded: vi.fn(),
+          tv: true,
+        }));
+        await Promise.resolve();
+      });
+      await vi.waitFor(() => {
+        expect(mocks.searchSubtitles).toHaveBeenCalledWith(4588, "episode", "pt");
+      });
+      const languageButton = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Subtitle language: Portuguese"]',
+      );
+      expect(languageButton).not.toBeNull();
+      expect(languageButton?.textContent).toContain("Portuguese");
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("searches immediately when the user selects another language on web", async () => {
+    mocks.searchSubtitles.mockResolvedValue({ results: weakResults });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(SubtitleSearchDialog, {
+          open: true,
+          onClose: vi.fn(),
+          fileId: 4588,
+          type: "episode",
+          opensubtitlesConfigured: true,
+          wyzieConfigured: true,
+          defaultLanguage: "en",
+          onDownloaded: vi.fn(),
+        }));
+        await Promise.resolve();
+      });
+      await vi.waitFor(() => {
+        expect(mocks.searchSubtitles).toHaveBeenCalledWith(4588, "episode", "en");
+      });
+      const select = container.querySelector<HTMLSelectElement>(
+        'select[aria-label="Subtitle language"]',
+      )!;
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLSelectElement.prototype,
+        "value",
+      )?.set;
+      await act(async () => {
+        setter?.call(select, "es");
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await vi.waitFor(() => {
+        expect(mocks.searchSubtitles).toHaveBeenLastCalledWith(4588, "episode", "es");
+      });
+      expect(select.selectedOptions[0]?.textContent).toBe("Spanish");
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("filters initial results to the selected language", async () => {
+    mocks.searchSubtitles.mockResolvedValue({
+      results: [
+        ...weakResults,
+        {
+          ...weakResults[0]!,
+          id: "french-option",
+          language: "fr",
+          release: "Option française",
+          fileName: "Option.francaise.srt",
+          downloadToken: "french-token",
+        },
+      ],
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(SubtitleSearchDialog, {
+          open: true,
+          onClose: vi.fn(),
+          fileId: 4588,
+          type: "episode",
+          opensubtitlesConfigured: true,
+          wyzieConfigured: true,
+          defaultLanguage: "en",
+          onDownloaded: vi.fn(),
+          tv: true,
+        }));
+        await Promise.resolve();
+      });
+      await vi.waitFor(() => {
+        expect(container.querySelectorAll(".tv-subtitle-search-result")).toHaveLength(2);
+      });
+      expect(container.textContent).not.toContain("Option française");
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("lets Android TV users choose a language with the D-pad picker", async () => {
+    mocks.searchSubtitles.mockResolvedValue({ results: weakResults });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(SubtitleSearchDialog, {
+          open: true,
+          onClose: vi.fn(),
+          fileId: 4588,
+          type: "episode",
+          opensubtitlesConfigured: true,
+          wyzieConfigured: true,
+          defaultLanguage: "en",
+          onDownloaded: vi.fn(),
+          tv: true,
+        }));
+        await Promise.resolve();
+      });
+      await vi.waitFor(() => {
+        expect(mocks.searchSubtitles).toHaveBeenCalledWith(4588, "episode", "en");
+      });
+
+      const trigger = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Subtitle language: English"]',
+      )!;
+      await act(async () => trigger.click());
+      const options = [
+        ...container.querySelectorAll<HTMLButtonElement>(".tv-subtitle-language-option"),
+      ];
+      expect(options).toHaveLength(31);
+      expect(options.find((option) => option.textContent?.trim() === "Spanish")).toBeDefined();
+
+      const spanish = options.find((option) => option.textContent?.trim() === "Spanish")!;
+      await act(async () => spanish.click());
+      await vi.waitFor(() => {
+        expect(mocks.searchSubtitles).toHaveBeenLastCalledWith(4588, "episode", "es");
+      });
+      expect(container.querySelector(
+        'button[aria-label="Subtitle language: Spanish"]',
+      )).not.toBeNull();
+      expect(container.querySelector(".tv-subtitle-language-grid")).toBeNull();
     } finally {
       await act(async () => root.unmount());
     }

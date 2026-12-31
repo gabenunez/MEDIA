@@ -17,19 +17,37 @@ export async function prefetchMediaPage(mediaId: number): Promise<Record<string,
   return media;
 }
 
-function readCachedMedia(mediaId: number | null) {
+function readCachedMedia(
+  mediaId: number | null,
+  currentProfileId?: number | null,
+) {
   if (mediaId == null) return null;
-  return (
-    peekApiCache<Record<string, unknown>>(`media:${mediaId}`, { allowStale: true }) ??
-    null
+  return usableMediaSeed(
+    peekApiCache<Record<string, unknown>>(`media:${mediaId}`, { allowStale: true }),
+    currentProfileId,
   );
+}
+
+function mediaProfileId(media: Record<string, unknown> | null | undefined): number | null {
+  return typeof media?.profileId === "number" ? media.profileId : null;
+}
+
+export function usableMediaSeed(
+  media: Record<string, unknown> | null | undefined,
+  currentProfileId?: number | null,
+): Record<string, unknown> | null {
+  if (!media) return null;
+  if (currentProfileId == null) return media;
+  return mediaProfileId(media) === currentProfileId ? media : null;
 }
 
 function readSeed(
   mediaId: number | null,
-  initialMedia?: Record<string, unknown> | null,
+  initialMedia: Record<string, unknown> | null | undefined,
+  currentProfileId?: number | null,
 ) {
-  return initialMedia ?? readCachedMedia(mediaId);
+  return usableMediaSeed(initialMedia, currentProfileId) ??
+    readCachedMedia(mediaId, currentProfileId);
 }
 
 export function useMediaPageData(
@@ -40,11 +58,8 @@ export function useMediaPageData(
   const slim = options?.slim ?? false;
   const validId = Number.isFinite(mediaId) ? mediaId : null;
   const profileContext = useOptionalProfiles();
-  const usableInitialMedia =
-    !profileContext || !profileContext.currentProfile || profileContext.currentProfile.id === 1
-      ? initialMedia
-      : null;
-  const seed = readSeed(validId, usableInitialMedia);
+  const currentProfileId = profileContext?.currentProfile?.id;
+  const seed = readSeed(validId, initialMedia, currentProfileId);
 
   const [snapshot, setSnapshot] = useState(() => ({
     mediaId: validId,
@@ -56,28 +71,24 @@ export function useMediaPageData(
   useEffect(() => {
     if (validId == null) return;
 
-    setSnapshot((prev) => {
-      if (prev.mediaId === validId) return prev;
-      const nextSeed = readSeed(validId, usableInitialMedia);
-      return {
-        mediaId: validId,
-        media: nextSeed,
-        related: [],
-        missing: false,
-      };
+    setSnapshot({
+      mediaId: validId,
+      media: readSeed(validId, initialMedia, currentProfileId),
+      related: [],
+      missing: false,
     });
-  }, [validId, usableInitialMedia]);
+  }, [currentProfileId, initialMedia, validId]);
 
   useEffect(() => {
     if (validId == null) return;
 
     // Seed the client cache from the SSR payload so the mount getMedia call is
     // a synchronous hit instead of a second /api/media round-trip.
-    const seed = readSeed(validId, usableInitialMedia);
+    const seed = readSeed(validId, initialMedia, currentProfileId);
     if (seed) seedApiCache(`media:${validId}`, seed, 60_000);
 
     let cancelled = false;
-    const hadSeed = Boolean(readSeed(validId, usableInitialMedia));
+    const hadSeed = Boolean(seed);
 
     void api
       .getMedia(validId, { slim })
@@ -114,12 +125,12 @@ export function useMediaPageData(
     return () => {
       cancelled = true;
     };
-  }, [validId, usableInitialMedia, slim]);
+  }, [currentProfileId, initialMedia, slim, validId]);
 
   const media =
     snapshot.mediaId === validId
-      ? snapshot.media ?? usableInitialMedia ?? readCachedMedia(validId)
-      : readSeed(validId, usableInitialMedia);
+      ? snapshot.media ?? readCachedMedia(validId, currentProfileId)
+      : readSeed(validId, initialMedia, currentProfileId);
 
   const related = snapshot.mediaId === validId ? snapshot.related : [];
 

@@ -50,6 +50,7 @@ export const TvPoster = memo(function TvPoster({
   const landscape = layout === "landscape";
   const linkHref = href ?? routes.media(item.id);
   const pending = item.pendingDownload;
+  const pendingDisplay = item.pendingDownloadDisplay;
   const onTv = useTvMode();
   const onTvHome = onTv && homeShelf;
   // Every card uses the larger cache tier on UHD so browser/WebView scaling
@@ -60,7 +61,10 @@ export const TvPoster = memo(function TvPoster({
   const showImage = Boolean(imageUrl && failedImageUrl !== imageUrl);
   const inGrid = layout === "grid";
   const useTitleMarquee = onTv || item.type === "movie";
-  const pendingDetail = pending ? pendingDownloadDetail(pending) : undefined;
+  const pendingDetail = pendingDisplay?.detail ??
+    (pending ? pendingDownloadDetail(pending) : undefined);
+  const pendingStateLabel = pendingDisplay?.stateLabel ??
+    (pending ? PENDING_DOWNLOAD_STATE_LABELS[pending.state] : undefined);
   const detail = pendingDetail ?? subtitle ?? (inGrid
     ? [item.year, item.type === "movie" ? "Movie" : "TV"].filter(Boolean).join(" · ")
     : undefined);
@@ -137,7 +141,7 @@ export const TvPoster = memo(function TvPoster({
           <div className="tv-pending-download-scrim" aria-hidden="true" />
           <span className="tv-pending-download-badge">
             <LoaderCircle className="size-3 motion-safe:animate-spin" aria-hidden="true" />
-            {PENDING_DOWNLOAD_STATE_LABELS[pending.state]}
+            {pendingStateLabel}
           </span>
           <span className="tv-pending-download-progress" aria-hidden="true">
             <span />
@@ -171,7 +175,7 @@ export const TvPoster = memo(function TvPoster({
     return (
       <div data-tv-poster-layout={layout} className={cn("tv-poster-tile shrink-0", className)}>
         <div
-          data-tv-pending-download={pending.id}
+          data-tv-pending-download={pendingDisplay?.id ?? pending.id}
           role="img"
           aria-label={accessibleName}
           className={cn("tv-pending-download block cursor-default", widthClass)}
