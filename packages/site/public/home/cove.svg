@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="mh-cove-sky" x2="0" y2="1"><stop stop-color="#17374b"/><stop offset=".8" stop-color="#8db6a3"/><stop offset="1" stop-color="#e2cc99"/></linearGradient>
+    <linearGradient id="mh-cove-sea" x2="0" y2="1"><stop stop-color="#5c9b90"/><stop offset="1" stop-color="#163c46"/></linearGradient>
+    <pattern id="mh-grain" width="23" height="19" patternUnits="userSpaceOnUse"><path d="M2 1h1M17 5h1M10 9h1M21 13h1M4 16h1" stroke="#fff" stroke-opacity=".19" stroke-width=".55"/><path d="M7 3h1M2 11h1M13 15h1M19 18h1" stroke="#02091a" stroke-opacity=".25" stroke-width=".8"/></pattern>
+  </defs>
+  <rect width="480" height="270" fill="url(#mh-cove-sky)"/>
+  <circle cx="282" cy="100" r="47" fill="#e9d9a8" opacity=".8"/>
+  <path d="m0 157 65-33 40 11 59-57 43 42 35-25 57 45 45-22 41 19 51-41 44 30v49H0Z" fill="#5e8e83"/>
+  <path d="m0 176 42-34 46-1 46 19 39-12 55 16 52-5 56 14 59-39 48-8 37 26v48H0Z" fill="#366863"/>
+  <path d="M0 173q91 8 158 2t138 4q104 4 184-12v103H0Z" fill="url(#mh-cove-sea)"/>
+  <path d="M78 189h130m35 9h98m-153 11h129m-238 9h75m131 14h139m-305 9h123m-72 12h80" opacity=".4" stroke="#bdd0a2" stroke-width="1.4"/>
+  <path d="m0 190 43 17 31 33 45 30H0Zm480-13-58 13-42 25-41 55h141Z" fill="#173d3e"/>
+  <path d="M0 224l49 21 20 25H0Zm480-19-38 16-51 49h89Z" fill="#102c34"/>
+  <path d="M302 218h37l-7 6h-23Z" fill="#193644"/><path d="M320 196v21h-15Z" fill="#f1d5a4"/>
+  <rect width="480" height="270" fill="url(#mh-grain)" opacity=".7"/>
+</svg>
