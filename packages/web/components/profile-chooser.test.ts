@@ -28,6 +28,7 @@ const fixture = vi.hoisted(() => {
   return {
     isTv: true,
     profiles: [main, maya],
+    baseProfiles: [main, maya],
     currentProfile: main,
     router: { push: vi.fn(), replace: vi.fn() },
     switchProfile: vi.fn().mockResolvedValue(undefined),
@@ -59,7 +60,8 @@ afterEach(() => {
   fixture.switchProfile.mockClear();
   fixture.getHome.mockClear();
   fixture.order = [];
-  fixture.currentProfile = fixture.profiles[0];
+  fixture.profiles = fixture.baseProfiles;
+  fixture.currentProfile = fixture.baseProfiles[0];
 });
 
 describe("ProfileChooser", () => {
@@ -77,6 +79,44 @@ describe("ProfileChooser", () => {
       expect(container.textContent).not.toContain("OK to switch");
       expect(container.textContent).not.toContain("Back to close");
       expect(container.textContent).not.toContain("Moving focus doesn't switch profiles");
+      const chooser = container.querySelector("[data-profile-chooser]");
+      expect(chooser?.hasAttribute("data-tv-scroll-viewport")).toBe(isTv);
+      expect(chooser?.classList.contains("!overflow-y-auto")).toBe(isTv);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+
+  it("sizes TV profile cards to share a row and keeps wrapped rows scrollable", async () => {
+    fixture.isTv = true;
+    fixture.profiles = Array.from({ length: 5 }, (_, index) => ({
+      ...fixture.baseProfiles[0],
+      id: index + 1,
+      name: `Profile ${index + 1}`,
+    }));
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(createElement(ProfileChooser, { mode: "page", insideTvShell: true }));
+      });
+      const chooser = container.querySelector<HTMLElement>("[data-profile-chooser]");
+      const grid = container.querySelector<HTMLElement>("[data-profile-grid]");
+      const profileButtons = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Profile "]')];
+      const addButton = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Add profile"));
+
+      expect(chooser?.hasAttribute("data-tv-scroll-viewport")).toBe(true);
+      expect(grid?.classList.contains("max-w-none")).toBe(true);
+      expect(profileButtons).toHaveLength(5);
+      profileButtons.forEach((button) => {
+        expect(button.classList.contains("flex-[1_1_8rem]")).toBe(true);
+        expect(button.classList.contains("min-w-[8rem]")).toBe(true);
+        expect(button.classList.contains("max-w-[13rem]")).toBe(true);
+      });
+      expect(addButton?.classList.contains("flex-[1_1_8rem]")).toBe(true);
+      expect(addButton?.classList.contains("max-w-[9.5rem]")).toBe(true);
     } finally {
       await act(async () => root.unmount());
       container.remove();
