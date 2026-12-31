@@ -32,7 +32,10 @@ class PairingRelayCryptoTest {
             val code = PairingRelayCrypto.generatePairingCode()
             assertEquals(4, code.length)
             assertEquals(true, Regex("^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$").matches(code))
+            assertEquals(true, PairingRelayCrypto.isValidPairingCode(code))
+            assertEquals(code, PairingRelayCrypto.formatPairingCode(code))
         }
+        assertEquals(false, PairingRelayCrypto.isValidPairingCode("K7M"))
     }
 
     @Test

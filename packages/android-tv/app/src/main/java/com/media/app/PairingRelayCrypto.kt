@@ -111,11 +111,17 @@ internal object PairingRelayCrypto {
     }
 
     const val PAIRING_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    const val PAIRING_CODE_LENGTH = 4
+    private val PAIRING_CODE_PATTERN = Regex("^[$PAIRING_CODE_ALPHABET]{$PAIRING_CODE_LENGTH}$")
 
     /** One fixed four-character alphanumeric code for the lifetime of a TV setup screen. */
-    fun generatePairingCode(): String = buildString(4) {
-        repeat(4) { append(PAIRING_CODE_ALPHABET[random.nextInt(PAIRING_CODE_ALPHABET.length)]) }
+    fun generatePairingCode(): String = buildString(PAIRING_CODE_LENGTH) {
+        repeat(PAIRING_CODE_LENGTH) { append(PAIRING_CODE_ALPHABET[random.nextInt(PAIRING_CODE_ALPHABET.length)]) }
     }
+
+    fun isValidPairingCode(code: String): Boolean = PAIRING_CODE_PATTERN.matches(code)
+
+    fun formatPairingCode(code: String): String = if (isValidPairingCode(code)) code else ""
 
     fun publicKeyFromCoordinates(x: String?, y: String?): PublicKey? {
         val xBytes = PairingBase64Url.decodeExact(x, 32) ?: return null
