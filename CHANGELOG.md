@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.8-beta.18 - 2026-12-31
+
+> **Beta release.** Android TV subtitle search now shows and selects results immediately when they arrive, without needing another D-pad press.
+
+### TV subtitle search
+
+- TV subtitle results now scroll to the top and focus the first available option as soon as the response renders, even when the WebView has not produced another animation frame.
+- Removed a duplicate menu focus handoff that could leave results waiting for remote input before becoming ready.
+- Added regression coverage for result focus and scroll position with animation frames disabled.
+
+No Android TV app update is required. Android TV app **1.5.63** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.8-beta.18`.
+
 ## 1.1.8-beta.17 - 2026-12-31
 
 > **Beta release.** Server restarts now recover cleanly even when a previous slot left an incomplete lock behind.
