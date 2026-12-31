@@ -2,6 +2,24 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.9 - 2026-12-31
+
+MEDIA! 1.1.9 restores QR setup on Google Play Android TV builds, adds encrypted pairing at projectmedia.app/link, and brings the full MEDIA! launcher icon to Android TV app 1.5.66.
+
+### Android TV setup
+
+- Android TV app **1.5.66** (version code 82) shows the QR setup card in Play builds again. The TV generates a one-use pairing ID, an ephemeral P-256 key pair, and a fixed four-character code, with the pairing secret kept in the QR URL fragment.
+- The phone opens projectmedia.app/link, confirms the four-character code, and encrypts the server address and optional password with P-256 ECDH and AES-256-GCM for that TV. The site stores only opaque ciphertext in private Vercel Blob storage, deletes each message after delivery, and falls back to a one-day expiry.
+- Play builds continue to require HTTPS server addresses and keep cleartext traffic disabled. Sideload builds keep LAN HTTP pairing. Older `/pair` links redirect to `/link`.
+- Android TV app **1.5.65** also restores the full MEDIA! launcher icon and vector mark across density assets.
+
+### Documentation and privacy
+
+- The privacy policy, docs, README, and install page describe the encrypted pairing relay, private ciphertext storage, and HTTPS-only Play setup.
+- Added an Android TV pairing FAQ and refreshed Android TV quality and Play readiness notes for version 1.5.66.
+
+Update MEDIA! from **Settings → System → Updates**, or use `ghcr.io/gabenunez/media:v1.1.9` for Docker and keep your existing data and configuration mounts. Android TV app **1.5.66** is the matching TV build for encrypted QR setup on Play and LAN pairing on sideload builds.
+
 ## 1.1.8 - 2026-12-31
 
 MEDIA! 1.1.8 brings the full 1.1.8 beta line to stable, with Android TV app 1.5.64, native bitmap subtitles, steadier 4K playback, immediate subtitle search results, profile default languages, safer profile boundaries, and more resilient downloads, scans, and server updates.
