@@ -9,7 +9,7 @@
   <a href="https://github.com/gabenunez/MEDIA/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabenunez/MEDIA/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
 </p>
 
-> **Stable:** [MEDIA! 1.1.8](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.8). Beta builds are on [GitHub Releases](https://github.com/gabenunez/MEDIA/releases).
+> **Stable:** [MEDIA! 1.1.9](https://github.com/gabenunez/MEDIA/releases/tag/v1.1.9). Beta builds are on [GitHub Releases](https://github.com/gabenunez/MEDIA/releases).
 
 MEDIA! is a free, self-hosted media server for the movies and TV you already own. Stream from a browser or Android TV without a subscription or cloud account.
 

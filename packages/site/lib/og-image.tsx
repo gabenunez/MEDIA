@@ -345,9 +345,9 @@ function PlexVisual() {
 
 function ChangelogVisual() {
   const releases = [
-    { version: "v1.1.8", label: "TV playback, search, and profiles", color: colors.lime },
-    { version: "v1.1.7", label: "TV playback + subtitle search", color: colors.cyanSoft },
-    { version: "v1.1.6", label: "Deeper 4K buffer on Android TV", color: colors.cyan }
+    { version: "v1.1.9", label: "Encrypted QR TV pairing", color: colors.lime },
+    { version: "v1.1.8", label: "TV playback, search, and profiles", color: colors.cyanSoft },
+    { version: "v1.1.7", label: "TV playback + subtitle search", color: colors.cyan }
   ];
   return (
     <Panel height={348}>
