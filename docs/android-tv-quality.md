@@ -8,7 +8,7 @@ The release target is **Tier 3 — TV Ready**, which is the submission baseline.
 
 | Criteria | Compliance evidence |
 | --- | --- |
-| TV-LM, TV-LB, TV-BN | The adaptive launcher icon appears in Android TV Launcher and uses a centered vector M! within the circular safe zone for both full-color and themed icons. Legacy density assets use the same mark. The in-app launcher banner has density assets from 160×90 through 640×360, including the required 320×180 xhdpi banner, and contains the MEDIA! name. |
+| TV-LM, TV-LB, TV-BN | The adaptive launcher icon appears in Android TV Launcher and uses the official vector MEDIA! wordmark within the circular safe zone for both full-color and themed icons. Legacy density assets use the same artwork. The in-app launcher banner has density assets from 160×90 through 640×360, including the required 320×180 xhdpi banner, and contains the MEDIA! name. |
 | TV-LS, TV-LO, TV-OV, TV-TR | Both activities are landscape-only, opaque, and full-screen. Emulator runs reached setup and Home without crashes; TV layout regressions check 5% safe areas and whole controls at 720p and 1080p. |
 | TV-DP, TV-DM, TV-DB | D-pad controls reach setup, Home, menus, playback, and settings without a Menu key. Back unwinds menus, returns to Home, then exits to the TV launcher. |
 | TV-PS, TV-ML, TV-MT | `minSdk=21` is below the API 31 ceiling. `SetupActivity` declares `ACTION_MAIN` + `LEANBACK_LAUNCHER`. The manifest declares Leanback and makes touch, telephony, camera, Bluetooth, NFC, GPS, microphone, and generic sensor hardware optional. |
