@@ -232,7 +232,7 @@ export function PairPageClient() {
   }
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} pairing-page`}>
       <div className={styles.glow} aria-hidden="true" />
       <section className={`${styles.card}${compactCard ? ` ${styles.cardCompact}` : ""}`} aria-labelledby="pair-heading">
         <div className={styles.brandRow}>
