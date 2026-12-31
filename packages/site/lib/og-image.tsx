@@ -53,29 +53,25 @@ async function loadFonts() {
 
 const colors = {
   text: "#f4f1e8",
-  muted: "#a8b6b4",
-  cyan: "#2fffe5",
+  muted: "#bcc9d5",
+  cyan: "#50f9e1",
   cyanSoft: "#9ff5e9",
   lime: "#d9ff5c",
-  line: "rgba(210, 239, 234, 0.13)",
+  line: "#2a3548",
 };
 
-function Brand() {
+let wordmarkPromise: Promise<string> | undefined;
+
+function loadWordmark() {
+  wordmarkPromise ??= readFile(path.join(process.cwd(), "public", "media-logo.svg"))
+    .then((svg) => `data:image/svg+xml;base64,${svg.toString("base64")}`);
+  return wordmarkPromise;
+}
+
+function Brand({ wordmark }: { wordmark: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          fontSize: 44,
-          fontWeight: 900,
-          letterSpacing: -2.2,
-          lineHeight: 1,
-          color: colors.cyan,
-        }}
-      >
-        MEDIA<span style={{ color: colors.lime }}>!</span>
-      </div>
+      <img src={wordmark} alt="MEDIA!" width={175} height={40} />
       {IS_BETA ? (
         <div
           style={{
@@ -108,8 +104,8 @@ function Panel({ children, height }: { children: ReactNode; height: number }) {
         height,
         borderRadius: 32,
         overflow: "hidden",
-        background: "linear-gradient(150deg, #102827 0%, #0b1718 58%, #071011 100%)",
-        border: "1px solid rgba(47, 255, 229, 0.26)",
+        background: "linear-gradient(150deg, #1a2638 0%, #111925 58%, #0a0e17 100%)",
+        border: `1px solid ${colors.line}`,
         boxShadow: "0 30px 70px rgba(0, 0, 0, 0.42)",
       }}
     >
@@ -127,7 +123,7 @@ function HomeVisual() {
           display: "flex",
           height: 168,
           overflow: "hidden",
-          background: "linear-gradient(135deg, #173f3c 0%, #0f2b2a 48%, #0b191a 100%)",
+          background: "linear-gradient(135deg, #2d4165 0%, #172337 48%, #111925 100%)",
         }}
       >
         <div
@@ -490,7 +486,7 @@ export async function createOgImage({
   description,
   visual,
 }: OgImageOptions) {
-  const fonts = await loadFonts();
+  const [fonts, wordmark] = await Promise.all([loadFonts(), loadWordmark()]);
   return new ImageResponse(
     (
       <div
@@ -503,13 +499,13 @@ export async function createOgImage({
           padding: "52px 60px 54px",
           overflow: "hidden",
           background:
-            "radial-gradient(circle at 78% 48%, rgba(47, 255, 229, 0.16) 0%, rgba(47, 255, 229, 0) 40%), linear-gradient(135deg, #071011 0%, #050a0b 58%, #061011 100%)",
+            "radial-gradient(ellipse at 65% 0%, #1d2a47 0%, rgba(29, 42, 71, 0) 78%), #0a0e17",
           color: colors.text,
           fontFamily: "Inter",
         }}
       >
         <div style={{ display: "flex", alignItems: "center" }}>
-          <Brand />
+          <Brand wordmark={wordmark} />
         </div>
 
         <div

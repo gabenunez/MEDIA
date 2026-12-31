@@ -44,10 +44,7 @@ export default async function HomePage() {
       <JsonLd data={softwareApplicationSchema(stable)} />
       <div className="container">
         <section className={styles.hero} aria-labelledby="home-title">
-          <p className={`eyebrow ${styles.heroEyebrow}`}>
-            <span aria-hidden="true" /> Free, self-hosted media server
-          </p>
-          <h1 id="home-title">From folders{" "}<br />to <em>movie night.</em></h1>
+          <h1 id="home-title">From folders{" "}<br />to <em className="title-accent">movie night.</em></h1>
           <p className={styles.lead}>
             Point MEDIA! at your movies and shows. It organizes your library so you can watch on Android TV or in a browser.
           </p>

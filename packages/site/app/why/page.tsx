@@ -1,5 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Code2, HeartHandshake, MonitorPlay, ShieldCheck, Sparkles, Wallet } from "lucide-react";
+import { PageIntro } from "@/components/page-intro";
 import { IS_BETA } from "@/lib/content";
 
 export const metadata = {
@@ -17,8 +19,8 @@ const principles = [
   },
   {
     icon: MonitorPlay,
-    title: "A good UI is not a premium feature",
-    body: "The Android TV and web experiences share one intentional design system, from D-pad focus and media pages to scanning, downloads, and settings.",
+    title: "Built for the couch and the browser",
+    body: "Use a remote on Android TV or a browser on your phone or computer, with the same library and watch progress.",
   },
   {
     icon: ShieldCheck,
@@ -44,14 +46,16 @@ const principles = [
 
 export default function WhyPage() {
   return (
-    <div className="container guide guide-narrow">
-      <header className="page-heading">
-        <p className="eyebrow">{IS_BETA ? "Open beta · Why MEDIA! exists" : "Why MEDIA! exists"}</p>
-        <h1>A movie night should not come with a subscription.</h1>
-        <p>
-          MEDIA! started because Plex was becoming out of reach. We wanted a solid alternative that stayed completely free, looked good on the biggest screen in the house, and respected the library we had already built.
-        </p>
-      </header>
+    <div className="container guide">
+      <PageIntro
+        eyebrow={IS_BETA ? "Open beta · Why MEDIA!" : "Why MEDIA!"}
+        title={<>Movie night, <em className="title-accent">on your terms.</em></>}
+        description="A free media server that feels at home on the biggest screen in the house. Your files, your folders, and no subscription."
+        visual={<Image src="/home/cove.svg" alt="" width={480} height={270} />}
+      >
+        <Link className="button button-primary" href="/install/">Install MEDIA! <ArrowRight aria-hidden="true" /></Link>
+        <Link className="text-link" href="/plex/">Switch from Plex</Link>
+      </PageIntro>
 
       <section className="origin-story prose" aria-labelledby="origin-title">
         <h2 id="origin-title">Built for the library you already own</h2>
@@ -67,12 +71,7 @@ export default function WhyPage() {
       </section>
 
       <section className="principles-section" aria-labelledby="principles-title">
-        <div className="section-heading-row">
-          <div>
-            <p className="eyebrow">What we optimize for</p>
-            <h2 id="principles-title">Six principles behind MEDIA!</h2>
-          </div>
-        </div>
+        <div className="section-heading-row"><h2 id="principles-title">What matters to us</h2></div>
         <div className="principles-grid">
           {principles.map(({ icon: Icon, title, body }) => (
             <article className="principle-card" key={title}>

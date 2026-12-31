@@ -56,7 +56,7 @@ export function ChangelogExplorer({ releases }: { releases: ChangelogRelease[] }
                 v{release.version}
                 {release.isBeta ? <span className="beta-label">Beta</span> : null}
                 {release === releases[0] && (
-                  <span className="latest-label">{release.isBeta ? "Latest beta" : "Latest"}</span>
+                  <span className="latest-label">Latest</span>
                 )}
               </span>
               <time dateTime={release.date}>{release.date}</time>

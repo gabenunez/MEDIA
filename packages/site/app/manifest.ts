@@ -12,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
       : "Self-hosted movies and TV.",
     start_url: "/",
     display: "standalone",
-    background_color: "#071011",
-    theme_color: "#071011",
+    background_color: "#0a0e17",
+    theme_color: "#0a0e17",
     icons: [
       { src: "/app-icon.png", sizes: "512x512", type: "image/png", purpose: "any" },
     ],
