@@ -2,6 +2,34 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.10 - 2026-12-31
+
+MEDIA! 1.1.10 brings the full 1.1.10 beta line to stable, with TV-native profile sign-up, playback that rides through brief interruptions, Owner-only updates, instant dashboard skeletons, and a refreshed website.
+
+### Android TV profiles
+
+- Android TV can create the first Owner profile and add Adult or Kids profiles with a D-pad friendly form, including optional PINs and current-profile PIN confirmation when required. Creating a profile selects it and opens Home, and successful PIN unlocks always route to Home.
+- Four profiles plus **Add profile** fit on one row across TV widths. Additional profiles wrap into whole rows, and D-pad focus scrolls the chooser so every profile stays reachable.
+- Returning focus to the episode list or season picker restores the TV page to the top, keeping the **Episodes** heading and season picker visible with the list.
+
+### Playback and connection recovery
+
+- During playback, the TV keeps the watch view mounted while buffered media remains. The reconnect overlay waits until the buffer drops below 0.25 seconds, so playback continues uninterrupted if the server returns first.
+- Automatic reconnect probes continue during an outage. If the buffer runs out first, the existing **Try again** and **Server settings** recovery flow appears.
+- Buffer-hold state clears on playback errors, completion, stream restarts, and watch exit so stale state cannot suppress recovery controls.
+
+### Updates and loading
+
+- Update notifications, update checks, progress, failure dismissal, beta channel selection, and in-app upgrades are limited to the server Owner. Other profiles receive no update controls, and the server rejects update requests with HTTP 403.
+- Dashboard refreshes show route-specific loading skeletons from the first paint, while authentication and profile checks load in parallel. Real catalog content stays gated until both checks complete.
+
+### Phone pairing and website
+
+- projectmedia.app/link accepts the four-character code manually when the QR camera is unavailable, fits the full pairing flow on narrow phones, and centers the card within Safari's visible viewport.
+- The public website has a refreshed homepage and projector opening, an updated MEDIA! wordmark and app icon, and updated docs, FAQ, privacy, and install pages for encrypted Android TV pairing.
+
+Update MEDIA! from **Settings → System → Updates**, or use `ghcr.io/gabenunez/media:v1.1.10` for Docker and keep your existing data and configuration mounts. Android TV app **1.5.66** remains the matching TV build.
+
 ## 1.1.10-beta.5 - 2026-12-31
 
 > **Beta release.** Dashboard refreshes now show their loading skeletons immediately instead of an empty screen.

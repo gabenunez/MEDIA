@@ -87,7 +87,7 @@ staged blue/green updater for zero-downtime promotion.
 Pin a specific version instead of `latest` for reproducible deploys:
 
 ```yaml
-image: ghcr.io/gabenunez/media:v1.1.9
+image: ghcr.io/gabenunez/media:v1.1.10
 ```
 
 ---
