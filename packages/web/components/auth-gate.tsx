@@ -26,6 +26,7 @@ import {
 import { isTvClient, isTvUserAgent } from "@/lib/tv-mode-detect";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { useServerConnectionState } from "@/components/tv/tv-server-connection";
+import { shouldShowServerOutage } from "@/lib/server-connection";
 import {
   focusFirstContentItem,
   focusFirstHomeVideoItem,
@@ -36,6 +37,7 @@ import { tvFocusRingClassName } from "@/components/tv/tv-focus-link";
 import { TvSpatialNav } from "@/components/tv/tv-spatial-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AppLoadingScreen } from "@/lib/route-loading";
 import { cn } from "@/lib/utils";
 
 type AuthState = {
@@ -110,8 +112,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Keep the library out of the tree until auth is resolved and unlocked.
   // Rendering it under the gate (or visibility:hidden) is what leaked posters
   // before login — and hiding it with CSS is what previously broke TV images.
-  const serverUnreachable = serverConnection.status === "unreachable";
-  const allowContent = !loading && !locked && !serverUnreachable;
+  const serverOutage = shouldShowServerOutage(serverConnection);
+  const allowContent = !loading && !locked && !serverOutage;
 
   // After unlock, LoginGate unmounts and the browser drops focus on the first
   // tabbable (sidebar Home). Put focus back on the main content for TV.
@@ -152,13 +154,7 @@ export function useAuth() {
 }
 
 function AuthSplash() {
-  return (
-    <div
-      className="fixed inset-0 z-[200] bg-background"
-      role="status"
-      aria-label="Loading"
-    />
-  );
+  return <AppLoadingScreen />;
 }
 
 function LoginGate({

@@ -31,6 +31,8 @@ import {
 } from "@media-app/shared";
 import { api, type AppSettings, type PlexImportPreview } from "@/lib/api";
 import { useAuth } from "@/components/auth-gate";
+import { useProfiles } from "@/components/profile-provider";
+import { isServerOwner } from "@/lib/profile-owner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -81,6 +83,8 @@ export function SettingsClient({
   initialTab?: SettingsStudioTabId;
 }) {
   const { logout, refresh: refreshAuth } = useAuth();
+  const { currentProfile } = useProfiles();
+  const isOwner = isServerOwner(currentProfile);
   const browserPathname = useBrowserPathname();
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -107,6 +111,9 @@ export function SettingsClient({
   const plexPreviewRequested = useRef(false);
   const [activeStudioTab, setActiveStudioTab] = useState<SettingsStudioTabId>(initialTab);
   const [pendingStudioJump, setPendingStudioJump] = useState<string | null>(null);
+  const visibleSettingsSections = isOwner
+    ? SETTINGS_STUDIO_SECTIONS
+    : SETTINGS_STUDIO_SECTIONS.filter((section) => section.id !== "updates");
 
   const loadSettings = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
@@ -150,24 +157,27 @@ export function SettingsClient({
       const hash = window.location.hash;
       const sectionId = hash.replace(/^#/, "");
       const section = settingsStudioSection(sectionId);
+      const accessibleSection = section && (isOwner || section.id !== "updates")
+        ? section
+        : null;
       const nextTab =
         settingsStudioTabForHash(hash) ??
         settingsStudioTabForPath(browserPathname) ??
         initialTab;
       setActiveStudioTab(nextTab);
-      const canonicalPath = section
-        ? routes.settingsSection(section.id)
+      const canonicalPath = accessibleSection
+        ? routes.settingsSection(accessibleSection.id)
         : routes.settingsTab(nextTab);
       const canonicalUrl = withBasePath(canonicalPath);
       if (`${window.location.pathname}${window.location.hash}` !== canonicalUrl) {
         window.history.replaceState(window.history.state, "", canonicalUrl);
       }
-      setPendingStudioJump(section ? section.id : null);
+      setPendingStudioJump(accessibleSection ? accessibleSection.id : null);
     };
     syncStudioFromLocation();
     window.addEventListener("hashchange", syncStudioFromLocation);
     return () => window.removeEventListener("hashchange", syncStudioFromLocation);
-  }, [browserPathname, initialTab]);
+  }, [browserPathname, initialTab, isOwner]);
 
   useEffect(() => {
     if (!pendingStudioJump) return;
@@ -362,6 +372,9 @@ export function SettingsClient({
       : "Optional";
   const activeStudioMeta =
     SETTINGS_STUDIO_TABS.find((tab) => tab.id === activeStudioTab) ?? SETTINGS_STUDIO_TABS[0];
+  const activeStudioDescription = activeStudioMeta.id === "system" && !isOwner
+    ? "Password protection and the health of your MEDIA! server."
+    : activeStudioMeta.description;
   useDocumentTitle(`${activeStudioMeta.label} settings`);
 
   function navigateStudio(path: string) {
@@ -470,7 +483,7 @@ export function SettingsClient({
             <option value="">Jump to setting</option>
             {SETTINGS_STUDIO_TABS.map((tab) => (
               <optgroup key={tab.id} label={tab.label}>
-                {SETTINGS_STUDIO_SECTIONS.filter((section) => section.tab === tab.id).map((section) => (
+                {visibleSettingsSections.filter((section) => section.tab === tab.id).map((section) => (
                   <option key={section.id} value={section.id}>
                     {section.label}
                   </option>
@@ -490,7 +503,7 @@ export function SettingsClient({
           {activeStudioMeta.label}
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          {activeStudioMeta.description}
+          {activeStudioDescription}
         </p>
       </div>
 
@@ -906,9 +919,11 @@ export function SettingsClient({
       >
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.48fr)_minmax(300px,0.8fr)]">
           <div className="min-w-0 space-y-4">
-            <div id="updates" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
-              {initialLoad ? <SettingsStudioLoadingCard lines={3} /> : <UpdateManager />}
-            </div>
+            {isOwner ? (
+              <div id="updates" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
+                {initialLoad ? <SettingsStudioLoadingCard lines={3} /> : <UpdateManager />}
+              </div>
+            ) : null}
             <div id="password" tabIndex={-1} className="settings-studio-jump-target focus:outline-none">
               <SettingsSection
                 icon={Lock}

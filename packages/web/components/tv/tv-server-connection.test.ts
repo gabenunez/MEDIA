@@ -32,6 +32,7 @@ vi.mock("@/lib/tv-boot-ready", () => ({
 }));
 
 import {
+  reportPlaybackBufferAhead,
   reportServerReachable,
   reportServerUnreachable,
   resetServerConnectionState,
@@ -111,6 +112,54 @@ describe("TV server connection overlay", () => {
       await act(async () => serverSettings!.click());
       expect(mocks.openAccountMenu).toHaveBeenCalledOnce();
     } finally {
+      await cleanup();
+    }
+  });
+
+  it("keeps the outage page hidden until native playback buffer drains", async () => {
+    reportPlaybackBufferAhead(8);
+    reportServerUnreachable("api");
+    const { container, cleanup } = await renderConnectionOverlay();
+    try {
+      await act(async () => {
+        vi.advanceTimersByTime(20);
+      });
+      expect(container.querySelector("[data-tv-connection-overlay]")).toBeNull();
+      expect(mocks.raiseNativeWebOverlay).not.toHaveBeenCalled();
+
+      await act(async () => {
+        reportPlaybackBufferAhead(0);
+        await Promise.resolve();
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(20);
+      });
+      expect(container.querySelector("[data-tv-connection-overlay]")).toBeTruthy();
+      expect(mocks.raiseNativeWebOverlay).toHaveBeenCalledOnce();
+    } finally {
+      reportPlaybackBufferAhead(0);
+      await cleanup();
+    }
+  });
+
+  it("never shows the outage page when buffered playback outlasts a brief disconnect", async () => {
+    reportPlaybackBufferAhead(8);
+    reportServerUnreachable("api");
+    mocks.getAuthStatus.mockImplementation(async () => {
+      reportServerReachable();
+      return { required: false, authenticated: true };
+    });
+    const { container, cleanup } = await renderConnectionOverlay();
+    try {
+      await act(async () => {
+        vi.advanceTimersByTime(1_600);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(container.querySelector("[data-tv-connection-overlay]")).toBeNull();
+      expect(mocks.raiseNativeWebOverlay).not.toHaveBeenCalled();
+    } finally {
+      reportPlaybackBufferAhead(0);
       await cleanup();
     }
   });

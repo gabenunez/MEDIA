@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   loading: false,
   openModal: vi.fn(),
   getHome: vi.fn(),
+  currentProfile: { id: 1 } as { id: number },
 }));
 
 vi.mock("@/components/update-status-provider", () => ({
@@ -20,6 +21,9 @@ vi.mock("@/components/update-status-provider", () => ({
 }));
 vi.mock("@/lib/api", () => ({
   api: { getHome: state.getHome },
+}));
+vi.mock("@/components/profile-provider", () => ({
+  useProfiles: () => ({ currentProfile: state.currentProfile }),
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -89,6 +93,7 @@ describe("AppNotifications", () => {
     state.loading = false;
     state.openModal.mockReset();
     state.getHome.mockReset();
+    state.currentProfile = { id: 1 };
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   });
 
@@ -156,6 +161,27 @@ describe("AppNotifications", () => {
       baseStatus,
     );
     expect(container.querySelector("[data-app-notifications-trigger]")).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("does not show server update notifications to non-owner profiles", async () => {
+    state.currentProfile = { id: 2 };
+    const { container, root } = await renderNotifications(
+      { ...contentHome, tmdbConfigured: true },
+      updateReady,
+    );
+    expect(container.querySelector("[data-app-notifications-trigger]")).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("keeps setup tasks for non-owner adults without adding server update tasks", async () => {
+    state.currentProfile = { id: 2 };
+    const { container, root } = await renderNotifications(contentHome, updateReady);
+    const trigger = container.querySelector<HTMLButtonElement>("[data-app-notifications-trigger]");
+    expect(trigger?.getAttribute("aria-label")).toBe("Up next: 1 active task");
+    await act(async () => trigger?.click());
+    expect(container.querySelector('[data-notification-task="update"]')).toBeNull();
+    expect(container.querySelector('[data-notification-task="tmdb"]')).toBeTruthy();
     await act(async () => root.unmount());
   });
 });

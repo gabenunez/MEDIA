@@ -77,7 +77,8 @@ docker compose up -d
 
 Your config, database, watch history, and artwork are in the `/config` and
 `/data` volumes, so they carry over untouched. The in-app updater is disabled
-inside containers and **Settings → System → Updates** keeps this command visible instead.
+inside containers; the Owner profile can view the pull and recreate command in
+**Settings → System → Updates** instead.
 
 Docker Compose replaces the container, so expect a brief connection gap while
 the new container starts. Native Linux/systemd and source installs use the

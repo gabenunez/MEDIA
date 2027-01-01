@@ -4,9 +4,11 @@ import {
   isServerUnreachableError,
   isTemporaryUnavailableStatus,
   nextServerRetryDelayMs,
+  reportPlaybackBufferAhead,
   reportServerReachable,
   reportServerUnreachable,
   resetServerConnectionState,
+  shouldShowServerOutage,
   shouldReloadAfterReconnect,
   subscribeServerConnection,
 } from "./server-connection";
@@ -50,6 +52,20 @@ describe("server connection state", () => {
     expect(isTemporaryUnavailableStatus(504)).toBe(true);
     expect(isTemporaryUnavailableStatus(500)).toBe(false);
     expect(isTemporaryUnavailableStatus(404)).toBe(false);
+  });
+
+  it("hides an outage until buffered playback has drained", () => {
+    reportServerUnreachable("api");
+    expect(shouldShowServerOutage(getServerConnectionSnapshot())).toBe(true);
+
+    reportPlaybackBufferAhead(12);
+    expect(shouldShowServerOutage(getServerConnectionSnapshot())).toBe(false);
+
+    reportPlaybackBufferAhead(0.5);
+    expect(shouldShowServerOutage(getServerConnectionSnapshot())).toBe(false);
+
+    reportPlaybackBufferAhead(0);
+    expect(shouldShowServerOutage(getServerConnectionSnapshot())).toBe(true);
   });
 
   it("backs off retries and keeps player pages mounted on recovery", () => {

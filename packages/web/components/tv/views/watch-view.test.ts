@@ -5,6 +5,13 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { api, type StreamInfo } from "@/lib/api";
 import { writeStoredItemPlaybackQuality } from "@/lib/quality-selection-storage";
+import {
+  getServerConnectionSnapshot,
+  reportServerReachable,
+  reportServerUnreachable,
+  resetServerConnectionState,
+  shouldShowServerOutage,
+} from "@/lib/server-connection";
 import { WATCH_SKIP_COALESCE_MS, WATCH_SKIP_FEEDBACK_MS } from "@/lib/tv-watch-player";
 import { WATCH_HOLD_SCRUB_DELAY_MS } from "@/lib/use-watch-hold-scrub";
 import { TvSpatialNav } from "../tv-spatial-nav";
@@ -176,6 +183,7 @@ function nativeWatchHarness(
     container.remove();
     document.documentElement.removeAttribute("data-tv-watch-active");
     window.history.replaceState(null, "", startingUrl);
+    resetServerConnectionState();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
@@ -195,6 +203,35 @@ it("sends the active profile with native playback so kid restrictions apply", as
   } finally {
     profileState.currentProfileId = null;
     profileState.defaultLanguage = null;
+    await dispose();
+  }
+});
+
+it("keeps native playback mounted until its buffer drains during an outage", async () => {
+  const { mount, dispose, report, advance } = nativeWatchHarness();
+  try {
+    await mount();
+    await report(100, false, 130);
+    await advance(60);
+    expect(getServerConnectionSnapshot().playbackBuffered).toBe(true);
+
+    await act(async () => reportServerUnreachable("api"));
+    await advance(60);
+    expect(getServerConnectionSnapshot().status).toBe("unreachable");
+    expect(shouldShowServerOutage(getServerConnectionSnapshot())).toBe(false);
+
+    await act(async () => reportServerReachable());
+    expect(shouldShowServerOutage(getServerConnectionSnapshot())).toBe(false);
+    await report(101, false, 130);
+    expect(getServerConnectionSnapshot().playbackBuffered).toBe(true);
+
+    await act(async () => reportServerUnreachable("api"));
+    await report(130, true, 130);
+    await advance(60);
+    expect(getServerConnectionSnapshot().playbackBuffered).toBe(false);
+    await act(async () => reportServerUnreachable("api"));
+    expect(shouldShowServerOutage(getServerConnectionSnapshot())).toBe(true);
+  } finally {
     await dispose();
   }
 });

@@ -2,6 +2,97 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.10-beta.5 - 2026-12-31
+
+> **Beta release.** Dashboard refreshes now show their loading skeletons immediately instead of an empty screen.
+
+### Dashboard loading
+
+- Auth and profile checks now display the matching page skeleton from the first paint instead of empty background overlays. Each dashboard keeps its own shape while Home, Settings, Playback sessions, Search, Watch, Media, Profiles, and catalog routes load.
+- Auth status and profile data now load in parallel instead of waiting for one request before starting the other.
+- The security gates still withhold real catalog content until authentication and profile state are resolved.
+- Added regression coverage for the startup loading screen, route-specific skeletons, and the auth and profile loading states.
+
+No Android TV app update is required. Android TV app **1.5.66** loads the updated web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.10-beta.5`.
+
+## 1.1.10-beta.4 - 2026-12-31
+
+> **Beta release.** Android TV now supports quick profile sign-up, and PIN unlocks go straight to Home.
+
+### TV profiles
+
+- **Add profile** on Android TV now opens a D-pad friendly form instead of directing viewers to the web app. The form covers name, color, Owner, Adult, or Kids permissions, optional profile PINs, and current-profile PIN confirmation when required.
+- The TV Profiles page can create the first Owner profile. Owner profiles can create Adult or Kids profiles, and non-owner adults can create Kids profiles.
+- Creating a profile selects it automatically and opens Home. Successful PIN unlocks now always route to Home, including when the TV opened from a non-Home URL.
+- The compact dialog keeps every control visible without scrolling at 720p and 1080p.
+- Added regression coverage for TV PIN routing, first Owner sign-up, Adult and Kids sign-up, validation, and current-profile PIN confirmation.
+
+No Android TV app update is required. Android TV app **1.5.66** loads the updated web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.10-beta.4`.
+
+## 1.1.10-beta.3 - 2026-12-31
+
+> **Beta release.** Server updates are now limited to the server Owner, and the encrypted TV pairing page fits cleanly on phones.
+
+### Server updates
+
+- Update notifications, update checks, progress, failure dismissal, beta channel changes, and in-app upgrades now require the Owner profile.
+- Other Adult and Kids profiles receive no update notifications, modal, progress button, or Settings update controls. The server rejects update requests from those profiles with HTTP 403.
+- Switching away from the Owner profile clears update state, stops polling, and discards in-flight update responses. Update controls return when the Owner profile is selected again.
+- Added server and web regression coverage for owner authorization, profile switching, notifications, and update controls.
+
+### Phone pairing
+
+- projectmedia.app/link now centers the pairing card within Safari's visible viewport instead of extending beneath the bottom toolbar.
+- Tightened card, heading, form, and privacy-note spacing on narrow phones so the full pairing page fits a 375×548 viewport without scrolling.
+
+No Android TV app update is required. Android TV app **1.5.66** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.10-beta.3`.
+
+## 1.1.10-beta.2 - 2026-12-31
+
+> **Beta release.** TV playback now rides through brief server or network interruptions using its existing buffer instead of immediately replacing the video with the reconnect page.
+
+### TV playback resilience
+
+- The auth gate and connection overlay now keep the TV watch view mounted while the active player still has buffered media.
+- The reconnect page and native WebView overlay wait until playback buffer drops below 0.25 seconds. If the server returns first, playback continues without showing an error page.
+- Automatic reconnect probes continue during the outage. If the buffer runs out first, the existing Try again and Server settings recovery flow appears.
+- Cleared the buffer hold on playback errors, completion, stream restarts, and watch exit so stale state cannot suppress the reconnect page.
+- Added regression coverage for buffer deferral, recovery before drain, watch-view mounting, and the auth gate.
+
+No Android TV app update is required. Android TV app **1.5.66** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.10-beta.2`.
+
+## 1.1.10-beta.1 - 2026-12-31
+
+> **Beta release.** TV profile choosers now fit larger households, TV series keep the episode header visible when returning from related titles, and phone pairing supports manual code entry.
+
+### TV profiles
+
+- Four profiles plus Add profile fit on one row across TV widths. Profile cards flex within the page gutters instead of clipping at the screen edges.
+- Additional profiles wrap into whole rows, and D-pad focus scrolls the chooser so every profile remains reachable.
+- Added regression coverage for TV profile sizing, chooser scrolling, and PIN focus trapping.
+
+### TV series
+
+- Returning focus to the episode list or season picker restores the outer TV page to the top, keeping the Episodes heading and season picker visible with the list.
+- Updated split-view navigation coverage and added a regression for the scrolled-page state.
+
+### Pairing and site
+
+- projectmedia.app/link now accepts the four-character code manually when the QR camera is unavailable, with a streamlined desktop flow and a clean headerless pairing page.
+- The marketing site now uses the official MEDIA! wordmark logo.
+
+No Android TV app update is required for the TV profile and episode fixes. Android TV app **1.5.66** loads the updated server and web interface.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.10-beta.1`.
+
 ## 1.1.9 - 2026-12-31
 
 MEDIA! 1.1.9 restores QR setup on Google Play Android TV builds, adds encrypted pairing at projectmedia.app/link, and brings the full MEDIA! launcher icon to Android TV app 1.5.66.

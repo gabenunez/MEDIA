@@ -66,6 +66,7 @@ h1 { text-wrap: balance; }
 .site-header { border-bottom: 1px solid var(--line); background: var(--chrome); }
 body:has(.pairing-page) .site-header,
 body:has(.pairing-page) .site-footer { display: none; }
+body:has(.pairing-page) .site-shell { min-height: 100vh; min-height: 100dvh; }
 .site-header-inner {
   --nav-gap: clamp(12px, 2.4vw, 28px);
   display: grid;

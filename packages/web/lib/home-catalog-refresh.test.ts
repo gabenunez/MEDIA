@@ -19,6 +19,9 @@ vi.mock("@/components/update-status-provider", () => ({
     openModal: vi.fn(),
   }),
 }));
+vi.mock("@/components/profile-provider", () => ({
+  useProfiles: () => ({ currentProfile: { id: 1 } }),
+}));
 
 const baseHome: HomeData = {
   continueWatching: [],

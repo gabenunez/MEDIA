@@ -325,6 +325,39 @@ it("reveals an episode through both its list and the page when returning from re
   expect(rows[3].getBoundingClientRect().bottom).toBeLessThanOrEqual(500);
 });
 
+it("brings the series episode header back when focus returns to the episode list", () => {
+  const main = mount(`<main data-tv-scroll-viewport>
+    <div data-tv-media-split style="display: grid">
+      <section data-tv-media-summary><button data-tv-item>Play</button></section>
+      <section data-tv-media-episodes>
+        <header class="tv-media-episode-header"><button data-tv-item>Season 2</button></header>
+        <div data-tv-scroll-viewport data-tv-row data-tv-content-row data-tv-vertical data-tv-whole-list>
+          <div data-tv-episode-row><button data-tv-item>Episode 1</button></div>
+          <div data-tv-episode-row><button data-tv-item>Episode 2</button></div>
+          <div data-tv-episode-row><button data-tv-item>Episode 3</button></div>
+        </div>
+      </section>
+    </div>
+    <section data-tv-shelf><button data-tv-item>Related</button></section>
+  </main>`);
+  screen(main, 540, 900);
+  const episodes = main.querySelector<HTMLElement>("[data-tv-vertical]")!;
+  screen(episodes, 300, 600, 110);
+  place(episodes, () => [110 - main.scrollTop, 300]);
+  const rows = [...episodes.querySelectorAll("[data-tv-episode-row]")];
+  rows.forEach((row, index) => {
+    place(row, () => [118 + index * 89 - episodes.scrollTop - main.scrollTop, 78]);
+  });
+  const episode = rows[1].querySelector("button")!;
+
+  main.scrollTop = 180;
+  focusTvItem(episode);
+
+  expect(document.activeElement).toBe(episode);
+  expect(main.scrollTop).toBe(0);
+  expect(episodes.scrollTop).toBe(0);
+});
+
 it("clamps to the content end on pagination and does not reset a deep target to the top", () => {
   const main = mount(`<main data-tv-scroll-viewport style="padding-bottom: 12px">
     <nav data-tv-row data-tv-pagination><button>Next</button></nav>
