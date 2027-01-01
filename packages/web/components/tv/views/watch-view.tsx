@@ -15,6 +15,7 @@ import {
   getScrubberBufferedRanges,
   scrubberBufferDisplayWidthPercent,
   getVideoSeekableEnd,
+  getContiguousBufferedAhead,
   readAbsoluteScrubberBufferedRanges,
   resolveScrubberDurationMs,
   isSpuriousHlsEnded,
@@ -46,7 +47,11 @@ import {
 import { destroyHlsInstance, loadHls, catchUpHlsPlayback, recoverHlsPlaybackAtPlaylistEnd, startWebPlayback, attachQualityHandoffPoller } from "@/lib/playback-engine";
 import { notifyWebPlaybackSourceReady, peekPreparedSubtitleVtt, prepareWebSubtitleVtt } from "@/lib/web-subtitle-attach";
 import { detectClientCapabilities } from "@/lib/client-capabilities";
-import { reportServerUnreachable } from "@/lib/server-connection";
+import {
+  reportPlaybackBufferAhead,
+  reportServerUnreachable,
+  shouldShowServerOutage,
+} from "@/lib/server-connection";
 import { usePlaybackVisibility } from "@/lib/use-playback-visibility";
 import { usePlaybackActivity } from "@/lib/use-playback-activity";
 import { usePlaybackPresence } from "@/lib/use-playback-presence";
@@ -308,6 +313,7 @@ export function TvWatchView() {
   const usesNativePlayer = nativeTvPlayerAvailable();
   const { snapshot: serverConnection } = useServerConnectionState();
   const connectionUnreachable = serverConnection.status === "unreachable";
+  const serverOutageVisible = shouldShowServerOutage(serverConnection);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const playButtonRef = useRef<HTMLButtonElement>(null);
@@ -368,6 +374,7 @@ export function TvWatchView() {
     if (activeVideoSlotRef.current === "b") videoRef.current = video;
   }, []);
   const nativeErrorHandledSessionRef = useRef(0);
+  const nativePlaybackFailedRef = useRef(false);
   const nativeWasPlayingRef = useRef(false);
   const nativeIsPlayingRef = useRef(false);
   const nativePausedAtRef = useRef<number | null>(null);
@@ -732,7 +739,7 @@ export function TvWatchView() {
   // Only error/countdown block chrome — initial buffering may last longer on HLS
   // transcode (e.g. persisted quality) and must not eat the first D-pad reveal.
   const blockingOverlayVisible = Boolean(
-    error || countdown || connectionUnreachable,
+    error || countdown || serverOutageVisible,
   );
   const blockingOverlayVisibleRef = useRef(blockingOverlayVisible);
   blockingOverlayVisibleRef.current = blockingOverlayVisible;
@@ -777,6 +784,12 @@ export function TvWatchView() {
     error,
     requestStreamRestartAt,
   ]);
+
+  useEffect(() => {
+    if (error) reportPlaybackBufferAhead(0);
+  }, [error]);
+
+  useEffect(() => () => reportPlaybackBufferAhead(0), []);
 
   /** HLS transcode/remux sessions expire server-side after idle — restart at current position. */
   const restartNativeHlsAtCurrentPosition = useCallback(() => {
@@ -980,6 +993,9 @@ export function TvWatchView() {
     });
     if (ranges.length > 0) scrubberBufferSeekRef.current = null;
     setBufferedRanges(ranges);
+    reportPlaybackBufferAhead(
+      video.ended ? 0 : getContiguousBufferedAhead(video),
+    );
   }, []);
   const updateBufferedPositionRef = useRef(updateBufferedPosition);
   updateBufferedPositionRef.current = updateBufferedPosition;
@@ -1261,6 +1277,8 @@ export function TvWatchView() {
         : api.streamUrl(fileId, type === "movie" ? "movie" : "episode", "original");
 
       nativePlaySessionRef.current += 1;
+      nativePlaybackFailedRef.current = false;
+      reportPlaybackBufferAhead(0);
       nativeErrorHandledSessionRef.current = nativePlaySessionRef.current - 1;
       nativeSubtitlesSyncedSessionRef.current = -1;
       nativeSubtitleTimingKeyRef.current = null;
@@ -1563,6 +1581,15 @@ export function TvWatchView() {
             raiseNativeWebOverlay();
           }
         }
+        const nativeBufferedEnd = Math.max(
+          Number.isFinite(state.buffered) ? state.buffered : 0,
+          ...(state.bufferedRanges ?? []).map((range) => range.end),
+        );
+        reportPlaybackBufferAhead(
+          nativePlaybackFailedRef.current || !playbackHasBegunRef.current
+            ? 0
+            : Math.max(0, nativeBufferedEnd - state.currentTime),
+        );
         if (
           state.ready &&
           activeSubtitleRef.current != null &&
@@ -1618,6 +1645,8 @@ export function TvWatchView() {
         }
       },
       onError: () => {
+        nativePlaybackFailedRef.current = true;
+        reportPlaybackBufferAhead(0);
         failThroughNativePlaybackRef.current();
       },
       onEnded: (ended) => {
@@ -1655,6 +1684,7 @@ export function TvWatchView() {
           return;
         }
         setIsPlaying(false);
+        reportPlaybackBufferAhead(0);
         void saveProgressRef.current(true).then(() => {
           if (currentFileIdRef.current !== endedFileId) return;
           if (nativeAwaitingFreshEpochRef.current) return;
@@ -1712,6 +1742,8 @@ export function TvWatchView() {
     nativePausedAtRef.current = null;
     nativeIsPlayingRef.current = false;
     nativePlaySessionRef.current = 0;
+    nativePlaybackFailedRef.current = false;
+    reportPlaybackBufferAhead(0);
     nativeAwaitingFreshEpochRef.current = usesNativePlayer;
     nativePaintTimeRef.current = 0;
     nativeErrorHandledSessionRef.current = 0;
@@ -2036,6 +2068,8 @@ export function TvWatchView() {
         : api.streamUrl(fileId, type === "movie" ? "movie" : "episode", "original");
 
       nativePlaySessionRef.current += 1;
+      nativePlaybackFailedRef.current = false;
+      reportPlaybackBufferAhead(0);
       nativeErrorHandledSessionRef.current = nativePlaySessionRef.current - 1;
       nativeSubtitlesSyncedSessionRef.current = -1;
       nativeSubtitleTimingKeyRef.current = null;
@@ -2899,7 +2933,7 @@ export function TvWatchView() {
   const seekBarVisible = showTransportControls && controlsVisible;
 
   useEffect(() => {
-    if (error || connectionUnreachable || subtitleSearchOpen || seekBarVisible || showHoldScrub) {
+    if (error || serverOutageVisible || subtitleSearchOpen || seekBarVisible || showHoldScrub) {
       return;
     }
     const targetSelector = countdown
@@ -2915,7 +2949,7 @@ export function TvWatchView() {
     return () => cancelAnimationFrame(frame);
   }, [
     introPromptVisible,
-    connectionUnreachable,
+    serverOutageVisible,
     countdown?.episode.id,
     error,
     seekBarVisible,

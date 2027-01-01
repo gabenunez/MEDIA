@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppConfig } from "@media-app/shared";
 import type { ConfigManager } from "../config.js";
 import { runMigrations, type DatabaseInstance } from "../db/index.js";
@@ -38,6 +38,12 @@ describe("settings filesystem route authorization", () => {
       movieRatingLimit: "PG",
       tvRatingLimit: "TV-PG",
     }).run();
+    db.insert(profiles).values({
+      id: 3,
+      name: "Adult",
+      avatarColor: "cyan",
+      isChild: false,
+    }).run();
     const config = {
       server: { port: 8096, host: "127.0.0.1" },
       libraries: [],
@@ -52,7 +58,10 @@ describe("settings filesystem route authorization", () => {
       subtitles: {},
       updates: { include_beta: false },
     } as AppConfig;
-    const manager = { get: () => config } as ConfigManager;
+    const manager = {
+      get: () => config,
+      setIncludeBetaReleases: vi.fn(),
+    } as unknown as ConfigManager;
     app = Fastify();
     await settingsRoutes(
       app,
@@ -84,5 +93,29 @@ describe("settings filesystem route authorization", () => {
     const owner = { cookie: "media_profile=1" };
     expect((await app.inject({ url: `/api/browse?path=${encodeURIComponent(dir)}`, headers: owner })).statusCode).toBe(200);
     expect((await app.inject({ url: "/api/library-environment", headers: owner })).statusCode).toBe(200);
+  });
+
+  it("limits server update preferences to the owner profile", async () => {
+    for (const profileId of [2, 3]) {
+      const response = await app.inject({
+        method: "PUT",
+        url: "/api/settings/updates",
+        headers: { cookie: `media_profile=${profileId}` },
+        payload: { include_beta_releases: true },
+      });
+      expect(response.statusCode).toBe(403);
+      expect(response.json()).toEqual({
+        error: "Only the server owner can manage server updates",
+      });
+    }
+
+    const owner = await app.inject({
+      method: "PUT",
+      url: "/api/settings/updates",
+      headers: { cookie: "media_profile=1" },
+      payload: { include_beta_releases: true },
+    });
+    expect(owner.statusCode).toBe(200);
+    expect(owner.json()).toEqual({ success: true, includeBetaReleases: true });
   });
 });

@@ -17,6 +17,8 @@ The public listener is owned by the stable runtime supervisor, so the gateway PI
 
 The server checks `https://www.projectmedia.app/api/update-feed/` for release metadata. The website refreshes its public GitHub release lookup at most once every five minutes and serves the cached stable and beta releases, so MEDIA! servers do not call the GitHub API directly. Set `MEDIA_UPDATE_FEED_URL` to point an install at a different compatible feed.
 
+Update checks, notifications, beta channel selection, failure dismissal, and in-app upgrades are limited to the server Owner profile. Other Adult and Kids profiles receive no update notifications or update controls, and update endpoints return HTTP 403 for them.
+
 ## Commands
 
 ```bash

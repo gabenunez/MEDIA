@@ -203,7 +203,7 @@ async function main() {
   const hasWatchParty = await watchPartyRoutes(app, db, config.data_dir);
   await apiRoutes(app, db, config, scanner, metadata, themes, fanart, pendingDownloads);
   await settingsRoutes(app, db, configManager, scanner, metadata, themes, aliases);
-  await updateRoutes(app, configManager);
+  await updateRoutes(app, db, configManager);
   await backgroundJobRoutes(app, markerDetector, thumbnailBackfill);
   await castRoutes(app, db, config, auth);
   await streamRoutes(app, db, config, thumbnailBackfill, fanart, auth, markerDetector, hasWatchParty);

@@ -213,7 +213,7 @@ Then give the user a short handoff:
 - The install method and directory.
 - The URL to open, including the LAN URL if appropriate. Do not change firewall rules to make it reachable without approval.
 - How to view logs and restart or stop the service.
-- How to update: Docker uses docker compose pull && docker compose up -d; Linux and source installs use Settings -> System -> Updates or ./update.sh.
+- How to update: Docker uses docker compose pull && docker compose up -d; Linux and source installs use Settings -> System -> Updates from the Owner profile or ./update.sh.
 - The next onboarding steps: open the URL, press Continue, select or confirm the media folders, optionally add API keys (skip is fine), and press Go to your library.
 
 ## Quick reference

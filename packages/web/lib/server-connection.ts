@@ -5,6 +5,7 @@ export interface ServerConnectionSnapshot {
   source: string | null;
   changedAt: number;
   recoveryCount: number;
+  playbackBuffered: boolean;
 }
 
 export const SERVER_UNREACHABLE_MESSAGE =
@@ -13,12 +14,14 @@ export const SERVER_UNREACHABLE_MESSAGE =
 export const SERVER_RECONNECTED_EVENT = "media-server-reconnected";
 
 const RETRY_DELAYS_MS = [1_500, 2_500, 4_000, 5_000] as const;
+export const PLAYBACK_BUFFER_HOLD_SECONDS = 0.25;
 
 let snapshot: ServerConnectionSnapshot = {
   status: "online",
   source: null,
   changedAt: 0,
   recoveryCount: 0,
+  playbackBuffered: false,
 };
 const listeners = new Set<() => void>();
 
@@ -51,6 +54,7 @@ export function reportServerUnreachable(source = "api"): void {
 export function reportServerReachable(): void {
   if (snapshot.status === "online") return;
   snapshot = {
+    ...snapshot,
     status: "online",
     source: null,
     changedAt: Date.now(),
@@ -60,8 +64,26 @@ export function reportServerReachable(): void {
 }
 
 export function resetServerConnectionState(): void {
-  snapshot = { status: "online", source: null, changedAt: 0, recoveryCount: 0 };
+  snapshot = {
+    status: "online",
+    source: null,
+    changedAt: 0,
+    recoveryCount: 0,
+    playbackBuffered: false,
+  };
   emit();
+}
+
+/** Keep TV outage chrome hidden while the active player still has playable buffer. */
+export function reportPlaybackBufferAhead(seconds: number): void {
+  const playbackBuffered = Number.isFinite(seconds) && seconds > PLAYBACK_BUFFER_HOLD_SECONDS;
+  if (snapshot.playbackBuffered === playbackBuffered) return;
+  snapshot = { ...snapshot, playbackBuffered };
+  if (snapshot.status === "unreachable") emit();
+}
+
+export function shouldShowServerOutage(snapshot: ServerConnectionSnapshot): boolean {
+  return snapshot.status === "unreachable" && !snapshot.playbackBuffered;
 }
 
 function isAbortLikeError(error: unknown): boolean {

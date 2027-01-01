@@ -11,6 +11,8 @@ import {
 } from "react";
 import { api, type UpdateStatus } from "@/lib/api";
 import { reloadForFreshAssets } from "@/lib/stale-chunk-recovery";
+import { isServerOwner } from "@/lib/profile-owner";
+import { useProfiles } from "@/components/profile-provider";
 
 const UPDATE_POLL_MS = 15 * 60 * 1000;
 const UPDATE_IN_PROGRESS_POLL_MS = 2000;
@@ -30,12 +32,14 @@ type UpdateStatusContextValue = {
 const UpdateStatusContext = createContext<UpdateStatusContextValue | null>(null);
 
 export function UpdateStatusProvider({ children }: { children: ReactNode }) {
+  const { currentProfile } = useProfiles();
+  const isOwner = isServerOwner(currentProfile);
   const [status, setStatus] = useState<UpdateStatus | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(isOwner);
   const [checking, setChecking] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const wasUpdatingRef = useRef(false);
-  const cancelledRef = useRef(false);
+  const accessVersionRef = useRef(0);
   const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const runPollRef = useRef<() => Promise<void>>(async () => {});
   const preferenceVersionRef = useRef(0);
@@ -54,15 +58,22 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
       force = false,
       options: { reschedule?: boolean } = {},
     ): Promise<UpdateStatus | null> => {
+      if (!isOwner) return null;
       const { reschedule = true } = options;
       const preferenceVersion = preferenceVersionRef.current;
+      const accessVersion = accessVersionRef.current;
       if (force) setChecking(true);
 
       try {
         const next = await api.checkForUpdates(force);
         // A check started before the beta preference changed carries the old
         // release channel. Discard it instead of snapping the checkbox back.
-        if (preferenceVersion !== preferenceVersionRef.current) return null;
+        if (
+          accessVersion !== accessVersionRef.current ||
+          preferenceVersion !== preferenceVersionRef.current
+        ) {
+          return null;
+        }
         setStatus(next);
 
         if (next?.updateInProgress) {
@@ -77,19 +88,23 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
       } catch {
         return null;
       } finally {
-        setLoading(false);
-        setChecking(false);
+        if (accessVersion === accessVersionRef.current) {
+          setLoading(false);
+          setChecking(false);
+        }
       }
     },
-    [schedulePoll],
+    [isOwner, schedulePoll],
   );
 
   runPollRef.current = async () => {
-    if (cancelledRef.current) return;
+    if (!isOwner) return;
+    const accessVersion = accessVersionRef.current;
 
     if (wasUpdatingRef.current) {
       try {
         const progressRes = await api.getUpdateProgress();
+        if (accessVersion !== accessVersionRef.current) return;
         const stillUpdating = progressRes.updateInProgress;
 
         setStatus((prev) =>
@@ -109,6 +124,7 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
             return;
           }
           await refresh(true, { reschedule: false });
+          if (accessVersion !== accessVersionRef.current) return;
           reloadForFreshAssets("server-update-complete");
           return;
         } else {
@@ -118,7 +134,7 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
         // Keep polling through transient errors until the update reports completion.
       }
 
-      if (!cancelledRef.current) {
+      if (accessVersion === accessVersionRef.current) {
         schedulePoll(
           wasUpdatingRef.current ? UPDATE_IN_PROGRESS_POLL_MS : UPDATE_POLL_MS,
         );
@@ -127,7 +143,7 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
     }
 
     const next = await refresh(false, { reschedule: false });
-    if (cancelledRef.current) return;
+    if (accessVersion !== accessVersionRef.current) return;
 
     wasUpdatingRef.current = Boolean(next?.updateInProgress);
     if (next?.updateInProgress) {
@@ -140,29 +156,49 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    cancelledRef.current = false;
+    const accessVersion = ++accessVersionRef.current;
+    if (pollTimeoutRef.current) {
+      clearTimeout(pollTimeoutRef.current);
+      pollTimeoutRef.current = null;
+    }
+    wasUpdatingRef.current = false;
+
+    if (!isOwner) {
+      setStatus(null);
+      setLoading(false);
+      setChecking(false);
+      setModalOpen(false);
+      return;
+    }
+
+    setLoading(true);
 
     void refresh(false, { reschedule: false }).then((next) => {
-      if (cancelledRef.current) return;
+      if (accessVersion !== accessVersionRef.current) return;
       wasUpdatingRef.current = Boolean(next?.updateInProgress);
       schedulePoll(wasUpdatingRef.current ? 0 : UPDATE_POLL_MS);
     });
 
     return () => {
-      cancelledRef.current = true;
+      if (accessVersionRef.current === accessVersion) {
+        accessVersionRef.current += 1;
+      }
       if (pollTimeoutRef.current) {
         clearTimeout(pollTimeoutRef.current);
+        pollTimeoutRef.current = null;
       }
     };
-  }, [refresh, schedulePoll]);
+  }, [isOwner, refresh, schedulePoll]);
 
   const setIncludeBetaReleases = useCallback((include: boolean) => {
+    if (!isOwner) return;
     preferenceVersionRef.current += 1;
     setStatus((previous) =>
       previous ? { ...previous, includeBetaReleases: include } : previous,
     );
-  }, []);
+  }, [isOwner]);
   const dismissUpdateError = useCallback(async () => {
+    if (!isOwner) return false;
     const result = await api.dismissUpdateFailure();
     if (result.dismissed) {
       setStatus((previous) =>
@@ -171,8 +207,10 @@ export function UpdateStatusProvider({ children }: { children: ReactNode }) {
       await refresh(true, { reschedule: false });
     }
     return result.dismissed;
-  }, [refresh]);
-  const openModal = useCallback(() => setModalOpen(true), []);
+  }, [isOwner, refresh]);
+  const openModal = useCallback(() => {
+    if (isOwner) setModalOpen(true);
+  }, [isOwner]);
   const closeModal = useCallback(() => setModalOpen(false), []);
 
   return (

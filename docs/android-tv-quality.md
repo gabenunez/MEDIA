@@ -29,6 +29,7 @@ Conditional criteria that do not apply: TV-LG and TV-DK/TV-GP/TV-GC (not a game)
 - Release badging reports package `app.projectmedia.tv`, `minSdkVersion=24`, `targetSdkVersion=34`, version `1.5.66` (82), and no TV EPG permissions.
 - The AAB contains no `base/lib/` or `.so` entries.
 - The Android TV API 36 emulator verified the Play setup screen at 1920×1080 / 320 dpi and 1280×720 / 213 dpi. The QR code, `www.projectmedia.app/link`, four-character pairing code, and all controls fit fully; D-pad focus reached server entry, Connect, and Privacy policy, Back returned from the privacy dialog, and Back exited setup.
+- The same emulator verified the TV profile flow at 1080p and 720p: PIN unlock opens Home from a non-Home TV URL, the compact Add profile form fits without scrolling, and D-pad sign-up creates a Kids profile, selects it, and opens Home.
 - The production `/link` page returned HTTP 200. The production relay stored an encrypted request, rejected a duplicate with 409, delivered it once, and returned 404 after deletion. Android and site unit tests cover P-256 ECDH and AES-256-GCM interoperability.
 - The adaptive launcher icon restores the full MEDIA! mark across density assets, shared by the full-color and themed layers. Sideload and debug TV banners retain the full MEDIA! wordmark from `docs/brand/media-logo.svg`.
 

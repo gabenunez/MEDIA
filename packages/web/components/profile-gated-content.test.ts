@@ -18,6 +18,7 @@ vi.mock("@/lib/profile-avatar-cache", async (importOriginal) => ({
 vi.mock("@/components/profile-chooser", () => ({
   ProfileChooser: () => createElement("div", null, "Choose a profile"),
 }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
 const mainProfile: UserProfile = {
   id: 1,
@@ -77,6 +78,54 @@ afterEach(() => {
 });
 
 describe("ProfileGatedContent", () => {
+  it("shows the route skeleton while profiles are loading", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    let resolveProfiles!: (value: {
+      profiles: UserProfile[];
+      currentProfileId: number | null;
+      selected: boolean;
+    }) => void;
+    vi.spyOn(api, "getProfiles").mockImplementationOnce(() => new Promise((resolve) => {
+      resolveProfiles = resolve;
+    }));
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(
+          createElement(
+            ProfileProvider,
+            null,
+            createElement(
+              ProfileGatedContent,
+              null,
+              createElement(ProfileContentProbe),
+            ),
+          ),
+        );
+        await Promise.resolve();
+      });
+      expect(container.querySelector("[data-app-loading-screen]")).toBeTruthy();
+      expect(container.querySelector(".animate-pulse")).toBeTruthy();
+      expect(container.textContent).not.toContain("Main");
+
+      await act(async () => {
+        resolveProfiles({
+          profiles: [mainProfile, mayaProfile],
+          currentProfileId: 1,
+          selected: true,
+        });
+        await Promise.resolve();
+      });
+      expect(container.querySelector("[data-app-loading-screen]")).toBeNull();
+      expect(container.textContent).toContain("Main");
+    } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps the mounted page shell intact while switching profiles", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.spyOn(api, "getProfiles").mockResolvedValue({

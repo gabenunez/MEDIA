@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, type ReactNode } from "react";
+import { useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { parseMediaId } from "@media-app/shared";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { markTvBootContentReady } from "@/lib/tv-boot-ready";
 import { useTvMode } from "@/lib/tv-mode";
 import { useBrowserPathname } from "@/lib/use-browser-pathname";
+import { stripBasePath } from "@/lib/base-path";
 import { peekMediaType, type MediaLoadingType } from "@/lib/media-type-hints";
 
 function RouteLoading({ children }: { children: ReactNode }) {
@@ -112,6 +113,128 @@ export function HomeLoadingSkeleton() {
         <HomeShelfSkeleton landscape={false} />
       </div>
     </RouteLoading>
+  );
+}
+
+function AppHeaderSkeleton() {
+  return (
+    <div className="sticky top-0 z-50 border-b border-border/60 bg-background" aria-hidden="true">
+      <div className="web-page-container web-page-gutter flex h-16 items-center gap-3 sm:h-[4.5rem] sm:gap-4">
+        <Skeleton className="h-8 w-32 rounded-lg" />
+        <Skeleton className="ml-auto hidden h-10 w-56 rounded-xl md:block" />
+        <Skeleton className="h-9 w-20 rounded-xl" />
+        <Skeleton className="h-10 w-10 rounded-xl" />
+      </div>
+    </div>
+  );
+}
+
+function LoginLoadingSkeleton() {
+  return (
+    <div className="grid min-h-screen place-items-center bg-background px-4" aria-hidden="true">
+      <div className="w-full max-w-sm rounded-2xl bg-card p-6 shadow-2xl ring-1 ring-border/70">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-10 w-36 rounded-lg" />
+          <Skeleton className="h-4 w-28 rounded-md" />
+        </div>
+        <div className="mt-6 space-y-4">
+          <Skeleton className="h-11 w-full rounded-xl" />
+          <Skeleton className="h-11 w-full rounded-xl" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProfileChooserLoadingSkeleton() {
+  return (
+    <RouteLoading>
+      <div className="mx-auto flex min-h-[80vh] w-full max-w-6xl flex-col items-center justify-center px-5 py-8" aria-hidden="true">
+        <Skeleton className="h-3 w-20 rounded-md" />
+        <Skeleton className="mt-3 h-12 w-72 max-w-full rounded-xl" />
+        <div className="mt-9 flex flex-wrap justify-center gap-4">
+          {[0, 1, 2].map((card) => (
+            <Skeleton key={card} className="h-56 w-40 rounded-3xl" />
+          ))}
+        </div>
+      </div>
+    </RouteLoading>
+  );
+}
+
+function subscribeToWindowPathname() {
+  return () => {};
+}
+
+function useWindowPathname() {
+  return useSyncExternalStore(
+    subscribeToWindowPathname,
+    () => stripBasePath(window.location.pathname),
+    () => "/",
+  );
+}
+
+export function routeLoadingSkeleton(pathname: string) {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  if (normalized === "/login") return <LoginLoadingSkeleton />;
+  if (normalized === "/") return <HomeLoadingSkeleton />;
+  if (normalized === "/settings" || normalized.startsWith("/settings/")) {
+    return <SettingsLoadingSkeleton />;
+  }
+  if (normalized === "/browse" || normalized.startsWith("/browse/")) {
+    return <BrowseLoadingSkeleton />;
+  }
+  if (normalized === "/search" || normalized.startsWith("/search/")) {
+    return <SearchLoadingSkeleton />;
+  }
+  if (normalized === "/watch" || normalized.startsWith("/watch/")) {
+    return <WatchLoadingSkeleton />;
+  }
+  if (normalized === "/media" || normalized.startsWith("/media/")) {
+    return <MediaLoadingSkeleton />;
+  }
+  if (normalized === "/profiles" || normalized.startsWith("/profiles/")) {
+    return <ProfileChooserLoadingSkeleton />;
+  }
+  return <PosterGridLoadingSkeleton />;
+}
+
+/** First-paint skeleton shown while auth and profile state resolve. */
+export function AppLoadingScreen({ label = "Loading" }: { label?: string } = {}) {
+  const pathname = useWindowPathname();
+  const isTvMode = useTvMode();
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  const content = routeLoadingSkeleton(normalized);
+
+  if (isTvMode) {
+    return (
+      <div
+        data-app-loading-screen=""
+        className="tv-ui fixed inset-0 z-[200] overflow-hidden bg-background"
+        role="status"
+        aria-label={label}
+      >
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-app-loading-screen=""
+      className="fixed inset-0 z-[200] overflow-y-auto bg-background"
+      role="status"
+      aria-label={label}
+    >
+      {normalized === "/login" || normalized.startsWith("/watch") ? (
+        <div className="catalog-ui min-h-full">{content}</div>
+      ) : (
+        <div className="min-h-full bg-background">
+          <AppHeaderSkeleton />
+          <main className="catalog-ui">{content}</main>
+        </div>
+      )}
+    </div>
   );
 }
 

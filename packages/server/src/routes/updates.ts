@@ -1,5 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ConfigManager } from "../config.js";
+import type { DatabaseInstance } from "../db/index.js";
+import { isOwnerProfile, ProfileService } from "../services/profiles.js";
 import {
   checkForUpdates,
   dismissUpdateFailure,
@@ -10,8 +12,25 @@ import {
 } from "../services/updates.js";
 import { errorMessage } from "./util.js";
 
-export async function updateRoutes(app: FastifyInstance, configManager: ConfigManager) {
-  app.get("/api/updates/progress", async (_request, reply) => {
+export async function updateRoutes(
+  app: FastifyInstance,
+  db: DatabaseInstance,
+  configManager: ConfigManager,
+) {
+  const profileService = new ProfileService(db, configManager.get().data_dir);
+
+  async function requireOwner(
+    request: Parameters<ProfileService["current"]>[0],
+    reply: { status: (code: number) => { send: (body: unknown) => unknown } },
+  ): Promise<boolean> {
+    const actor = await profileService.current(request);
+    if (isOwnerProfile(actor)) return true;
+    reply.status(403).send({ error: "Only the server owner can manage server updates" });
+    return false;
+  }
+
+  app.get("/api/updates/progress", async (request, reply) => {
+    if (!(await requireOwner(request, reply))) return;
     reply.header("Cache-Control", "no-store");
     return {
       updateInProgress: isUpdateInProgress(),
@@ -19,7 +38,8 @@ export async function updateRoutes(app: FastifyInstance, configManager: ConfigMa
     };
   });
 
-  app.post("/api/updates/dismiss", async (_request, reply) => {
+  app.post("/api/updates/dismiss", async (request, reply) => {
+    if (!(await requireOwner(request, reply))) return;
     reply.header("Cache-Control", "no-store");
     return {
       success: true,
@@ -28,6 +48,7 @@ export async function updateRoutes(app: FastifyInstance, configManager: ConfigMa
   });
 
   app.get<{ Querystring: { force?: string } }>("/api/updates/check", async (request, reply) => {
+    if (!(await requireOwner(request, reply))) return;
     reply.header("Cache-Control", "no-store");
     const force = request.query.force === "1";
     return checkForUpdates(force, {
@@ -38,6 +59,7 @@ export async function updateRoutes(app: FastifyInstance, configManager: ConfigMa
   app.post<{ Body: { releaseTag?: string } }>(
     "/api/updates/apply",
     async (request, reply) => {
+      if (!(await requireOwner(request, reply))) return;
       try {
         const { releaseTag, installDir } = await prepareUpdateApply(
           request.body?.releaseTag,
