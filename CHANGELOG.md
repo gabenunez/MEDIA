@@ -2,6 +2,20 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.11-beta.1 - 2027-01-01
+
+> **Beta release.** Android TV native playback now preserves signed profile authorization, fixing 404 failures for 4K and other titles under PIN-protected profiles.
+
+### Android TV playback
+
+- Android TV app **1.5.69** (version code 85) reads the signed `media_profile` cookie from the WebView and sends it with native direct play, HLS fallback, subtitle downloads, and watch-progress updates. Previously the native player rebuilt an unsigned profile ID, so a PIN-protected Owner profile was rejected and the server fell back to the most restrictive configured profile. PG-13 and R movies on that profile could fail with a 404, including 4K titles.
+- The server's signed-profile requirement and PIN protection are unchanged. Unsigned profile cookies still default to the most restrictive configured profile.
+- Verified with Android TV unit tests, live-server requests showing the signed Owner profile returned 206 while the unsigned cookie returned 404, and Android TV emulator playback requests at 720p and 1080p carrying the signed profile cookie.
+
+Install Android TV app **1.5.69** for the native playback fix. Server and web updates require no database or configuration changes.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.11-beta.1`.
+
 ## 1.1.10 - 2026-12-31
 
 MEDIA! 1.1.10 brings the full 1.1.10 beta line to stable, with TV-native profile sign-up, playback that rides through brief interruptions, Owner-only updates, instant dashboard skeletons, and a refreshed website.
