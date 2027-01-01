@@ -1,23 +1,21 @@
-import Image from "next/image";
+import { MEDIA_BANG_COLOR, MEDIA_WORDMARK_STYLE } from "../../web/lib/media-brand";
 
 export function BrandLogo({
-  alt = "",
+  label,
   className = "brand-logo",
-  priority = false,
 }: {
-  alt?: string;
+  label?: string;
   className?: string;
-  priority?: boolean;
 }) {
   return (
-    <Image
-      src="/media-logo.svg"
-      alt={alt}
-      width={744}
-      height={170}
-      priority={priority}
-      unoptimized
+    <span
       className={className}
-    />
+      style={MEDIA_WORDMARK_STYLE}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
+      MEDIA<span style={{ color: MEDIA_BANG_COLOR }}>!</span>
+    </span>
   );
 }

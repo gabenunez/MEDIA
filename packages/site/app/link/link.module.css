@@ -37,8 +37,7 @@
 }
 
 .brand {
-  width: auto;
-  height: clamp(24px, 6.5vw, 28px);
+  font-size: clamp(1.5rem, 7vw, 1.75rem);
 }
 
 .secureBadge {

@@ -1,8 +1,8 @@
-import { MEDIA_BANG_COLOR } from "@/lib/media-brand";
+import { MEDIA_BANG_COLOR, MEDIA_BRAND_CYAN, MEDIA_WORDMARK_STYLE } from "@/lib/media-brand";
 import { cn } from "@/lib/utils";
 
 const markProps = {
-  fill: "var(--media-brand-cyan, #2fffe5)",
+  fill: `var(--media-brand-cyan, ${MEDIA_BRAND_CYAN})`,
   fontSize: 11.5,
   fontWeight: 900 as const,
   fontFamily: "system-ui, sans-serif",
@@ -11,14 +11,8 @@ const markProps = {
 export function MediaWordmark({ className }: { className?: string }) {
   return (
     <span
-      className={cn("whitespace-nowrap", className)}
-      style={{
-        color: "var(--media-brand-cyan, #2fffe5)",
-        fontFamily: "system-ui, sans-serif",
-        fontWeight: 900,
-        letterSpacing: "-0.055em",
-        lineHeight: 1,
-      }}
+      className={className}
+      style={MEDIA_WORDMARK_STYLE}
       aria-hidden
     >
       MEDIA<span style={{ color: MEDIA_BANG_COLOR }}>!</span>
