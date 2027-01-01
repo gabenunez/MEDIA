@@ -7,7 +7,7 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="container site-header-inner">
         <div className="brand-lockup">
-          <Brand priority />
+          <Brand />
           {IS_BETA ? <span className="beta-badge">Beta</span> : null}
         </div>
         <nav className="site-nav" aria-label="Primary navigation">

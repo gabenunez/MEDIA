@@ -3,6 +3,7 @@ import path from "node:path";
 import type { ReactNode } from "react";
 import { ImageResponse } from "next/og";
 import { IS_BETA } from "@/lib/content";
+import { MEDIA_BANG_COLOR, MEDIA_BRAND_CYAN, MEDIA_WORDMARK_STYLE } from "../../web/lib/media-brand";
 
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 };
 export const OG_IMAGE_CONTENT_TYPE = "image/png";
@@ -60,18 +61,12 @@ const colors = {
   line: "#2a3548",
 };
 
-let wordmarkPromise: Promise<string> | undefined;
-
-function loadWordmark() {
-  wordmarkPromise ??= readFile(path.join(process.cwd(), "public", "media-logo.svg"))
-    .then((svg) => `data:image/svg+xml;base64,${svg.toString("base64")}`);
-  return wordmarkPromise;
-}
-
-function Brand({ wordmark }: { wordmark: string }) {
+function Brand() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-      <img src={wordmark} alt="MEDIA!" width={175} height={40} />
+      <div style={{ ...MEDIA_WORDMARK_STYLE, display: "flex", color: MEDIA_BRAND_CYAN, fontFamily: "Inter", fontSize: 48 }}>
+        MEDIA<span style={{ color: MEDIA_BANG_COLOR }}>!</span>
+      </div>
       {IS_BETA ? (
         <div
           style={{
@@ -486,7 +481,7 @@ export async function createOgImage({
   description,
   visual,
 }: OgImageOptions) {
-  const [fonts, wordmark] = await Promise.all([loadFonts(), loadWordmark()]);
+  const fonts = await loadFonts();
   return new ImageResponse(
     (
       <div
@@ -505,7 +500,7 @@ export async function createOgImage({
         }}
       >
         <div style={{ display: "flex", alignItems: "center" }}>
-          <Brand wordmark={wordmark} />
+          <Brand />
         </div>
 
         <div

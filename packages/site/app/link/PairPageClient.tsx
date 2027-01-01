@@ -236,7 +236,7 @@ export function PairPageClient() {
       <div className={styles.glow} aria-hidden="true" />
       <section className={`${styles.card}${compactCard ? ` ${styles.cardCompact}` : ""}`} aria-labelledby="pair-heading">
         <div className={styles.brandRow}>
-          <BrandLogo alt="MEDIA!" className={styles.brand} priority />
+          <BrandLogo label="MEDIA!" className={styles.brand} />
           <span className={styles.secureBadge}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3m-9 0h8a2 2 0 0 1 2 2v7H6v-7a2 2 0 0 1 2-2Z" /></svg>
             Encrypted pairing

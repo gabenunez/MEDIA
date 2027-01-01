@@ -2,14 +2,15 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 describe("MEDIA! brand asset", () => {
-  it("crops the canonical wordmark without changing its artwork", async () => {
-    const [siteLogo, canonicalLogo] = await Promise.all([
-      readFile(new URL("../public/media-logo.svg", import.meta.url), "utf8"),
-      readFile(new URL("../../../docs/brand/media-logo.svg", import.meta.url), "utf8"),
+  it.each([
+    ["../app/icon.svg", "../../web/app/icon.svg"],
+    ["../public/app-icon.png", "../../web/public/icons/icon-512.png"],
+  ])("uses the same artwork for %s as the app", async (sitePath, appPath) => {
+    const [siteIcon, appIcon] = await Promise.all([
+      readFile(new URL(sitePath, import.meta.url)),
+      readFile(new URL(appPath, import.meta.url)),
     ]);
 
-    expect(siteLogo).toBe(canonicalLogo
-      .replace(/^  <rect[^>]*\/>\r?\n/m, "")
-      .replace('viewBox="0 0 860 232" width="860" height="232"', 'viewBox="58 31 744 170" width="744" height="170"'));
+    expect(siteIcon.equals(appIcon)).toBe(true);
   });
 });
