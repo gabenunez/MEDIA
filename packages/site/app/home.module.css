@@ -1,10 +1,72 @@
 .home {
-  background: radial-gradient(ellipse 68% 44% at 50% 0%, #1d2a47, #121c30 49%, transparent 100%), var(--bg);
+  background: var(--bg);
 }
 
 .hero {
+  position: relative;
+  isolation: isolate;
   padding-block: clamp(35px, 5.4vw, 65px) 30px;
   text-align: center;
+}
+
+.projector {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 0 29%, #17534f, transparent 41%),
+    radial-gradient(ellipse at 100% 12%, #354b88, transparent 45%),
+    #111a2e;
+}
+
+.projector::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.beamArt, .motes, .beamHalo, .beamIris {
+  position: absolute;
+  inset: 0;
+}
+
+.beamArt { width: 100%; height: 100%; opacity: 0.82; }
+.beamArt [data-thread] { fill: none; stroke-opacity: 0.19; }
+.motes { transform: translateY(var(--opening-drift, 0px)); }
+
+.beamHalo {
+  opacity: var(--opening-halo, 0);
+  background: radial-gradient(ellipse var(--opening-rx, 42%) var(--opening-ry, 45%) at var(--opening-x, 50%) var(--opening-y, 42%), #73ceff43, transparent 75%);
+}
+
+.beamIris {
+  opacity: var(--opening-iris, 0);
+  background: radial-gradient(ellipse var(--opening-rx, 42%) var(--opening-ry, 45%) at var(--opening-x, 50%) var(--opening-y, 42%), transparent 9%, #0a101b63 52%, #0a101ba9 100%);
+}
+
+.projector::after {
+  background:
+    linear-gradient(0deg, var(--bg), transparent 43%),
+    radial-gradient(ellipse 60% 89% at 50% 50%, #10182af5 24%, #10182ad4 50%, transparent 100%);
+}
+
+.mote {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  color: #a9fff0;
+  background: currentColor;
+  box-shadow: 0 0 5px 1px currentColor, 0 0 13px 1px rgb(80 249 225 / 0.38);
+  opacity: 0.62;
+}
+
+.mote:nth-child(3n + 1) { width: 3px; height: 3px; }
+.mote:nth-child(n + 6) {
+  color: #bbc9ff;
+  box-shadow: 0 0 5px 1px currentColor, 0 0 13px 1px rgb(124 154 255 / 0.42);
 }
 
 .actions, .agentInstall {
@@ -22,6 +84,17 @@
   line-height: 0.97;
 }
 
+.focusContext { opacity: var(--opening-surround, 1); }
+.focusWord { display: inline-block; white-space: nowrap; }
+.focusWord[data-spotlight="folders"] {
+  opacity: var(--opening-folders, 1);
+  text-shadow: 0 0 27px rgb(181 255 250 / var(--opening-folder-bloom, 0));
+}
+.focusWord[data-spotlight="movie-night"] {
+  opacity: var(--opening-movie, 1);
+  text-shadow: 0 0 26px rgb(80 249 225 / var(--opening-movie-bloom, 0));
+}
+
 .lead {
   max-width: 52ch;
   margin: 16px auto 0;
@@ -29,9 +102,12 @@
   font-size: clamp(1rem, 1.8vw, 1.125rem);
   line-height: 1.5;
   text-wrap: pretty;
+  opacity: var(--opening-surround, 1);
+  filter: var(--opening-copy-filter, none);
 }
 
 .actions { gap: 4px 18px; margin-top: 18px; }
+.actions, .agentInstall, .betaNote { opacity: var(--opening-actions, 1); }
 .actions > a { min-height: 44px; }
 .actions > a:first-child { border-radius: 7px; }
 .agentInstall { gap: 8px; margin-top: 10px; }
@@ -46,6 +122,8 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  opacity: var(--opening-steps, 1);
+  filter: var(--opening-steps-filter, none);
 }
 
 .step {
@@ -231,6 +309,13 @@
 }
 
 @media (max-width: 620px) {
+  .beamArt { opacity: 0.68; }
+  .projector::after {
+    background:
+      linear-gradient(0deg, var(--bg), transparent 45%),
+      radial-gradient(ellipse 74% 85% at 50% 55%, #10182af5 35%, #10182ac9 67%, transparent 100%);
+  }
+  .mote:nth-child(5), .mote:nth-child(6) { display: none; }
   .steps { grid-template-columns: 1fr; gap: 7px; }
   .step { display: grid; grid-template-columns: 40% minmax(0, 1fr); }
   .stepArt { height: auto; min-height: 88px; padding: 6px; gap: 5px; border-bottom: 0; border-right: 1px solid var(--line); }

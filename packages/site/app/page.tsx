@@ -8,6 +8,7 @@ import { GITHUB_RELEASES, IS_BETA } from "@/lib/content";
 import { getLatestReleases } from "@/lib/github";
 import { softwareApplicationSchema } from "@/lib/structured-data";
 import styles from "./home.module.css";
+import { ProjectorOpening } from "./projector-opening";
 
 export const revalidate = 300;
 
@@ -42,9 +43,15 @@ export default async function HomePage() {
   return (
     <div className={styles.home}>
       <JsonLd data={softwareApplicationSchema(stable)} />
-      <div className="container">
-        <section className={styles.hero} aria-labelledby="home-title">
-          <h1 id="home-title">From folders{" "}<br />to <em className="title-accent">movie night.</em></h1>
+      <ProjectorOpening hero={
+        <div className="container">
+          <h1 id="home-title">
+            <span className={styles.focusContext}>From</span>{" "}
+            <span className={styles.focusWord} data-spotlight="folders">folders</span>{" "}
+            <br />
+            <span className={styles.focusContext}>to</span>{" "}
+            <em className={`title-accent ${styles.focusWord}`} data-spotlight="movie-night">movie night.</em>
+          </h1>
           <p className={styles.lead}>
             Point MEDIA! at your movies and shows. It organizes your library so you can watch on Android TV or in a browser.
           </p>
@@ -59,8 +66,8 @@ export default async function HomePage() {
             <a href={AGENT_GUIDE_PATH}>agents.md</a>
           </div>
           {IS_BETA ? <p className={styles.betaNote}>Open beta: expect frequent updates as MEDIA! works toward its first stable release.</p> : null}
-        </section>
-
+        </div>
+      }>
         <ol className={styles.steps} aria-label="How MEDIA! works" role="list">
           <li className={styles.step}>
             <div className={`${styles.stepArt} ${styles.folders}`} aria-hidden="true">
@@ -97,7 +104,8 @@ export default async function HomePage() {
             </div>
           </li>
         </ol>
-
+      </ProjectorOpening>
+      <div className="container">
         <section className={styles.features} aria-labelledby="home-features-title">
           <h2 id="home-features-title">Set it up once.{" "}<br />Make it yours.</h2>
           <div>
