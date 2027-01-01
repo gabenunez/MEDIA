@@ -6,6 +6,8 @@ import java.net.URI
 
 object AuthSession {
     private const val TV_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60
+    private const val PROFILE_COOKIE = "media_profile"
+    private val PROFILE_COOKIE_VALUE = Regex("^([1-9]\\d{0,9})(\\.[A-Za-z0-9_-]{43})?$")
 
     /** Resolve auth token from WebView cookies first, then persisted prefs. */
     fun resolveSessionToken(context: Context, serverUrl: String): String? {
@@ -27,12 +29,56 @@ object AuthSession {
     }
 
     /** Session and active media profile cookies for native media requests. */
-    internal fun mediaCookieHeader(token: String?, profileId: Int): String? {
+    internal fun mediaCookieHeader(
+        token: String?,
+        profileId: Int,
+        profileCookieValue: String? = null,
+    ): String? {
         val cookies = buildList {
             if (!token.isNullOrBlank()) add("media_session=$token")
-            if (profileId > 0) add("media_profile=$profileId")
+            val profileValue = profileCookieValue?.trim()?.takeIf { it.isNotEmpty() }
+            if (profileValue != null) {
+                add("$PROFILE_COOKIE=$profileValue")
+            } else if (profileId > 0) {
+                add("$PROFILE_COOKIE=$profileId")
+            }
         }
         return cookies.takeIf { it.isNotEmpty() }?.joinToString("; ")
+    }
+
+    /**
+     * Preserve the signed WebView profile cookie for native ExoPlayer requests.
+     * Rebuilding an unsigned profile ID drops the PIN verification attached to
+     * the WebView's signed cookie and makes the server fall back to the least
+     * privileged configured profile.
+     */
+    internal fun resolveProfileCookie(serverUrl: String, profileId: Int): String? {
+        val cookieManager = CookieManager.getInstance()
+        val headers = cookieLookupUrls(serverUrl).map(cookieManager::getCookie)
+        return profileCookieValueFromHeaders(headers, profileId)
+    }
+
+    internal fun profileCookieValueFromHeaders(
+        cookieHeaders: List<String?>,
+        profileId: Int,
+    ): String? {
+        var unsignedMatch: String? = null
+        for (header in cookieHeaders) {
+            if (header.isNullOrBlank()) continue
+            for (part in header.split(";")) {
+                val pair = part.trim()
+                val separator = pair.indexOf('=')
+                if (separator <= 0 || pair.substring(0, separator).trim() != PROFILE_COOKIE) continue
+                val value = pair.substring(separator + 1).trim()
+                if (value.isEmpty() || value == "deleted") continue
+                val match = PROFILE_COOKIE_VALUE.matchEntire(value) ?: continue
+                val cookieProfileId = match.groupValues[1].toIntOrNull() ?: continue
+                if (profileId > 0 && cookieProfileId != profileId) continue
+                if (match.groupValues[2].isNotEmpty()) return value
+                if (unsignedMatch == null) unsignedMatch = value
+            }
+        }
+        return unsignedMatch
     }
 
     fun webViewCookies(serverUrl: String, token: String): List<String> {

@@ -6,7 +6,7 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import java.io.IOException
 
-/** Injects session cookie on every HTTP request (manifest + HLS segments). */
+/** Injects session and active profile cookies on every HTTP request (manifest + HLS segments). */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class AuthenticatedHttpDataSourceFactory(
     private val sessionToken: String?,
@@ -14,6 +14,7 @@ class AuthenticatedHttpDataSourceFactory(
     private val transferListener: DiagTransferListener? = null,
     private val readTimeoutMs: Int = 120_000,
     allowCleartext: Boolean = true,
+    private val profileCookieValue: String? = null,
 ) : HttpDataSource.Factory {
     private val upstream = DefaultHttpDataSource.Factory()
         .setAllowCrossProtocolRedirects(allowCleartext)
@@ -28,7 +29,7 @@ class AuthenticatedHttpDataSourceFactory(
 
     override fun createDataSource(): HttpDataSource {
         val dataSource = upstream.createDataSource()
-        AuthSession.mediaCookieHeader(sessionToken, profileId)?.let { cookie ->
+        AuthSession.mediaCookieHeader(sessionToken, profileId, profileCookieValue)?.let { cookie ->
             dataSource.setRequestProperty("Cookie", cookie)
         }
         return dataSource
@@ -55,12 +56,27 @@ fun authenticatedMediaSourceFactory(
     readTimeoutMs: Int = if (chunkBytes > 0L) 20_000 else 120_000,
     allowCleartext: Boolean = true,
     progressiveLookAhead: Boolean = false,
+    profileCookieValue: String? = null,
 ): DefaultMediaSourceFactory {
-    val authed = AuthenticatedHttpDataSourceFactory(sessionToken, profileId, transferListener, readTimeoutMs, allowCleartext)
+    val authed = AuthenticatedHttpDataSourceFactory(
+        sessionToken,
+        profileId,
+        transferListener,
+        readTimeoutMs,
+        allowCleartext,
+        profileCookieValue,
+    )
     val factory: HttpDataSource.Factory =
         if (chunkBytes > 0L) {
             val readAhead = if (progressiveLookAhead) {
-                AuthenticatedHttpDataSourceFactory(sessionToken, profileId, null, readTimeoutMs, allowCleartext)
+                AuthenticatedHttpDataSourceFactory(
+                    sessionToken,
+                    profileId,
+                    null,
+                    readTimeoutMs,
+                    allowCleartext,
+                    profileCookieValue,
+                )
             } else null
             ChunkedHttpDataSourceFactory(authed, chunkBytes, readAhead)
         } else {

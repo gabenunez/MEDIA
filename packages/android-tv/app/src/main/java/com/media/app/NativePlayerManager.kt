@@ -50,6 +50,7 @@ class NativePlayerManager(
     private var serverUrl: String = ""
     private var sessionToken: String? = null
     private var profileId: Int = 0
+    private var profileCookieValue: String? = null
     private var currentPayload: PlaybackPayload? = null
     private var mediaSessionManager: PlaybackMediaSessionManager? = null
     private var inForeground = false
@@ -127,10 +128,16 @@ class NativePlayerManager(
         uiOverlayVisible = visible
     }
 
-    fun play(serverUrl: String, sessionToken: String?, payload: PlaybackPayload) {
+    fun play(
+        serverUrl: String,
+        sessionToken: String?,
+        payload: PlaybackPayload,
+        profileCookieValue: String? = null,
+    ) {
         this.serverUrl = serverUrl
         this.sessionToken = sessionToken
         this.profileId = payload.profileId
+        this.profileCookieValue = profileCookieValue
         if (!isTrustedPayload(payload, serverUrl)) {
             Log.w(TAG, "Blocked native playback request outside the configured server origin")
             emitJs("window.__mediaNativePlayer?.onError?.()")
@@ -202,6 +209,7 @@ class NativePlayerManager(
                 chunkBytes = setup.progressiveChunkBytes,
                 allowCleartext = allowCleartextServer,
                 progressiveLookAhead = setup.progressiveLookAhead,
+                profileCookieValue = profileCookieValue,
             )
         // Fill until the time or byte limit, then leave room before refilling.
         // For UHD direct play, refill above the emergency low watermark when
@@ -456,6 +464,7 @@ class NativePlayerManager(
                 chunkBytes = setup.progressiveChunkBytes,
                 allowCleartext = allowCleartextServer,
                 progressiveLookAhead = setup.progressiveLookAhead,
+                profileCookieValue = profileCookieValue,
             )
         val loadControl = setup.loadControl
         val exoPlayer =
@@ -1170,7 +1179,7 @@ class NativePlayerManager(
             connection.connectTimeout = 20_000
             connection.readTimeout = 20_000
             connection.instanceFollowRedirects = false
-            AuthSession.mediaCookieHeader(sessionToken, profileId)?.let { cookie ->
+            AuthSession.mediaCookieHeader(sessionToken, profileId, profileCookieValue)?.let { cookie ->
                 connection.setRequestProperty("Cookie", cookie)
             }
             connection.inputStream.bufferedReader().use { it.readText() }
@@ -1760,6 +1769,7 @@ class NativePlayerManager(
             itemId = payload.fileId,
             positionMs = if (ended) durationMs else positionMs,
             durationMs = durationMs,
+            profileCookieValue = profileCookieValue,
         )
     }
 

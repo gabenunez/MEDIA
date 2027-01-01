@@ -786,7 +786,8 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 setNativeVideoOverlayActive(true)
-                nativePlayer.play(serverUrl, sessionToken, parsed)
+                val profileCookieValue = AuthSession.resolveProfileCookie(serverUrl, parsed.profileId)
+                nativePlayer.play(serverUrl, sessionToken, parsed, profileCookieValue)
                 updateKeepScreenOn()
             }
         }

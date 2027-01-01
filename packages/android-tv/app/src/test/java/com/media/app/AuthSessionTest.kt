@@ -33,6 +33,60 @@ class AuthSessionTest {
     }
 
     @Test
+    fun mediaCookieHeaderPreservesSignedProfileCookie() {
+        val signedProfile = "1.${"a".repeat(43)}"
+        assertEquals(
+            "media_session=tv_token; media_profile=$signedProfile",
+            AuthSession.mediaCookieHeader("tv_token", 1, signedProfile),
+        )
+        assertEquals(
+            "media_profile=$signedProfile",
+            AuthSession.mediaCookieHeader(null, 1, signedProfile),
+        )
+    }
+
+    @Test
+    fun profileCookiePrefersSignedValueForTheMatchingProfile() {
+        val signedProfile = "1.${"b".repeat(43)}"
+        assertEquals(
+            signedProfile,
+            AuthSession.profileCookieValueFromHeaders(
+                listOf(
+                    "media_session=tv_token; media_profile=1",
+                    "media_profile=$signedProfile",
+                ),
+                1,
+            ),
+        )
+    }
+
+    @Test
+    fun profileCookieRejectsMismatchedOrMalformedValues() {
+        val signedProfile = "1.${"c".repeat(43)}"
+        assertEquals(
+            null,
+            AuthSession.profileCookieValueFromHeaders(
+                listOf("media_session=tv_token; media_profile=$signedProfile"),
+                3,
+            ),
+        )
+        assertEquals(
+            null,
+            AuthSession.profileCookieValueFromHeaders(
+                listOf("media_profile=1.not-a-valid-signature"),
+                1,
+            ),
+        )
+        assertEquals(
+            "3",
+            AuthSession.profileCookieValueFromHeaders(
+                listOf("media_profile=3"),
+                3,
+            ),
+        )
+    }
+
+    @Test
     fun cookieLookupUrls_includesPathAndOriginVariants() {
         val urls = AuthSession.cookieLookupUrls("https://media.example.com/media-app")
         assertTrue(urls.contains("https://media.example.com/media-app"))

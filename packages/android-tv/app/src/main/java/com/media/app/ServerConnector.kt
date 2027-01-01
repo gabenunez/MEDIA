@@ -255,13 +255,14 @@ object ServerConnector {
         itemId: Int,
         positionMs: Long,
         durationMs: Long,
+        profileCookieValue: String? = null,
     ) {
         try {
             val connection = openPost("$serverUrl/api/watch-progress")
-            if (!sessionToken.isNullOrBlank()) {
+            AuthSession.mediaCookieHeader(sessionToken, 0, profileCookieValue)?.let { cookie ->
                 connection.setRequestProperty(
                     "Cookie",
-                    "media_session=$sessionToken",
+                    cookie,
                 )
             }
             try {
