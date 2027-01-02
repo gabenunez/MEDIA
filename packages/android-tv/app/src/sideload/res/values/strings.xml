@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_label">MEDIA! (sideloaded)</string>
     <string name="home_channel_name">Continue watching</string>
     <string name="home_channel_description">Resume titles you started in MEDIA!</string>
 </resources>
