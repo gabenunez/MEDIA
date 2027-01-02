@@ -85,7 +85,8 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
     initialData,
     profileContext?.currentProfile?.id,
   );
-  const { data, loaded, status, isScanning, refreshAfterLibraryChange } = useLiveHomeData(usableInitialData);
+  const { data, loaded, settled, status, isScanning, refreshAfterLibraryChange } = useLiveHomeData(usableInitialData);
+  const catalogConfirmed = settled ?? loaded;
   const [showBrowseRow, setShowBrowseRow] = useState(false);
   const [welcomeSeen, setWelcomeSeen] = useState(() => !isTv && readSessionFlag(welcomeSeenKey));
   const [firstViewing, setFirstViewing] = useState(() => !isTv && readSessionFlag(firstViewingKey));
@@ -274,18 +275,25 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
   });
   const showFirstLibrary = firstRunSetup && !showProfileSetup;
   const showWelcome = shouldShowWelcome({ showProfileSetup, welcomeSeen });
-  const showEmptyLibrary = !isTv && !spotlight && liveLibraries.every((lib) => !lib.itemCount);
+  const showEmptyLibrary =
+    !isTv &&
+    data != null &&
+    catalogConfirmed &&
+    !spotlight &&
+    liveLibraries.every((lib) => !lib.itemCount);
   const naturalStep: OnboardingStep | null = showWelcome
     ? "welcome"
     : showProfileSetup
       ? "profiles"
-      : firstViewing && spotlight
-        ? keysSeen ? "ready" : "keys"
-        : firstViewing && !showFirstLibrary
-          ? "scan"
-          : showFirstLibrary
-            ? "library"
-            : null;
+      : !catalogConfirmed
+        ? null
+        : firstViewing && spotlight
+          ? keysSeen ? "ready" : "keys"
+          : firstViewing && !showFirstLibrary
+            ? "scan"
+            : showFirstLibrary
+              ? "library"
+              : null;
   const onboardingStep = stepOverride ?? naturalStep;
 
   if (unlocked && !isTv) {
@@ -362,6 +370,18 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
         />
       );
     }
+  }
+
+  const hasRenderableContent =
+    Boolean(spotlight) ||
+    pendingTiles.length > 0 ||
+    continueWatching.length > 0 ||
+    recentlyAdded.length > 0 ||
+    favorites.length > 0 ||
+    decks.length > 0 ||
+    libraries.some((library) => (library.itemCount ?? 0) > 0);
+  if (data == null || (!catalogConfirmed && !hasRenderableContent)) {
+    return <HomeLoadingSkeleton />;
   }
 
   // Keep the first TV shelf stable when a scan adds titles. The hero already
@@ -527,7 +547,7 @@ export function HomeView({ initialData = null }: { initialData?: HomeData | null
         </TvRow>
       )}
 
-      {!isScanning && (isTv ? !hasContent : showEmptyLibrary) && (
+      {!isScanning && data != null && catalogConfirmed && (isTv ? !hasContent : showEmptyLibrary) && (
         <div
           data-tv-row=""
           data-tv-content-row=""

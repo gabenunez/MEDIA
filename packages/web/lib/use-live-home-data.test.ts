@@ -122,6 +122,33 @@ describe("live Home", () => {
     }
   });
 
+  it("stays unsettled until the first live Home response confirms the catalog", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    let resolveHome!: (response: Response) => void;
+    const fetchHome = vi.fn(() => new Promise<Response>((resolve) => {
+      resolveHome = resolve;
+    }));
+    vi.stubGlobal("fetch", fetchHome);
+    useScanStatus.mockReturnValue({ status: null, activeScan: null, isScanning: false });
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    function HomeProbe() {
+      const { data, settled } = useLiveHomeData(cached);
+      return createElement("span", null, `${data ? "seeded" : "empty"}:${settled ? "settled" : "pending"}`);
+    }
+
+    try {
+      await act(async () => root.render(createElement(HomeProbe)));
+      expect(container.textContent).toBe("seeded:pending");
+      await act(async () => resolveHome(Response.json(cached)));
+      expect(container.textContent).toBe("seeded:settled");
+    } finally {
+      await act(async () => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
 
   it("drops the previous account's Home rows when the profile changes", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -203,7 +230,11 @@ describe("live Home", () => {
 
   it("updates in place with one API request when a scan ends and counts change together", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const initialData = { ...cached, tmdbConfigured: false };
+    const initialData = {
+      ...cached,
+      tmdbConfigured: false,
+      libraries: [{ id: 1, name: "Movies", type: "movies", path: "/media/movies", itemCount: 1 }],
+    } satisfies HomeData;
     let resolve!: (response: Response) => void;
     const promise = new Promise<Response>((finish) => {
       resolve = finish;
@@ -249,7 +280,11 @@ describe("live Home", () => {
 
   it("does not repaint when a background refresh returns identical Home data", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const initialData = { ...cached, tmdbConfigured: false };
+    const initialData = {
+      ...cached,
+      tmdbConfigured: false,
+      libraries: [{ id: 1, name: "Movies", type: "movies", path: "/media/movies", itemCount: 1 }],
+    } satisfies HomeData;
     seedApiCache("home", initialData, 30_000);
     markApiCacheStale("home");
     const fetchHome = vi.fn(async () => Response.json({ ...initialData }));

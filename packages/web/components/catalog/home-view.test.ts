@@ -12,7 +12,7 @@ import { TvHomeSpotlight } from "@/components/tv/tv-home-spotlight";
 import { HomeView, shouldShowProfileSetup, shouldShowWelcome } from "./home-view";
 
 const mode = vi.hoisted(() => ({ tv: true }));
-const live = vi.hoisted(() => ({ isScanning: false }));
+const live = vi.hoisted(() => ({ isScanning: false, settled: true }));
 const profileState = vi.hoisted(() => ({ profiles: [] as Array<Record<string, unknown>> }));
 const scanState = vi.hoisted(() => ({ pendingDownloads: [] as PendingDownload[] }));
 vi.mock("@/lib/tv-mode", () => ({ useTvMode: () => mode.tv }));
@@ -30,7 +30,12 @@ vi.mock("@/lib/use-live-home-data", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/use-live-home-data")>();
   return {
     ...actual,
-    useLiveHomeData: (data: HomeData) => ({ data, loaded: true, isScanning: live.isScanning }),
+    useLiveHomeData: (data: HomeData) => ({
+      data,
+      loaded: true,
+      settled: live.settled,
+      isScanning: live.isScanning,
+    }),
   };
 });
 vi.mock("@/components/navbar", () => ({ LibraryIcon: () => null }));
@@ -306,6 +311,7 @@ it("shows the first-run welcome without flashing the Home loading skeleton", asy
   profileState.profiles = [];
   sessionStorage.clear();
   const empty = {
+    profileId: 1,
     continueWatching: [],
     recentlyAdded: [],
     favorites: [],
@@ -327,6 +333,68 @@ it("shows the first-run welcome without flashing the Home loading skeleton", asy
     await act(async () => root.unmount());
     container.remove();
     vi.unstubAllGlobals();
+    profileState.profiles = [];
+    mode.tv = true;
+  }
+});
+
+it("waits for the live catalog before showing the empty-library state", () => {
+  mode.tv = false;
+  live.isScanning = false;
+  live.settled = false;
+  profileState.profiles = [{ id: 1, name: "Gabe" }];
+  sessionStorage.clear();
+  const empty = {
+    profileId: 1,
+    continueWatching: [],
+    recentlyAdded: [],
+    favorites: [],
+    libraries: [{ id: 1, name: "Movies", type: "movies", path: "/media/movies", itemCount: 0 }],
+    decks: [],
+    tmdbConfigured: false,
+    recentPlay: null,
+  } satisfies HomeData;
+  try {
+    const pending = renderToStaticMarkup(createElement(HomeView, { initialData: empty }));
+    expect(pending).not.toContain("No media yet");
+    expect(pending).toContain("animate-pulse");
+
+    live.settled = true;
+    const confirmed = renderToStaticMarkup(createElement(HomeView, { initialData: empty }));
+    expect(confirmed).toContain("No media yet");
+  } finally {
+    live.settled = true;
+    profileState.profiles = [];
+    mode.tv = true;
+  }
+});
+
+it("does not show library onboarding before an empty catalog is confirmed", () => {
+  mode.tv = false;
+  live.isScanning = false;
+  live.settled = false;
+  profileState.profiles = [{ id: 1, name: "Gabe" }];
+  sessionStorage.clear();
+  const empty = {
+    profileId: 1,
+    continueWatching: [],
+    recentlyAdded: [],
+    favorites: [],
+    libraries: [],
+    decks: [],
+    tmdbConfigured: false,
+    recentPlay: null,
+  } satisfies HomeData;
+  try {
+    const pending = renderToStaticMarkup(createElement(HomeView, { initialData: empty }));
+    expect(pending).not.toContain("Add your folders");
+    expect(pending).toContain("animate-pulse");
+
+    live.settled = true;
+    const confirmed = renderToStaticMarkup(createElement(HomeView, { initialData: empty }));
+    expect(confirmed).toContain("Add your folders");
+  } finally {
+    live.settled = true;
     profileState.profiles = [];
     mode.tv = true;
   }

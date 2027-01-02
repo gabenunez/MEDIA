@@ -68,6 +68,17 @@ export function initialHomeData(seed: HomeData | null): HomeData | null {
   return applyPendingHomeProgress(fresh ?? seed ?? stale ?? null);
 }
 
+function isEmptyHomeSeed(data: HomeData | null): boolean {
+  if (!data) return true;
+  return (
+    data.continueWatching.length === 0 &&
+    data.recentlyAdded.length === 0 &&
+    data.favorites.length === 0 &&
+    data.libraries.every((library) => (library.itemCount ?? 0) === 0) &&
+    data.decks.length === 0
+  );
+}
+
 export function useLiveHomeData(initialData: HomeData | null) {
   const {
     status,
@@ -79,6 +90,7 @@ export function useLiveHomeData(initialData: HomeData | null) {
   const initial = useRef<HomeData | null>(initialHomeData(initialData));
   const [data, setData] = useState<HomeData | null>(() => initial.current);
   const [loaded, setLoaded] = useState(() => initial.current != null);
+  const [settled, setSettled] = useState(() => !isEmptyHomeSeed(initial.current));
   const checkedInitialCatalog = useRef(false);
   const seenCatalogRevision = useRef(catalogRevision);
   const latestRefresh = useRef(0);
@@ -90,6 +102,7 @@ export function useLiveHomeData(initialData: HomeData | null) {
       if (request === latestRefresh.current) {
         startTransition(() => {
           setData((previous) => sameHomeData(previous, next) ? previous : next);
+          setSettled(true);
         });
       }
     } catch (err) {
@@ -109,7 +122,7 @@ export function useLiveHomeData(initialData: HomeData | null) {
         hasPendingHomeProgress() ? 0 : HOME_CLIENT_CACHE_TTL_MS,
       );
     }
-    void refresh();
+    void refresh(initial.current && isEmptyHomeSeed(initial.current) ? { force: true } : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
   }, [refresh]);
 
@@ -119,6 +132,7 @@ export function useLiveHomeData(initialData: HomeData | null) {
       checkedInitialCatalog.current = false;
       setData(null);
       setLoaded(false);
+      setSettled(false);
       void refresh();
     };
     window.addEventListener(PROFILE_SWITCHED_EVENT, onProfileSwitched);
@@ -165,5 +179,5 @@ export function useLiveHomeData(initialData: HomeData | null) {
     await Promise.all([refresh(), refreshStatus()]);
   }, [refresh, refreshStatus]);
 
-  return { data, loaded, status, activeScan, isScanning, refreshAfterLibraryChange };
+  return { data, loaded, settled, status, activeScan, isScanning, refreshAfterLibraryChange };
 }
