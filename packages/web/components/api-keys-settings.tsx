@@ -208,7 +208,7 @@ export function ApiKeysSettings({ settings, onChange }: ApiKeysSettingsProps) {
             <>
               Library scans download clear logos and player backgrounds for new and existing titles. Fanart.tv also provides TV theme music. Movies use{" "}
               <a
-                href="https://app.lizardbyte.dev/ThemerrDB"
+                href="https://themerr.lizardbyte.dev/ThemerrDB"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-primary transition-colors hover:text-accent"

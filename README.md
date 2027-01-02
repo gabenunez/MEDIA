@@ -123,7 +123,7 @@ API keys are optional for playback.
 | --- | --- | --- |
 | **[TMDB](https://www.themoviedb.org/)** | Posters, descriptions, cast, ratings, backdrops, and IMDb IDs | [API key](https://www.themoviedb.org/settings/api) in **Settings → Connections → API keys** |
 | **[fanart.tv](https://fanart.tv/)** | Logos, backgrounds, and TV theme music | [API key](https://fanart.tv/get-an-api-key/) in **Settings → Connections → API keys** |
-| **[ThemerrDB](https://app.lizardbyte.dev/ThemerrDB)** | Movie themes and TV theme fallback | Automatic through `yt-dlp` |
+| **[ThemerrDB](https://themerr.lizardbyte.dev/ThemerrDB)** | Movie themes and TV theme fallback | Automatic through `yt-dlp` |
 | **[IntroDB](https://introdb.app/)** | Intro, recap, outro, and post-credits timestamps | Automatic |
 | **[OpenSubtitles](https://www.opensubtitles.com/)** and **[Wyzie](https://docs.wyzie.io/)** | Online subtitle search and downloads | Optional keys in **Settings → Connections → API keys** |
 | **Plex** | Watched status and resume-point migration | **Settings → Connections → Import from Plex** |

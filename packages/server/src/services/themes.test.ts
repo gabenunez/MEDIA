@@ -4,7 +4,7 @@ import path from "node:path";
 import type { ConfigManager } from "../config.js";
 import type { DatabaseInstance } from "../db/index.js";
 import type { MetadataService } from "./metadata.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeService } from "./themes.js";
 
 describe("ThemeService.shouldAttemptSync", () => {
@@ -69,5 +69,41 @@ describe("ThemeService.shouldAttemptSync", () => {
         themeCheckedAt: null,
       }),
     ).toBe(true);
+  });
+});
+
+describe("ThemeService ThemerrDB lookups", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("uses the migrated ThemerrDB host", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "theme-"));
+    const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const db = {
+      query: { libraries: { findFirst: vi.fn(async () => null) } },
+      update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn(async () => undefined) })) })),
+    } as unknown as DatabaseInstance;
+    const configManager = {
+      get: () => ({ data_dir: tmpDir, metadata: {} }),
+    } as unknown as ConfigManager;
+    const service = new ThemeService(db, configManager, {} as MetadataService);
+
+    try {
+      await service.syncForMediaItem({
+        id: 1,
+        libraryId: 1,
+        type: "movie",
+        tmdbId: 603,
+        themePath: null,
+        themeCheckedAt: null,
+      });
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://themerr.lizardbyte.dev/ThemerrDB/movies/themoviedb/603.json",
+        expect.objectContaining({ redirect: "error" }),
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

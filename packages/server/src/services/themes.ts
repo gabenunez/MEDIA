@@ -16,7 +16,7 @@ import type { MetadataService } from "./metadata.js";
 import { fetchPublicHttps } from "../utils/safe-external-url.js";
 import { downloadYoutubeTheme, compressThemeMp3, ensureCompressedThemeMp3 } from "../utils/youtube-theme.js";
 
-const THEMERR_DB_BASE = "https://app.lizardbyte.dev/ThemerrDB";
+const THEMERR_DB_BASE = "https://themerr.lizardbyte.dev/ThemerrDB";
 
 const THEME_MIME_TYPES: Record<string, string> = {
   ".mp3": "audio/mpeg",
