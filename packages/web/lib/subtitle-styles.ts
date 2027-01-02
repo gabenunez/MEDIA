@@ -30,11 +30,13 @@ export interface SubtitleStyles {
 }
 
 export const SUBTITLE_STYLES_KEY = "media-subtitle-styles";
+const SUBTITLE_STYLES_DEFAULTS_VERSION_KEY = "media-subtitle-styles-defaults-version";
+const SUBTITLE_STYLES_DEFAULTS_VERSION = "2";
 export const SUBTITLE_STYLES_CHANGED_EVENT = "media-subtitle-styles-changed";
 const SUBTITLE_CUE_STYLE_ID = "media-subtitle-cue-styles";
 
 export const DEFAULT_SUBTITLE_STYLES: SubtitleStyles = {
-  size: "large",
+  size: "small",
   font: "default",
   // White + outline is readable on dark and light video without user setup.
   color: "white",
@@ -43,6 +45,18 @@ export const DEFAULT_SUBTITLE_STYLES: SubtitleStyles = {
   backgroundOpacity: "0",
   edge: "outline",
 };
+
+function isLegacyDefaultSubtitleStyles(styles: SubtitleStyles): boolean {
+  return (
+    styles.size === "large" &&
+    styles.font === "default" &&
+    styles.color === "white" &&
+    styles.opacity === "100" &&
+    styles.background === "none" &&
+    styles.backgroundOpacity === "0" &&
+    styles.edge === "outline"
+  );
+}
 
 const COLOR_RGB: Record<SubtitleColor, [number, number, number]> = {
   white: [255, 255, 255],
@@ -150,6 +164,20 @@ export function readSubtitleStyles(): SubtitleStyles {
     const parsed = JSON.parse(raw) as unknown;
     if (!isSubtitleStyles(parsed)) return DEFAULT_SUBTITLE_STYLES;
     const styles = { ...DEFAULT_SUBTITLE_STYLES, ...parsed };
+    const defaultsVersion = localStorage.getItem(SUBTITLE_STYLES_DEFAULTS_VERSION_KEY);
+    if (defaultsVersion !== SUBTITLE_STYLES_DEFAULTS_VERSION) {
+      // Earlier builds wrote the untouched defaults to storage on first launch.
+      // Move that stored default to the new size once, while preserving any
+      // appearance the viewer intentionally changed.
+      if (isLegacyDefaultSubtitleStyles(styles)) {
+        styles.size = DEFAULT_SUBTITLE_STYLES.size;
+      }
+      try {
+        writeSubtitleStyles(styles);
+      } catch {
+        // ignore quota / private mode
+      }
+    }
     // Legacy default was black-on-transparent (often invisible on dark video).
     if (styles.color === "black" && styles.background === "none") {
       styles.color = "white";
@@ -167,6 +195,7 @@ export function readSubtitleStyles(): SubtitleStyles {
 
 export function writeSubtitleStyles(styles: SubtitleStyles): void {
   localStorage.setItem(SUBTITLE_STYLES_KEY, JSON.stringify(styles));
+  localStorage.setItem(SUBTITLE_STYLES_DEFAULTS_VERSION_KEY, SUBTITLE_STYLES_DEFAULTS_VERSION);
 }
 
 export function applySubtitleStyles(styles: SubtitleStyles): void {
