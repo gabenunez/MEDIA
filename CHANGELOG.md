@@ -2,6 +2,22 @@
 
 > **Release channels:** Stable releases are shown by default. Enable **Beta releases** in Settings → System → Updates to include prereleases.
 
+## 1.1.11-beta.2 - 2027-01-01
+
+> **Beta release.** Home no longer flashes an empty-library or onboarding state after login, subtitles default to Small, sideload TV builds are clearly labeled, and ThemerrDB lookups use the new host.
+
+### Home, subtitles, and themes
+
+- Home stays on its loading skeleton until the first live catalog response confirms the active profile, preventing a brief “No media yet” or library-onboarding flash after login. Failed Home loads no longer render an empty library.
+- Subtitles now default to Small. Existing untouched defaults migrate once, while custom font, color, opacity, background, and edge settings remain unchanged.
+- Android TV sideload and debug builds are labeled **MEDIA! (sideloaded)**. The Google Play build remains **MEDIA!**.
+- Theme-music lookups now use the migrated ThemerrDB endpoint at `https://themerr.lizardbyte.dev/ThemerrDB`, and the README and API-key settings links point to the new host. Verified the migrated movie lookup returns 200 while the legacy host returns 404.
+- Added regression coverage for catalog confirmation, empty-state and onboarding suppression, subtitle-default migration, and the migrated ThemerrDB lookup URL.
+
+Android TV app **1.5.69** remains the matching build. Server and web updates require no database or configuration changes.
+
+Enable **Beta releases** in **Settings → System → Updates**, or pin Docker to `ghcr.io/gabenunez/media:v1.1.11-beta.2`.
+
 ## 1.1.11-beta.1 - 2027-01-01
 
 > **Beta release.** Android TV native playback now preserves signed profile authorization, fixing 404 failures for 4K and other titles under PIN-protected profiles.
